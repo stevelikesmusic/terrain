@@ -1,0 +1,7 @@
+packages:
+  - client
+  - server
+  - shared
+
+# Packages must have been public for a day before we install them, so a hijacked release is likely caught first.
+minimumReleaseAge: 1440

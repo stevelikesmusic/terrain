@@ -1,0 +1,7 @@
+{
+  "name": "@terrain/shared",
+  "private": true,
+  "type": "module",
+
+  "scripts": {}
+}

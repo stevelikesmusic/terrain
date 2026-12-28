@@ -5,6 +5,7 @@ A 3D creature-building survival game for children aged 7 to 13. Design:
 `docs/superpowers/plans/2026-12-28-stage-1a-plan.md`.
 
 ## Testing: rules set by the user
+
 1. **Test-driven development.** Write a failing test for the behavior, see it fail for the right reason,
    write the least code that passes, then tidy. Commit the failing test before the code that passes it.
 2. **Tests must be high value.** Each test names a behavior a player, a rule or another module depends on, and
@@ -19,6 +20,7 @@ A 3D creature-building survival game for children aged 7 to 13. Design:
 6. Look and feel cannot be proved by a unit test. Use a browser check plus human eyes, and say so.
 
 ## Working rules
+
 - One worktree and branch per piece, from the latest `main`. Changes reach `main` by pull request, only when CI
   passes. `leader` merges. Only `leader` pushes documents directly.
 - Never bypass, loosen or make optional a CI check to get a pull request through. Raise it with `leader`.

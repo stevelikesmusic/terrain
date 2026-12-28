@@ -1,0 +1,12 @@
+{
+  "name": "@terrain/server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@terrain/shared": "workspace:*"
+  },
+  "scripts": {
+    "dev": "node --watch main.ts",
+    "start": "node main.ts"
+  }
+}
