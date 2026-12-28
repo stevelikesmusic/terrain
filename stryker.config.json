@@ -5,5 +5,5 @@
   "mutate": ["shared/**/*.ts", "!shared/**/*.test.ts", "!shared/**/testing/**"],
   "reporters": ["clear-text", "json"],
   "clearTextReporter": { "allowColor": false, "reportTests": false },
-  "thresholds": { "high": 100, "low": 100, "break": 100 }
+  "thresholds": { "high": 100, "low": 100, "break": null }
 }

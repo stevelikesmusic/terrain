@@ -2,7 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { changedFiles, projectFiles } from '../git.ts';
 import { filesToMutate } from './files-to-mutate.ts';
-import { findUnbroken, hasRules } from './unbroken.ts';
+import { allowedByTypes } from './types.ts';
+import { findUnbroken, hasRules, type Report } from './unbroken.ts';
+import { unnoticed } from './verdict.ts';
 
 const reportFile = 'reports/mutation/mutation.json';
 
@@ -28,10 +30,26 @@ const { status, error } = spawnSync(
 if (error) throw error;
 if (status !== 0) process.exit(1);
 
-const unbroken = findUnbroken(files, JSON.parse(readFileSync(reportFile, 'utf8')));
+const report: Report = JSON.parse(readFileSync(reportFile, 'utf8'));
+const unbroken = findUnbroken(files, report);
 if (unbroken.length > 0) {
   console.error('Nothing in these files could be broken, so their tests proved nothing.');
   console.error('If a file only holds numbers, they belong in a JSON file.');
   console.error(unbroken.join('\n'));
+  process.exit(1);
+}
+
+const missed = unnoticed(report);
+const real = allowedByTypes(missed);
+console.log(
+  `The type checker would stop ${missed.length - real.length} of the unnoticed breakages.`,
+);
+if (real.length > 0) {
+  console.error(`No test noticed these ${real.length} breakages:`);
+  for (const { file, mutant } of real) {
+    const { start } = mutant.location;
+    const change = mutant.replacement?.replace(/\s+/g, ' ').slice(0, 100);
+    console.error(`  ${file}:${start.line}:${start.column} ${mutant.mutatorName}: ${change}`);
+  }
   process.exit(1);
 }
