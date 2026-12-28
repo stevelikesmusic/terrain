@@ -308,7 +308,7 @@
       "value": 8,
       "min": 1,
       "max": 50,
-      "about": "Metres that the smallest single eye sees."
+      "about": "Metres of sight before anything the eyes add."
     },
     "eyeSight": {
       "value": 90,
@@ -338,7 +338,7 @@
       "value": 4,
       "min": 0,
       "max": 50,
-      "about": "Metres that the shortest snout smells."
+      "about": "Metres of scent before anything the snout adds."
     },
     "snoutScent": {
       "value": 50,

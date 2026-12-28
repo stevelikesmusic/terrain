@@ -15,24 +15,28 @@ export type SensesTuning = Pick<Tuning, 'senses'>;
 export function sensesOf(design: Design, { senses }: SensesTuning): Senses {
   const eyes = found(design, 'eye');
   const ears = found(design, 'ear');
-  const sight = senses.leastSight + senses.eyeSight * eyes.size * several(eyes.count);
+  const sight = senses.leastSight + senses.eyeSight * several(eyes.total);
   return {
     sight,
-    nightSight: sight * (senses.leastNight + (1 - senses.leastNight) * eyes.size),
-    hearing: senses.leastHearing + senses.earHearing * ears.size * several(ears.count),
-    scent: senses.leastScent + senses.snoutScent * found(design, 'mouth').size,
+    nightSight: sight * (senses.leastNight + (1 - senses.leastNight) * eyes.largest),
+    hearing: senses.leastHearing + senses.earHearing * several(ears.total),
+    scent: senses.leastScent + senses.snoutScent * found(design, 'mouth').largest,
   };
 }
 
-/** Each one more adds less than the one before. */
-const several = (count: number) => count / (count + 1);
+/** Each bit more adds less than the one before. */
+const several = (total: number) => total / (total + 1);
 
-/** How many there are of a part, and the longest compared with the longest allowed. */
+/** The longest of a type of part, and all of them added up, each compared with the longest allowed. */
 function found({ parts }: Design, type: PartType) {
-  const these = parts.filter((part) => part.type === type);
-  return {
+  const sizes = parts.flatMap((part) => {
+    if (part.type !== type) return [];
     // Eyes, ears and mouths only ever sit on the one head, so a mirrored one is two.
-    count: these.reduce((total, part) => total + (part.mirrored ? 2 : 1), 0),
-    size: Math.max(0, ...these.map((part) => part.length)) / PARTS[type].length.max,
+    const size = part.length / PARTS[type].length.max;
+    return part.mirrored ? [size, size] : [size];
+  });
+  return {
+    largest: Math.max(0, ...sizes),
+    total: sizes.reduce((sum, size) => sum + size, 0),
   };
 }
