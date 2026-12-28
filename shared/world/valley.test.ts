@@ -56,10 +56,26 @@ describe('the ground between the points of the map', () => {
         (2 * at(x, z) + at(x + 1, z) + at(x, z + 1)) / 4,
         5,
       );
+      expect(at(x + 0.75, z + 0.75)).toBeCloseTo(
+        (2 * at(x + 1, z + 1) + at(x + 1, z) + at(x, z + 1)) / 4,
+        5,
+      );
+      expect(at(x + 0.75, z + 0.5)).toBeCloseTo(
+        (at(x + 1, z + 1) + 2 * at(x + 1, z) + at(x, z + 1)) / 4,
+        5,
+      );
     }
   });
 
+  test('gives the line between two triangles to the north-western one', () => {
+    expect(groundAt(-101.5, 33.5).slope).toEqual(groundAt(-101.75, 33.25).slope);
+  });
+
   test('has the slope of the triangle underfoot', () => {
+    const upper = groundAt(-101.3, 33.8);
+    expect(groundAt(-101.29, 33.8).height - upper.height).toBeCloseTo(upper.slope.x * 0.01, 5);
+    expect(groundAt(-101.3, 33.81).height - upper.height).toBeCloseTo(upper.slope.z * 0.01, 5);
+
     const { height, slope }: Ground = groundAt(-101.7, 33.2);
     expect(groundAt(-101.69, 33.2).height - height).toBeCloseTo(slope.x * 0.01, 5);
     expect(groundAt(-101.7, 33.21).height - height).toBeCloseTo(slope.z * 0.01, 5);
@@ -109,6 +125,14 @@ describe('water', () => {
         last = water?.level ?? last;
       }
     }
+  });
+
+  test('is never reported where there is none to stand in', () => {
+    for (const x of every(0.5).filter((x) => x > -155 && x < 70))
+      for (let z = -140; z < 20; z += 0.5) {
+        const water = waterAt(x, z);
+        if (water) expect(water.depth).toBeGreaterThan(0);
+      }
   });
 
   test('there is water within 110 metres of everywhere', () => {
