@@ -41,6 +41,13 @@ describe('merging is refused when', () => {
     ]);
   });
 
+  test('a check that passed before is waiting to run again', () => {
+    const waiting = { ...check('Code', '', '0001-01-01T00:00:00Z'), status: 'QUEUED' };
+    expect(reasons({ statusCheckRollup: [check('Code'), waiting, check('Security')] })).toEqual([
+      'Code: queued',
+    ]);
+  });
+
   test('a required check never ran', () => {
     expect(reasons({ statusCheckRollup: [check('Code')] })).toEqual(['Security: did not run']);
   });

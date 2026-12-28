@@ -45,6 +45,12 @@ test('code cannot be hidden among documents or pushed from another branch name',
   expect(git('push', 'origin', 'f1:main').status).not.toBe(0);
 });
 
+test('code cannot be removed from main by moving it into the documents', () => {
+  git('mv', 'server/app.ts', 'plan.md');
+  git('commit', '-m', 'move');
+  expect(git('push', 'origin', 'main').status).not.toBe(0);
+});
+
 test('main cannot be deleted', () => {
   git('--git-dir=remote.git', 'config', 'receive.denyDeleteCurrent', 'ignore');
   expect(git('push', 'origin', ':main').status).not.toBe(0);
