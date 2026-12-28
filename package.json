@@ -11,6 +11,7 @@
     }
   },
   "scripts": {
+    "check": "pnpm run \"/^(format|lint|types|test|build)$/\" && pnpm run size && pnpm run smoke",
     "dev": "pnpm run --parallel \"/^dev:/\"",
     "dev:client": "pnpm --filter @terrain/client run dev",
     "dev:server": "pnpm --filter @terrain/server run dev",
@@ -20,6 +21,7 @@
     "types": "tsc -p shared && tsc -p server && tsc -p client && tsc -p .",
     "test": "vitest run",
     "build": "pnpm --filter @terrain/client run build",
+    "audit:all": "pnpm audit --audit-level moderate",
     "size": "node scripts/check-size.ts",
     "smoke": "playwright test"
   },

@@ -1,0 +1,87 @@
+name: Checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the older run pointless, and minutes are limited.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+# GitHub bills each job as at least a full minute, so quick checks share one job.
+# Each is still its own step, and one failure does not hide the others.
+jobs:
+  code:
+    name: Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        id: setup
+      - name: Format
+        run: pnpm run format
+      - name: Lint
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm run lint
+      - name: Types
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm run types
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm run test
+      - name: Build
+        id: build
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm run build
+      - name: Download size
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm run size
+
+  browser:
+    name: Browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Restore the test browser
+        id: browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install the test browser
+        if: steps.browser.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install chromium --only-shell
+      - run: pnpm run build
+      - name: Browser smoke test
+        run: pnpm run smoke
+
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # A secret removed in a later commit is still leaked.
+      - uses: ./.github/actions/setup
+        id: setup
+      - name: Secrets
+        run: |
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO --retry 3 "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$file"
+          echo "$GITLEAKS_SHA256  $file" | sha256sum --check
+          tar -xzf "$file" gitleaks
+          ./gitleaks git --redact --verbose --no-banner
+      - name: Known vulnerabilities
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm run audit:all
