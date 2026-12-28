@@ -3,6 +3,7 @@ import {
   children,
   descendants,
   isExpectCall,
+  isPoll,
   meaning,
   type Node,
   parse,
@@ -29,9 +30,12 @@ function checksSomething(node: Node): boolean {
     if (used.some(({ type, name }) => type === 'Identifier' && /^expect[A-Z]/.test(String(name)))) {
       return true;
     }
-    const subject = descendants(node.callee as Node).find((inner) => isExpectCall(inner));
+    const subject = descendants(node.callee as Node).find(
+      (inner) => isExpectCall(inner) || isPoll(inner),
+    );
     if (subject) {
-      const [actual] = subject.arguments as Node[];
+      const [given] = subject.arguments as Node[];
+      const actual = isPoll(subject) ? polledValue(given) : given;
       const [expected] = node.arguments as Node[];
       return (
         actual !== undefined &&
@@ -41,4 +45,13 @@ function checksSomething(node: Node): boolean {
     }
   }
   return children(node).some(checksSomething);
+}
+
+/** What a poll's function returns, when that is all it does. Otherwise the function itself. */
+function polledValue(polled: Node | undefined): Node | undefined {
+  const body = polled?.body as Node | undefined;
+  if (body?.type !== 'BlockStatement') return body ?? polled;
+  const [only, ...others] = body.body as Node[];
+  const isReturn = only?.type === 'ReturnStatement' && others.length === 0;
+  return isReturn ? ((only.argument as Node | null) ?? undefined) : polled;
 }
