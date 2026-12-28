@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { writeFile } from 'node:fs/promises';
 import { type AddressInfo, connect, createServer, type Socket } from 'node:net';
 import { join } from 'node:path';
@@ -164,10 +165,12 @@ describe('something too slow is cut off on time', () => {
     const { cookie } = game.newPlayer('Fern');
     await writeFile(join(game.clientFolder, 'big.js'), Buffer.alloc(30_000_000));
     const player = await connectWith();
+    const asked = once(game.server, 'request');
     player.socket.pause();
     player.socket.write(`GET /big.js HTTP/1.1\r\nHost: ${host}\r\nCookie: ${cookie}\r\n\r\n`);
     const connected = () =>
       new Promise<number>((counted) => game.server.getConnections((_, count) => counted(count)));
+    await asked;
     expect(await connected()).toBe(1);
     await expect.poll(connected, { timeout: 2500 }).toBe(0);
   });
