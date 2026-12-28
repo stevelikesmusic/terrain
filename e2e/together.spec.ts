@@ -7,10 +7,10 @@ import { linkFor } from '../server/testing/visit.ts';
 
 // One look at the picture takes up to three seconds on a busy computer that draws without a graphics card.
 const PATIENT = { timeout: 20_000 };
-test.setTimeout(90_000);
 
 let server: RealServer;
-test.beforeEach(async () => {
+test.beforeEach(async ({ browserName: _ }, running) => {
+  running.setTimeout(90_000);
   server = await realServer();
 });
 test.afterEach(() => server.close());
