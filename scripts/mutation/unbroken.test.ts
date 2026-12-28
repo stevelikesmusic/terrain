@@ -1,10 +1,15 @@
 import { expect, test } from 'vitest';
 import { findUnbroken, hasRules } from './unbroken.ts';
 
+const mutant = {
+  status: 'Killed',
+  mutatorName: 'StringLiteral',
+  location: { start: { line: 1, column: 1 }, end: { line: 1, column: 2 } },
+};
 const file = 'shared/world/sky.ts';
 
 test('a rule that was broken at least once is accepted', () => {
-  expect(findUnbroken([file], { files: { [file]: { mutants: [{}] } } })).toEqual([]);
+  expect(findUnbroken([file], { files: { [file]: { mutants: [mutant] } } })).toEqual([]);
 });
 
 test.each([
