@@ -95,13 +95,16 @@ five minutes, and `reviewer` agrees.
 3. **Server world:** fixed tick over WebSockets. The server decides positions; the client predicts its own
    movement and corrects smoothly. Tested with 200 ms of delay and lost messages.
 4. **Saving:** SQLite with versioned migrations, continuous saves and automatic backups. Killing the
-   server mid-play loses 5 seconds at most.
+   server mid-play loses 5 seconds at most. A missing or damaged save never silently starts a new game when
+   an earlier one existed: the server stops and says how to restore it.
 5. **Sign-in from day one:** the administrator makes a one-time link or QR code; it signs in one device;
    devices can be listed and revoked. Every page, file, route and socket beyond the sign-in screen
    refuses anyone else. Plain http is allowed only on the home network, by explicit setting; cookies are
    Secure whenever https is used.
    Before the server accepts any device besides this Mac, it limits how many devices can connect (a tuning
    number) and closes refused connections that never hang up. Both have tests.
+   When a player joins again, the new connection takes over, and the old one can no longer move or save them.
+   Message size is limited before a message is read, and creature designs go through `loadDesign`.
 6. **Input:** keyboard and touch drive the same actions.
 7. **Rendering shell:** Three.js with WebGPU and WebGL2, High and Low, on-screen fps in development.
 8. **First walk:** a plain capsule walks on a small hill with a friend-ready server behind it.
@@ -153,13 +156,30 @@ Requirements come from the look tests:
 - `computeTraits(design, age, conditions)` gives speed, stamina, strength, senses, toughness, food and
   water needs, heat limits, healing, learning rate and lifespan. Same input, same output, everywhere.
 - Every row of the design's biology table that belongs to 1A has a test for both its gain and its cost.
+- The number of legs matters: more legs are steadier, climb better and resist knock-back, and cost weight,
+  food and growth budget. Two legs turn faster. Neither is simply better.
+- Heart, lungs and gills do not lengthen life. Size, warm or cold blood, and care do.
+- From empty, an adult weakens in clear steps over about 6 minutes without food, or 4 without water, and
+  visibly recovers within a minute of eating or drinking. Protected babies never die of either. Leaving a bad
+  place when the creature starts to slow always saves it.
+- In a zone that suits it, an adult spends about a quarter of its life finding food and water. These are first
+  guesses, and the distances to food are placeholders until B3.
+- The growth budget and organ room must make extra legs and big lungs a real cost: a creature built for the
+  ridge does clearly worse by the river than one built for the river.
 - A life simulator plays whole lives without graphics, thousands in minutes. It reports causes of death,
   lifespan and the best design per zone. No design may be best in every zone, and each of the six diets
   must support a full life.
 - Tips: find the biggest problem, try small changes, return the best two or three in ready-written words.
 
 ### B2 Valley and sky
-- A 500 m river valley: riverbank, deep water, forest floor, canopy and ridge.
+- **First, a throwaway forest scene on the real Pixel 6** measures how much it can draw at 30 fps, and again
+  when warm. The user runs it. Over plain http a phone gets WebGL2, so that is the main result.
+- A 500 m river valley: riverbank, deep water, forest floor, canopy and ridge. West to east: a ridge about 70 m
+  high, forest sloping down, a 40 m river with a deep pool in the south, then more forest. A ridge spring
+  feeds a stream, and the forest has pools, so water is never too far.
+- One map in `shared/world` holds ground height, water and zone. The server and every device read the same map,
+  and nearby ground is drawn exactly as the rules see it. Its version stops an old device using the wrong map.
+- Trees come here. Walking along high branches comes with climbing in J3.
 - Sun, moon with phases, stars and drifting clouds. Light, shadows, fog and color follow the time.
   Rain falls only from rain clouds. One server clock per terrain, saved, and stopped when nobody plays.
 - Low keeps all of the sky in simpler form. Night is always readable.
