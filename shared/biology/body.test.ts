@@ -249,6 +249,82 @@ test('the stiffest body with no tail or fins can still swim', () => {
   expect(traits(stiff).swimSpeed).toBeGreaterThan(0);
 });
 
+const footed = (design: Design, style: 'paw' | 'toes' | 'hoof') =>
+  change(design, (d) => {
+    for (const foot of partsOf(d, 'foot')) foot.style = style;
+  });
+const kneed = (design: Design, knee: number) =>
+  change(design, (d) => {
+    for (const leg of partsOf(d, 'leg')) leg.knee = knee;
+  });
+
+describe('feet', () => {
+  const [hoof, paw, toes] = (['hoof', 'paw', 'toes'] as const).map((s) => footed(strider, s)) as [
+    Design,
+    Design,
+    Design,
+  ];
+
+  test('hooves are fastest on firm ground, and lose that on rough ground', () => {
+    expect(traits(hoof).runSpeed).toBeGreaterThan(traits(paw).runSpeed);
+    expect(traits(hoof).runSpeed).toBeGreaterThan(traits(toes).runSpeed);
+    const rough = { roughness: 1 };
+    expect(traits(hoof, rough).runSpeed).toBeLessThan(traits(paw, rough).runSpeed);
+  });
+
+  test('paws grip better and are quieter', () => {
+    expect(traits(paw).footing).toBeGreaterThan(traits(hoof).footing);
+    expect(traits(paw).stepReach).toBeLessThan(traits(hoof).stepReach);
+    expect(traits(paw).stepReach).toBeLessThan(traits(toes).stepReach);
+  });
+
+  test('toes climb best', () => {
+    expect(traits(toes).climbSpeed).toBeGreaterThan(traits(hoof).climbSpeed);
+    expect(traits(toes).climbSpeed).toBeGreaterThan(traits(paw).climbSpeed);
+  });
+
+  test('a heavier creature is heard from further', () => {
+    const { before, after } = compare(strider, twiceAsLarge);
+    expect(after.stepReach).toBeGreaterThan(before.stepReach);
+  });
+});
+
+describe('knees', () => {
+  test('a high knee jumps higher, and a low one stands more surely', () => {
+    const [high, low] = [traits(kneed(strider, 30)), traits(kneed(strider, 70))];
+    expect(high.jumpHeight).toBeGreaterThan(low.jumpHeight);
+    expect(low.footing).toBeGreaterThan(high.footing);
+  });
+
+  test('longer legs jump higher, and a body without legs cannot jump', () => {
+    const { before, after } = compare(strider, allLegs({ length: 1000 }));
+    expect(after.jumpHeight).toBeGreaterThan(before.jumpHeight);
+    expect(traits(ribbon).jumpHeight).toBe(0);
+  });
+});
+
+test('horns reach further than teeth, so they strike first', () => {
+  const hornless = traits(withoutParts(trundler, 'horn'));
+  const horned = compare(trundler, (d) => {
+    for (const horn of partsOf(d, 'horn')) horn.length = 400;
+  }).after;
+  expect(horned.reach).toBeCloseTo(0.4, 5);
+  expect(horned.reach).toBeGreaterThan(hornless.reach);
+  expect(traits(withoutParts(trundler, 'horn', 'teeth')).reach).toBe(0);
+});
+
+test('however odd the body and hard the ground, it still gets somewhere', async () => {
+  const worst = { altitude: 1, wetness: 1, roughness: 1 };
+  await fc.assert(
+    fc.asyncProperty(randomDesign, async (design) => {
+      const { runSpeed, swimSpeed } = bodyTraits(design, worst, tuning);
+      expect(runSpeed).toBeGreaterThanOrEqual(tuning.bodyMovement.slowestPace);
+      expect(swimSpeed).toBeGreaterThanOrEqual(tuning.bodyMovement.slowestPace);
+    }),
+    randomRuns(1000),
+  );
+});
+
 describe('swimming', () => {
   test('the long swimmer is the best in water and the runner the best on land', () => {
     expect(traits(ribbon).swimSpeed).toBeGreaterThan(traits(strider).swimSpeed);
@@ -502,6 +578,7 @@ describe('a plain body worked out by hand', () => {
       length: 1000,
       width: 200,
       hardness: 0,
+      knee: 50,
     })),
     organs: { ...ribbon.organs, heart: 100, lungs: 25, gills: 10 },
   };
@@ -543,6 +620,15 @@ describe('a plain body worked out by hand', () => {
       hardLegLoss: 0.5,
       slitherSlim: 0,
       leastBend: 0.25,
+      slowestPace: 0.1,
+      hoofSpeed: 0.5,
+      pawGrip: 0.5,
+      toeClimb: 0.5,
+      kneeJump: 0.5,
+      kneeSteady: 0.5,
+      jump: 0.5,
+      stepReach: 10,
+      pawHush: 0.5,
     },
     breath: {
       restNeed: 20,
@@ -722,6 +808,48 @@ describe('a plain body worked out by hand', () => {
     const { climbSpeed, digSpeed, strengthKg, weightKg } = at(plain);
     expect(climbSpeed).toBeCloseTo((2 * strengthKg) / weightKg, 5);
     expect(digSpeed).toBeCloseTo(Math.sqrt(strengthKg / 10), 5);
+  });
+
+  const shod = (style: 'paw' | 'toes' | 'hoof', legs: Design = plain): Design => {
+    const foot = { ...partsOf(trundler, 'foot')[0], style, length: 30, width: 0 } as Part;
+    const [leg] = partsOf(legs, 'leg');
+    return { ...legs, parts: [...legs.parts, { ...foot, id: 60, on: leg?.id ?? 0 } as Part] };
+  };
+
+  test('hooves add half to its speed on firm ground, and half that on middling ground', () => {
+    const share = (roughness: number) =>
+      at(shod('hoof'), { roughness }).runSpeed / at(plain, { roughness }).runSpeed;
+    expect(share(0)).toBeCloseTo(1.5, 5);
+    expect(share(0.5)).toBeCloseTo(1.25, 5);
+  });
+
+  test('paws close half the gap to perfect footing, and halve the noise of its steps', () => {
+    expect(at(shod('paw')).footing).toBeCloseTo(0.75, 5);
+    expect(at(shod('paw')).stepReach / at(plain).stepReach).toBeCloseTo(0.5, 5);
+    expect(at(plain).stepReach).toBeCloseTo(10 * Math.cbrt(2 * bodyKg), 2);
+  });
+
+  test('toes climb half as fast again', () => {
+    expect(at(shod('toes')).climbSpeed / at(plain).climbSpeed).toBeCloseTo(1.5, 5);
+  });
+
+  test('feet on one of two pairs of legs count for half', () => {
+    const fourLegs = withLegs(plain, 2);
+    expect(at(shod('toes', fourLegs)).climbSpeed / at(fourLegs).climbSpeed).toBeCloseTo(1.25, 5);
+  });
+
+  test('a knee half way jumps half a leg, a high knee half as much again', () => {
+    expect(at(plain).jumpHeight).toBeCloseTo(0.5, 5);
+    expect(at(kneed(plain, 30)).jumpHeight).toBeCloseTo(0.75, 5);
+    expect(at(kneed(plain, 70)).jumpHeight).toBeCloseTo(0.25, 5);
+    expect(at(kneed(plain, 70)).footing).toBeCloseTo(0.75, 5);
+    expect(at(kneed(plain, 30)).footing).toBeCloseTo(0.25, 5);
+  });
+
+  test('never runs slower than the slowest useful pace', () => {
+    const slow = { ...simple, bodyMovement: { ...simple.bodyMovement, slowestPace: 4 } };
+    expect(bodyTraits(legless, ordinary, slow).runSpeed).toBe(4);
+    expect(bodyTraits(legless, ordinary, slow).swimSpeed).toBe(4);
   });
 
   test('the longest, sharpest claws and teeth double climbing and triple digging', () => {
