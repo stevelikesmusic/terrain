@@ -161,6 +161,12 @@ Requirements come from the look tests:
   The balance and weight the user liked must stay. The user signs off by eye.
 - Parts are interchangeable, including heads. The spike shared one head.
 - Bone count follows the body, and the mesh gets cheaper with distance.
+- **Movement stays steady at any frame rate.** Springs and smoothing are stepped in small fixed amounts of time,
+  never once per frame. In the look-test code, a creature jumped off the screen whenever frames took longer than
+  about 34 ms, so that code can't be copied as it is. Tests cover steady 16, 33, 50 and 100 ms frames, uneven
+  frames, and a pause of several seconds, as when switching apps. The same goes for the camera.
+- Eyes, claws, teeth and other small parts are merged into a few meshes. In the first Pixel 6 forest test, one
+  creature took about 100 of the 125 draw calls, and over half the triangles before any foliage was added.
 - Known limits are written down and enforced in the design format, so a player cannot build a broken body.
 - **Automatic check:** 1,000 random valid bodies through every movement. 0 holes, 0 skipping steps,
   0 sliding feet, and no limb more than 20 mm into another part. A 40-body version runs on each pull request.
@@ -189,6 +195,10 @@ Requirements come from the look tests:
 ### B1 Biology rules
 - `computeTraits(design, age, conditions)` gives speed, stamina, strength, senses, toughness, food and
   water needs, heat limits, healing, learning rate and lifespan. Same input, same output, everywhere.
+- **Length of life:** the middle one of 1,000 random bodies lives about 45 minutes of play with ordinary care,
+  about 60 with excellent care all its life, and about 30 if neglected throughout. Body design moves these.
+  Care counts over the whole life: each minute counts the same whenever it happens, and one bad spell never
+  suddenly takes many minutes away. Early neglect is remembered, and later good care makes up for it gradually.
 - Every row of the design's biology table that belongs to 1A has a test for both its gain and its cost.
 - The number of legs matters: more legs are steadier, climb better and resist knock-back, and cost weight,
   food and growth budget. Two legs turn faster. Neither is simply better.
