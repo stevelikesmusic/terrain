@@ -58,7 +58,16 @@ export class Controls {
 
     window.addEventListener('keydown', (event) => this.#keyDown(event));
     window.addEventListener('keyup', ({ code }) => this.#held.delete(code));
-    window.addEventListener('blur', () => this.#held.clear());
+    // Nobody is told when keys and fingers are lifted while something else has the screen.
+    const letGoOfAll = () => {
+      this.#held.clear();
+      this.#letGoOfSurface();
+    };
+    window.addEventListener('blur', letGoOfAll);
+    window.addEventListener('pagehide', letGoOfAll);
+    document.addEventListener('visibilitychange', letGoOfAll);
+    // After the phone is turned, the place where the thumb landed means nothing.
+    new ResizeObserver(() => this.#letGoOfSurface()).observe(surface);
   }
 
   /** What the player asks for now. Looking is handed over once, so call this once for each frame. */
@@ -111,6 +120,12 @@ export class Controls {
   #release({ pointerId }: PointerEvent) {
     if (pointerId === this.#looking?.id) this.#looking = undefined;
     if (pointerId !== this.#moving) return;
+    this.#moving = undefined;
+    this.#stick.letGo();
+  }
+
+  #letGoOfSurface() {
+    this.#looking = undefined;
     this.#moving = undefined;
     this.#stick.letGo();
   }

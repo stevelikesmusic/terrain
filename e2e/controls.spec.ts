@@ -287,12 +287,16 @@ test('losing the screen lets go of everything, even if the browser never says so
 }) => {
   // What the page hears when another window, tab or app takes over. A test cannot really switch away.
   const losses = {
-    blur: () => window.dispatchEvent(new Event('blur')),
+    blur: () => {
+      window.dispatchEvent(new Event('blur'));
+    },
     hidden: () => {
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     },
-    pagehide: () => window.dispatchEvent(new Event('pagehide')),
+    pagehide: () => {
+      window.dispatchEvent(new Event('pagehide'));
+    },
   };
   const touch = await touchscreen(page);
   for (const lose of Object.values(losses)) {
