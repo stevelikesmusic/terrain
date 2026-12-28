@@ -27,6 +27,8 @@ interface Device {
 const MOST_SECONDS_TO_CATCH_UP = 1;
 /** Until there is sign-in, everyone on this computer is the same player to the saved game. */
 const ONLY_PLAYER = 'only-player';
+/** A device that is told to leave and does not is cut off after this long. */
+const MOST_GOODBYE_MS = 1000;
 /** The standard code for closing on a message that breaks the rules. */
 const BROKE_THE_RULES = 1008;
 
@@ -36,7 +38,10 @@ const BROKE_THE_RULES = 1008;
  */
 export function openWorld(server: Server, options: SocketOptions, saves: Saves): () => void {
   const world = new World(options);
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: MOST_MESSAGE_BYTES });
+  const sockets = new WebSocketServer({
+    noServer: true,
+    maxPayload: MOST_MESSAGE_BYTES,
+  });
   const devices = new Map<WebSocket, Device>();
   const send = (socket: WebSocket, message: ServerMessage) => socket.send(JSON.stringify(message));
 
@@ -71,21 +76,29 @@ export function openWorld(server: Server, options: SocketOptions, saves: Saves):
       const device: Device = { id: welcome.you };
       devices.set(socket, device);
       send(socket, welcome);
+      const takeOut = () => {
+        devices.delete(socket);
+        save([device.id]);
+        world.leave(device.id);
+      };
       socket.on('message', (data) => {
+        // A device that was sent away can go on talking until it is cut off. Nobody listens.
+        if (!devices.has(socket)) return;
         const message = readDeviceMessage(String(data));
-        if (message) world.receive(device.id, message);
-        else socket.close(BROKE_THE_RULES);
+        if (message) {
+          world.receive(device.id, message);
+          return;
+        }
+        takeOut();
+        socket.close(BROKE_THE_RULES);
+        setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
       });
       socket.on('pong', (data) => {
         if (String(data) === device.unanswered) device.unanswered = undefined;
       });
       // A message that is too big arrives as an error. The connection is closed for us right after.
       socket.on('error', () => socket.terminate());
-      socket.on('close', () => {
-        devices.delete(socket);
-        save([device.id]);
-        world.leave(device.id);
-      });
+      socket.on('close', takeOut);
     });
   });
 

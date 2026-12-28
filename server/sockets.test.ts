@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
-import { type AddressInfo, createConnection } from 'node:net';
+import { createServer, get, type Server } from 'node:http';
+import { type AddressInfo, createConnection, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messages.ts';
@@ -139,6 +139,60 @@ test.each([
   await good.until(() => !good.sees(bad.you));
   expect(good.state()).toBe('open');
 });
+
+test('a device sent away for junk is out at once, though it ignores the goodbye and plays on', async () => {
+  const good = await join();
+  const bad = await stubbornDevice();
+  await good.until(() => good.sees(bad.you));
+  const start = good.sees(bad.you);
+  bad.say('junk');
+  const walking = setInterval(() => bad.say(walkForward), 10);
+  await good.until(() => !good.sees(bad.you));
+  await bad.cutOff;
+  clearInterval(walking);
+  const seen = good.messages.flatMap((message) =>
+    message.type === 'world' ? message.players.filter((player) => player.id === bad.you) : [],
+  );
+  expect(seen.filter((place) => place.z !== start?.z)).toEqual([]);
+});
+
+/** A device that joins and answers every check, but takes no notice of being told to leave. */
+async function stubbornDevice() {
+  const connection = await new Promise<Socket>((connected, failed) => {
+    const headers = {
+      origin: `http://${host}`,
+      connection: 'Upgrade',
+      upgrade: 'websocket',
+      'sec-websocket-version': '13',
+      'sec-websocket-key': Buffer.alloc(16).toString('base64'),
+    };
+    const request = get(`http://${host}/world`, { headers });
+    request.on('upgrade', (_, socket, alreadyRead) => {
+      socket.unshift(alreadyRead);
+      connected(socket);
+    });
+    request.on('error', failed);
+  });
+  const TEXT = 0x81;
+  const PONG = 0x8a;
+  // Short frames only, with a mask of zeros, which leaves what they carry as it is.
+  const frame = (kind: number, content: string) => {
+    const head = Buffer.from([kind, 0x80 | content.length, 0, 0, 0, 0]);
+    if (connection.writable) connection.write(Buffer.concat([head, Buffer.from(content)]));
+  };
+  const cutOff = new Promise((closed) => connection.on('close', closed));
+  connection.on('error', () => {});
+  const you = await new Promise<number>((welcomed) => {
+    connection.on('data', (data) => {
+      const text = data.toString('latin1');
+      const id = /"you":(\d+)/.exec(text)?.[1];
+      if (id) welcomed(Number(id));
+      const check = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/.exec(text)?.[0];
+      if (check) frame(PONG, check);
+    });
+  });
+  return { you, cutOff, say: (text: string) => frame(TEXT, text) };
+}
 
 test.each<[string, ClientOptions, string]>([
   ['a page from another website', { origin: 'https://example.com' }, '/world'],

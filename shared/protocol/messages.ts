@@ -41,7 +41,7 @@ export function readDeviceMessage(text: string): StepsMessage | undefined {
   try {
     message = JSON.parse(text);
   } catch {
-    return undefined;
+    // It stays undefined, and is refused with everything else that is no message.
   }
   if (!isObject(message) || message.type !== 'steps' || !Array.isArray(message.steps))
     return undefined;
