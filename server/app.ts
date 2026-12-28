@@ -61,7 +61,7 @@ function pathOf(url = '/'): string | undefined {
 
 async function readInside(root: string, path: string) {
   const file = resolve(join(root, path));
-  if (!file.startsWith(root + sep)) return undefined;
+  if (!file.startsWith(root)) return undefined;
   try {
     const contentType = contentTypes[extname(file)] ?? 'application/octet-stream';
     return { content: await readFile(file), contentType };
