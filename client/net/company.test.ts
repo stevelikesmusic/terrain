@@ -116,3 +116,18 @@ test('after joining again, on a server that started anew, everything goes on fro
   expect(x).toBeGreaterThan(20);
   expect(x).toBeLessThan(30);
 });
+
+test('while joining again, everyone stays in the picture, and nothing is sent that the server would mistake', () => {
+  const company = new Company();
+  const welcome = { type: 'welcome', tickSeconds: 1 / 30, pace: settings.pace } as const;
+  const players = [
+    { id: 7, x: 0, z: 3, heading: 0 },
+    { id: 9, x: 5, z: 0, heading: 0 },
+  ];
+  company.hear({ ...welcome, you: 7 }, 0);
+  company.hear({ type: 'world', tick: 1, confirmed: 0, players }, 0);
+  company.hear({ ...welcome, you: 1 }, 1);
+  expect(company.you()?.z).toBe(3);
+  expect(company.others(1).get(9)?.x).toBe(5);
+  expect(company.pass(0.1, forward)).toBeUndefined();
+});
