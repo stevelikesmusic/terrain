@@ -441,6 +441,12 @@
       "min": 0.005,
       "max": 0.5,
       "about": "Litres a creature can drink for each kilogram it weighs."
+    },
+    "movingBurn": {
+      "value": 2,
+      "min": 1,
+      "max": 10,
+      "about": "How many times more energy moving uses than resting."
     }
   },
   "food": {
@@ -497,6 +503,62 @@
       "min": 0.3,
       "max": 1,
       "about": "Share of its full speed a detritivore reaches."
+    }
+  },
+  "reserves": {
+    "warnBelow": {
+      "value": 0.25,
+      "min": 0,
+      "max": 1,
+      "about": "Share of a full stomach or drink left when the first warning shows."
+    },
+    "starveMinutes": {
+      "value": 6,
+      "min": 1,
+      "max": 30,
+      "about": "Minutes an adult lasts once its stomach is empty."
+    },
+    "parchMinutes": {
+      "value": 4,
+      "min": 1,
+      "max": 30,
+      "about": "Minutes an adult lasts once it has no water left."
+    },
+    "recoverMinutes": {
+      "value": 2,
+      "min": 0.2,
+      "max": 15,
+      "about": "Minutes to recover from the weakest state after eating and drinking."
+    },
+    "slowFrom": {
+      "value": 0.25,
+      "min": 0.01,
+      "max": 1,
+      "about": "How weak it is, from 0 to 1, when it starts to slow down."
+    },
+    "weakFrom": {
+      "value": 0.65,
+      "min": 0.02,
+      "max": 1,
+      "about": "How weak it is when it can barely walk and wants to rest."
+    },
+    "slowPace": {
+      "value": 0.75,
+      "min": 0.1,
+      "max": 1,
+      "about": "Share of its speed a slowed creature keeps."
+    },
+    "weakPace": {
+      "value": 0.45,
+      "min": 0.05,
+      "max": 1,
+      "about": "Share of its speed a weak creature keeps."
+    },
+    "babyWeakest": {
+      "value": 0.9,
+      "min": 0,
+      "max": 0.99,
+      "about": "The weakest that hunger and thirst can make a protected baby. At 1 it would die."
     }
   }
 }

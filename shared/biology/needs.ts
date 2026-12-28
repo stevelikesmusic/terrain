@@ -26,6 +26,10 @@ export interface Needs {
   energyFrom: Record<Food, number>;
   /** How long a meal takes to turn into energy. */
   digestSeconds: number;
+  /** Energy in a stomach full of its best food. */
+  mostEnergy: number;
+  /** Litres in a full drink. */
+  mostWater: number;
   /** Minutes a full stomach of its best food lasts. */
   mealMinutes: number;
   /** Litres. */
@@ -54,6 +58,8 @@ export function needsOf(
   const energyPerMinute = energyUse(design, weightKg, tooCold, tuning.needs);
   const waterPerMinute = waterUse(design, weightKg, tooHot, tuning.needs);
   const energyFrom = mealsOf(design, weightKg, tuning.food);
+  const mostEnergy = Math.max(...Object.values(energyFrom));
+  const mostWater = tuning.needs.waterHeld * weightKg;
   return {
     comfort,
     feels,
@@ -62,9 +68,11 @@ export function needsOf(
     energyFrom,
     digestSeconds:
       tuning.food.digestSeconds * (organs.diet === 'herbivore' ? tuning.food.herbivoreDigest : 1),
-    mealMinutes: Math.max(...Object.values(energyFrom)) / energyPerMinute,
+    mostEnergy,
+    mostWater,
+    mealMinutes: mostEnergy / energyPerMinute,
     waterPerMinute,
-    drinkMinutes: (tuning.needs.waterHeld * weightKg) / waterPerMinute,
+    drinkMinutes: mostWater / waterPerMinute,
   };
 }
 

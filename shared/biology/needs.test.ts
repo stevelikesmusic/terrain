@@ -193,6 +193,7 @@ describe('a 16 kilogram creature worked out by hand', () => {
       scalesSave: 0.5,
       hotWater: 0.1,
       waterHeld: 0.2,
+      movingBurn: 2,
     },
     food: {
       stomachSize: 4,

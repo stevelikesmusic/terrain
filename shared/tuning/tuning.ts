@@ -68,6 +68,7 @@ export const SETTINGS = {
     'scalesSave',
     'hotWater',
     'waterHeld',
+    'movingBurn',
   ],
   food: [
     'stomachSize',
@@ -79,6 +80,17 @@ export const SETTINGS = {
     'digestSeconds',
     'herbivoreDigest',
     'detritivorePace',
+  ],
+  reserves: [
+    'warnBelow',
+    'starveMinutes',
+    'parchMinutes',
+    'recoverMinutes',
+    'slowFrom',
+    'weakFrom',
+    'slowPace',
+    'weakPace',
+    'babyWeakest',
   ],
 } as const;
 
