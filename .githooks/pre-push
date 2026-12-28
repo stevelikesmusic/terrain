@@ -1,0 +1,19 @@
+#!/bin/sh
+# Code reaches main only by pull request. Documents may be pushed straight to it.
+while read -r _ local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = refs/heads/main ] || continue
+
+  # Fails, and so refuses, when main is being created or deleted, or has commits we have not fetched.
+  if ! files=$(git diff --name-only "$remote_sha" "$local_sha" 2>/dev/null); then
+    echo "Push refused: cannot compare with main. Run 'git fetch', then try again." >&2
+    exit 1
+  fi
+
+  code=$(echo "$files" | grep -vE '^(docs|hub)/|^[^/]+\.md$|^$')
+  if [ -n "$code" ]; then
+    echo "Push refused: code reaches main by pull request. These are not documents:" >&2
+    echo "$code" >&2
+    exit 1
+  fi
+done
+exit 0

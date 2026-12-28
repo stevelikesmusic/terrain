@@ -15,13 +15,23 @@ pnpm exec playwright install chromium --only-shell   # once per computer
 
 ## Everyday commands
 
-| Command           | What it does                                           |
-| ----------------- | ------------------------------------------------------ |
-| `pnpm dev`        | Runs the server and the game, reloading as you edit    |
-| `pnpm check`      | Everything quick that CI runs. Do this before you push |
-| `pnpm format:fix` | Tidies formatting                                      |
-| `pnpm test sky`   | Unit tests whose file name contains "sky"              |
+| Command           | What it does                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| `pnpm dev`        | Runs the server and the game, reloading as you edit                                               |
+| `pnpm check`      | Everything quick that CI runs. Do this before you push                                            |
+| `pnpm mutation`   | Breaks the rules you changed in `shared` and checks that tests notice. Add `--all` for every rule |
+| `pnpm merge 12`   | Merges pull request 12, only if every check passed on its latest commit. `leader` only            |
+| `pnpm format:fix` | Tidies formatting                                                                                 |
+| `pnpm test sky`   | Unit tests whose file name contains "sky"                                                         |
 
 Node runs the TypeScript files directly, so there is no server build. Import files with their `.ts` ending, and
 other packages by path: `import { skyAt } from '@terrain/shared/world/sky.ts'`. `shared` runs in both the browser
 and the server, so its types include neither.
+
+## When a check stops you
+
+- **Test guard:** you changed or removed a test that already existed. If the requirement changed, copy the lines it
+  prints into the pull request under "Changed tests" and give the reason. Otherwise the code is wrong, not the test.
+- **Mutation:** it lists changes to your code that no test noticed. Add a test for the behavior that broke. If a
+  change truly makes no difference, write `// Stryker disable next-line <kind>: <reason>` above the line.
+- **Push refused:** only documents go straight to `main`. `pnpm install` turns this hook on.
