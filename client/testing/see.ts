@@ -1,0 +1,42 @@
+/// <reference lib="dom" />
+import type { Page } from '@playwright/test';
+
+export type Spot = [x: number, y: number];
+
+/** What a player sees at these spots: 'sky', 'ground' or something else. */
+export async function seenAt(page: Page, ...spots: Spot[]) {
+  return (await colorsAt(page, ...spots)).map(({ red, green, blue }) => {
+    if (blue > green + 20 && green > red + 20) return 'sky';
+    if (green > blue + 20 && green > red + 10) return 'ground';
+    return `red ${red}, green ${green}, blue ${blue}`;
+  });
+}
+
+/** The average colors of small patches of the screen as a player sees them, from 0 to 255 each. */
+export async function colorsAt(page: Page, ...spots: Spot[]) {
+  const picture = await page.screenshot({ scale: 'css' });
+  return page.evaluate(
+    async ({ png, places }) => {
+      const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes]));
+      const context = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+      return places.map(([x, y]) => {
+        context?.drawImage(bitmap, x - 3, y - 3, 6, 6, 0, 0, 1, 1);
+        const [red = 0, green = 0, blue = 0] = context?.getImageData(0, 0, 1, 1).data ?? [];
+        return { red, green, blue };
+      });
+    },
+    { png: picture.toString('base64'), places: spots },
+  );
+}
+
+/** Waits for the first frame. It can take a moment more to reach the screen. */
+export const drawn = (page: Page) => page.locator('canvas[data-drawn]').waitFor();
+// Where the hill, and the sky on both sides of it, are on a wide screen.
+const HILLTOP: Spot = [322, 142];
+const BESIDE_THE_HILL: Spot[] = [
+  [116, 142],
+  [640, 142],
+];
+export const wholePicture = ['ground', 'sky', 'sky', 'ground'];
+export const picture = (page: Page) => seenAt(page, HILLTOP, ...BESIDE_THE_HILL, [600, 380]);

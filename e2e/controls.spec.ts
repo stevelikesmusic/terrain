@@ -27,7 +27,6 @@ test.beforeAll(async () => {
 
 // The page is taller than the screen, so that anything the controls fail to catch scrolls it.
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
   await page.setContent(
     '<body style="margin:0;height:3000px"><input style="position:fixed;z-index:1">' +
       '<main style="position:fixed;inset:0"></main></body>',

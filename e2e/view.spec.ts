@@ -1,0 +1,105 @@
+/// <reference lib="dom" />
+import { expect, type Page, test } from '@playwright/test';
+import {
+  colorsAt,
+  drawn,
+  picture,
+  type Spot,
+  seenAt,
+  wholePicture,
+} from '../client/testing/see.ts';
+import { signIn } from '../server/testing/sign-in-page.ts';
+
+test.use({ viewport: { width: 800, height: 400 } });
+test.beforeEach(({ page }) => signIn(page));
+
+const sizeOf = (page: Page) =>
+  page.locator('canvas').evaluate((canvas) => {
+    const { x, y, width, height } = canvas.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+
+test('the game opens on a green hill under a blue sky', async ({ page }) => {
+  await page.goto('/');
+  await drawn(page);
+  // The first frame can take a moment to reach the screen.
+  await expect.poll(() => picture(page)).toEqual(wholePicture);
+  expect(await seenAt(page, [600, 20])).toEqual(['sky']);
+});
+
+test('the sun lights one side of the hill more than the other', async ({ page }) => {
+  await page.goto('/');
+  await drawn(page);
+  await expect.poll(() => picture(page)).toEqual(wholePicture);
+  const [away, towards] = await colorsAt(page, [155, 160], [450, 160]);
+  expect(towards?.green).toBeGreaterThan((away?.green ?? 0) + 10);
+});
+
+test('a tall screen sees more of the world, not a thin slice', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.goto('/');
+  await drawn(page);
+  const spots: Spot[] = [
+    [98, 325],
+    [300, 325],
+    [300, 500],
+  ];
+  await expect.poll(() => seenAt(page, ...spots)).toEqual(['ground', 'sky', 'ground']);
+  expect(await seenAt(page, [300, 20])).toEqual(['sky']);
+});
+
+test('the picture fills the screen, also after the phone is turned', async ({ page }) => {
+  await page.goto('/');
+  await drawn(page);
+  expect(await sizeOf(page)).toEqual({ x: 0, y: 0, width: 800, height: 400 });
+  await page.setViewportSize({ width: 400, height: 800 });
+  await expect.poll(() => sizeOf(page)).toEqual({ x: 0, y: 0, width: 400, height: 800 });
+  // The drawing itself has turned too, instead of being stretched.
+  const shape = await page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width / c.height);
+  expect(shape).toBeCloseTo(0.5);
+});
+
+test('with ?fps, the screen shows a frame rate, what draws it and the quality', async ({
+  page,
+}) => {
+  await page.goto('/?fps');
+  const shown = page.getByLabel('Frame rate');
+  await expect(shown).toHaveText(/[1-9]\d* fps/);
+  await expect(shown).toHaveText(/WebGL2|WebGPU/);
+  await expect(shown).toHaveText(/High/);
+  await page.goto('/');
+  await drawn(page);
+  expect(await shown.count()).toBe(0);
+});
+
+test('switching to Low draws fewer pixels, and is remembered', async ({ page }) => {
+  // As sharp as a phone's screen.
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setDeviceMetricsOverride', {
+    width: 400,
+    height: 200,
+    deviceScaleFactor: 3,
+    mobile: false,
+  });
+  const pixels = async () => {
+    await drawn(page);
+    return page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width * c.height);
+  };
+  await page.goto('/?fps');
+  const onHigh = await pixels();
+  await page.getByRole('button', { name: 'High' }).click();
+  await expect(page.getByRole('button', { name: 'Low' })).toBeVisible();
+  const onLow = await pixels();
+  expect(onLow).toBeLessThan(onHigh);
+  await page.reload();
+  expect(await pixels()).toBe(onLow);
+});
+
+test('a device that cannot draw the game says so, instead of showing nothing', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+    Object.defineProperty(navigator, 'gpu', { value: undefined });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toHaveText(/cannot draw/);
+});
