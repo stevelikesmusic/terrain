@@ -166,6 +166,9 @@ Requirements come from the look tests:
   guesses, and the distances to food are placeholders until B3.
 - The growth budget and organ room must make extra legs and big lungs a real cost: a creature built for the
   ridge does clearly worse by the river than one built for the river.
+- Every part has a purpose beyond looks. Eyes, ears and snout: senses. Feet: hooves are fast on firm ground, paws
+  are quiet and grip, toes climb. Knee position: jumping against steadiness. Other styles are only looks, and the
+  creature builder says so.
 - A life simulator plays whole lives without graphics, thousands in minutes. It reports causes of death,
   lifespan and the best design per zone. No design may be best in every zone, and each of the six diets
   must support a full life.
@@ -190,6 +193,10 @@ Requirements come from the look tests:
   a creature queasy.
 - Temperature by zone, time and weather. Cold-blooded creatures slow down at night and bask at sunrise.
 - Regions track plants, animals and soil in simple form. Overeating thins plants, and rest restores them.
+- **Known balance problem to settle here:** in the B1 simulator, cold blood beats warm blood and the omnivore beats
+  every other diet on land. With real distances, tests must show that warm blood wins somewhere cold, and that
+  each specialist diet beats the omnivore in at least one zone. Check again after B4 adds predators and night
+  danger.
 
 ### B4 Animals and danger
 - 4 grazers, 2 predators, 2 fish and 3 insects, using the A1 body system where they have legs.
@@ -201,6 +208,7 @@ Requirements come from the look tests:
 
 - **J1 First walk.** builder: creature in the real world, camera, controls. builder-2: ground, water and
   collision. The user builds a creature and explores the valley.
+- **Playtest question for J2:** do meals and drinks feel like constant errands? If so, make each last longer.
 - **J2 First life.** builder: nest, egg, redesign, family tree. builder-2: needs, health, aging, danger and
   the balance of a 45-minute life. Skills, parts, designs and discoveries all survive death.
 - **J3 Skills.** The 21 skills that 1A can support; venom, resist, glide and fly come in 1B. Nine standout
