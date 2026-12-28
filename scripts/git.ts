@@ -40,12 +40,3 @@ export function contents(files: string[], before: string, after: string) {
     after: has?.has(file) ? show(after, file) : undefined,
   }));
 }
-
-/** The changed lines in the output of `git diff --unified=0`, such as `3-5`. */
-export function changedLines(diff: string): string[] {
-  return [...diff.matchAll(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((hunk) => {
-    const [removed, start, added] = [Number(hunk[1] ?? 1), Number(hunk[2]), Number(hunk[3] ?? 1)];
-    const first = Math.max(start, 1);
-    return `${first}-${first + Math.max(added || removed, 1) - 1}`;
-  });
-}

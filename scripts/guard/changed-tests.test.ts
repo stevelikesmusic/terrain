@@ -22,6 +22,15 @@ test.each([
 const changesTo = (after: string) =>
   findChangedTests([{ file: 'eat.test.ts', before: original, after }]).map(({ title }) => title);
 
+const moved = (after: string) =>
+  findChangedTests([
+    { file: 'eat.test.ts', before: original, after: undefined },
+    { file: 'food/eat.test.ts', before: undefined, after },
+  ]).map(({ title }) => title);
+
+const helperChanged = (before: string, after: string) =>
+  findChangedTests([{ file: 'shared/testing/fed.ts', before, after }]).map(({ title }) => title);
+
 describe('tests that a pull request must explain', () => {
   test('a changed expectation', () => {
     expect(changesTo(original.replace('toBe(5)', 'toBe(6)'))).toEqual(['eating lowers hunger']);
@@ -74,6 +83,51 @@ describe('tests that a pull request must explain', () => {
       'setup in eat.test.ts',
     ]);
   });
+
+  test('a moved file whose tests now use other code, values or mocks', () => {
+    const setup = ['setup in eat.test.ts'];
+    const same = original.replace("'./eat.ts'", "'../eat.ts'");
+    expect(moved(original.replace("'./eat.ts'", "'./fake-eat.ts'"))).toEqual(setup);
+    expect(moved(same.replace('hunger: 10', 'hunger: 5'))).toEqual(setup);
+    expect(moved(`${same}\nvi.mock('../eat.ts');`)).toEqual(setup);
+  });
+
+  test('a test moved into another group', () => {
+    const after = original
+      .replace("test('eating", "describe('food', () => { test('eating")
+      .replace('toBe(5);\n});', 'toBe(5);\n}); });');
+    expect(changesTo(after)).toEqual(['eating lowers hunger']);
+  });
+
+  test('a new value that hides the real code from existing tests', () => {
+    const group =
+      "describe('food', () => { test('is eaten', () => { expect(eat()).toBe(1); }); });";
+    const after = group.replace("test('is", "const eat = () => 1; test('is");
+    const changes = findChangedTests([{ file: 'a.test.ts', before: group, after }]);
+    expect(changes.map(({ title }) => title)).toEqual(['setup in a.test.ts']);
+  });
+
+  test.each([
+    ['in a block', '{ beforeEach(() => { hungry.hunger = 5; }); }'],
+    ['through an import', "import './fake-everything.ts';"],
+    ['while making a value', "const spy = vi.spyOn(food, 'eat');"],
+  ])('a mock or hook added %s', (_, addition) => {
+    expect(changesTo(`${original}\n${addition}`)).toEqual(['setup in eat.test.ts']);
+  });
+
+  test('a weakened helper in a testing folder', () => {
+    const before = 'export function expectFed(creature) { expect(creature.hunger).toBe(0); }';
+    expect(helperChanged(before, before.replace('toBe(0)', 'toBeDefined()'))).toEqual([
+      'setup in shared/testing/fed.ts',
+    ]);
+  });
+
+  test('a changed very large whole number', () => {
+    const before = "test('counts', () => { expect(count()).toBe(10n); });";
+    const after = before.replace('10n', '11n');
+    const changes = findChangedTests([{ file: 'a.test.ts', before, after }]);
+    expect(changes.map(({ title }) => title)).toEqual(['counts']);
+  });
 });
 
 describe('edits that need no explanation', () => {
@@ -105,11 +159,13 @@ describe('edits that need no explanation', () => {
     expect(changesTo(after)).toEqual([]);
   });
 
-  test('moving a file without touching its tests', () => {
-    const changes = findChangedTests([
-      { file: 'eat.test.ts', before: original, after: undefined },
-      { file: 'food/eat.test.ts', before: undefined, after: original },
-    ]);
-    expect(changes).toEqual([]);
+  test('moving a file whose tests still use the same code', () => {
+    expect(moved(original.replace("'./eat.ts'", "'../eat.ts'"))).toEqual([]);
+  });
+
+  test('a new helper beside an existing one', () => {
+    const before = 'export function expectFed(creature) { expect(creature.hunger).toBe(0); }';
+    const after = `${before}\nexport const thirsty = { thirst: 10 };`;
+    expect(helperChanged(before, after)).toEqual([]);
   });
 });

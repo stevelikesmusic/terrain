@@ -7,6 +7,10 @@ test.each([
   ['fixed values', 'expect(true).toBe(true);'],
   ['a value compared with itself', 'const food = eat(); expect(food).toEqual(food);'],
   ['nothing', 'eat();'],
+  [
+    'a fixed value beside a name like an assertion',
+    'const expected = 5; expect(5).toBe(expected);',
+  ],
   ['an expectation that is never finished', 'expect(eat());'],
 ])('a test that checks %s is reported', (_, body) => {
   expect(titles(`test('eats', async () => { ${body} });`)).toEqual(['eats']);
@@ -22,4 +26,8 @@ test.each([
 ])('a test that checks %s is accepted', (_, body) => {
   const helper = 'function expectFed(result) { expect(result).toBe(5); }';
   expect(titles(`${helper} test('eats', async () => { ${body} });`)).toEqual([]);
+});
+
+test('an empty test inside a group is reported', () => {
+  expect(titles("describe('food', () => { test('eats', () => {}); });")).toEqual(['eats']);
 });
