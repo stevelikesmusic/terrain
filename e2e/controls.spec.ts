@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { type CDPSession, expect, type Page, test } from '@playwright/test';
 import { build, type Rollup } from 'vite';
-import type { Asked, Controls } from '../client/input/controls.ts';
+import type { Asked, Controls, Move } from '../client/input/controls.ts';
 
 declare global {
   interface Window {
@@ -9,7 +9,6 @@ declare global {
   }
 }
 
-test.setTimeout(10_000);
 test.use({ hasTouch: true, viewport: { width: 800, height: 400 } });
 
 let script: string;
@@ -37,7 +36,7 @@ test.beforeEach(async ({ page }) => {
     type: 'module',
     content: `${script}\nwindow.controls = new Controls(document.querySelector('main'));`,
   });
-  await page.waitForFunction(() => window.controls);
+  await page.waitForFunction(() => window.controls, undefined, { timeout: 5000 });
 });
 
 /** Reads the controls as the game does, once in a frame. Browsers hold back finger moves until the next one. */
@@ -46,7 +45,7 @@ const asked = (page: Page): Promise<Asked> =>
     for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
     return window.controls.read();
   });
-const rounded = ({ right, forward, run }: Asked) => ({
+const rounded = ({ right, forward, run }: Asked): Move => ({
   right: Number(right.toFixed(2)) + 0,
   forward: Number(forward.toFixed(2)) + 0,
   run,
@@ -66,41 +65,63 @@ const thumb = (x: number, y: number): Finger => ({ id: 1, x, y });
 const otherThumb = (x: number, y: number): Finger => ({ id: 2, x, y });
 
 const ways = [
-  { keys: ['KeyW'], arrows: ['ArrowUp'], right: 0, forward: 1 },
-  { keys: ['KeyS'], arrows: ['ArrowDown'], right: 0, forward: -1 },
-  { keys: ['KeyA'], arrows: ['ArrowLeft'], right: -1, forward: 0 },
-  { keys: ['KeyD'], arrows: ['ArrowRight'], right: 1, forward: 0 },
-  { keys: ['KeyW', 'KeyD'], arrows: ['ArrowUp', 'ArrowRight'], right: 0.71, forward: 0.71 },
+  { letters: ['KeyW'], arrows: ['ArrowUp'], right: 0, forward: 1 },
+  { letters: ['KeyS'], arrows: ['ArrowDown'], right: 0, forward: -1 },
+  { letters: ['KeyA'], arrows: ['ArrowLeft'], right: -1, forward: 0 },
+  { letters: ['KeyD'], arrows: ['ArrowRight'], right: 1, forward: 0 },
+  { letters: ['KeyW', 'KeyD'], arrows: ['ArrowUp', 'ArrowRight'], right: 0.71, forward: 0.71 },
 ];
-/** Goes every way by letters, by arrows and by thumb, stopping in between, and checks that all ask for the same. */
-async function goEveryWay(page: Page, run: boolean) {
-  const touch = await touchscreen(page);
-  const push = run ? 90 : 30;
-  for (const { keys, arrows, right, forward } of ways) {
-    const wanted = { right, forward, run };
-    for (const held of [keys, arrows]) {
-      const all = run ? ['ShiftLeft', ...held] : held;
-      for (const key of all) await page.keyboard.down(key);
-      expect(rounded(await asked(page)), all.join('+')).toEqual(wanted);
-      for (const key of all) await page.keyboard.up(key);
-      expect(rounded(await asked(page)), `after ${all.join('+')}`).toEqual(still);
-      expect(await page.evaluate(() => window.scrollY), 'the page stays put').toBe(0);
-    }
-    await touch('touchStart', thumb(150, 250));
-    expect(rounded(await asked(page)), 'thumb landing').toEqual(still);
-    await touch('touchMove', thumb(150 + right * push, 250 - forward * push));
-    expect(rounded(await asked(page)), `thumb instead of ${keys.join('+')}`).toEqual(wanted);
-    await touch('touchEnd');
-    expect(rounded(await asked(page)), 'thumb lifted').toEqual(still);
+const everyWay = (run: boolean) => ways.map(({ right, forward }) => ({ right, forward, run }));
+
+/** Goes every way with these keys, and returns what was asked for each time and after letting go. */
+async function byKeys(page: Page, which: 'letters' | 'arrows', run: boolean) {
+  const going: Move[] = [];
+  const after: (Move & { scrolled: number })[] = [];
+  for (const way of ways) {
+    const keys = run ? ['ShiftLeft', ...way[which]] : way[which];
+    for (const key of keys) await page.keyboard.down(key);
+    going.push(rounded(await asked(page)));
+    for (const key of keys) await page.keyboard.up(key);
+    const scrolled = await page.evaluate(() => window.scrollY);
+    after.push({ ...rounded(await asked(page)), scrolled });
   }
+  return { going, after };
 }
 
-test('walking is the same by letters, by arrows and by thumb', async ({ page }) => {
-  await goEveryWay(page, false);
+/** The same with a thumb, which lands, pushes and lifts. */
+async function byThumb(page: Page, run: boolean) {
+  const touch = await touchscreen(page);
+  const push = run ? 90 : 30;
+  const going: Move[] = [];
+  const landedAndLifted: Move[] = [];
+  for (const { right, forward } of ways) {
+    await touch('touchStart', thumb(150, 250));
+    landedAndLifted.push(rounded(await asked(page)));
+    await touch('touchMove', thumb(150 + right * push, 250 - forward * push));
+    going.push(rounded(await asked(page)));
+    await touch('touchEnd');
+    landedAndLifted.push(rounded(await asked(page)));
+  }
+  return { going, landedAndLifted };
+}
+
+test('letters and arrows walk and run every way, and stop without scrolling the page', async ({
+  page,
+}) => {
+  const stopped = ways.map(() => ({ ...still, scrolled: 0 }));
+  for (const run of [false, true]) {
+    const asExpected = { going: everyWay(run), after: stopped };
+    expect(await byKeys(page, 'letters', run)).toEqual(asExpected);
+    expect(await byKeys(page, 'arrows', run)).toEqual(asExpected);
+  }
 });
 
-test('running is the same by letters, by arrows and by thumb', async ({ page }) => {
-  await goEveryWay(page, true);
+test('a thumb walks and runs every way that keys can, and stops', async ({ page }) => {
+  for (const run of [false, true]) {
+    const { going, landedAndLifted } = await byThumb(page, run);
+    expect(going).toEqual(everyWay(run));
+    expect(landedAndLifted).toEqual(ways.flatMap(() => [still, still]));
+  }
 });
 
 test('a thumb at the edge of the stick does not flicker between walking and running', async ({
