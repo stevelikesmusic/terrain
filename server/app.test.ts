@@ -1,4 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { get } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -59,6 +61,22 @@ test('a file with spaces and accents in its name can be fetched', async () => {
 
 test('other computers cannot connect while there is no sign-in', () => {
   expect(app.address()).toMatchObject({ address: '127.0.0.1' });
+});
+
+test.each([
+  ['its own name', 'localhost', 200],
+  ['its own number', '127.0.0.1', 200],
+  ['the name of another website', 'game.example', 403],
+])('a request that calls this computer by %s is answered or refused', async (_, name, status) => {
+  const { port } = app.address() as AddressInfo;
+  const headers = { host: `${name}:${port}` };
+  const answer = await new Promise<number | undefined>((answered) =>
+    get({ host: '127.0.0.1', port, headers }, (response) => {
+      response.resume();
+      answered(response.statusCode);
+    }),
+  );
+  expect(answer).toBe(status);
 });
 
 test('a malformed address is refused and the server keeps running', async () => {

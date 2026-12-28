@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
 import { createApp, listenLocally } from './app.ts';
+import { openWorld } from './sockets.ts';
 import { recordTuning } from './tuning-history.ts';
 
 const inRepository = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -29,5 +30,6 @@ const app = createApp({
   lengths: tuning.sky,
   now: Date.now,
 });
+openWorld(app, { ...tuning.connection, pace: tuning.movement });
 
 console.log(`Terrain is at ${await listenLocally(app, port)}`);

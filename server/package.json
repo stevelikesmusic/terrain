@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@terrain/shared": "workspace:*"
+    "@terrain/shared": "workspace:*",
+    "ws": "^8.23.4"
   },
   "scripts": {
     "dev": "node --watch-path=. --watch-path=../shared main.ts",

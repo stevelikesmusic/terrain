@@ -9,6 +9,8 @@ export interface Conditions {
   altitude: number;
   /** 0 is dry, 1 is soaked. */
   wetness: number;
+  /** 0 is firm and level, 1 is as steep or slippery as ground gets. */
+  roughness: number;
 }
 
 /** What a body can do, in real units. */
@@ -21,6 +23,10 @@ export interface BodyTraits {
   digSpeed: number;
   /** Degrees a second. */
   turnSpeed: number;
+  /** How surely it stands, from 0 to 1. The share of its speed it keeps on the roughest ground. */
+  footing: number;
+  /** Kilograms of push it withstands before it is knocked back. */
+  braceKg: number;
   /** Kilograms it can push. */
   strengthKg: number;
   /** Kilograms of force behind its best tooth, claw or horn. */
@@ -36,31 +42,37 @@ export interface BodyTraits {
   callReach: number;
 }
 
-export type BodyTuning = Pick<Tuning, 'body' | 'movement' | 'breath'>;
+export type BodyTuning = Pick<Tuning, 'body' | 'bodyMovement' | 'breath'>;
 
 export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): BodyTraits {
   const body = measure(design, at, tuning.body);
   const breath = breathing(design, at, body, tuning.breath);
-  const force = strength(body, tuning.movement);
-  const grip = tuning.movement.bluntGrip;
+  const force = strength(body, tuning.bodyMovement);
+  const footing = footingOf(body, tuning.bodyMovement);
+  const grip = tuning.bodyMovement.bluntGrip;
   const claws = toolSize(design, 'claws', grip);
   return {
     weightKg: body.weight,
-    runSpeed: running(body, longest(design, 'claws'), tuning.movement) * breath.breathOnLand,
+    runSpeed:
+      running(body, longest(design, 'claws'), tuning.bodyMovement) *
+      breath.breathOnLand *
+      (1 - at.roughness * (1 - footing)),
     swimSpeed: swimming(design, body, tuning) * Math.max(breath.breathOnLand, breath.breathInWater),
     climbSpeed:
-      ((tuning.movement.climbSpeed * force) / body.weight) * (1 + tuning.movement.clawGrip * claws),
+      ((tuning.bodyMovement.climbSpeed * force) / body.weight) *
+      (1 + tuning.bodyMovement.clawGrip * claws) *
+      (1 + tuning.bodyMovement.climbFooting * footing),
     digSpeed:
-      tuning.movement.digSpeed *
-      Math.sqrt(force / tuning.movement.strength) *
+      tuning.bodyMovement.digSpeed *
+      Math.sqrt(force / tuning.bodyMovement.strength) *
       (1 +
-        tuning.movement.clawGrip * claws +
-        tuning.movement.teethDig * toolSize(design, 'teeth', grip)),
-    turnSpeed:
-      (tuning.movement.turnSpeed * (1 - tuning.movement.stiffTurnLoss * body.hardness)) /
-      Math.sqrt(body.length),
+        tuning.bodyMovement.clawGrip * claws +
+        tuning.bodyMovement.teethDig * toolSize(design, 'teeth', grip)),
+    turnSpeed: turning(body, tuning.bodyMovement),
+    footing,
+    braceKg: tuning.bodyMovement.brace * footing * body.weight,
     strengthKg: force,
-    strikeKg: force * bestStrike(design, tuning.movement.bluntStrike),
+    strikeKg: force * bestStrike(design, tuning.bodyMovement.bluntStrike),
     ...breath,
   };
 }
@@ -72,7 +84,7 @@ interface Body {
   front: number;
   hardness: number;
   weight: number;
-  legs: { length: number; shareOfWeight: number } | undefined;
+  legs: { count: number; length: number; shareOfWeight: number } | undefined;
 }
 
 const TAPERED: PartType[] = ['tail', 'leg', 'horn', 'teeth', 'claws'];
@@ -113,6 +125,7 @@ function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['bo
     weight,
     legs: legs.length
       ? {
+          count: sum(legs.map((leg) => copies(leg, byId))),
           length: sum(legs.map((leg) => leg.length)) / legs.length / 1000,
           shareOfWeight: sum(legs.map(partWeight)) / weight,
         }
@@ -121,12 +134,12 @@ function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['bo
 }
 
 /** How close the legs are to being as strong as the body can use. */
-const legPower = (legs: NonNullable<Body['legs']>, { goodLegShare }: BodyTuning['movement']) =>
+const legPower = (legs: NonNullable<Body['legs']>, { goodLegShare }: BodyTuning['bodyMovement']) =>
   Math.sqrt(Math.min(1, legs.shareOfWeight / goodLegShare));
 
 const GRAVITY = 9.8;
 
-function running(body: Body, clawLength: number, tuning: BodyTuning['movement']): number {
+function running(body: Body, clawLength: number, tuning: BodyTuning['bodyMovement']): number {
   // Legs swing like pendulums, so speed grows with the square root of their length.
   if (!body.legs) return tuning.slitherSpeed * Math.sqrt(GRAVITY * body.length);
   const stride = tuning.strideSpeed * Math.sqrt(GRAVITY * body.legs.length);
@@ -134,9 +147,20 @@ function running(body: Body, clawLength: number, tuning: BodyTuning['movement'])
   return stride * legPower(body.legs, tuning) * stiffness * (1 - tuning.clawDrag * clawLength);
 }
 
+/** Each leg more adds less than the one before. */
+const footingOf = ({ legs }: Body, tuning: BodyTuning['bodyMovement']) =>
+  legs ? legs.count / (legs.count + tuning.steadyLegs) : tuning.leglessFooting;
+
+/** Long and stiff bodies turn slowly. Two legs pivot easily, and more legs get in each other's way. */
+function turning(body: Body, tuning: BodyTuning['bodyMovement']): number {
+  const supple = 1 - tuning.stiffTurnLoss * body.hardness;
+  const pivot = body.legs ? 1 + (tuning.fewLegsTurn * 2) / body.legs.count : 1;
+  return (tuning.turnSpeed * supple * pivot) / Math.sqrt(body.length);
+}
+
 /** Speed settles where what pushes the water balances what the water holds back. */
 function swimming(design: Design, body: Body, tuning: BodyTuning): number {
-  const { swimSpeed, finPush, bodyPush } = tuning.movement;
+  const { swimSpeed, finPush, bodyPush } = tuning.bodyMovement;
   const byId = new Map(design.parts.map((part) => [part.id, part]));
   const area = (type: PartType) => {
     const parts = design.parts.filter((part) => part.type === type);
@@ -147,7 +171,7 @@ function swimming(design: Design, body: Body, tuning: BodyTuning): number {
   return swimSpeed * Math.sqrt(push / body.front);
 }
 
-function strength(body: Body, tuning: BodyTuning['movement']): number {
+function strength(body: Body, tuning: BodyTuning['bodyMovement']): number {
   // Muscle pulls by its thickness, so strength grows more slowly than weight.
   const whole = tuning.strength * body.weight ** (2 / 3);
   const legs = body.legs ? legPower(body.legs, tuning) : 0;

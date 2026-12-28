@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { type SkyLengths, skyAt } from '@terrain/shared/world/sky.ts';
+import { isOurName } from './our-name.ts';
 
 const contentTypes: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
@@ -24,6 +25,11 @@ export function createApp({ clientFolder, lengths, now }: AppOptions): Server {
   const startedAt = now();
 
   return createServer(async (request, response) => {
+    if (!isOurName(request.headers.host)) {
+      response.statusCode = 403;
+      response.end('Forbidden');
+      return;
+    }
     const path = pathOf(request.url);
 
     if (path === '/sky') {

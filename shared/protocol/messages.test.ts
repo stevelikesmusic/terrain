@@ -1,0 +1,46 @@
+import { expect, test } from 'vitest';
+import { MOST_MESSAGE_BYTES, readDeviceMessage, type Step } from './messages.ts';
+
+const step: Step = { number: 1, x: 0.5, z: -1, run: true };
+const steps = (...list: unknown[]) => JSON.stringify({ type: 'steps', steps: list });
+
+test('steps arrive as they were sent', () => {
+  const second = { ...step, number: 2, run: false };
+  expect(readDeviceMessage(steps(step, second))).toEqual({ type: 'steps', steps: [step, second] });
+});
+
+test('the longest message a real client sends is accepted, and fits the byte limit', () => {
+  const list = Array.from({ length: 60 }, (_, i) => ({
+    number: 4_000_000_000 + i,
+    x: -0.12345678901234568,
+    z: -0.12345678901234568,
+    run: false,
+  }));
+  expect(readDeviceMessage(steps(...list))?.steps).toHaveLength(60);
+  expect(steps(...list).length).toBeLessThan(MOST_MESSAGE_BYTES);
+  expect(readDeviceMessage(steps(...list, step))).toBeUndefined();
+});
+
+test.each<[string, string]>([
+  ['not JSON', 'hello'],
+  ['nothing', 'null'],
+  ['an unknown type', JSON.stringify({ type: 'teleport', steps: [] })],
+  ['no list', JSON.stringify({ type: 'steps' })],
+  ['an empty step', steps(null)],
+  ['a push that is not a number', steps({ ...step, x: 'fast' })],
+  ['an endless push', steps(step).replace('0.5', '1e999')],
+  ['no run choice', steps({ ...step, run: undefined })],
+  ['a number that is not whole', steps({ ...step, number: 1.5 })],
+  ['a number before the first step', steps({ ...step, number: 0 })],
+  ['a number too big to count on from', steps({ ...step, number: 1e300 })],
+])('%s is refused', (_, text) => {
+  expect(readDeviceMessage(text)).toBeUndefined();
+});
+
+test('one bad step spoils the whole message, even among good ones', () => {
+  expect(readDeviceMessage(steps(step, { ...step, number: -1 }))).toBeUndefined();
+});
+
+test('anything extra a device adds is dropped, not passed on', () => {
+  expect(readDeviceMessage(steps({ ...step, speed: 99 }))?.steps).toEqual([step]);
+});
