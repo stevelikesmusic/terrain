@@ -6,7 +6,7 @@ import { bodyTraits } from './body.ts';
 import { type NeedsTuning, needsOf, type Weather } from './needs.ts';
 
 const weightOf = (design: Design) =>
-  bodyTraits(design, { altitude: 0, wetness: 0 }, tuning).weightKg;
+  bodyTraits(design, { altitude: 0, wetness: 0, roughness: 0 }, tuning).weightKg;
 const { warmestDay, coldestNight, ridgeCooler } = tuning.climate;
 const day: Weather = { temperature: warmestDay, sunshine: 0, wetness: 0 };
 const night: Weather = { ...day, temperature: coldestNight };
