@@ -4,6 +4,7 @@ import { findChangedChecks } from './changed-checks.ts';
 import { findChangedTests } from './changed-tests.ts';
 import { findEmptyTests } from './empty-tests.ts';
 import { findUnexplained } from './explanations.ts';
+import { whyIgnored } from './ignored-code.ts';
 import { isTestFile } from './test-files.ts';
 
 const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : undefined);
@@ -25,11 +26,23 @@ const changedTests = findChangedTests(changed.filter(({ file }) => isTestFile(fi
 const tests = findUnexplained(changedTests, body, 'Changed tests');
 const checks = findUnexplained(findChangedChecks(changed), body, 'Changed checks');
 
-const empty = projectFiles()
-  .filter((file) => isTestFile(file) && existsSync(file))
+const code = projectFiles().filter(
+  (file) => /\.[cm]?[jt]sx?$/.test(file) && !/^(docs|hub)\//.test(file) && existsSync(file),
+);
+const ignored = code.flatMap((file) => {
+  const reason = whyIgnored(file, read(file) ?? '');
+  return reason ? [`${file}: ${reason}`] : [];
+});
+const empty = code
+  .filter(isTestFile)
   .flatMap((file) =>
     findEmptyTests(read(file) ?? '', file).map(({ title }) => `${file}: ${title}`),
   );
+
+if (ignored.length > 0) {
+  console.error('The checks would miss this code:');
+  for (const problem of ignored) console.error(`  ${problem}`);
+}
 
 if (empty.length > 0) {
   console.error('These tests cannot fail, because they check nothing that comes from the code:');
@@ -55,6 +68,7 @@ if (checks.length > 0) {
 }
 
 // Without a pull request there is nowhere to explain yet, so unexplained changes are a reminder.
-const failed = empty.length > 0 || (pullRequest && tests.length + checks.length > 0);
-if (failed) process.exit(1);
+const problems = ignored.length + empty.length;
+const unexplained = pullRequest ? tests.length + checks.length : 0;
+if (problems + unexplained > 0) process.exit(1);
 console.log('Test guard passed.');
