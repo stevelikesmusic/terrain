@@ -161,6 +161,16 @@ test('a mouse looks around from anywhere, and never moves the stick', async ({ p
   expect(seen.look.up).toBeGreaterThan(0);
 });
 
+test('a drag let go of over something else, such as a menu, is over', async ({ page }) => {
+  await page.mouse.move(500, 200);
+  await page.mouse.down();
+  await page.getByRole('textbox').hover();
+  await page.mouse.up();
+  await asked(page);
+  await page.mouse.move(600, 250);
+  expect((await asked(page)).look).toEqual({ right: 0, up: 0 });
+});
+
 test('one thumb moves while the other looks, and each lets go by itself', async ({ page }) => {
   const touch = await touchscreen(page);
   await touch('touchStart', thumb(150, 250));
