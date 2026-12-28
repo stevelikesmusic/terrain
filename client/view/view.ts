@@ -21,6 +21,8 @@ export interface Frame {
 /** One part of what is on the screen, such as the ground or the creatures. */
 export interface ScenePart {
   object: Object3D;
+  /** Runs once, before the first frame, for what belongs to the whole picture: sky, fog, exposure and shadows. */
+  setup?(picture: { renderer: WebGPURenderer; scene: Scene }): void | Promise<void>;
   update?(frame: Frame): void;
 }
 
@@ -47,7 +49,12 @@ export async function openView(
   const canvas = renderer.domElement;
 
   const scene = new Scene();
-  for (const { object } of parts) scene.add(object);
+  await Promise.all(
+    parts.map((part) => {
+      scene.add(part.object);
+      return part.setup?.({ renderer, scene });
+    }),
+  );
   const camera = new PerspectiveCamera(45, 1, 0.1, 1000);
 
   const fit = () => {

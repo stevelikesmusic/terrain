@@ -6,9 +6,9 @@ body {
   font-family: system-ui, sans-serif;
 }
 
-/* Only here: a background on the body would cover the view. */
+/* Shown until the view is ready. On the body it would cover the view. */
 html {
-  background: #8fb8e8;
+  background: #333;
 }
 
 .view {
