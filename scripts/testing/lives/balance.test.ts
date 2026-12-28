@@ -57,6 +57,31 @@ describe('a creature in a place that suits it', () => {
   });
 });
 
+/** Bare-skinned and finned, with gills, small lungs and the two legs it was born with. */
+const wader = change(strider, (d) => {
+  d.covering = { type: 'skin', thickness: 10 };
+  Object.assign(d.organs, { lungs: 40, gills: 25 });
+  // biome-ignore format: one part per line reads as a table
+  d.parts.push({ id: 203, type: 'fin', style: 'smooth', on: 2, along: 90, around: 0, mirrored: false, length: 400, width: 300, hardness: 5 });
+});
+
+describe('what suits one place costs something in another', () => {
+  test.each(['riverbank', 'deep water'] as const)(
+    'by the %s, a creature built for the ridge does clearly worse than one built for the river',
+    (zone) => {
+      expect(lifeIn(mountaineer, zone).searching).toBeGreaterThan(
+        1.25 * lifeIn(wader, zone).searching,
+      );
+    },
+  );
+
+  test('and on the ridge it is the other way round', () => {
+    expect(lifeIn(wader, 'ridge').searching).toBeGreaterThan(
+      1.25 * lifeIn(mountaineer, 'ridge').searching,
+    );
+  });
+});
+
 test('no example is the best in every zone', () => {
   const winners = zones.map((zone) => {
     const lives = [strider, trundler, ribbon, mountaineer].map((d) => lifeIn(d, zone));

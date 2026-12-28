@@ -320,3 +320,37 @@ describe('a 16 kilogram creature worked out by hand', () => {
     expect(at(detritivore, -20).pace).toBeCloseTo(0.15, 5);
   });
 });
+
+describe('what a body costs to keep', () => {
+  const energy = (design: Design) => needs(design).energyPerMinute;
+  const withLegs = (pairs: number) =>
+    change(bare, (d) => {
+      const legs = d.parts.filter((part) => part.type === 'leg');
+      d.parts = d.parts.filter((part) => part.type !== 'leg');
+      for (const leg of legs)
+        for (let i = 0; i < pairs; i++) d.parts.push({ ...leg, id: 400 + i, along: 10 + 25 * i });
+    });
+  /** The same body weighed once, so that only the part's own upkeep differs. */
+  const upkeep = (design: Design) => needsOf(design, bodyOf(bare), day, tuning).energyPerMinute;
+
+  test('every leg beyond two has to be fed', () => {
+    expect(upkeep(withLegs(3))).toBeGreaterThan(upkeep(withLegs(2)));
+    expect(upkeep(withLegs(2))).toBeGreaterThan(upkeep(withLegs(1)));
+    expect(upkeep(withLegs(0))).toBe(upkeep(withLegs(1)));
+  });
+
+  test('so do big lungs, eyes and ears', () => {
+    expect(energy(organ('lungs', 90))).toBeGreaterThan(energy(organ('lungs', 30)));
+    const bigEyes = change(bare, (d) => {
+      for (const part of d.parts) if (part.type === 'eye') part.length = 150;
+    });
+    expect(upkeep(bigEyes)).toBeGreaterThan(upkeep(bare));
+  });
+
+  test('a crowded chest leaves the stomach less room', () => {
+    const crowded = change(bare, (d) => {
+      Object.assign(d.organs, { heart: 100, lungs: 100, gills: 100 });
+    });
+    expect(needs(crowded).mostEnergy).toBeLessThan(needs(bare).mostEnergy);
+  });
+});
