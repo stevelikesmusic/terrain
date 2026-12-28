@@ -46,5 +46,31 @@
       "max": 120,
       "about": "A device that does not answer for this long is taken out of the world."
     }
+  },
+  "saving": {
+    "saveEverySeconds": {
+      "value": 1,
+      "min": 0.2,
+      "max": 4,
+      "about": "How often the game is saved. A crash loses at most this much play, and must never lose 5 seconds."
+    },
+    "backUpEveryMinutes": {
+      "value": 60,
+      "min": 5,
+      "max": 1440,
+      "about": "How often a copy of the saved game is put in the backups folder."
+    },
+    "latestBackupsToKeep": {
+      "value": 24,
+      "min": 1,
+      "max": 500,
+      "about": "How many of the newest backups are kept."
+    },
+    "daysOfBackupsToKeep": {
+      "value": 30,
+      "min": 1,
+      "max": 365,
+      "about": "The last backup of each day is kept for this many days of play."
+    }
   }
 }

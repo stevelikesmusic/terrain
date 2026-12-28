@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, Server } from 'node:http';
+import type { Place } from '@terrain/shared/movement/walk.ts';
 import {
   MOST_MESSAGE_BYTES,
   readDeviceMessage,
@@ -7,11 +8,13 @@ import {
 } from '@terrain/shared/protocol/messages.ts';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { isOurName } from './our-name.ts';
+import type { Saves } from './saves.ts';
 import { World, type WorldSettings } from './world.ts';
 
 export interface SocketOptions extends WorldSettings {
   /** A device that has not answered for this long is taken out of the world. */
   silentAfterSeconds: number;
+  saveEverySeconds: number;
 }
 
 interface Device {
@@ -22,15 +25,39 @@ interface Device {
 
 /** After a longer stop than this, such as a laptop asleep, the world carries on from where it was. */
 const MOST_SECONDS_TO_CATCH_UP = 1;
+/** Until there is sign-in, everyone on this computer is the same player to the saved game. */
+const ONLY_PLAYER = 'only-player';
 /** The standard code for closing on a message that breaks the rules. */
 const BROKE_THE_RULES = 1008;
 
-/** Opens the world to devices at /world, and keeps it moving until the server closes. */
-export function openWorld(server: Server, options: SocketOptions) {
+/**
+ * Opens the world to devices at /world, and keeps it moving and saved until the server closes.
+ * Returns a function that saves everyone now.
+ */
+export function openWorld(server: Server, options: SocketOptions, saves: Saves): () => void {
   const world = new World(options);
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MOST_MESSAGE_BYTES });
   const devices = new Map<WebSocket, Device>();
   const send = (socket: WebSocket, message: ServerMessage) => socket.send(JSON.stringify(message));
+
+  let failing = false;
+  const save = (ids: Iterable<number>) => {
+    const places = new Map<string, Place>();
+    for (const id of ids) {
+      const place = world.placeOf(id);
+      if (place) places.set(ONLY_PLAYER, place);
+    }
+    try {
+      saves.savePlaces(places);
+      failing = false;
+    } catch (error) {
+      // A full disk should not end everyone's game. The next save tries again.
+      if (failing) return;
+      failing = true;
+      console.error('Saving failed. The game goes on, but new progress is not safe:', error);
+    }
+  };
+  const saveAll = () => save([...devices.values()].map(({ id }) => id));
 
   server.on('upgrade', (request, connection, head) => {
     // Without this, one visitor hanging up at the wrong moment would stop the whole server.
@@ -40,7 +67,7 @@ export function openWorld(server: Server, options: SocketOptions) {
       return;
     }
     sockets.handleUpgrade(request, connection, head, (socket) => {
-      const welcome = world.join();
+      const welcome = world.join(saves.placeOf(ONLY_PLAYER));
       const device: Device = { id: welcome.you };
       devices.set(socket, device);
       send(socket, welcome);
@@ -56,6 +83,7 @@ export function openWorld(server: Server, options: SocketOptions) {
       socket.on('error', () => socket.terminate());
       socket.on('close', () => {
         devices.delete(socket);
+        save([device.id]);
         world.leave(device.id);
       });
     });
@@ -75,10 +103,13 @@ export function openWorld(server: Server, options: SocketOptions) {
       socket.ping(device.unanswered);
     }
   }, options.silentAfterSeconds * 1000);
+  const saving = setInterval(saveAll, options.saveEverySeconds * 1000);
   server.on('close', () => {
+    clearInterval(saving);
     clearInterval(moving);
     clearInterval(listening);
   });
+  return saveAll;
 }
 
 /** Any website open in a player's browser can try to connect here. Only our own page may. */

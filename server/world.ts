@@ -23,6 +23,8 @@ interface Player {
   allowance: number;
 }
 
+const START: Place = { x: 0, z: 0, heading: 0 };
+
 /** Everyone in one terrain. It alone decides where they are; devices only ask to move. */
 export class World {
   readonly #settings: WorldSettings;
@@ -34,15 +36,19 @@ export class World {
     this.#settings = settings;
   }
 
-  join(): WelcomeMessage {
+  /** Adds a player, where they were last time if that is known. */
+  join(place: Place = START): WelcomeMessage {
     const you = ++this.#lastId;
-    const place = { x: 0, z: 0, heading: 0 };
     this.#players.set(you, { place, waiting: [], confirmed: 0, allowance: 0 });
     return { type: 'welcome', you, tickSeconds: this.#tickSeconds, pace: this.#settings.pace };
   }
 
   leave(id: number) {
     this.#players.delete(id);
+  }
+
+  placeOf(id: number): Place | undefined {
+    return this.#players.get(id)?.place;
   }
 
   receive(id: number, { steps }: StepsMessage) {

@@ -31,3 +31,15 @@ and the server, so its types include neither.
 Every number that affects play is in [shared/tuning/tuning.json](shared/tuning/tuning.json), with its allowed range and
 what it does. Change a `value` and restart the server. If something is wrong, the server says what and does not start.
 Each change is kept in `data/tuning-history.jsonl`. A new number also needs its name in `shared/tuning/tuning.ts`.
+
+## The saved game and its backups
+
+The game is saved in `data/terrain.db`, with copies in `data/backups`. How often, and how many are kept, is in the tuning
+file. The copies are on the same disk, so they help with a mistake or a damaged file, not with a lost computer.
+
+To go back to a backup:
+
+1. Stop the server.
+2. Move `data/terrain.db` out of the way, and also `data/terrain.db-wal` and `data/terrain.db-shm` if they are there.
+   A leftover `-wal` file would damage the backup.
+3. Copy the backup you want to `data/terrain.db`, and start the server.
