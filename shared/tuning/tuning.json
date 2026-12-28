@@ -327,7 +327,7 @@
       "about": "Degrees colder that the thickest fur makes comfortable."
     },
     "furOverheat": {
-      "value": 14,
+      "value": 20,
       "min": 0,
       "max": 40,
       "about": "Degrees sooner that the thickest fur overheats."
@@ -357,7 +357,7 @@
       "about": "Degrees colder it feels when soaked."
     },
     "warmPaceLoss": {
-      "value": 0.015,
+      "value": 0.03,
       "min": 0,
       "max": 0.1,
       "about": "Share of speed a warm-blooded creature loses for each degree outside its comfort."
@@ -431,7 +431,7 @@
       "about": "Share of water saved by the thickest scales."
     },
     "hotWater": {
-      "value": 0.06,
+      "value": 0.1,
       "min": 0,
       "max": 0.5,
       "about": "Extra share of water used for each degree too hot."
@@ -593,7 +593,7 @@
       "about": "A guess until the valley is built: metres to the next fish by the river."
     },
     "riverbankMeat": {
-      "value": 160,
+      "value": 110,
       "min": 1,
       "max": 1000,
       "about": "A guess until the valley is built: metres to the next meat by the river."
@@ -629,13 +629,13 @@
       "about": "A guess until the valley is built: metres to the next insects on the forest floor."
     },
     "forestFloorLitter": {
-      "value": 10,
+      "value": 7,
       "min": 1,
       "max": 1000,
       "about": "A guess until the valley is built: metres to the next litter on the forest floor."
     },
     "forestFloorMeat": {
-      "value": 120,
+      "value": 80,
       "min": 1,
       "max": 1000,
       "about": "A guess until the valley is built: metres to the next meat on the forest floor."
@@ -683,7 +683,7 @@
       "about": "A guess until the valley is built: metres to the next litter on the ridge."
     },
     "ridgeMeat": {
-      "value": 130,
+      "value": 100,
       "min": 1,
       "max": 1000,
       "about": "A guess until the valley is built: metres to the next meat on the ridge."

@@ -78,6 +78,13 @@ describe('covering', () => {
     expect(needs(scaly).comfort.low).toBe(needs(bare).comfort.low);
   });
 
+  test('fur saves no water', () => {
+    const mild = { ...day, temperature: tuning.heat.warmLow };
+    expect(needs(furry, mild).waterPerMinute).toBeGreaterThanOrEqual(
+      needs(bare, mild).waterPerMinute,
+    );
+  });
+
   test('getting wet cools an overheating creature', () => {
     expect(needs(furry, { ...day, wetness: 1 }).pace).toBeGreaterThan(needs(furry).pace);
   });

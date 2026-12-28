@@ -1,0 +1,93 @@
+import { describe, expect, test } from 'vitest';
+import { ribbon, strider, trundler } from '../../../shared/design/examples.ts';
+import { DIETS, type Design } from '../../../shared/design/format.ts';
+import { change, partsOf, tuning } from '../../../shared/testing/bodies.ts';
+import { live } from './life.ts';
+import { ZONES } from './zones.ts';
+
+/**
+ * The balance we want from the game's own numbers. If one of these fails after a change to the tuning file, the new
+ * numbers have broken a promise to the player, so change the numbers.
+ */
+const LIFE = 45;
+const zones = Object.keys(ZONES) as (keyof typeof ZONES)[];
+const lifeIn = (design: Design, zone: keyof typeof ZONES) =>
+  live(design, [{ zone: ZONES[zone], minutes: LIFE }], tuning);
+const eating = (design: Design, diet: Design['organs']['diet']) =>
+  change(design, (d) => {
+    d.organs.diet = diet;
+  });
+const bestLife = (design: Design) =>
+  zones
+    .map((zone) => ({ zone, ...lifeIn(design, zone) }))
+    .filter(({ ranOutOf }) => !ranOutOf)
+    .sort((a, b) => a.searching - b.searching)[0];
+
+/** Warm, furry and broad-chested, on six sturdy legs. */
+const mountaineer = change(strider, (d) => {
+  d.covering = { type: 'fur', thickness: 60 };
+  d.organs.lungs = 90;
+  for (const leg of partsOf(strider, 'leg').slice(0, 1))
+    d.parts.push({ ...leg, id: 201, along: 20 }, { ...leg, id: 202, along: 50 });
+});
+
+describe('a creature in a place that suits it', () => {
+  test.each(DIETS.map((diet) => [diet, diet === 'piscivore' ? ribbon : strider] as const))(
+    'a %s lives a full life, with two thirds of it free for play',
+    (diet, body) => {
+      expect(bestLife(eating(body, diet))?.searching).toBeLessThan(1 / 3);
+    },
+  );
+
+  test('one that is built for the ridge lives a full life there', () => {
+    const { ranOutOf, searching } = lifeIn(mountaineer, 'ridge');
+    expect(ranOutOf).toBeUndefined();
+    expect(searching).toBeLessThan(0.4);
+  });
+
+  test('fur and big lungs make its life easier on the ridge, and harder by the river', () => {
+    const lowlander = change(mountaineer, (d) => {
+      d.covering = { type: 'skin', thickness: 0 };
+      d.organs.lungs = 50;
+    });
+    const searching = (design: Design, zone: 'ridge' | 'riverbank') =>
+      lifeIn(design, zone).searching;
+    expect(searching(mountaineer, 'ridge')).toBeLessThan(searching(lowlander, 'ridge'));
+    expect(searching(mountaineer, 'riverbank')).toBeGreaterThan(searching(lowlander, 'riverbank'));
+  });
+});
+
+test('no example is the best in every zone', () => {
+  const winners = zones.map((zone) => {
+    const lives = [strider, trundler, ribbon, mountaineer].map((d) => lifeIn(d, zone));
+    return lives.indexOf(lives.reduce((a, b) => (b.searching < a.searching ? b : a)));
+  });
+  expect(new Set(winners).size).toBeGreaterThan(1);
+});
+
+describe('a creature in the wrong place', () => {
+  const bodies = [strider, trundler, ribbon].flatMap((body) =>
+    DIETS.map((diet) => [body.blood, diet, eating(body, diet)] as const),
+  );
+
+  test.each(bodies)(
+    'a %s-blooded %s can visit the ridge for 4 minutes without weakening',
+    (_, __, design) => {
+      const { worst } = live(design, [{ zone: ZONES.ridge, minutes: 4 }], tuning);
+      expect(['fine', 'warned']).toContain(worst);
+    },
+  );
+
+  test.each(bodies)('a %s-blooded %s is always saved by leaving once it slows', (_, __, design) => {
+    const home = bestLife(design)?.zone ?? 'riverbank';
+    const isSaved = (away: keyof typeof ZONES) => {
+      for (let minutes = 1; minutes <= 30; minutes++) {
+        const stay = { zone: ZONES[away], minutes };
+        if (live(design, [stay], tuning).worst === 'slow')
+          return !live(design, [stay, { zone: ZONES[home], minutes: 15 }], tuning).ranOutOf;
+      }
+      return true;
+    };
+    expect(zones.filter((away) => !isSaved(away))).toEqual([]);
+  });
+});

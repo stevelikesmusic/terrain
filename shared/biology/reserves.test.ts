@@ -93,6 +93,12 @@ describe('eating and drinking', () => {
     expect(after(1, fed)).toMatchObject({ digesting: 0 });
   });
 
+  test('digests as much in one long step as in many short ones', () => {
+    const fed = eat(starving, 100, needs);
+    const resting = { isMoving: false, isProtected: false };
+    expect(passTime(fed, needs, 4, resting, tuning).digesting).toBeCloseTo(80, 5);
+  });
+
   test('it cannot eat more than its stomach holds', () => {
     expect(eat({ ...full, energy: 70 }, 50, needs).digesting).toBeCloseTo(30, 5);
     expect(eat({ ...full, energy: 40, digesting: 50 }, 50, needs).digesting).toBeCloseTo(60, 5);
@@ -122,7 +128,7 @@ describe('going without', () => {
   });
 
   test('the first warning comes while a fifth is still left', () => {
-    expect(vigor({ ...full, energy: 21 })).toBe('fine');
+    expect(vigor({ ...full, energy: 20 })).toBe('fine');
     expect(vigor({ ...full, energy: 19 })).toBe('warned');
     expect(vigor({ ...full, water: 1.1 })).toBe('fine');
     expect(vigor({ ...full, water: 0.9 })).toBe('warned');
