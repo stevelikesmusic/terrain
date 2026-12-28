@@ -179,6 +179,9 @@ Requirements come from the look tests:
   blood, skin, fur or scales, colors and patterns.
 - X-ray view with glowing pathways. Live pulse, breathing, posture and gait.
 - Growth budget bar. Hunger and thirst shown live. Simple and deep views. Up to three design tips.
+- The server checks the growth budget and organ room whenever a design is made or changed, and refuses one that
+  is over, whatever the browser says. A saved creature is never refused or altered because the numbers changed
+  later: it lives on as it is, and only its next design has to fit.
 - "Try it" area. Name builder. Boy or girl. Baby and adult preview.
 - Tablet layout first, then phone and desktop.
 - **Check:** within 30 seconds of opening it, a first-time player has changed something and seen the
