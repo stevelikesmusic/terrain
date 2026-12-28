@@ -135,6 +135,8 @@ five minutes, and `reviewer` agrees.
    - One stranger can't use up the connections that approved players need. Slow requests are really cut off
      at the limit, not at Node's 30-second check.
    - A link shows the child's nickname only after it has been used.
+   - **Before hosting behind a proxy,** recheck the connection limits: everyone behind it shares one address until
+     they sign in, and a very fast flood from a player's own address cut off 5 of 93 new requests in review.
    - Three pull requests: (a) gate, devices and takeover; (b) administrator command and page, links and QR
      codes; (c) limits and the home network setting. The server listens beyond this Mac only after (c).
 6. **Input:** keyboard and touch drive the same actions. Losing the screen or turning the phone lets go of
