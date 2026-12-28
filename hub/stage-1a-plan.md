@@ -161,6 +161,8 @@ Requirements come from the look tests:
   The balance and weight the user liked must stay. The user signs off by eye.
 - Parts are interchangeable, including heads. The spike shared one head.
 - Bone count follows the body, and the mesh gets cheaper with distance.
+- Eyes, claws, teeth and other small parts are merged into a few meshes. In the first Pixel 6 forest test, one
+  creature took about 100 of the 125 draw calls, and over half the triangles before any foliage was added.
 - Known limits are written down and enforced in the design format, so a player cannot build a broken body.
 - **Automatic check:** 1,000 random valid bodies through every movement. 0 holes, 0 skipping steps,
   0 sliding feet, and no limb more than 20 mm into another part. A 40-body version runs on each pull request.
