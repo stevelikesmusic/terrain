@@ -52,6 +52,7 @@ export function openWorld(server: Server, options: SocketOptions, saves: Saves):
       const place = world.placeOf(id);
       if (place) places.set(ONLY_PLAYER, place);
     }
+    if (places.size === 0) return;
     try {
       saves.savePlaces(places);
       failing = false;
@@ -119,6 +120,9 @@ export function openWorld(server: Server, options: SocketOptions, saves: Saves):
   const saving = setInterval(saveAll, options.saveEverySeconds * 1000);
   server.on('close', () => {
     clearInterval(saving);
+    // Devices report that they have gone only after this, when the saved game may be closed already.
+    saveAll();
+    for (const { id } of devices.values()) world.leave(id);
     clearInterval(moving);
     clearInterval(listening);
   });
