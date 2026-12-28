@@ -1,4 +1,6 @@
-import type { Design } from '../design/format.ts';
+import type { Design, Part, PartType } from '../design/format.ts';
+import { PARTS } from '../design/limits.ts';
+import { copies } from '../design/rules.ts';
 import type { Tuning } from '../tuning/tuning.ts';
 
 /** Where a creature is and what is happening to it. */
@@ -36,21 +38,170 @@ export interface BodyTraits {
 
 export type BodyTuning = Pick<Tuning, 'body' | 'movement' | 'breath'>;
 
-export function bodyTraits(_design: Design, _at: Conditions, _tuning: BodyTuning): BodyTraits {
+export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): BodyTraits {
+  const body = measure(design, at, tuning.body);
+  const breath = breathing(design, at, body, tuning.breath);
+  const force = strength(body, tuning.movement);
+  const claws = weaponSize(design, 'claws');
   return {
-    weightKg: 0,
-    runSpeed: 0,
-    swimSpeed: 0,
-    climbSpeed: 0,
-    digSpeed: 0,
-    turnSpeed: 0,
-    strengthKg: 0,
-    strikeKg: 0,
-    breathOnLand: 0,
-    breathInWater: 0,
-    sprintSecondsOnLand: 0,
-    sprintSecondsInWater: 0,
-    diveSeconds: 0,
-    callReach: 0,
+    weightKg: body.weight,
+    runSpeed: running(body, longest(design, 'claws'), tuning.movement) * breath.breathOnLand,
+    swimSpeed: swimming(design, body, tuning) * Math.max(breath.breathOnLand, breath.breathInWater),
+    climbSpeed:
+      ((tuning.movement.climbSpeed * force) / body.weight) * (1 + tuning.movement.clawGrip * claws),
+    digSpeed:
+      tuning.movement.digSpeed *
+      Math.sqrt(force / tuning.movement.strength) *
+      (1 +
+        tuning.movement.clawGrip * claws +
+        tuning.movement.teethDig * weaponSize(design, 'teeth')),
+    turnSpeed:
+      (tuning.movement.turnSpeed * (1 - tuning.movement.stiffTurnLoss * body.hardness)) /
+      Math.sqrt(body.length),
+    strengthKg: force,
+    strikeKg: force * bestStrike(design, tuning.movement.bluntStrike),
+    ...breath,
   };
 }
+
+/** Sizes in metres, weight in kilograms, everything else a share from 0 to 1. */
+interface Body {
+  length: number;
+  /** The widest part of the body, which the water pushes against. */
+  front: number;
+  hardness: number;
+  weight: number;
+  legs: { length: number; shareOfWeight: number } | undefined;
+}
+
+const TAPERED: PartType[] = ['tail', 'leg', 'horn', 'teeth', 'claws'];
+const THIN: PartType[] = ['fin', 'ear'];
+
+function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['body']): Body {
+  const { spine, parts, covering } = design;
+  const byId = new Map(parts.map((part) => [part.id, part]));
+  const kilos = (litres: number, hardness: number) =>
+    litres *
+    (tuning.fleshKgPerLitre + ((tuning.hardKgPerLitre - tuning.fleshKgPerLitre) * hardness) / 100);
+
+  const partWeight = (part: Part) => {
+    const share = TAPERED.includes(part.type)
+      ? tuning.taperedShare
+      : THIN.includes(part.type)
+        ? tuning.thinShare
+        : 1;
+    const litres = share * cylinderLitres(part.length, part.width, part.width);
+    return copies(part, byId) * kilos(litres, part.hardness);
+  };
+  const spineWeight = sum(
+    spine.map((s) =>
+      kilos(cylinderLitres(s.length, s.width, (s.width * s.depth) / 100), s.hardness),
+    ),
+  );
+  const dry = spineWeight + sum(parts.map(partWeight));
+  const soaked =
+    covering.type === 'fur' ? tuning.soakedFurWeight * wetness * (covering.thickness / 100) : 0;
+
+  const length = sum(spine.map((s) => s.length));
+  const legs = parts.filter(({ type }) => type === 'leg');
+  const weight = dry * (1 + soaked);
+  return {
+    length: length / 1000,
+    front: Math.max(...spine.map((s) => (s.width * s.width * s.depth) / 100)) / 1e6,
+    hardness: sum(spine.map((s) => s.hardness * s.length)) / length / 100,
+    weight,
+    legs: legs.length
+      ? {
+          length: sum(legs.map((leg) => leg.length)) / legs.length / 1000,
+          shareOfWeight: sum(legs.map(partWeight)) / weight,
+        }
+      : undefined,
+  };
+}
+
+/** How close the legs are to being as strong as the body can use. */
+const legPower = (legs: NonNullable<Body['legs']>, { goodLegShare }: BodyTuning['movement']) =>
+  Math.sqrt(Math.min(1, legs.shareOfWeight / goodLegShare));
+
+const GRAVITY = 9.8;
+
+function running(body: Body, clawLength: number, tuning: BodyTuning['movement']): number {
+  // Legs swing like pendulums, so speed grows with the square root of their length.
+  if (!body.legs) return tuning.slitherSpeed * Math.sqrt(GRAVITY * body.length);
+  const stride = tuning.strideSpeed * Math.sqrt(GRAVITY * body.legs.length);
+  return stride * legPower(body.legs, tuning) * (1 - tuning.clawDrag * clawLength);
+}
+
+/** Speed settles where what pushes the water balances what the water holds back. */
+function swimming(design: Design, body: Body, tuning: BodyTuning): number {
+  const { swimSpeed, finPush, bodyPush } = tuning.movement;
+  const byId = new Map(design.parts.map((part) => [part.id, part]));
+  const area = (type: PartType) => {
+    const parts = design.parts.filter((part) => part.type === type);
+    return sum(parts.map((part) => copies(part, byId) * part.length * part.width)) / 1e6;
+  };
+  const side = sum(design.spine.map((s) => s.length * s.width)) / 1e6;
+  const push = area('tail') + finPush * area('fin') + bodyPush * (1 - body.hardness) * side;
+  return swimSpeed * Math.sqrt(push / body.front);
+}
+
+function strength(body: Body, tuning: BodyTuning['movement']): number {
+  // Muscle pulls by its thickness, so strength grows more slowly than weight.
+  const whole = tuning.strength * body.weight ** (2 / 3);
+  const legs = body.legs ? legPower(body.legs, tuning) : 0;
+  return whole * (tuning.leglessStrength + (1 - tuning.leglessStrength) * legs);
+}
+
+function breathing({ organs }: Design, at: Conditions, body: Body, tuning: BodyTuning['breath']) {
+  const air =
+    (organs.lungs + tuning.gillsOnLand * organs.gills) * (1 - tuning.thinAirLoss * at.altitude);
+  const sprint = (oxygen: number) =>
+    tuning.shortestSprint +
+    (tuning.sprintFromBreath * Math.sqrt((organs.heart / 100) * (oxygen / 100))) /
+      body.weight ** tuning.heavySprintLoss;
+  return {
+    breathOnLand: Math.min(1, air / tuning.restNeed),
+    breathInWater: Math.min(1, organs.gills / tuning.restNeed),
+    sprintSecondsOnLand: sprint(air),
+    sprintSecondsInWater: sprint(organs.gills),
+    diveSeconds: tuning.shortestDive + (tuning.diveFromLungs * organs.lungs) / 100,
+    callReach: ((tuning.callReach * organs.lungs) / 100) * body.weight ** (1 / 3),
+  };
+}
+
+type Weapon = 'claws' | 'teeth' | 'horn';
+
+/** The longest part of a type, compared with the longest allowed. */
+const longest = (design: Design, type: PartType) =>
+  Math.max(0, ...lengths(design, type)) / PARTS[type].length.max;
+
+const lengths = ({ parts }: Design, type: PartType) =>
+  parts.filter((part) => part.type === type).map(({ length }) => length);
+
+/** How useful claws or teeth are as tools: length counts, and sharpness doubles it. */
+const weaponSize = (design: Design, type: Exclude<Weapon, 'horn'>) =>
+  Math.max(
+    0,
+    ...design.parts.map((part) =>
+      part.type === type
+        ? (part.length / PARTS[type].length.max) * (0.5 + part.sharpness / 200)
+        : 0,
+    ),
+  );
+
+/** Share of the body's strength behind its best weapon. */
+const bestStrike = ({ parts }: Design, blunt: number) =>
+  Math.max(
+    0,
+    ...parts.map((part) =>
+      part.type === 'claws' || part.type === 'teeth' || part.type === 'horn'
+        ? (part.hardness / 100) * (blunt + ((1 - blunt) * part.sharpness) / 100)
+        : 0,
+    ),
+  );
+
+const sum = (numbers: number[]) => numbers.reduce((total, n) => total + n, 0);
+
+/** Litres in a cylinder with an oval end, from millimetres. */
+const cylinderLitres = (length: number, width: number, height: number) =>
+  (Math.PI / 4) * length * width * height * 1e-6;

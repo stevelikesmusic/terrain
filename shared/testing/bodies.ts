@@ -9,7 +9,7 @@ export const tuning = read.tuning;
 
 /** A copy of a design with something changed. */
 export function change(design: Design, edit: (copy: Design) => void): Design {
-  const copy = structuredClone(design);
+  const copy: Design = JSON.parse(JSON.stringify(design));
   edit(copy);
   return copy;
 }

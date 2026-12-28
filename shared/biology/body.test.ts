@@ -34,7 +34,7 @@ const twiceAsLarge = (design: Design) => {
 };
 
 test('the same body in the same place always has the same traits', () => {
-  expect(traits(strider)).toEqual(traits(structuredClone(strider)));
+  expect(traits(strider)).toEqual(traits(change(strider, () => {})));
 });
 
 test('every trait of every example is a real, positive number', () => {
@@ -261,7 +261,7 @@ describe('strength', () => {
     );
   });
 
-  test('a stronger body for its weight climbs and digs faster', () => {
+  test('climbing suits light bodies and digging suits strong ones', () => {
     const { before, after } = compare(strider, twiceAsLarge);
     expect(after.climbSpeed).toBeLessThan(before.climbSpeed);
     expect(after.digSpeed).toBeGreaterThan(before.digSpeed);
