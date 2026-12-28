@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terrain</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 1.5rem;
+        padding: 1rem;
+        box-sizing: border-box;
+        text-align: center;
+        background: #2f4a33;
+        color: #fff;
+        font: 1.5rem/1.4 system-ui, sans-serif;
+      }
+      h1,
+      p {
+        margin: 0;
+      }
+      button {
+        padding: 0.75rem 2rem;
+        border: 0;
+        border-radius: 1rem;
+        background: #ffd65c;
+        color: #222;
+        font: inherit;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Terrain</h1>
+    <p role="status">To play here, ask the grown-up who runs Terrain for a link.</p>
+    <button type="button" hidden></button>
+    <script>
+      const status = document.querySelector('[role=status]');
+      const button = document.querySelector('button');
+      const show = (text, label, press) => {
+        status.textContent = text;
+        button.hidden = !label;
+        button.textContent = label;
+        button.onclick = press;
+      };
+
+      const readLink = () => {
+        const link = location.hash.slice(1);
+        if (!link) return;
+        // Nobody should find the link in the address bar or the history afterwards.
+        history.replaceState(null, '', '/sign-in');
+        show('Play on this device?', 'Yes', () => useLink(link));
+      };
+
+      const useLink = async (link) => {
+        button.disabled = true;
+        try {
+          const answer = await fetch('/sign-in', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ link }),
+          });
+          if (answer.ok) {
+            const { nickname } = await answer.json();
+            show(`You're playing as ${nickname}.`, 'Start', () => location.replace('/'));
+          } else show('This link no longer works. Ask for a new one.');
+        } catch {
+          show('Terrain did not answer.', 'Try again', () => useLink(link));
+        }
+        button.disabled = false;
+      };
+
+      addEventListener('hashchange', readLink);
+      readLink();
+    </script>
+  </body>
+</html>
