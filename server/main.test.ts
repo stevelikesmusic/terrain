@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { WebSocket } from 'ws';
 
 let folder: string;
 beforeEach(async () => {
@@ -12,23 +13,26 @@ beforeEach(async () => {
 });
 afterEach(() => rm(folder, { recursive: true }));
 
-/** Starts the real server with this tuning file, until it stops by itself or says where the game is. */
-async function start(tuning: string) {
+/** Starts the real server with this tuning file, until it stops by itself or the visit to the game is over. */
+async function start(tuning: string, visit = async (_address: string) => {}) {
   const path = join(folder, 'tuning.json');
   await writeFile(path, tuning);
   const server = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url))], {
     env: { ...process.env, PORT: '0', TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, 'data') },
   });
   let said = '';
+  let visiting: Promise<void> | undefined;
   const code = await new Promise<number | null>((done) => {
     const listen = (chunk: Buffer) => {
       said += chunk;
-      if (said.includes('Terrain is at')) server.kill();
+      const address = /Terrain is at (\S+)/.exec(said)?.[1];
+      if (address) visiting ??= visit(address).finally(() => server.kill());
     };
     server.stdout.on('data', listen);
     server.stderr.on('data', listen);
     server.on('close', done);
   });
+  await visiting;
   return { said, code };
 }
 
@@ -52,4 +56,64 @@ test('a changed number is announced and kept in the history when the server star
   const was = file.sky.nightSeconds.value;
   expect(said).toContain(`sky.nightSeconds changed from ${was} to 31`);
   expect(await readFile(join(folder, 'data', 'tuning-history.jsonl'), 'utf8')).toContain('"to":31');
+});
+
+test('changed numbers reach the running game', async () => {
+  const about = 'Changed for this test.';
+  const changed = {
+    ...file,
+    sky: {
+      dayLightSeconds: { value: 0.1, min: 0, max: 1, about },
+      nightSeconds: { value: 1000, min: 0, max: 1000, about },
+    },
+    movement: {
+      walkMetresPerSecond: { value: 7, min: 0, max: 10, about },
+      runMetresPerSecond: { value: 9, min: 0, max: 10, about },
+    },
+  };
+  await start(JSON.stringify(changed), async (address) => {
+    const sky = async () => (await fetch(`${address}/sky`)).json();
+    await expect.poll(sky).toMatchObject({ phase: 'night' });
+
+    const socket = new WebSocket(`${address.replace('http', 'ws')}/world`, { origin: address });
+    const welcome = await new Promise((arrived, failed) => {
+      socket.on('message', (data) => arrived(JSON.parse(String(data))));
+      socket.on('error', failed);
+    });
+    socket.terminate();
+    expect(welcome).toMatchObject({ pace: { walkMetresPerSecond: 7, runMetresPerSecond: 9 } });
+  });
+});
+
+test('a damaged saved game stops the server, and says what is wrong and where to look', async () => {
+  await mkdir(join(folder, 'data'));
+  await writeFile(join(folder, 'data', 'terrain.db'), 'This was a saved game once. '.repeat(100));
+  const { said, code } = await start(JSON.stringify(file));
+  expect(code).toBe(1);
+  expect(said).toContain('terrain.db cannot be used: it is damaged.');
+  expect(said).toContain('README');
+  expect(said).not.toContain('Terrain is at');
+});
+
+test('an emptied saved game stops the server, and says how to go back or start again', async () => {
+  const data = join(folder, 'data');
+  await start(JSON.stringify(file));
+  // The server makes its first backup as it starts.
+  expect(await readdir(join(data, 'backups'))).toHaveLength(1);
+  await truncate(join(data, 'terrain.db'));
+  const { said, code } = await start(JSON.stringify(file));
+  expect(code).toBe(1);
+  expect(said).toContain('terrain.db cannot be used: it is missing or empty');
+  expect(said).toContain('README');
+  expect(said).toContain(`To start a new game instead, move the whole folder ${data} away.`);
+  expect(said).not.toContain('Terrain is at');
+});
+
+test('a second server is refused without advice to restore a backup', async () => {
+  await start(JSON.stringify(file), async () => {
+    const { said, code } = await start(JSON.stringify(file));
+    expect(code).toBe(1);
+    expect(said).toContain('another server is using it');
+    expect(said).not.toContain('README');
+  });
 });

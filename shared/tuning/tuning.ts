@@ -128,6 +128,7 @@ export const SETTINGS = {
     'ridgeLitter',
     'ridgeMeat',
   ],
+  saving: ['saveEverySeconds', 'backUpEveryMinutes', 'latestBackupsToKeep', 'daysOfBackupsToKeep'],
 } as const;
 
 type SettingNames = Record<string, readonly string[]>;
