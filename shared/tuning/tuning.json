@@ -210,5 +210,229 @@
       "max": 400,
       "about": "Metres that the call of a creature with the biggest lungs carries, for a one kilogram body."
     }
+  },
+  "climate": {
+    "warmestDay": {
+      "value": 24,
+      "min": 10,
+      "max": 45,
+      "about": "Degrees by the river on a day's warmest hour."
+    },
+    "coldestNight": {
+      "value": 14,
+      "min": -10,
+      "max": 30,
+      "about": "Degrees by the river just before sunrise."
+    },
+    "ridgeCooler": {
+      "value": 8,
+      "min": 0,
+      "max": 25,
+      "about": "Degrees colder on top of the ridge than by the river."
+    }
+  },
+  "heat": {
+    "warmLow": {
+      "value": 17,
+      "min": 0,
+      "max": 30,
+      "about": "Coldest a bare warm-blooded creature is comfortable in, in degrees."
+    },
+    "warmHigh": {
+      "value": 30,
+      "min": 15,
+      "max": 45,
+      "about": "Hottest a bare warm-blooded creature is comfortable in."
+    },
+    "coldLow": {
+      "value": 22,
+      "min": 5,
+      "max": 35,
+      "about": "Coldest a cold-blooded creature is comfortable in."
+    },
+    "coldHigh": {
+      "value": 36,
+      "min": 20,
+      "max": 50,
+      "about": "Hottest a cold-blooded creature is comfortable in."
+    },
+    "furWarmth": {
+      "value": 18,
+      "min": 0,
+      "max": 40,
+      "about": "Degrees colder that the thickest fur makes comfortable."
+    },
+    "furOverheat": {
+      "value": 14,
+      "min": 0,
+      "max": 40,
+      "about": "Degrees sooner that the thickest fur overheats."
+    },
+    "soakedFurLoss": {
+      "value": 0.8,
+      "min": 0,
+      "max": 1,
+      "about": "Share of fur's warmth lost when it is soaked."
+    },
+    "scaleShade": {
+      "value": 5,
+      "min": 0,
+      "max": 20,
+      "about": "Degrees hotter that the thickest scales make comfortable."
+    },
+    "sunWarmth": {
+      "value": 9,
+      "min": 0,
+      "max": 25,
+      "about": "Degrees warmer it feels when basking in full sun."
+    },
+    "wetCooling": {
+      "value": 5,
+      "min": 0,
+      "max": 20,
+      "about": "Degrees colder it feels when soaked."
+    },
+    "warmPaceLoss": {
+      "value": 0.015,
+      "min": 0,
+      "max": 0.1,
+      "about": "Share of speed a warm-blooded creature loses for each degree outside its comfort."
+    },
+    "coldPaceLoss": {
+      "value": 0.05,
+      "min": 0,
+      "max": 0.2,
+      "about": "The same for a cold-blooded creature."
+    },
+    "slowest": {
+      "value": 0.35,
+      "min": 0.1,
+      "max": 1,
+      "about": "Share of speed that heat and cold never take."
+    }
+  },
+  "needs": {
+    "burn": {
+      "value": 0.8,
+      "min": 0.05,
+      "max": 10,
+      "about": "Energy a cold-blooded one kilogram creature uses in a minute."
+    },
+    "warmBurn": {
+      "value": 2.5,
+      "min": 1,
+      "max": 10,
+      "about": "How many times more energy warm blood uses."
+    },
+    "brainBurn": {
+      "value": 0.8,
+      "min": 0,
+      "max": 3,
+      "about": "Extra share of energy used by the biggest brain."
+    },
+    "heartBurn": {
+      "value": 0.6,
+      "min": 0,
+      "max": 3,
+      "about": "Extra share of energy used by the biggest heart."
+    },
+    "shiver": {
+      "value": 0.04,
+      "min": 0,
+      "max": 0.3,
+      "about": "Extra share of energy warm blood uses for each degree too cold."
+    },
+    "waterLoss": {
+      "value": 0.02,
+      "min": 0.001,
+      "max": 1,
+      "about": "Litres a cold-blooded one kilogram creature loses in a minute."
+    },
+    "warmWater": {
+      "value": 2.5,
+      "min": 1,
+      "max": 10,
+      "about": "How many times more water warm blood uses."
+    },
+    "lungWater": {
+      "value": 0.4,
+      "min": 0,
+      "max": 2,
+      "about": "Extra share of water lost through the biggest lungs."
+    },
+    "scalesSave": {
+      "value": 0.35,
+      "min": 0,
+      "max": 0.9,
+      "about": "Share of water saved by the thickest scales."
+    },
+    "hotWater": {
+      "value": 0.06,
+      "min": 0,
+      "max": 0.5,
+      "about": "Extra share of water used for each degree too hot."
+    },
+    "waterHeld": {
+      "value": 0.05,
+      "min": 0.005,
+      "max": 0.5,
+      "about": "Litres a creature can drink for each kilogram it weighs."
+    }
+  },
+  "food": {
+    "stomachSize": {
+      "value": 5,
+      "min": 0.1,
+      "max": 50,
+      "about": "Energy of plants that the biggest stomach holds for each kilogram of body."
+    },
+    "meat": {
+      "value": 2.2,
+      "min": 0.1,
+      "max": 5,
+      "about": "Energy in meat, compared with the same amount of plants."
+    },
+    "fish": {
+      "value": 1.8,
+      "min": 0.1,
+      "max": 5,
+      "about": "Energy in fish, compared with plants."
+    },
+    "insects": {
+      "value": 0.8,
+      "min": 0.1,
+      "max": 5,
+      "about": "Energy in insects, compared with plants."
+    },
+    "litter": {
+      "value": 0.7,
+      "min": 0.1,
+      "max": 5,
+      "about": "Energy in fallen leaves, fruit and fungi, compared with plants."
+    },
+    "omnivoreShare": {
+      "value": 0.6,
+      "min": 0.1,
+      "max": 1,
+      "about": "Share of the energy an omnivore gets from any food."
+    },
+    "digestSeconds": {
+      "value": 15,
+      "min": 1,
+      "max": 120,
+      "about": "Seconds a meal takes to turn into energy."
+    },
+    "herbivoreDigest": {
+      "value": 4,
+      "min": 1,
+      "max": 10,
+      "about": "How many times longer that takes in a herbivore."
+    },
+    "detritivorePace": {
+      "value": 0.85,
+      "min": 0.3,
+      "max": 1,
+      "about": "Share of its full speed a detritivore reaches."
+    }
   }
 }
