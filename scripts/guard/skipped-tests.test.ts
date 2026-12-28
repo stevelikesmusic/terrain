@@ -1,14 +1,17 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 
-const vitest = join(import.meta.dirname, '../../node_modules/vitest/vitest.mjs');
+const project = join(import.meta.dirname, '../..');
+const vitest = join(project, 'node_modules/vitest/vitest.mjs');
 
-/** Writes a test file somewhere. If this run is stopped, nobody clears it away. */
+/** Writes a test file outside the project. If this run is stopped, nobody clears it away. */
 async function exampleOf(source: string) {
-  const folder = await mkdtemp(join(import.meta.dirname, 'tmp-'));
+  const folder = await mkdtemp(join(tmpdir(), 'terrain-guard-'));
   onTestFinished(() => rm(folder, { recursive: true }));
+  await symlink(join(project, 'node_modules'), join(folder, 'node_modules'));
   const file = join(folder, 'example.test.ts');
   await writeFile(file, `import { expect, test } from 'vitest';\n${source}`);
   return { folder, file };
@@ -16,9 +19,10 @@ async function exampleOf(source: string) {
 
 /** Runs a test file under this project's real settings and reports whether the run was accepted. */
 async function isAccepted(source: string, ...options: string[]) {
-  const { file } = await exampleOf(source);
+  const { folder } = await exampleOf(source);
+  const settings = ['--root', folder, '--config', join(project, 'vitest.config.ts')];
   return new Promise<boolean>((done) => {
-    execFile(process.execPath, [vitest, 'run', file, ...options], (error) => done(!error));
+    execFile(process.execPath, [vitest, 'run', ...settings, ...options], (error) => done(!error));
   });
 }
 
@@ -47,7 +51,6 @@ test('running one test by name while developing is accepted', async () => {
 test('what a stopped run leaves behind is not among the tests of the next one', async () => {
   const { file } = await exampleOf(`${passing}\ntest.skip('later', () => {});`);
   const found = await new Promise<string>((done) => {
-    const project = join(import.meta.dirname, '../..');
     execFile(process.execPath, [vitest, 'list', '--filesOnly'], { cwd: project }, (_, said) =>
       done(said),
     );
