@@ -1,4 +1,5 @@
 import type { Food } from '../../../shared/biology/needs.ts';
+import { tuning } from '../../../shared/testing/bodies.ts';
 
 /**
  * Guesses about a valley that does not exist yet, used only to try the biology rules. The real valley replaces them.
@@ -15,6 +16,8 @@ export interface Zone {
   metresToFood: Partial<Record<Food, number>>;
 }
 
+const far = tuning.foodDistance;
+
 export const ZONES = {
   riverbank: {
     travel: 'run',
@@ -22,8 +25,14 @@ export const ZONES = {
     wetness: 0.1,
     roughness: 0.3,
     sunshine: 0.7,
-    metresToWater: 15,
-    metresToFood: { plants: 25, insects: 15, litter: 25, fish: 50, meat: 160 },
+    metresToWater: far.riverbankWater,
+    metresToFood: {
+      plants: far.riverbankPlants,
+      insects: far.riverbankInsects,
+      litter: far.riverbankLitter,
+      fish: far.riverbankFish,
+      meat: far.riverbankMeat,
+    },
   },
   'deep water': {
     travel: 'swim',
@@ -32,7 +41,7 @@ export const ZONES = {
     roughness: 0,
     sunshine: 0.3,
     metresToWater: 0,
-    metresToFood: { plants: 60, fish: 40 },
+    metresToFood: { plants: far.deepWaterPlants, fish: far.deepWaterFish },
   },
   'forest floor': {
     travel: 'run',
@@ -40,8 +49,13 @@ export const ZONES = {
     wetness: 0,
     roughness: 0.4,
     sunshine: 0.2,
-    metresToWater: 90,
-    metresToFood: { plants: 20, insects: 12, litter: 10, meat: 120 },
+    metresToWater: far.forestFloorWater,
+    metresToFood: {
+      plants: far.forestFloorPlants,
+      insects: far.forestFloorInsects,
+      litter: far.forestFloorLitter,
+      meat: far.forestFloorMeat,
+    },
   },
   canopy: {
     travel: 'climb',
@@ -49,8 +63,8 @@ export const ZONES = {
     wetness: 0,
     roughness: 0.2,
     sunshine: 0.6,
-    metresToWater: 25,
-    metresToFood: { plants: 6, insects: 4 },
+    metresToWater: far.canopyWater,
+    metresToFood: { plants: far.canopyPlants, insects: far.canopyInsects },
   },
   ridge: {
     travel: 'run',
@@ -58,8 +72,13 @@ export const ZONES = {
     wetness: 0,
     roughness: 0.8,
     sunshine: 0.9,
-    metresToWater: 120,
-    metresToFood: { plants: 35, insects: 25, litter: 40, meat: 130 },
+    metresToWater: far.ridgeWater,
+    metresToFood: {
+      plants: far.ridgePlants,
+      insects: far.ridgeInsects,
+      litter: far.ridgeLitter,
+      meat: far.ridgeMeat,
+    },
   },
 } satisfies Record<string, Zone>;
 

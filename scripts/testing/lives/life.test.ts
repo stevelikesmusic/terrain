@@ -6,7 +6,7 @@ import { live } from './life.ts';
 import { ZONES, type Zone } from './zones.ts';
 
 const MINUTES = 45;
-const life = (design: Design, zone: Zone) => live(design, zone, MINUTES, tuning);
+const life = (design: Design, zone: Zone) => live(design, [{ zone, minutes: MINUTES }], tuning);
 const eating = (design: Design, diet: Design['organs']['diet']) =>
   change(design, (d) => {
     d.organs.diet = diet;

@@ -560,5 +560,133 @@
       "max": 0.99,
       "about": "The weakest that hunger and thirst can make a protected baby. At 1 it would die."
     }
+  },
+  "foodDistance": {
+    "riverbankWater": {
+      "value": 15,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next drink by the river."
+    },
+    "riverbankPlants": {
+      "value": 25,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next plants by the river."
+    },
+    "riverbankInsects": {
+      "value": 15,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next insects by the river."
+    },
+    "riverbankLitter": {
+      "value": 25,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next litter by the river."
+    },
+    "riverbankFish": {
+      "value": 50,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next fish by the river."
+    },
+    "riverbankMeat": {
+      "value": 160,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next meat by the river."
+    },
+    "deepWaterPlants": {
+      "value": 60,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next plants in deep water."
+    },
+    "deepWaterFish": {
+      "value": 40,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next fish in deep water."
+    },
+    "forestFloorWater": {
+      "value": 45,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next drink on the forest floor."
+    },
+    "forestFloorPlants": {
+      "value": 20,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next plants on the forest floor."
+    },
+    "forestFloorInsects": {
+      "value": 12,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next insects on the forest floor."
+    },
+    "forestFloorLitter": {
+      "value": 10,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next litter on the forest floor."
+    },
+    "forestFloorMeat": {
+      "value": 120,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next meat on the forest floor."
+    },
+    "canopyWater": {
+      "value": 25,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next drink in the canopy."
+    },
+    "canopyPlants": {
+      "value": 6,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next plants in the canopy."
+    },
+    "canopyInsects": {
+      "value": 4,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next insects in the canopy."
+    },
+    "ridgeWater": {
+      "value": 70,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next drink on the ridge."
+    },
+    "ridgePlants": {
+      "value": 35,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next plants on the ridge."
+    },
+    "ridgeInsects": {
+      "value": 25,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next insects on the ridge."
+    },
+    "ridgeLitter": {
+      "value": 40,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next litter on the ridge."
+    },
+    "ridgeMeat": {
+      "value": 130,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next meat on the ridge."
+    }
   }
 }

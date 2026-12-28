@@ -26,25 +26,55 @@ export const fullReserves = ({ mostEnergy, mostWater }: Needs): Reserves => ({
   thirst: 0,
 });
 
-export const eat = (reserves: Reserves, _energy: number, _needs: Needs): Reserves => reserves;
+/** It stops eating when its stomach is full. */
+export function eat(reserves: Reserves, energy: number, { mostEnergy }: Needs): Reserves {
+  const room = Math.max(0, mostEnergy - reserves.energy - reserves.digesting);
+  return { ...reserves, digesting: reserves.digesting + Math.min(energy, room) };
+}
 
-export const drink = (reserves: Reserves, _needs: Needs): Reserves => reserves;
+export const drink = (reserves: Reserves, { mostWater }: Needs): Reserves => ({
+  ...reserves,
+  water: mostWater,
+});
 
 /** What is left after some time. A protected baby weakens but never dies of hunger or thirst. */
 export function passTime(
   reserves: Reserves,
-  _needs: Needs,
-  _seconds: number,
-  _doing: { isMoving: boolean; isProtected: boolean },
-  _tuning: ReservesTuning,
+  needs: Needs,
+  seconds: number,
+  { isMoving, isProtected }: { isMoving: boolean; isProtected: boolean },
+  tuning: ReservesTuning,
 ): Reserves {
-  return reserves;
+  const minutes = seconds / 60;
+  const { starveMinutes, parchMinutes, recoverMinutes, babyWeakest } = tuning.reserves;
+  const digested = Math.min(reserves.digesting, (needs.mostEnergy / needs.digestSeconds) * seconds);
+  const burned = needs.energyPerMinute * minutes * (isMoving ? tuning.needs.movingBurn : 1);
+  const energy = Math.max(0, reserves.energy + digested - burned);
+  const water = Math.max(0, reserves.water - needs.waterPerMinute * minutes);
+
+  const weaken = (weakness: number, left: number, minutesToLive: number) => {
+    if (weakness >= 1) return weakness;
+    if (left > 0) return Math.max(0, weakness - minutes / recoverMinutes);
+    return Math.min(isProtected ? babyWeakest : 1, weakness + minutes / minutesToLive);
+  };
+  return {
+    energy,
+    digesting: reserves.digesting - digested,
+    water,
+    hunger: weaken(reserves.hunger, energy, starveMinutes),
+    thirst: weaken(reserves.thirst, water, parchMinutes),
+  };
 }
 
 export function vigorOf(
-  _reserves: Reserves,
-  _needs: Needs,
-  _tuning: ReservesTuning['reserves'],
+  { energy, digesting, water, hunger, thirst }: Reserves,
+  { mostEnergy, mostWater }: Needs,
+  tuning: ReservesTuning['reserves'],
 ): { vigor: Vigor; pace: number } {
-  return { vigor: 'fine', pace: 0 };
+  const weakness = Math.max(hunger, thirst);
+  const left = Math.min((energy + digesting) / mostEnergy, water / mostWater);
+  if (weakness >= 1) return { vigor: 'dead', pace: 0 };
+  if (weakness >= tuning.weakFrom) return { vigor: 'weak', pace: tuning.weakPace };
+  if (weakness >= tuning.slowFrom) return { vigor: 'slow', pace: tuning.slowPace };
+  return { vigor: weakness > 0 || left < tuning.warnBelow ? 'warned' : 'fine', pace: 1 };
 }

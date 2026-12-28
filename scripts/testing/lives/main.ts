@@ -9,7 +9,7 @@ const MINUTES = 45;
 const examples = { strider, trundler, ribbon };
 
 const cell = (design: Design, zone: (typeof ZONES)[keyof typeof ZONES]) => {
-  const { minutes, ranOutOf, searching } = live(design, zone, MINUTES, tuning);
+  const { minutes, ranOutOf, searching } = live(design, [{ zone, minutes: MINUTES }], tuning);
   return ranOutOf ? `no ${ranOutOf} ${minutes.toFixed(0)} min` : `${(searching * 100).toFixed(0)}%`;
 };
 
