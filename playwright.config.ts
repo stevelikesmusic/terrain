@@ -8,7 +8,8 @@ const port = process.env.SMOKE_PORT;
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*', // Every file here is a browser test, whatever it is called.
-  reporter: 'list',
+  forbidOnly: true,
+  reporter: [['list'], ['./scripts/guard/skipped-browser-tests.ts']],
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {

@@ -5,3 +5,8 @@ packages:
 
 # Packages must have been public for a day before we install them, so a hijacked release is likely caught first.
 minimumReleaseAge: 1440
+
+# Patched versions of packages that Stryker still asks for at older versions. Remove once it catches up.
+overrides:
+  minimatch@<11.0.8: ^11.0.8
+  qs@<6.16.1: ^6.16.1
