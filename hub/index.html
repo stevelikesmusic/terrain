@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Terrain project hub</title>
-<meta name="claude:search" content="Project hub for Terrain, a creature-building survival game. Shows decisions waiting for the owner, what the team is doing, every decision grouped by stage, the full Stage 1 design, and a place to leave notes. People answer questions, agree with or challenge decisions, and search. Separate pages for each area under a navigation bar that stays in view. Deep green rainforest valley header with a glowing egg. Also a decision log, project tracker or status board.">
+<meta name="claude:search" content="Project hub for Terrain, a creature-building survival game. Shows decisions waiting for the owner, what the team is doing, every decision grouped by stage, the full Stage 1 design and 1A build plan, and a place to leave notes. People answer questions, agree with or challenge decisions, and search. Separate pages for each area under a navigation bar that stays in view. Deep green rainforest valley header with a glowing egg. Also a decision log, project tracker or status board.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700&display=swap">
 <style>
@@ -25,9 +25,9 @@ nav a[aria-current]{background:#f1f8e9;color:#0f3d33}
 #cnt{background:#c8324a;color:#fff;border-radius:11px;min-width:22px;text-align:center;font-size:14px;padding:0 6px}
 main{min-height:100vh}
 .read{display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;align-items:start}
-#toc{position:sticky;top:88px;display:grid;margin-top:18px;max-height:calc(100vh - 110px);overflow-y:auto}
-#toc a{color:var(--ink);text-decoration:none;padding:8px 10px;border-radius:8px;font-size:15px;line-height:1.35}#toc a:hover{background:var(--card)}
-#toc a[aria-current]{background:var(--card);font-weight:600}
+.toc{position:sticky;top:88px;display:grid;margin-top:18px;max-height:calc(100vh - 110px);overflow-y:auto}
+.toc a{color:var(--ink);text-decoration:none;padding:8px 10px;border-radius:8px;font-size:15px;line-height:1.35}.toc a:hover{background:var(--card)}
+.toc a[aria-current]{background:var(--card);font-weight:600}
 .sub{color:var(--soft);margin-top:6px}
 .list{display:grid;gap:16px;margin-top:22px}
 .ask{background:var(--card);border-radius:18px;padding:clamp(18px,3vw,28px);display:grid;gap:14px}
@@ -56,12 +56,12 @@ button[aria-pressed=true]{background:var(--leaf);color:var(--on)}
 .scope{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:8px 40px;padding-top:30px}
 .scope>div>p{color:var(--soft);margin-top:6px}
 .line .row button{min-height:44px;padding:6px 14px;font-size:15px}
-#doc{margin-top:18px;background:var(--card);border-radius:18px;padding:8px clamp(18px,4vw,44px) 28px}
-#doc h1{font-size:28px;margin-top:24px}#doc h2{font-size:24px;margin:32px 0 8px}#doc h3{margin:20px 0 6px}
-#doc p,#doc li{max-width:75ch}#doc p{margin:10px 0}#doc ul,#doc ol{padding-left:22px}
-#doc .scroll{overflow-x:auto}#doc table{border-collapse:collapse;min-width:520px}#doc td,#doc th{text-align:start;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.doc{margin-top:18px;background:var(--card);border-radius:18px;padding:8px clamp(18px,4vw,44px) 28px}
+.doc h1{font-size:28px;margin-top:24px}.doc h2{font-size:24px;margin:32px 0 8px}.doc h3{margin:20px 0 6px}
+.doc p,.doc li{max-width:75ch}.doc p{margin:10px 0}.doc ul,.doc ol{padding-left:22px}
+.doc .scroll{overflow-x:auto}.doc table{border-collapse:collapse;min-width:520px}.doc td,.doc th{text-align:start;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
 code{overflow-wrap:anywhere}
-@media(max-width:760px){.two,.scope{grid-template-columns:minmax(0,1fr)}header{padding-bottom:170px}.read{grid-template-columns:minmax(0,1fr);gap:0}#toc{position:static;max-height:none;grid-template-columns:repeat(2,minmax(0,1fr))}#toc a{min-height:44px}}
+@media(max-width:760px){.two,.scope{grid-template-columns:minmax(0,1fr)}header{padding-bottom:170px}.read{grid-template-columns:minmax(0,1fr);gap:0}.toc{position:static;max-height:none;grid-template-columns:repeat(2,minmax(0,1fr))}.toc a{min-height:44px}}
 </style></head><body>
 <header>
 <svg viewBox="0 0 1200 400" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
@@ -80,14 +80,15 @@ code{overflow-wrap:anywhere}
 <div class="in"><h1>Terrain project hub</h1><p id="lead" role="status">Loading decisions…</p>
 </div>
 </header>
-<nav aria-label="Hub pages"><div class="in"><a href="#needs">Needs you <span id="cnt" hidden></span></a><a href="#team">Team</a><a href="#decisions">Decisions</a><a href="#design">Stage 1 design</a><a href="#notes">Notes</a></div></nav>
+<nav aria-label="Hub pages"><div class="in"><a href="#needs">Needs you <span id="cnt" hidden></span></a><a href="#team">Team</a><a href="#decisions">Decisions</a><a href="#design">Stage 1 design</a><a href="#plan">1A plan</a><a href="#notes">Notes</a></div></nav>
 <main>
 <section class="band" id="v-needs"><div class="in"><h2>Needs you</h2><p class="sub">Pick an answer, add a comment if you like, and save. Claude sees saved answers when you say “check the hub” in the terminal, or when you send Claude a comment on this page.</p><div class="list" id="asks"></div><div id="sent"></div></div></section>
 <section class="band alt" id="v-team"><div class="in two"><div><h2>What the team is doing</h2><div id="work" style="margin-top:18px"></div></div><div><h2>Coming up for you</h2><div id="later" style="margin-top:18px"></div></div></div></section>
 <section class="band" id="v-decisions"><div class="in"><h2>Decisions so far</h2><p class="sub">Grouped by scope of work. Items marked “Claude’s call” are ones you haven’t confirmed yet.</p>
 <div class="row" id="filters"><button data-f="all" aria-pressed="true">All</button><button data-f="call" aria-pressed="false">Claude’s calls</button><button data-f="you" aria-pressed="false">Confirmed by you</button></div>
 <label for="q" style="font-weight:600">Search decisions</label><input type="search" id="q" placeholder="Try “venom” or “sign-in”"><div id="scopes"></div></div></section>
-<section class="band alt" id="v-design"><div class="in"><h2>Stage 1 design</h2><p class="sub">Approved on December 28, 2026, with your changes included. Day, night and sky were added afterwards at your request. Select any text to leave a comment.</p><div class="read"><div id="toc"></div><div id="doc">Loading…</div></div></div></section>
+<section class="band alt" id="v-design"><div class="in"><h2>Stage 1 design</h2><p class="sub">Approved on December 28, 2026, with your changes included. Day, night and sky were added afterwards at your request. Select any text to leave a comment.</p><div class="read"><div id="toc" class="toc"></div><div id="doc" class="doc">Loading…</div></div></div></section>
+<section class="band alt" id="v-plan"><div class="in"><h2>1A build plan</h2><p class="sub">The order we build First life in, who does what, and when we need you.</p><div class="read"><div id="ptoc" class="toc"></div><div id="pdoc" class="doc">Loading…</div></div></div></section>
 <section class="band" id="v-notes"><div class="in two"><div><h2>Leave a note</h2><p class="sub">Ideas, questions or anything Claude should pick up.</p><form id="nf" class="list"><label for="nt" style="font-weight:600">Your note</label><textarea id="nt" required></textarea><div class="row"><button class="main">Save note</button><span id="nm" role="status"></span></div></form></div><div><h2>Notes</h2><div id="nl" style="margin-top:18px"></div></div></div></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
@@ -159,15 +160,15 @@ async function note(){const t=$('nt').value.trim(),m=$('nm');if(!t)return;if(!db
   try{await db.doc('notes/n'+Date.now()).set({text:t,at:Date.now()});$('nt').value='';m.textContent='Saved.';snap()}catch(x){m.textContent='That didn’t save. Please try again.'}}
 $('q').addEventListener('input',draw);$('nt').addEventListener('input',()=>{$('nm').textContent='';snap()});
 const snap=()=>window.claude?.hot?.snapshot(()=>({D,F,note:$('nt').value}));
-async function loadDoc(){if($('doc').dataset.ok)return;try{const r=await fetch('stage-1-design.md');if(!r.ok)throw 0;const t=await r.text();
-  if(window.marked&&window.DOMPurify){$('doc').innerHTML=DOMPurify.sanitize(marked.parse(t));$('doc').querySelectorAll('table').forEach(x=>{const w=document.createElement('div');w.className='scroll';x.replaceWith(w);w.append(x)})}else{$('doc').style.whiteSpace='pre-wrap';$('doc').textContent=t}$('doc').dataset.ok=1;
-  $('toc').replaceChildren(...[...$('doc').querySelectorAll('h2')].map((h,n)=>{h.id='design-'+(n+1);h.tabIndex=-1;const a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;return a}))}catch(x){$('doc').textContent='The design couldn’t load. Open another page of the hub, then come back to try again.'}}
-const V=['needs','team','decisions','design','notes'];let cur='';
+async function loadDoc(v){const [doc,toc,file]=v==='plan'?[$('pdoc'),$('ptoc'),'stage-1a-plan.md']:[$('doc'),$('toc'),'stage-1-design.md'];if(doc.dataset.ok)return;try{const r=await fetch(file);if(!r.ok)throw 0;const t=await r.text();
+  if(window.marked&&window.DOMPurify){doc.innerHTML=DOMPurify.sanitize(marked.parse(t));doc.querySelectorAll('table').forEach(x=>{const w=document.createElement('div');w.className='scroll';x.replaceWith(w);w.append(x)})}else{doc.style.whiteSpace='pre-wrap';doc.textContent=t}doc.dataset.ok=1;
+  toc.replaceChildren(...[...doc.querySelectorAll('h2')].map((h,n)=>{h.id=v+'-'+(n+1);h.tabIndex=-1;const a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;return a}))}catch(x){doc.textContent='This couldn’t load. Open another page of the hub, then come back to try again.'}}
+const V=['needs','team','decisions','design','plan','notes'];let cur='';
 async function route(){const h=location.hash.slice(1),v=V.find(x=>h===x||h.startsWith(x+'-'))||'needs',y=Math.min(scrollY,document.querySelector('header').offsetHeight);
   V.forEach(x=>$('v-'+x).hidden=x!==v);
   document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');if(on&&v!==cur)a.scrollIntoView({block:'nearest',inline:'nearest'})});
   if(v!==cur||h===v)scrollTo(0,y);cur=v;
-  if(v==='design'){await loadDoc();document.querySelectorAll('#toc a').forEach(a=>a.hash==='#'+h?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));if(h!==v)$(h)?.scrollIntoView()}}
+  if(v==='design'||v==='plan'){await loadDoc(v);document.querySelectorAll('.toc a').forEach(a=>a.hash==='#'+h?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));if(h!==v)$(h)?.scrollIntoView()}}
 addEventListener('hashchange',route);
 async function start(s){D=s?.D||{};F=s?.F||'all';if(s?.note)$('nt').value=s.note;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===F));draw();route();
   const timer=setTimeout(()=>{if(!loaded)$('lead').textContent='Decisions are taking a while to load. Check that you’re signed in.'},10000);

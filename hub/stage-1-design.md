@@ -1,7 +1,7 @@
 # Terrain: vision and Stage 1 design
 
 Status: approved by the user on 2026-12-28 with changes, which this revision (3) includes. "Call" marks a
-choice `leader` proposed. The look tests can still change the art approach.
+choice `leader` proposed.
 
 ## 1. Vision
 
@@ -271,8 +271,8 @@ propose and the leader's to approve.
   not require a rebuild. Client predicts its own movement.
 - Call: SQLite with backups. The group is small, and one server is enough.
 - Creature: one continuous skinned body generated from the design, with detailed parts modeled by
-  Blender scripts. **This depends on the look test in `../terrain-spike`. Its verdict may change
-  this section before planning starts.**
+  Blender scripts. The look tests on 2026-12-28 confirmed this
+  approach within limits: freeform shapes still need automatic gaits and limbs that avoid each other.
 - **Tuning values live in one place.** Growth budget, baby stage, lifespan, hunger, healing, damage,
   spawn rates and similar numbers sit in one validated configuration file, never scattered in code.
   They can be changed without programming and take effect on a server restart at most. Each change is

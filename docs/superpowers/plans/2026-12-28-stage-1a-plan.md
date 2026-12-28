@@ -1,0 +1,177 @@
+# Terrain 1A "First life": build plan
+
+Status: draft, awaiting the user's approval. Design: `docs/superpowers/specs/2026-12-28-terrain-stage-1-design.md`.
+The design wins if the two disagree; tell `leader`.
+
+**Goal:** a child signs in, builds a creature, and lives a full life with it in one valley, on a Mac, PC,
+tablet or phone.
+
+## 1. The order of work
+
+| Piece | Track | What the user can try at the end |
+|---|---|---|
+| F1 Foundations | builder | A plain shape walking on a hill, on the Mac and the Pixel 6 |
+| A1 Any body | builder | Random creatures that all walk, one after another |
+| B1 Biology rules | builder-2 | Nothing visual: a report of simulated lives |
+| B2 Valley and sky | builder-2 | Walk through the valley from sunrise to a starry night |
+| A2 Creature builder | builder | **Build your own creature** |
+| J1 First walk | both | **Take your creature into the valley** |
+| B3 Food, water, climate | builder-2 | Eat, drink, get cold, warm up |
+| A3 Growing and healing | builder | Watch a baby grow; lick a scratch better |
+| B4 Animals and danger | builder-2 | Meet grazers, fish, insects and predators |
+| J2 First life | both | **Live a whole life, die gently, hatch the next generation** |
+| J3 Skills | both | Climb, swim, dig, hide, and discover combinations |
+| J4 Ready for kids | both | **1A finished** |
+
+`builder` does F1 alone. When it passes review, the user opens `builder-2` and the tracks run side by side.
+`builder` owns A pieces, `builder-2` owns B pieces, and each J piece names an owner for each part.
+
+**The biggest risk goes first.** A1 decides how free the creature builder can be. If it fails its checks
+after two review rounds, stop and report. The fallback is limits on allowed shapes, and the user chooses.
+
+## 2. Rules for every piece
+
+- One git worktree and branch per piece, from the latest `main`: `f1-foundations`, `a1-any-body`, and so on.
+- `leader` sends a short brief per piece. The builder writes tests for rules first, then the code.
+- The builder opens a pull request. All checks must pass. `reviewer` reads the code and plays the build,
+  for two rounds at most. `leader` merges.
+- The branch protection of a private repository may depend on the GitHub plan. If it is unavailable, the
+  rule still holds by agreement: nobody pushes to `main` directly except `leader` for documents.
+- Nothing is copied from `terrain-spike` unread. Ideas and proven pieces may be ported, with tests and
+  readable code; the spike is dense and was never meant to last.
+- Speed tests run one at a time on a quiet Mac. Use one shared lock script so two sessions never measure
+  at once, and record what else was running.
+- Real-device results are labeled as such. Emulation is never reported as a device.
+- Every balance number goes in the tuning file. A number in code that affects play is a review failure.
+- G-rated and safety rules in the design apply to test data, names and placeholder text as well.
+
+### Who owns what
+
+| Folder | Owner | Holds |
+|---|---|---|
+| `shared/design` | builder | Creature design format, limits, growth budget |
+| `shared/biology` | builder-2 | Traits, needs, health, lifespan, tips |
+| `shared/world` | builder-2 | Regions, foods, clock, weather, animals |
+| `shared/protocol`, `shared/tuning` | builder | Messages, save format, settings. Changes need both builders to agree |
+| `client/creature`, `client/builder` | builder | Body mesh, movement, creature builder screen |
+| `client/world` | builder-2 | Valley, plants, sky, weather |
+| `client/ui`, `client/input` | builder | Menus, status display, touch and keyboard |
+| `server` | builder for F1, then by feature | World loop, saving, sign-in |
+
+## 3. F1 Foundations (builder)
+
+1. **Project:** pnpm workspace with `client`, `server`, `shared`; strict TypeScript; formatting and lint;
+   `pnpm dev`, `pnpm dev:lan`, `pnpm check`, `pnpm build`. `pnpm check` should take about a minute.
+2. **Checks on GitHub:** every pull request runs types, lint, unit tests, a browser smoke test, a download
+   size limit (30 MB) and a scan for secrets. Independent jobs run in parallel.
+3. **Settings:** one validated tuning file with a description and allowed range for each number. A bad
+   value stops the server with a clear message. Changes are logged.
+4. **Creature design format, version 1:** a spine; a list of parts, each with type, position, length,
+   width, hardness and mirroring; covering; warm or cold blood; organs; color. Designs are validated, and
+   any random valid design survives saving and loading unchanged.
+5. **Server world:** fixed tick over WebSockets. The server decides positions; the client predicts its own
+   movement and corrects smoothly. Tested with 200 ms of delay and lost messages.
+6. **Saving:** SQLite with versioned migrations, continuous saves and automatic backups. Killing the
+   server mid-play loses 5 seconds at most.
+7. **Sign-in from day one:** the administrator makes a one-time link or QR code; it signs in one device;
+   devices can be listed and revoked. Every page, file, route and socket beyond the sign-in screen
+   refuses anyone else. Plain http is allowed only on the home network, by explicit setting; cookies are
+   Secure whenever https is used.
+8. **Input:** keyboard and touch drive the same actions.
+9. **Rendering shell:** Three.js with WebGPU and WebGL2, High and Low, on-screen fps in development.
+10. **First walk:** a plain capsule walks on a small hill with a friend-ready server behind it.
+
+**Done when:** the user walks the capsule on the Mac and the Pixel 6 with a real fps reading; a test
+suite of unapproved requests gets nothing; two browsers see each other move; the crash test passes.
+
+## 4. Track A: creatures (builder)
+
+### A1 Any body
+Requirements come from the look tests:
+- Bodies come only from the design format. No table of hand-set numbers per body type.
+- **Resting pose and gait are worked out** from where the limbs are: 0, 2, 4, 6 or 8 legs, uneven lengths,
+  any reasonable placement. The two-legged spike shows the direction.
+- **Limbs avoid the body and each other** through walking, running, spins and sudden reversals.
+- **No holes.** Find the cause of the 3 in 324, rather than hiding them.
+- Skin stretch at rough handling is back to 4x or less, from 6.2x to 7x.
+- Parts are interchangeable, including heads. The spike shared one head.
+- Bone count follows the body, and the mesh gets cheaper with distance.
+- Known limits are written down and enforced in the design format, so a player cannot build a broken body.
+- **Automatic check:** 1,000 random valid bodies through every movement. 0 holes, 0 skipping steps,
+  0 sliding feet, and no limb more than 20 mm into another part. A 40-body version runs on each pull request.
+  `reviewer` also picks 30 bodies to judge by eye.
+- Measured on the Pixel 6: at least 30 fps on Low, and body rebuild time while dragging.
+
+### A2 Creature builder
+- Drag to stretch, widen, place and scale parts; mirrored by default; undo and redo; never invalid.
+- Every part has its own width and hardness. Six stomachs, heart, lungs or gills, brain, warm or cold
+  blood, skin, fur or scales, colors and patterns.
+- X-ray view with glowing pathways. Live pulse, breathing, posture and gait.
+- Growth budget bar. Hunger and thirst shown live. Simple and deep views. Up to three design tips.
+- "Try it" area. Name builder. Boy or girl. Baby and adult preview.
+- Tablet layout first, then phone and desktop.
+- **Check:** within 30 seconds of opening it, a first-time player has changed something and seen the
+  creature react. The user tries this with a real child if one is available.
+
+### A3 Growing and healing
+- Baby, young, adult and elder bodies from one design. Health is visible in posture, coat and pace.
+- Marks appear where the injury happened, with no blood. Licking works for any body that can reach;
+  healing moss covers the rest. Infection is dull green, and care clears it.
+- Lie down, fade into light, and drift to the nest.
+
+## 5. Track B: world (builder-2)
+
+### B1 Biology rules
+- `computeTraits(design, age, conditions)` gives speed, stamina, strength, senses, toughness, food and
+  water needs, heat limits, healing, learning rate and lifespan. Same input, same output, everywhere.
+- Every row of the design's biology table that belongs to 1A has a test for both its gain and its cost.
+- A life simulator plays whole lives without graphics, thousands in minutes. It reports causes of death,
+  lifespan and the best design per zone. No design may be best in every zone, and each of the six diets
+  must support a full life.
+- Tips: find the biggest problem, try small changes, return the best two or three in ready-written words.
+
+### B2 Valley and sky
+- A 500 m river valley: riverbank, deep water, forest floor, canopy and ridge.
+- Sun, moon with phases, stars and drifting clouds. Light, shadows, fog and color follow the time.
+  Rain falls only from rain clouds. One server clock per terrain, saved, and stopped when nobody plays.
+- Low keeps all of the sky in simpler form. Night is always readable.
+- At least 30 fps on the Pixel 6 on Low with a creature in view, and 60 on the Mac on High.
+
+### B3 Food, water and climate
+- 12 invented plants, leaf litter, fungi and drinking places. Food for all six diets. Wrong food makes
+  a creature queasy.
+- Temperature by zone, time and weather. Cold-blooded creatures slow down at night and bask at sunrise.
+- Regions track plants, animals and soil in simple form. Overeating thins plants, and rest restores them.
+
+### B4 Animals and danger
+- 4 grazers, 2 predators, 2 fish and 3 insects, using the A1 body system where they have legs.
+- They feed, drink, rest, flee, warn, hunt and avoid. Some are active only at night.
+- Predators always signal before attacking and run when driven off. Babies are protected.
+- Prey fades into light. No species can disappear for good.
+
+## 6. Joined pieces
+
+- **J1 First walk.** builder: creature in the real world, camera, controls. builder-2: ground, water and
+  collision. The user builds a creature and explores the valley.
+- **J2 First life.** builder: nest, egg, redesign, family tree. builder-2: needs, health, aging, danger and
+  the balance of a 45-minute life. Skills, parts, designs and discoveries all survive death.
+- **J3 Skills.** The 21 skills that 1A can support; venom, resist, glide and fly come in 1B. Nine standout
+  combinations. Skills and combinations are data with tags, not special cases. builder: movement skills,
+  defense and calls. builder-2: senses, feeding, climate and discoveries. Also the three ready-made valleys.
+- **J4 Ready for kids.** Sound, icons and reading level; security test; long-play test of two hours; real
+  device tests; every 1A item in the design's "Done when" list. An iPad must be borrowed first.
+
+## 7. When the user is needed
+
+- Approve this plan.
+- Try F1 on the Pixel 6.
+- Open a session named `builder-2` when F1 passes review.
+- See A1's result, and choose shape limits if any are needed.
+- Play A2, J1, J2, J3 and J4, and say what feels wrong.
+- Borrow an iPad before J4.
+
+## 8. Not in 1A
+
+Playing with friends, terrain building, other biomes, venom, elements, shells, exoskeletons, flight, partners,
+pouches, live young, typed names, movement styles and online hosting. The server already supports several
+players so friends can be added without a rebuild.
