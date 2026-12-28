@@ -19,6 +19,8 @@ test.each([
 test.each([
   ['try and catch', 'try { expect(eat()).toBe(5); } catch {}'],
   ['a caught promise', 'await expect(eat()).resolves.toBe(5).catch(() => {});'],
+  ['try and catch around a poll', 'try { await expect.poll(eat).toBe(5); } catch {}'],
+  ['a caught poll', 'await expect.poll(eat).toBe(5).catch(() => {});'],
   ['a second handler', 'await expect(eat()).resolves.toBe(5).then(null, () => {});'],
 ])('an expectation silenced by %s is refused', (_, body) => {
   expect(findUnsafeTests(`test('eats', async () => { ${body} });`)).toEqual([swallowed]);
