@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { type Design, DIETS } from '../../../shared/design/format.ts';
+import { brokenRules } from '../../../shared/design/rules.ts';
 import { change, partsOf, tuning } from '../../../shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '../../../shared/testing/examples.ts';
 import { live } from './life.ts';
@@ -28,7 +29,7 @@ const mountaineer = change(strider, (d) => {
   d.covering = { type: 'fur', thickness: 60 };
   d.organs.lungs = 90;
   for (const leg of partsOf(strider, 'leg').slice(0, 1))
-    d.parts.push({ ...leg, id: 201, along: 20 }, { ...leg, id: 202, along: 50 });
+    d.parts.push({ ...leg, id: 201, along: 40 }, { ...leg, id: 202, along: 70 });
 });
 
 describe('a creature in a place that suits it', () => {
@@ -66,6 +67,11 @@ const wader = change(strider, (d) => {
 });
 
 describe('what suits one place costs something in another', () => {
+  test('both creatures are ones a player could build', () => {
+    expect(brokenRules(mountaineer)).toEqual([]);
+    expect(brokenRules(wader)).toEqual([]);
+  });
+
   test.each(['riverbank', 'deep water'] as const)(
     'by the %s, a creature built for the ridge does clearly worse than one built for the river',
     (zone) => {
