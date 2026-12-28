@@ -148,7 +148,10 @@ async function stubbornDevice() {
       'sec-websocket-key': Buffer.alloc(16).toString('base64'),
     };
     const request = get(`http://${host}/world`, { headers });
-    request.on('upgrade', (_, socket) => connected(socket));
+    request.on('upgrade', (_, socket, alreadyRead) => {
+      socket.unshift(alreadyRead);
+      connected(socket);
+    });
     request.on('error', failed);
   });
   const TEXT = 0x81;

@@ -33,7 +33,6 @@ export function openWorld(server: Server, options: SocketOptions) {
   const sockets = new WebSocketServer({
     noServer: true,
     maxPayload: MOST_MESSAGE_BYTES,
-    closeTimeout: MOST_GOODBYE_MS,
   });
   const devices = new Map<WebSocket, Device>();
   const send = (socket: WebSocket, message: ServerMessage) => socket.send(JSON.stringify(message));
@@ -64,6 +63,7 @@ export function openWorld(server: Server, options: SocketOptions) {
         }
         takeOut();
         socket.close(BROKE_THE_RULES);
+        setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
       });
       socket.on('pong', (data) => {
         if (String(data) === device.unanswered) device.unanswered = undefined;
