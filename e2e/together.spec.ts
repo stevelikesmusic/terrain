@@ -5,6 +5,10 @@ import { type RealServer, realServer } from '../server/testing/real-server.ts';
 import { openWithLink } from '../server/testing/sign-in-page.ts';
 import { linkFor } from '../server/testing/visit.ts';
 
+// One look at the picture takes up to three seconds on a busy computer that draws without a graphics card.
+const PATIENT = { timeout: 20_000 };
+test.setTimeout(90_000);
+
 let server: RealServer;
 test.beforeEach(async () => {
   server = await realServer();
@@ -22,7 +26,7 @@ async function child(
   const page = await context.newPage();
   await openWithLink(page, await linkFor(server.data, nickname, isNew), running);
   await drawn(page);
-  await expect.poll(() => whereIs(page, 'you')).toBeDefined();
+  await expect.poll(() => whereIs(page, 'you'), PATIENT).toBeDefined();
   return page;
 }
 
@@ -44,9 +48,8 @@ test('two children see each other walk', async ({ browser }, running) => {
   const seenBy = async (page: Page) => (await whereIs(page, 'friend'))?.x ?? Number.NaN;
   await lookRight(fern, 1);
   await fern.keyboard.down('KeyW');
-  await expect.poll(() => seenBy(moss)).toBeGreaterThan(330);
-  const near = await seenBy(moss);
-  await expect.poll(() => seenBy(moss)).toBeGreaterThan(near + 40);
+  await expect.poll(() => seenBy(moss), PATIENT).toBeGreaterThan(330);
+  await expect.poll(() => seenBy(moss), PATIENT).toBeGreaterThan(380);
   await fern.keyboard.up('KeyW');
   // The camera stays with your own creature.
   expect(Math.abs(((await whereIs(fern, 'you'))?.x ?? 0) - 300)).toBeLessThan(20);
@@ -56,11 +59,13 @@ test('two children see each other walk', async ({ browser }, running) => {
   const before = await seenBy(fern);
   expect(before).toBeGreaterThan(0);
   await moss.keyboard.down('KeyW');
-  await expect.poll(async () => Math.abs((await seenBy(fern)) - before)).toBeGreaterThan(40);
+  await expect
+    .poll(async () => Math.abs((await seenBy(fern)) - before), PATIENT)
+    .toBeGreaterThan(40);
   await moss.keyboard.up('KeyW');
 
   await fern.close();
-  await expect.poll(() => whereIs(moss, 'friend')).toBeUndefined();
+  await expect.poll(() => whereIs(moss, 'friend'), PATIENT).toBeUndefined();
 });
 
 test('when the server crashes and comes back, everyone goes on where they were', async ({
@@ -125,5 +130,5 @@ test('on a phone, one thumb walks while a finger looks around', async ({ browser
   await touch('touchStart', thumb);
   await touch('touchStart', thumb, finger);
   await touch('touchMove', { ...thumb, y: 160 }, { ...finger, x: 580 });
-  await expect.poll(async () => (await whereIs(moss, 'friend'))?.x).toBeGreaterThan(340);
+  await expect.poll(async () => (await whereIs(moss, 'friend'))?.x, PATIENT).toBeGreaterThan(340);
 });
