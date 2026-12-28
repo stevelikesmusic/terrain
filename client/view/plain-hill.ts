@@ -26,12 +26,17 @@ export function plainHill(): ScenePart {
   ground.computeVertexNormals();
 
   const sun = new DirectionalLight(new Color(1, 0.95, 0.85), 3);
-  sun.position.set(-3, 4, -2);
+  sun.position.set(-4, 2, -1);
   const object = new Group();
   object.add(
     new Mesh(ground, new MeshStandardNodeMaterial({ color: 0x6f9a4a, roughness: 1 })),
     sun,
-    new HemisphereLight(0xbcd8ff, 0x6b7a4a, 1.5),
+    new HemisphereLight(0xbcd8ff, 0x6b7a4a, 1),
   );
-  return { object };
+  return {
+    object,
+    setup({ scene }) {
+      scene.background = new Color(0x8fb8e8);
+    },
+  };
 }

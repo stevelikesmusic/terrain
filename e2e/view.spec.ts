@@ -1,23 +1,16 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from '@playwright/test';
+import {
+  colorsAt,
+  drawn,
+  picture,
+  type Spot,
+  seenAt,
+  wholePicture,
+} from '../client/testing/see.ts';
 
 test.use({ viewport: { width: 800, height: 400 } });
 
-/** The average color of a small patch of the screen as a player sees it, from 0 to 255 each. */
-async function colorAt(page: Page, x: number, y: number) {
-  const picture = await page.screenshot({ clip: { x, y, width: 8, height: 8 }, scale: 'css' });
-  return page.evaluate(async (png) => {
-    const bitmap = await createImageBitmap(
-      await (await fetch(`data:image/png;base64,${png}`)).blob(),
-    );
-    const context = new OffscreenCanvas(1, 1).getContext('2d');
-    context?.drawImage(bitmap, 0, 0, 1, 1);
-    const [red = 0, green = 0, blue = 0] = context?.getImageData(0, 0, 1, 1).data ?? [];
-    return { red, green, blue };
-  }, picture.toString('base64'));
-}
-
-const drawn = (page: Page) => page.locator('canvas[data-drawn]').waitFor();
 const sizeOf = (page: Page) =>
   page.locator('canvas').evaluate((canvas) => {
     const { x, y, width, height } = canvas.getBoundingClientRect();
@@ -27,10 +20,30 @@ const sizeOf = (page: Page) =>
 test('the game opens on a green hill under a blue sky', async ({ page }) => {
   await page.goto('/');
   await drawn(page);
-  const sky = await colorAt(page, 600, 20);
-  const ground = await colorAt(page, 600, 380);
-  expect(sky.blue).toBeGreaterThan(sky.green);
-  expect(ground.green).toBeGreaterThan(ground.blue + 20);
+  // The first frame can take a moment to reach the screen.
+  await expect.poll(() => picture(page)).toEqual(wholePicture);
+  expect(await seenAt(page, [600, 20])).toEqual(['sky']);
+});
+
+test('the sun lights one side of the hill more than the other', async ({ page }) => {
+  await page.goto('/');
+  await drawn(page);
+  await expect.poll(() => picture(page)).toEqual(wholePicture);
+  const [away, towards] = await colorsAt(page, [155, 160], [450, 160]);
+  expect(towards?.green).toBeGreaterThan((away?.green ?? 0) + 10);
+});
+
+test('a tall screen sees more of the world, not a thin slice', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.goto('/');
+  await drawn(page);
+  const spots: Spot[] = [
+    [98, 325],
+    [300, 325],
+    [300, 500],
+  ];
+  await expect.poll(() => seenAt(page, ...spots)).toEqual(['ground', 'sky', 'ground']);
+  expect(await seenAt(page, [300, 20])).toEqual(['sky']);
 });
 
 test('the picture fills the screen, also after the phone is turned', async ({ page }) => {
