@@ -84,12 +84,8 @@ describe('tests that a pull request must explain', () => {
     ]);
   });
 
-  test('a moved file whose tests now use other code, values or mocks', () => {
-    const setup = ['setup in eat.test.ts'];
-    const same = original.replace("'./eat.ts'", "'../eat.ts'");
-    expect(moved(original.replace("'./eat.ts'", "'./fake-eat.ts'"))).toEqual(setup);
-    expect(moved(same.replace('hunger: 10', 'hunger: 5'))).toEqual(setup);
-    expect(moved(`${same}\nvi.mock('../eat.ts');`)).toEqual(setup);
+  test('a moved file, once, because its tests may now use other code', () => {
+    expect(moved(original)).toEqual(['setup in eat.test.ts']);
   });
 
   test('a test moved into another group', () => {
@@ -157,10 +153,6 @@ describe('edits that need no explanation', () => {
       )
       .replace('toBe(5);', 'toBe(\n5,\n)');
     expect(changesTo(after)).toEqual([]);
-  });
-
-  test('moving a file whose tests still use the same code', () => {
-    expect(moved(original.replace("'./eat.ts'", "'../eat.ts'"))).toEqual([]);
   });
 
   test('a new helper beside an existing one', () => {
