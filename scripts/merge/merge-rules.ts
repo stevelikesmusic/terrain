@@ -32,7 +32,9 @@ export function reasonsNotToMerge(
   // Checks run only on pull requests, so code that joined main since then was never tested with this.
   const newCode = newOnMain.filter((file) => !isDocument(file));
   if (newCode.length > 0) {
-    reasons.push(`main has newer code (${newCode.join(', ')}): bring the branch up to date`);
+    const more = newCode.length > 3 ? ` and ${newCode.length - 3} more` : '';
+    const names = newCode.slice(0, 3).join(', ') + more;
+    reasons.push(`main has newer code (${names}): bring the branch up to date`);
   }
 
   const finished = statusCheckRollup.filter(({ status }) => status === 'COMPLETED');
