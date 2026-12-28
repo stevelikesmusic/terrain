@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type PullRequest, reasonsNotToMerge } from './merge-rules.ts';
+import { confirmationNeeded, type PullRequest, reasonsNotToMerge } from './merge-rules.ts';
 
 const check = (name: string, conclusion = 'SUCCESS', startedAt = '2026-01-01T10:00:00Z') => ({
   name,
@@ -92,4 +92,27 @@ test('only the latest run of a check counts', () => {
 
 test('newer documents on main do not hold up a merge', () => {
   expect(reasons({}, ['docs/plan.md', 'hub/index.html', 'CLAUDE.md'])).toEqual([]);
+});
+
+describe('a pull request that changes the checks themselves', () => {
+  const commit = 'abc1234def';
+
+  test('names every changed check and how to accept them', () => {
+    const question = confirmationNeeded(['biome.json', '.gitleaksignore'], commit, undefined);
+    expect(question).toContain('biome.json');
+    expect(question).toContain('.gitleaksignore');
+    expect(question).toContain('--accept-checks=abc1234def');
+  });
+
+  test('may merge once accepted at exactly this commit', () => {
+    expect(confirmationNeeded(['biome.json'], commit, commit)).toBeUndefined();
+  });
+
+  test('must be accepted again after a new push', () => {
+    expect(confirmationNeeded(['biome.json'], commit, 'an-older-commit')).toContain('biome.json');
+  });
+
+  test('is the only kind that needs accepting', () => {
+    expect(confirmationNeeded([], commit, undefined)).toBeUndefined();
+  });
 });

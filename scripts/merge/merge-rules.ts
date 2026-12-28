@@ -53,3 +53,12 @@ export function reasonsNotToMerge(
   }
   return reasons;
 }
+
+/** What `leader` must be asked before merging, or undefined when nothing needs confirming. */
+export function confirmationNeeded(
+  _changedChecks: string[],
+  _commit: string,
+  _accepted: string | undefined,
+): string | undefined {
+  return undefined;
+}
