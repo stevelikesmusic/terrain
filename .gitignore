@@ -9,3 +9,5 @@ playwright-report
 reports
 .stryker-tmp
 *.tsbuildinfo
+# What a running game writes.
+/data

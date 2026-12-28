@@ -6,7 +6,7 @@
     "@terrain/shared": "workspace:*"
   },
   "scripts": {
-    "dev": "node --watch main.ts",
+    "dev": "node --watch-path=. --watch-path=../shared main.ts",
     "start": "node main.ts"
   }
 }
