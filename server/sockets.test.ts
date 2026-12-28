@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, createConnection } from 'node:net';
 import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messages.ts';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
@@ -125,11 +125,47 @@ test.each<[string, ClientOptions, string]>([
   ['a page from another website', { origin: 'https://example.com' }, '/world'],
   ['a page from another port on this computer', { origin: 'http://127.0.0.1:1' }, '/world'],
   ['a program that does not say where it is from', { origin: undefined }, '/world'],
+  [
+    'a website that points its own name at this computer',
+    { origin: 'http://game.example', headers: { host: 'game.example' } },
+    '/world',
+  ],
   ['any other address', {}, '/other'],
 ])('%s cannot connect', async (_, options, path) => {
   const device = connect(options, path);
   await device.until(() => device.state() === 'refused');
   expect(device.messages).toEqual([]);
+});
+
+test('a device that claims to be there without reading anything is taken out', async () => {
+  const one = await join();
+  const deaf = await join({ autoPong: false });
+  await one.until(() => one.sees(deaf.you));
+  deaf.socket.pause();
+  const claiming = setInterval(() => deaf.socket.pong(), 20);
+  await one.until(() => !one.sees(deaf.you));
+  clearInterval(claiming);
+  expect(one.state()).toBe('open');
+});
+
+test('a refused visitor who hangs up abruptly does not stop the game for others', async () => {
+  const device = await join();
+  const crashes: unknown[] = [];
+  const crash = (error: unknown) => crashes.push(error);
+  process.on('uncaughtException', crash);
+  for (let i = 0; i < 20; i++) {
+    const visitor = createConnection((server.address() as AddressInfo).port, '127.0.0.1');
+    visitor.on('error', () => {});
+    await new Promise<void>((ready) => visitor.on('connect', ready));
+    visitor.write(
+      `GET /other HTTP/1.1\r\nHost: ${host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,
+      () => visitor.resetAndDestroy(),
+    );
+  }
+  const tick = device.latest()?.tick ?? 0;
+  await device.until(() => (device.latest()?.tick ?? 0) > tick + 10);
+  process.off('uncaughtException', crash);
+  expect(crashes).toEqual([]);
 });
 
 test('the world keeps real time even when the computer is briefly busy', async () => {
