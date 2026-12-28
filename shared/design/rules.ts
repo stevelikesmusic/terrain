@@ -41,9 +41,12 @@ export function legsFromRumpToHead(parts: Part[]): PartOf<'leg'>[] {
   return parts.filter((part) => part.type === 'leg').sort((a, b) => a.along - b.along);
 }
 
+/** Looked up by what a part sits on. The spine is not a part, so it is never found. */
+export type PartsById = Map<Part['on'], Part>;
+
 /** How many of this part the finished body has: twins, and one for every twin of what it sits on. */
-export function copies(part: Part, byId: Map<number, Part>): number {
-  const parent = part.on === 'spine' ? undefined : byId.get(part.on);
+export function copies(part: Part, byId: PartsById): number {
+  const parent = byId.get(part.on);
   return (part.mirrored ? 2 : 1) * (parent ? copies(parent, byId) : 1);
 }
 
@@ -70,7 +73,7 @@ function partProblems({ parts, spine }: Design): Problem[] {
   // Counting and spacing follow the attachments, so they only make sense once those are sound.
   if (attachment.length > 0) return attachment;
   const problems: Problem[] = [];
-  const byId = new Map(parts.map((part) => [part.id, part]));
+  const byId: PartsById = new Map(parts.map((part) => [part.id, part]));
   const count = new Map<PartType, number>();
   for (const part of parts) count.set(part.type, (count.get(part.type) ?? 0) + copies(part, byId));
   for (const [type, number] of count)
@@ -93,7 +96,7 @@ function partProblems({ parts, spine }: Design): Problem[] {
 
 function attachmentProblems(parts: Part[]): Problem[] {
   const problems: Problem[] = [];
-  const byId = new Map<number, Part>();
+  const byId: PartsById = new Map();
   parts.forEach((part, i) => {
     if (byId.has(part.id)) problems.push({ at: `parts.${i}.id`, why: 'repeated-id' });
     else byId.set(part.id, part);
@@ -102,7 +105,7 @@ function attachmentProblems(parts: Part[]): Problem[] {
   parts.forEach((part, i) => {
     const add = (field: keyof Part, why: string) =>
       problems.push({ at: `parts.${i}.${field}`, why });
-    const parent = part.on === 'spine' ? undefined : byId.get(part.on);
+    const parent = byId.get(part.on);
     if (part.on !== 'spine' && !parent) add('on', 'no-such-part');
     else if (!canSitOn(part, parent)) add('on', 'wrong-place');
 

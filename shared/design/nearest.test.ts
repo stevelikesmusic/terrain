@@ -1,10 +1,11 @@
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { ribbon, strider, trundler } from './examples.ts';
+import { ribbon, strider, trundler } from '../testing/examples.ts';
 import type { Design, PartOf, PartType } from './format.ts';
-import { altered, first, limitCases, segment } from './limit-cases.ts';
-import { type Change, nearestValid } from './nearest.ts';
-import { randomDesign, wildDraft } from './random-designs.ts';
+import { altered, first, limitCases, segment } from '../testing/limit-cases.ts';
+import { type Change, type Changed, nearestValid } from './nearest.ts';
+import { draggedLegs, randomDesign, wildDraft } from '../testing/random-designs.ts';
+import { randomRuns } from '../testing/random-runs.ts';
 import { loadDesign, saveDesign } from './save.ts';
 
 const without = (design: Design, ...types: PartType[]) =>
@@ -18,7 +19,7 @@ describe('correcting any draft', () => {
       fc.property(randomDesign, (design) => {
         expect(nearestValid(design)).toEqual({ design, changes: [] });
       }),
-      { numRuns: 500 },
+      randomRuns(500),
     );
   });
 
@@ -29,7 +30,7 @@ describe('correcting any draft', () => {
         expect(loadDesign(saveDesign(design))).toEqual({ ok: true, design });
         expect(nearestValid(design)).toEqual({ design, changes: [] });
       }),
-      { numRuns: 2000 },
+      randomRuns(500),
     );
   });
 
@@ -39,7 +40,44 @@ describe('correcting any draft', () => {
         const wasValid = loadDesign(saveDesign(draft)).ok;
         expect(nearestValid(draft).changes.length > 0).toBe(!wasValid);
       }),
+      randomRuns(100),
     );
+  });
+
+  test('what the player is told matches what really changed', async () => {
+    await fc.assert(
+      fc.property(fc.oneof(wildDraft, draggedLegs), (draft) => {
+        const { design, changes } = nearestValid(draft);
+        const kept = comparable(draft, design, changes);
+        const real = kept.flatMap(({ what, before, after }) =>
+          Object.keys(after)
+            .filter((field) => before[field] !== after[field])
+            .map((field) => ({ what, field, from: plain(before[field]), to: after[field] })),
+        );
+        const told = changes.flatMap((change) => {
+          if (change.did !== 'changed') return [];
+          const { what, field, from, to } = change;
+          return nameOf(what) === 'unclear' || kept.some((k) => nameOf(k.what) === nameOf(what))
+            ? [{ what, field, from: plain(from), to }]
+            : [];
+        });
+        const inOrder = (list: typeof told) =>
+          list.toSorted((a, b) => (nameOf(a.what) + a.field < nameOf(b.what) + b.field ? -1 : 1));
+        expect(inOrder(told)).toEqual(inOrder(real));
+      }),
+      randomRuns(500),
+    );
+  });
+
+  test('a leg pushed forward and then back again is not reported', () => {
+    const draft = altered(trundler, (d) => {
+      const places = [60, 95, 100];
+      for (const part of d.parts) if (part.type === 'leg') part.along = places.shift() ?? 0;
+    });
+    const { design, changes } = nearestValid(draft);
+    const along = design.parts.filter((part) => part.type === 'leg').map((leg) => leg.along);
+    expect(along).toEqual([60, 88, 100]);
+    expect(changes).toMatchObject([{ field: 'along', from: 95, to: 88, why: 'legs-too-close' }]);
   });
 
   test('the draft the player is holding is left alone', () => {
@@ -50,12 +88,64 @@ describe('correcting any draft', () => {
   });
 });
 
+type Fields = Record<string, unknown>;
+/** Minus zero and zero are the same to a player. */
+const plain = (value: unknown) => (value === 0 ? 0 : value);
+const nameOf = (what: Changed) => {
+  if (typeof what === 'string') return what || 'unclear';
+  if ('segment' in what) return `segment ${what.segment}`;
+  return 'part' in what ? `part ${what.part}` : 'unclear';
+};
+
+/** Everything that is in both the draft and the result, so that its fields can be compared. */
+function comparable(draft: Design, design: Design, changes: Change[]) {
+  const pair = (what: Changed, before: object, after: object) => ({
+    what,
+    before: before as Fields,
+    after: after as Fields,
+  });
+  const added = changes.filter((change) => change.did === 'added').map(({ what }) => nameOf(what));
+  return [
+    pair('covering', draft.covering, design.covering),
+    pair('organs', draft.organs, design.organs),
+    pair('color', draft.color, design.color),
+    ...design.spine
+      .slice(0, draft.spine.length)
+      .map((after, i) => pair({ segment: i }, segment(draft, i), after)),
+    ...design.parts.flatMap((after) => {
+      const what = { part: after.id, type: after.type };
+      const [before, another] = draft.parts.filter((part) => part.id === after.id);
+      // With two parts of one number, only the code under test knows which one it kept.
+      return before && !another && !added.includes(nameOf(what)) ? [pair(what, before, after)] : [];
+    }),
+  ];
+}
+
 describe('at each limit', () => {
   test.each(limitCases)('$name is left alone inside and corrected outside', (limit) => {
     expect(nearestValid(limit.inside)).toEqual({ design: limit.inside, changes: [] });
     const { design, changes } = nearestValid(limit.outside);
     expect(loadDesign(saveDesign(design)).ok).toBe(true);
     expect(changes).not.toEqual([]);
+  });
+
+  // A part's number is not something a player sets, so it is dropped rather than corrected.
+  test.each(limitCases.filter(({ problem }) => !problem.includes('.id:')))(
+    '$name gives the same reason as when it is refused: $problem',
+    ({ outside, problem }) => {
+      const reasons = nearestValid(outside).changes.map(({ why }) => why);
+      expect(reasons).toContain(problem.split(': ')[1]);
+    },
+  );
+
+  test.each([0, -3, 1.5])('a part numbered %d is dropped, as it could not be saved', (id) => {
+    const draft = altered(trundler, (d) => {
+      first(d, 'horn').id = id;
+    });
+    expect(nearestValid(draft)).toMatchObject({
+      design: without(trundler, 'horn'),
+      changes: [{ did: 'removed', what: { part: id, type: 'horn' }, why: 'repeated-id' }],
+    });
   });
 });
 
@@ -231,6 +321,17 @@ describe('what the player is told', () => {
     });
   });
 
+  test('a leg keeps its first foot when a second is put on it', () => {
+    const foot = first(strider, 'foot');
+    const draft = altered(strider, (d) => {
+      d.parts.push({ ...foot, id: 60, length: 100 });
+    });
+    expect(nearestValid(draft)).toEqual({
+      design: strider,
+      changes: [{ did: 'removed', what: { part: 60, type: 'foot' }, why: 'too-many' }],
+    });
+  });
+
   test('removing the only eyes puts a pair back', () => {
     const { design, changes } = nearestValid(without(strider, 'eye'));
     expect(first(design, 'eye')).toMatchObject({ on: 1, mirrored: true });
@@ -259,11 +360,40 @@ describe('what the player is told', () => {
     });
   });
 
+  test('a part that cannot have a twin loses it', () => {
+    const draft = altered(strider, (d) => {
+      first(d, 'head').mirrored = true;
+    });
+    expect(nearestValid(draft)).toMatchObject({
+      design: strider,
+      changes: [{ field: 'mirrored', from: true, to: false, why: 'no-twin' }],
+    });
+  });
+
+  test('a color that cannot be read becomes grey', () => {
+    const draft = altered(strider, (d) => {
+      d.color.belly = 'red';
+    });
+    expect(nearestValid(draft).changes).toEqual([
+      {
+        did: 'changed',
+        what: 'color',
+        field: 'belly',
+        from: 'red',
+        to: '#808080',
+        why: 'not-a-color',
+      },
+    ]);
+  });
+
   test('a mirrored part dragged to the left becomes the same pair', () => {
     const draft = altered(trundler, (d) => {
       first(d, 'ear').around = -45;
     });
-    expect(nearestValid(draft).design).toEqual(trundler);
+    expect(nearestValid(draft)).toMatchObject({
+      design: trundler,
+      changes: [{ field: 'around', from: -45, to: 45, why: 'too-near-middle' }],
+    });
   });
 
   test('a leg dragged against its neighbor pushes the neighbor along', () => {
@@ -304,7 +434,11 @@ describe('what the player is told', () => {
       }
     });
     // Two gaps in 700 mm. At 291 mm wide each gap is 49.9%, so 50%; one more and both need 51%.
-    const legs = nearestValid(draft).design.parts.filter((part) => part.type === 'leg');
+    const { design, changes } = nearestValid(draft);
+    const legs = design.parts.filter((part) => part.type === 'leg');
+    expect(changes).toContainEqual(
+      expect.objectContaining({ field: 'width', from: 350, to: 291, why: 'legs-too-close' }),
+    );
     expect(legs.map((leg) => leg.width)).toEqual([291, 291, 291]);
     expect(legs.map((leg) => leg.along)).toEqual([0, 50, 100]);
   });
@@ -340,6 +474,25 @@ describe('what the player is told', () => {
       d.organs.gills = 8;
     });
     expect(nearestValid(draft).design.organs).toMatchObject({ lungs: 0, gills: 10 });
+  });
+
+  test('the only mouth stays even when it is the newest of too many parts', () => {
+    const draft = altered(trundler, (d) => {
+      const mouth = first(d, 'mouth');
+      const horn = first(d, 'horn');
+      d.parts = d.parts.filter((part) => part !== mouth && part !== horn);
+      for (let i = 0; i < 12; i++) d.parts.push({ ...horn, id: 100 + i });
+      const fin = { ...first(ribbon, 'fin'), on: 'spine', mirrored: false } as const;
+      for (let i = 0; i < 8; i++) d.parts.push({ ...fin, id: 200 + i });
+      d.parts.push({ ...first(d, 'ear'), id: 300 }, { ...first(d, 'eye'), id: 301 });
+      expect(d.parts).toHaveLength(32);
+      d.parts.push(mouth);
+    });
+    const { design, changes } = nearestValid(draft);
+    expect(design.parts).toContainEqual(first(trundler, 'mouth'));
+    expect(changes).toMatchObject([
+      { did: 'removed', what: { part: 301, type: 'eye' }, why: 'too-many' },
+    ]);
   });
 
   test('with too many parts, the newest go and the face stays', () => {

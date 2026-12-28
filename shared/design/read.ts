@@ -14,12 +14,11 @@ export type Reader<T> = (value: unknown, at: string, problems: Problem[]) => T;
 
 const NOTHING = undefined as never;
 
-export const literal =
-  <T>(only: T, why: string): Reader<T> =>
-  (value, at, problems) => {
-    if (value !== only) problems.push({ at, why });
-    return only;
-  };
+/** For a field that had to be checked before the rest could be read. */
+export const alreadyChecked =
+  <T>(): Reader<T> =>
+  (value) =>
+    value as T;
 
 export const wholeNumber =
   ({ min, max }: Range): Reader<number> =>
@@ -28,7 +27,8 @@ export const wholeNumber =
     else if (!Number.isInteger(value)) problems.push({ at, why: 'not-whole' });
     else if (value < min) problems.push({ at, why: 'too-small' });
     else if (value > max) problems.push({ at, why: 'too-big' });
-    else return value;
+    // Adding 0 turns -0 into plain 0, which is what it would be saved as.
+    else return value + 0;
     return NOTHING;
   };
 
@@ -75,9 +75,9 @@ export const objectOf =
       return NOTHING;
     }
     const inside = (key: string) => (at === '' ? key : `${at}.${key}`);
-    for (const key of Object.keys(value)) {
-      if (!Object.hasOwn(readers, key)) problems.push({ at: inside(key), why: 'unknown-field' });
-    }
+    // One is enough to refuse it. Naming them all would let a stranger make us build an endless list.
+    const unknown = Object.keys(value).find((key) => !Object.hasOwn(readers, key));
+    if (unknown !== undefined) problems.push({ at: inside(unknown), why: 'unknown-field' });
     const result: Partial<T> = {};
     for (const key in readers) {
       if (Object.hasOwn(value, key)) result[key] = readers[key](value[key], inside(key), problems);

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { ribbon, strider, trundler } from '../design/examples.ts';
 import type { Design, Part, PartType } from '../design/format.ts';
 import { PARTS } from '../design/limits.ts';
 import { change, partsOf, tuning, withoutParts } from '../testing/bodies.ts';
+import { ribbon, strider, trundler } from '../testing/examples.ts';
 import { type BodyTraits, type BodyTuning, bodyTraits, type Conditions } from './body.ts';
 
 const ordinary: Conditions = { altitude: 0, wetness: 0, roughness: 0 };
