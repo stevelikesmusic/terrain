@@ -1,8 +1,11 @@
+import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import type { Design, Part, PartType } from '../design/format.ts';
 import { PARTS } from '../design/limits.ts';
 import { change, partsOf, tuning, withoutParts } from '../testing/bodies.ts';
 import { ribbon, strider, trundler } from '../testing/examples.ts';
+import { randomDesign } from '../testing/random-designs.ts';
+import { randomRuns } from '../testing/random-runs.ts';
 import { type BodyTraits, type BodyTuning, bodyTraits, type Conditions } from './body.ts';
 
 const ordinary: Conditions = { altitude: 0, wetness: 0, roughness: 0 };
@@ -165,6 +168,60 @@ describe('running', () => {
   });
 });
 
+describe('hardness, wet fur and sliding', () => {
+  const hardLegs = (d: Design) => {
+    for (const leg of partsOf(d, 'leg')) leg.hardness = 100;
+  };
+  const soaked = change(strider, (d) => {
+    d.covering = { type: 'fur', thickness: 100 };
+  });
+
+  test.each([strider, trundler])('harder legs run slower, and push no harder', (design) => {
+    const { before, after } = compare(design, hardLegs);
+    expect(after.runSpeed).toBeLessThan(before.runSpeed);
+    expect(after.climbSpeed).toBeLessThan(before.climbSpeed);
+    expect(after.strengthKg).toBeLessThanOrEqual(before.strengthKg);
+  });
+
+  test('soaked fur makes a creature no stronger and its call no further', () => {
+    const [dry, wet] = [traits(soaked), traits(soaked, { wetness: 1 })];
+    expect(wet.strengthKg).toBeLessThanOrEqual(dry.strengthKg);
+    expect(wet.strikeKg).toBeLessThanOrEqual(dry.strikeKg);
+    expect(wet.callReach).toBeLessThanOrEqual(dry.callReach);
+  });
+
+  test.each<[string, (d: Design) => void]>([
+    ['wider', (d) => d.spine.forEach((s) => (s.width *= 1.3))],
+    ['harder', (d) => d.spine.forEach((s) => (s.hardness = 100))],
+  ])('without legs, a %s body slides more slowly', (_, edit) => {
+    const { before, after } = compare(ribbon, edit);
+    expect(after.runSpeed).toBeLessThan(before.runSpeed);
+  });
+});
+
+test('any body at all can run, swim, climb and turn', async () => {
+  const where = fc.record({
+    altitude: fc.double({ min: 0, max: 1, noNaN: true }),
+    wetness: fc.double({ min: 0, max: 1, noNaN: true }),
+    roughness: fc.double({ min: 0, max: 1, noNaN: true }),
+  });
+  await fc.assert(
+    fc.asyncProperty(randomDesign, where, async (design, at) => {
+      const { runSpeed, swimSpeed, climbSpeed, turnSpeed } = bodyTraits(design, at, tuning);
+      expect(Math.min(runSpeed, swimSpeed, climbSpeed, turnSpeed)).toBeGreaterThan(0);
+    }),
+    randomRuns(2000),
+  );
+});
+
+/** A hard spine and nothing that pushes: random bodies almost never draw this. */
+test('the stiffest body with no tail or fins can still swim', () => {
+  const stiff = change(withoutParts(trundler, 'tail', 'fin'), (d) => {
+    for (const s of d.spine) s.hardness = 100;
+  });
+  expect(traits(stiff).swimSpeed).toBeGreaterThan(0);
+});
+
 describe('swimming', () => {
   test('the long swimmer is the best in water and the runner the best on land', () => {
     expect(traits(ribbon).swimSpeed).toBeGreaterThan(traits(strider).swimSpeed);
@@ -278,6 +335,19 @@ describe('claws, teeth and horns', () => {
     expect(horn({ hardness: 100 })).toBeGreaterThan(horn({ hardness: 50 }));
     expect(horn({ sharpness: 100 })).toBeGreaterThan(horn({ sharpness: 0 }));
     expect(horn({ sharpness: 0 })).toBeGreaterThan(0);
+  });
+
+  test.each(['horn', 'teeth', 'claws'] as const)('longer %s strike harder', (type) => {
+    const armed = (length: number) => {
+      const horn = partsOf(trundler, 'horn')[0];
+      const weapon = { ...horn, type, length, hardness: 100, sharpness: 100 } as Part;
+      return change(trundler, (d) => {
+        d.parts = [...d.parts.filter((p) => !['horn', 'teeth', 'claws'].includes(p.type)), weapon];
+      });
+    };
+    expect(traits(armed(PARTS[type].length.max)).strikeKg).toBeGreaterThan(
+      2 * traits(armed(PARTS[type].length.min)).strikeKg,
+    );
   });
 
   test('only the best weapon counts, and a body without one cannot strike', () => {
