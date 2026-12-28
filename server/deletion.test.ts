@@ -94,6 +94,8 @@ describe('deleting a player', () => {
     expect(deletePlayer({ saves, signIn }, fern)).toEqual({ damaged: [], unfinished: [] });
 
     expect(await filesNaming('Fernanda')).toEqual([]);
+    // Only the list of who may never come back still knows their id.
+    expect(await filesNaming(fern)).toEqual(['sign-in.db']);
     expect(saves.placeOf(fern)).toBeUndefined();
     expect(saves.placeOf(moss)).toEqual(elsewhere);
     const left = await backups();
@@ -165,6 +167,29 @@ describe('deleting a player', () => {
     signIn.resume(fern);
     expect(signIn.isKnown(fern)).toBe(false);
   });
+});
+
+/** Tables of the saved game that hold nothing about any player. Think twice before adding one here. */
+const ABOUT_NOBODY: string[] = [];
+
+test('deleting reaches every table: each one names its player in a column called `player`', () => {
+  close();
+  const file = new DatabaseSync(join(folder, 'terrain.db'));
+  const columns = file
+    .prepare(
+      `SELECT tables.name AS "table", columns.name AS "column"
+       FROM sqlite_master AS tables, pragma_table_info(tables.name) AS columns
+       WHERE tables.type = 'table'`,
+    )
+    .all();
+  file.close();
+  open();
+  const missed = new Set(columns.map(({ table }) => String(table)));
+  // The list of players itself is where the ids come from.
+  for (const table of ['players', ...ABOUT_NOBODY]) missed.delete(table);
+  for (const { table, column } of columns) if (column === 'player') missed.delete(String(table));
+  expect([...missed]).toEqual([]);
+  expect(columns).toContainEqual({ table: 'places', column: 'player' });
 });
 
 describe('when the server starts', () => {
