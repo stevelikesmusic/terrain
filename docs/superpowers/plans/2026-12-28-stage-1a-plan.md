@@ -1,6 +1,6 @@
 # Terrain 1A "First life": build plan
 
-Status: draft, awaiting the user's approval. Design: [Stage 1 design](https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/specs/2026-12-28-terrain-stage-1-design.md).
+Status: approved by the user on 2026-12-28. Design: [Stage 1 design](https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/specs/2026-12-28-terrain-stage-1-design.md).
 Evidence: [test 1 notes](https://github.com/stevelikesmusic/terrain/blob/main/docs/look-tests/test-1-notes.md), [test 2 notes](https://github.com/stevelikesmusic/terrain/blob/main/docs/look-tests/test-2-notes.md).
 The design wins if the two disagree; tell `leader`.
 
@@ -189,7 +189,6 @@ Requirements come from the look tests:
 
 ## 8. When the user is needed
 
-- Approve this plan.
 - Try F1 on the Pixel 6.
 - See A1's result, and choose shape limits if any are needed.
 - Play A2, J1, J2, J3 and J4, and say what feels wrong.
