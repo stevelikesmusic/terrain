@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { ribbon, strider, trundler } from '../design/examples.ts';
-import type { Design } from '../design/format.ts';
+import type { Design, Part, PartType } from '../design/format.ts';
+import { PARTS } from '../design/limits.ts';
 import { change, partsOf, tuning, withoutParts } from '../testing/bodies.ts';
-import { type BodyTraits, bodyTraits, type Conditions } from './body.ts';
+import { type BodyTraits, type BodyTuning, bodyTraits, type Conditions } from './body.ts';
 
 const ordinary: Conditions = { altitude: 0, wetness: 0 };
 const traits = (design: Design, at: Partial<Conditions> = {}) =>
@@ -338,5 +339,213 @@ describe('breath', () => {
     const { after } = compare(ribbon, organs({ lungs: 0 }));
     expect(after.diveSeconds).toBe(tuning.breath.shortestDive);
     expect(after.callReach).toBe(0);
+  });
+});
+
+/**
+ * A plain body one metre long and 20 cm wide and high, with one pair of legs one metre long. The numbers here are not
+ * the game's: they are round, so that each answer can be worked out by hand, and changing the game breaks nothing.
+ */
+describe('a plain body worked out by hand', () => {
+  const plain: Design = {
+    ...ribbon,
+    spine: [
+      { length: 500, width: 200, depth: 100, bend: 0, hardness: 0 },
+      { length: 500, width: 200, depth: 100, bend: 0, hardness: 0 },
+    ],
+    parts: partsOf(strider, 'leg').map((leg) => ({
+      ...leg,
+      length: 1000,
+      width: 200,
+      hardness: 0,
+    })),
+    organs: { ...ribbon.organs, heart: 100, lungs: 25, gills: 10 },
+  };
+  const legless = withoutParts(plain, 'leg');
+  const simple: BodyTuning = {
+    body: {
+      fleshKgPerLitre: 1,
+      hardKgPerLitre: 3,
+      taperedShare: 0.5,
+      thinShare: 0.1,
+      soakedFurWeight: 0.5,
+    },
+    movement: {
+      strideSpeed: 2,
+      slitherSpeed: 0.5,
+      goodLegShare: 0.5,
+      clawDrag: 0.5,
+      swimSpeed: 1,
+      finPush: 2,
+      bodyPush: 0.2,
+      turnSpeed: 200,
+      stiffTurnLoss: 0.5,
+      climbSpeed: 1,
+      digSpeed: 1,
+      clawGrip: 1,
+      teethDig: 1,
+      strength: 10,
+      leglessStrength: 0.5,
+      bluntStrike: 0.2,
+    },
+    breath: {
+      restNeed: 20,
+      gillsOnLand: 0.5,
+      thinAirLoss: 0.5,
+      shortestSprint: 5,
+      sprintFromBreath: 60,
+      heavySprintLoss: 0,
+      shortestDive: 10,
+      diveFromLungs: 40,
+      callReach: 100,
+    },
+  };
+  const at = (design: Design, where: Partial<Conditions> = {}) =>
+    bodyTraits(design, { ...ordinary, ...where }, simple);
+  /** One metre of body, 20 cm across: pi x 10 cm x 10 cm x 100 cm is 31.4 litres. */
+  const bodyKg = 31.4159;
+
+  test('weighs its body and two half-filled legs, and three times as much when hard', () => {
+    expect(at(legless).weightKg).toBeCloseTo(bodyKg, 3);
+    expect(at(plain).weightKg).toBeCloseTo(2 * bodyKg, 3);
+    const hard = change(plain, (d) => {
+      for (const piece of [...d.spine, ...d.parts]) piece.hardness = 100;
+    });
+    expect(at(hard).weightKg).toBeCloseTo(6 * bodyKg, 3);
+  });
+
+  test.each<[PartType, number]>([
+    ['tail', 0.5],
+    ['horn', 0.5],
+    ['teeth', 0.5],
+    ['claws', 0.5],
+    ['fin', 0.1],
+    ['ear', 0.1],
+    ['mouth', 1],
+  ])('a %s as large as the body adds %d of its weight', (type, share) => {
+    const part = { ...partsOf(plain, 'leg')[0], type, mirrored: false, length: 1000 } as Part;
+    const { weightKg } = at({ ...legless, parts: [part] });
+    expect(weightKg).toBeCloseTo((1 + share) * bodyKg, 3);
+  });
+
+  test('half-thick fur, soaked, adds a quarter to its weight', () => {
+    const furry: Design = { ...plain, covering: { type: 'fur', thickness: 50 } };
+    expect(at(furry, { wetness: 1 }).weightKg).toBeCloseTo(2.5 * bodyKg, 3);
+  });
+
+  test('runs at 2 times the square root of 9.8, and slides at half that root without legs', () => {
+    expect(at(plain).runSpeed).toBeCloseTo(6.261, 3);
+    expect(at(legless).runSpeed).toBeCloseTo(1.565, 3);
+  });
+
+  test('with two pairs of legs, runs on their average length', () => {
+    const uneven = change(plain, (d) => {
+      const [leg] = partsOf(d, 'leg');
+      if (leg) d.parts.push({ ...leg, id: 99, length: 500 });
+    });
+    expect(at(uneven).runSpeed).toBeCloseTo(2 * Math.sqrt(9.8 * 0.75), 3);
+  });
+
+  test('swims by its bending side, 0.2 square metres against a front of 0.04', () => {
+    expect(at({ ...legless, organs: { ...legless.organs, gills: 100 } }).swimSpeed).toBeCloseTo(
+      1,
+      5,
+    );
+  });
+
+  test('a flat body meets less water', () => {
+    const flat = change(legless, (d) => {
+      for (const s of d.spine) s.depth = 50;
+    });
+    expect(at(flat).swimSpeed / at(legless).swimSpeed).toBeCloseTo(Math.SQRT2, 5);
+  });
+
+  describe('fins', () => {
+    const fin = { ...partsOf(ribbon, 'fin')[0], on: 'spine' } as Part;
+    /** How much pushing area parts add to a body that already swims. */
+    const push = (...parts: Part[]) =>
+      at({ ...plain, parts }).swimSpeed ** 2 - at(legless).swimSpeed ** 2;
+
+    test('one on each side pushes twice as much as one alone', () => {
+      expect(push({ ...fin, mirrored: true })).toBeCloseTo(2 * push(fin), 5);
+    });
+
+    test('one on a pair of legs counts on both', () => {
+      const legs = partsOf(plain, 'leg');
+      const onLegs = { ...fin, on: legs[0]?.id ?? 0 };
+      expect(push(...legs, onLegs) - push(...legs)).toBeCloseTo(2 * push(fin), 5);
+    });
+
+    test('one twice as wide pushes twice as much', () => {
+      expect(push({ ...fin, width: fin.width * 2 })).toBeCloseTo(2 * push(fin), 5);
+    });
+  });
+
+  test('hardness is averaged by length when it turns', () => {
+    const halfHard = change(plain, (d) => {
+      Object.assign(d.spine[0] ?? {}, { length: 750, hardness: 100 });
+      Object.assign(d.spine[1] ?? {}, { length: 250 });
+    });
+    expect(at(plain).turnSpeed).toBeCloseTo(200, 5);
+    expect(at(halfHard).turnSpeed).toBeCloseTo(200 * (1 - 0.5 * 0.75), 5);
+  });
+
+  test('pushes ten times its weight to the two thirds, and half that without legs', () => {
+    expect(at(plain).strengthKg).toBeCloseTo(10 * (2 * bodyKg) ** (2 / 3), 2);
+    expect(at(legless).strengthKg).toBeCloseTo(5 * bodyKg ** (2 / 3), 2);
+  });
+
+  test('climbs by strength for its weight, and digs by strength', () => {
+    const { climbSpeed, digSpeed, strengthKg, weightKg } = at(plain);
+    expect(climbSpeed).toBeCloseTo(strengthKg / weightKg, 5);
+    expect(digSpeed).toBeCloseTo(Math.sqrt(strengthKg / 10), 5);
+  });
+
+  test('the longest, sharpest claws and teeth double climbing and triple digging', () => {
+    const armed = change(plain, (d) => {
+      const tools = [...partsOf(strider, 'claws'), ...partsOf(strider, 'teeth')];
+      for (const tool of tools)
+        d.parts.push({
+          ...tool,
+          on: 'spine',
+          width: 0,
+          length: PARTS[tool.type].length.max,
+          sharpness: 100,
+        });
+    });
+    expect(at(armed).climbSpeed / at(plain).climbSpeed).toBeCloseTo(2, 5);
+    expect(at(armed).digSpeed / at(plain).digSpeed).toBeCloseTo(3, 5);
+    expect(at(armed).runSpeed / at(plain).runSpeed).toBeCloseTo(0.5, 5);
+  });
+
+  test.each(['claws', 'teeth', 'horn'] as const)(
+    '%s half hard and half sharp strike with 0.3 of its strength',
+    (type) => {
+      const horn = partsOf(trundler, 'horn')[0];
+      const weapon = { ...horn, type, width: 0, hardness: 50, sharpness: 50 } as Part;
+      const { strikeKg, strengthKg } = at({ ...legless, parts: [weapon] });
+      expect(strikeKg / strengthKg).toBeCloseTo(0.3, 5);
+    },
+  );
+
+  test('breathes with lungs of 25 and gills of 10, which count half on land', () => {
+    const { breathOnLand, breathInWater } = at(plain, { altitude: 1 });
+    expect(breathOnLand).toBeCloseTo(0.75, 5);
+    expect(breathInWater).toBeCloseTo(0.5, 5);
+  });
+
+  test('sprints 5 seconds and more for its oxygen, dives 20 and calls by its size', () => {
+    const lungsOnly = { ...plain, organs: { ...plain.organs, gills: 0 } };
+    const traits = at(lungsOnly);
+    expect(traits.sprintSecondsOnLand).toBeCloseTo(5 + 60 * 0.5, 5);
+    expect(traits.sprintSecondsInWater).toBeCloseTo(5, 5);
+    expect(traits.diveSeconds).toBeCloseTo(20, 5);
+    expect(traits.callReach).toBeCloseTo(25 * Math.cbrt(2 * bodyKg), 2);
+  });
+
+  test('swims as well as its better breath allows', () => {
+    const gasping = { ...legless, organs: { ...legless.organs, lungs: 0, gills: 10 } };
+    const breathing = { ...legless, organs: { ...legless.organs, lungs: 0, gills: 20 } };
+    expect(at(gasping).swimSpeed / at(breathing).swimSpeed).toBeCloseTo(0.5, 5);
   });
 });
