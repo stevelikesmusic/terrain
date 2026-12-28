@@ -323,6 +323,13 @@ test('the longest claw reaches furthest when nothing else is longer', () => {
   expect(clawed.reach).toBeCloseTo(0.14, 5);
 });
 
+test('the longest tooth reaches furthest when nothing else is longer', () => {
+  const toothed = compare(withoutParts(trundler, 'horn'), (d) => {
+    for (const tooth of partsOf(d, 'teeth')) tooth.length = 70;
+  }).after;
+  expect(toothed.reach).toBeCloseTo(0.07, 5);
+});
+
 test('however odd the body and hard the ground, it still gets somewhere', async () => {
   const worst = { altitude: 1, wetness: 1, roughness: 1 };
   await fc.assert(
