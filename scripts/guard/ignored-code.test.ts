@@ -26,3 +26,14 @@ test.each([
 ])('%s is accepted', (_, file, source) => {
   expect(whyIgnored(file, source)).toBeUndefined();
 });
+
+test('the game cannot use code that is only for tests, because its rules are not broken on purpose', () => {
+  const source = "import { randomDesign } from '../testing/random-designs.ts';";
+  const reason = 'it uses code from a testing folder, which only tests may use';
+  expect(whyIgnored('shared/design/save.ts', source)).toBe(reason);
+  expect(whyIgnored('client/main.ts', "await import('@terrain/shared/testing/a.ts');")).toBe(
+    reason,
+  );
+  expect(whyIgnored('shared/design/save.test.ts', source)).toBeUndefined();
+  expect(whyIgnored('shared/testing/creatures.ts', source)).toBeUndefined();
+});

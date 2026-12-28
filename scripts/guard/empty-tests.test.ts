@@ -17,6 +17,7 @@ test.each([
   ['a refusal', 'expect(() => eat(-1)).toThrow();'],
   ['a promise', 'await expect(eat()).resolves.toBe(5);'],
   ['a result through a helper', 'expectFed(eat());'],
+  ['many random results', 'fc.assert(fc.property(fc.string(), expectFed));'],
   ['a result as well as a fixed value', 'expect(1).toBe(1); expect(eat()).toBe(5);'],
 ])('a test that checks %s is accepted', (_, body) => {
   const helper = 'function expectFed(result) { expect(result).toBe(5); }';

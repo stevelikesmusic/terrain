@@ -1,24 +1,33 @@
 import { expect, test } from 'vitest';
-import { filesToMutate } from './files-to-mutate.ts';
+import { whatToMutate } from './files-to-mutate.ts';
 
-const existing = ['shared/world/sky.ts', 'shared/world/sky.test.ts', 'server/app.ts'];
+const existing = [
+  'shared/world/sky.ts',
+  'shared/world/sky.test.ts',
+  'shared/testing/random-skies.ts',
+  'server/app.ts',
+];
+const lines = (file: string) => (file === 'shared/world/sky.ts' ? ['3-5', '9-9'] : ['1-1']);
 
-test('changed rules in shared are broken on purpose', () => {
-  expect(filesToMutate(['shared/world/sky.ts', 'server/app.ts'], existing)).toEqual([
-    'shared/world/sky.ts',
+test('only the changed lines of a rule in shared are broken on purpose', () => {
+  expect(whatToMutate(['shared/world/sky.ts', 'server/app.ts'], existing, lines)).toEqual([
+    'shared/world/sky.ts:3-5',
+    'shared/world/sky.ts:9-9',
   ]);
 });
 
-test('weakening or deleting only the test still checks the rule it covers', () => {
-  expect(filesToMutate(['shared/world/sky.test.ts'], existing)).toEqual(['shared/world/sky.ts']);
+test.each([
+  ['alone', ['shared/world/sky.test.ts']],
+  ['together with its rule', ['shared/world/sky.ts', 'shared/world/sky.test.ts']],
+])('a test changed or deleted %s must still notice every way its rule can break', (_, changed) => {
+  expect(whatToMutate(changed, existing, lines)).toEqual(['shared/world/sky.ts']);
 });
 
-test('a rule changed together with its test is checked once', () => {
-  expect(filesToMutate(['shared/world/sky.ts', 'shared/world/sky.test.ts'], existing)).toEqual([
-    'shared/world/sky.ts',
-  ]);
-});
-
-test('deleted rules and files that are not code are left out', () => {
-  expect(filesToMutate(['shared/world/old.ts', 'shared/tuning/tuning.json'], existing)).toEqual([]);
+test('deleted rules, code that only helps tests and files that are not code are left out', () => {
+  const changed = [
+    'shared/world/old.ts',
+    'shared/testing/random-skies.ts',
+    'shared/tuning/tuning.json',
+  ];
+  expect(whatToMutate(changed, existing, lines)).toEqual([]);
 });

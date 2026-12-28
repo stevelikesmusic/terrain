@@ -40,3 +40,8 @@ export function contents(files: string[], before: string, after: string) {
     after: has?.has(file) ? show(after, file) : undefined,
   }));
 }
+
+/** The changed lines in the output of `git diff --unified=0`, such as `3-5`. */
+export function changedLines(_diff: string): string[] {
+  return [];
+}
