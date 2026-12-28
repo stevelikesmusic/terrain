@@ -148,3 +148,53 @@ describe('when the server disagrees', () => {
     expect(walker.shown()).toMatchObject({ x: 100, z: 50 });
   });
 });
+
+/** Frames of these lengths, over and over, until this much time has passed. */
+function framesOf(lengths: number[], seconds: number) {
+  const frames: number[] = [];
+  let left = seconds;
+  for (let i = 0; left > 1e-9; i++) {
+    const length = Math.min(left, lengths[i % lengths.length] ?? left);
+    frames.push(length);
+    left -= length;
+  }
+  return frames;
+}
+
+describe.each([
+  ['16 ms', [0.016]],
+  ['33 ms', [0.033]],
+  ['50 ms', [0.05]],
+  ['100 ms', [0.1]],
+  ['uneven', [0.016, 0.1, 0.033, 0.016, 0.05]],
+  ['a pause of 5 seconds between', [0.016, 5]],
+])('with frames of %s', (_, lengths) => {
+  const start = { x: 0, z: 0, heading: 0 };
+  const newWalker = () => new Walker({ start, pace: settings.pace, tickSeconds: 1 / 30 });
+
+  test('a correction fades at the same speed as ever, and never swings past or grows', () => {
+    const walker = newWalker();
+    walker.correct({ ...start, x: 0.5 }, 0);
+    let passed = 0;
+    let last = 0.5;
+    for (const seconds of framesOf(lengths, 6)) {
+      walker.pass(seconds, still);
+      passed += seconds;
+      const left = 0.5 - walker.shown().x;
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(left).toBeLessThanOrEqual(last);
+      // It halves ten times a second.
+      expect(left).toBeCloseTo(0.5 * 0.5 ** (passed * 10), 6);
+      last = left;
+    }
+    expect(last).toBeLessThan(0.001);
+  });
+
+  test('walking covers the same ground in the same time', () => {
+    const walker = newWalker();
+    for (const seconds of framesOf(lengths, 6)) walker.pass(seconds, forward);
+    // Ticks are whole, so the last one may be still to come.
+    expect(walker.shown().z).toBeGreaterThan(12 - 0.14);
+    expect(walker.shown().z).toBeLessThanOrEqual(12 + 1e-6);
+  });
+});
