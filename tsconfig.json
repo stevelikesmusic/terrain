@@ -1,0 +1,7 @@
+{
+  // Everything the other projects do not cover, so a new folder is checked from its first day.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["."],
+  "exclude": ["**/node_modules", "**/dist", "client", "server", "shared", "docs", "hub"]
+}

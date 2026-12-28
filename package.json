@@ -1,0 +1,36 @@
+{
+  "name": "terrain",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.24.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "check": "pnpm run \"/^(format|lint|types|test|build)$/\" && pnpm run size && pnpm run smoke",
+    "dev": "pnpm run \"/^dev:/\"",
+    "dev:client": "pnpm --filter @terrain/client run dev",
+    "dev:server": "pnpm --filter @terrain/server run dev",
+    "format": "biome format .",
+    "format:fix": "biome format --write .",
+    "lint": "biome lint --error-on-warnings . && ! git grep --untracked -n @ts-nocheck -- '*.ts' '*.tsx' '*.js'",
+    "types": "tsc -p shared && tsc -p server && tsc -p client && tsc -p .",
+    "test": "vitest run",
+    "build": "pnpm --filter @terrain/client run build",
+    "audit:all": "pnpm audit --audit-level moderate",
+    "size": "node scripts/check-size.ts",
+    "smoke": "playwright test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24.0.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
