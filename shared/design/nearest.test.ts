@@ -321,6 +321,17 @@ describe('what the player is told', () => {
     });
   });
 
+  test('a leg keeps its first foot when a second is put on it', () => {
+    const foot = first(strider, 'foot');
+    const draft = altered(strider, (d) => {
+      d.parts.push({ ...foot, id: 60, length: 100 });
+    });
+    expect(nearestValid(draft)).toEqual({
+      design: strider,
+      changes: [{ did: 'removed', what: { part: 60, type: 'foot' }, why: 'too-many' }],
+    });
+  });
+
   test('removing the only eyes puts a pair back', () => {
     const { design, changes } = nearestValid(without(strider, 'eye'));
     expect(first(design, 'eye')).toMatchObject({ on: 1, mirrored: true });
