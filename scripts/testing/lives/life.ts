@@ -125,9 +125,9 @@ function needsAt(design: Design, body: BodyTraits, zone: Zone, second: number, t
   const temperature = airTemperature(sky, zone.altitude, tuning.climate);
   const midday = sky.phase === 'day' ? Math.sin(Math.PI * sky.progress) : 0;
   const [shade, sun] = [0, zone.sunshine * midday].map((sunshine) =>
-    needsOf(design, body.weightKg, { temperature, sunshine, wetness: zone.wetness }, tuning),
+    needsOf(design, body, { temperature, sunshine, wetness: zone.wetness }, tuning),
   ) as [Needs, Needs];
-  const stomach = (tuning.food.stomachSize * body.weightKg * design.organs.stomach) / 100;
+  const stomach = (tuning.food.stomachSize * body.dryWeightKg * design.organs.stomach) / 100;
   return { ...(sun.pace > shade.pace ? sun : shade), stomach };
 }
 

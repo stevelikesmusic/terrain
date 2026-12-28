@@ -108,6 +108,16 @@ describe('eating and drinking', () => {
     expect(atOnce.thirst).toBeLessThan(1);
   });
 
+  test('part of a second digests and drinks its part, and no time changes nothing', () => {
+    const resting = { isMoving: false, isProtected: false };
+    const later = passTime(eat(starving, 100, needs), needs, 1.5, resting, tuning);
+    expect(later.digesting).toBeCloseTo(100 - 1.5 * 5, 5);
+    expect(later.water).toBeCloseTo(5 - 1.5 / 60, 5);
+    const frail = { ...starving, hunger: 0.95 };
+    const baby = { isMoving: false, isProtected: true };
+    expect(passTime(frail, needs, 0, baby, tuning)).toEqual(frail);
+  });
+
   test('it cannot eat more than its stomach holds', () => {
     expect(eat({ ...full, energy: 70 }, 50, needs).digesting).toBeCloseTo(30, 5);
     expect(eat({ ...full, energy: 40, digesting: 50 }, 50, needs).digesting).toBeCloseTo(60, 5);

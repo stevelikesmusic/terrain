@@ -37,12 +37,33 @@ export const drink = (reserves: Reserves, { mostWater }: Needs): Reserves => ({
   water: mostWater,
 });
 
+/** The longest step worked out at once, so that a long wait ends the same as many short ones. */
+const LONGEST_STEP = 1;
+
+interface Living {
+  isMoving: boolean;
+  isProtected: boolean;
+}
+
 /** What is left after some time. A protected baby weakens but never dies of hunger or thirst. */
 export function passTime(
   reserves: Reserves,
   needs: Needs,
   seconds: number,
-  { isMoving, isProtected }: { isMoving: boolean; isProtected: boolean },
+  living: Living,
+  tuning: ReservesTuning,
+): Reserves {
+  let left = reserves;
+  for (let done = 0; done < seconds; done += LONGEST_STEP)
+    left = step(left, needs, Math.min(LONGEST_STEP, seconds - done), living, tuning);
+  return left;
+}
+
+function step(
+  reserves: Reserves,
+  needs: Needs,
+  seconds: number,
+  { isMoving, isProtected }: Living,
   tuning: ReservesTuning,
 ): Reserves {
   const minutes = seconds / 60;

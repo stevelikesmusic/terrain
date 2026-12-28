@@ -16,6 +16,8 @@ export interface Conditions {
 /** What a body can do, in real units. */
 export interface BodyTraits {
   weightKg: number;
+  /** The same without water in its fur: the size of creature that food and drink have to fill. */
+  dryWeightKg: number;
   /** Metres a second. */
   runSpeed: number;
   swimSpeed: number;
@@ -53,6 +55,7 @@ export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): 
   const claws = toolSize(design, 'claws', grip);
   return {
     weightKg: body.weight,
+    dryWeightKg: body.dryWeight,
     runSpeed:
       running(body, longest(design, 'claws'), tuning.bodyMovement) *
       breath.breathOnLand *
@@ -84,6 +87,7 @@ interface Body {
   front: number;
   hardness: number;
   weight: number;
+  dryWeight: number;
   /** Weight if it were all soft flesh and dry: the muscle that pushes, pulls and calls. */
   fleshKg: number;
   legs: { count: number; length: number; hardness: number; muscleShare: number } | undefined;
@@ -113,25 +117,29 @@ function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['bo
   const dry =
     sum(spine.map((s) => kilos(segmentLitres(s), s.hardness))) +
     sum(parts.map((part) => kilos(partLitres(part), part.hardness)));
-  const soaked =
-    covering.type === 'fur' ? tuning.soakedFurWeight * wetness * (covering.thickness / 100) : 0;
+  const thickness = covering.thickness / 100;
+  const soaked = covering.type === 'fur' ? tuning.soakedFurWeight * wetness * thickness : 0;
+  // Fur is light until it is wet. Skin and scales are not.
+  const hideWeight = { skin: tuning.skinWeight, scales: tuning.scaleWeight, fur: 0 };
+  const hide = hideWeight[covering.type] * thickness;
 
   const length = sum(spine.map((s) => s.length));
   const legs = parts.filter(({ type }) => type === 'leg');
-  const weight = dry * (1 + soaked);
+  const weight = dry * (1 + hide + soaked);
   return {
     length: length / 1000,
     front: Math.max(...spine.map((s) => (s.width * s.width * s.depth) / 100)) / 1e6,
     hardness: sum(spine.map((s) => s.hardness * s.length)) / length / 100,
     weight,
+    dryWeight: dry * (1 + hide),
     fleshKg: litres * tuning.fleshKgPerLitre,
     legs: legs.length
       ? {
           count: sum(legs.map((leg) => copies(leg, byId))),
           length: sum(legs.map((leg) => leg.length)) / legs.length / 1000,
           hardness: sum(legs.map((leg) => leg.hardness)) / legs.length / 100,
-          // Hard parts add no muscle, and water in the fur is one more thing for it to carry.
-          muscleShare: sum(legs.map(partLitres)) / litres / (1 + soaked),
+          // Hard parts add no muscle, and a covering or the water in it is more for the legs to carry.
+          muscleShare: sum(legs.map(partLitres)) / litres / (1 + hide + soaked),
         }
       : undefined,
   };

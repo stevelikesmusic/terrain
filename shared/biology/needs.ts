@@ -1,5 +1,6 @@
 import type { Design, Organs } from '../design/format.ts';
 import type { Tuning } from '../tuning/tuning.ts';
+import type { BodyTraits } from './body.ts';
 
 export type Food = 'plants' | 'meat' | 'insects' | 'litter' | 'fish';
 
@@ -42,7 +43,7 @@ export type NeedsTuning = Pick<Tuning, 'heat' | 'needs' | 'food'>;
 
 export function needsOf(
   design: Design,
-  weightKg: number,
+  { dryWeightKg }: Pick<BodyTraits, 'dryWeightKg'>,
   weather: Weather,
   tuning: NeedsTuning,
 ): Needs {
@@ -55,11 +56,11 @@ export function needsOf(
   const tooCold = Math.max(0, comfort.low - feels);
   const tooHot = Math.max(0, feels - comfort.high);
 
-  const energyPerMinute = energyUse(design, weightKg, tooCold, tuning.needs);
-  const waterPerMinute = waterUse(design, weightKg, tooHot, tuning.needs);
-  const energyFrom = mealsOf(design, weightKg, tuning.food);
+  const energyPerMinute = energyUse(design, dryWeightKg, tooCold, tuning.needs);
+  const waterPerMinute = waterUse(design, dryWeightKg, tooHot, tuning.needs);
+  const energyFrom = mealsOf(design, dryWeightKg, tuning.food);
   const mostEnergy = Math.max(...Object.values(energyFrom));
-  const mostWater = tuning.needs.waterHeld * weightKg;
+  const mostWater = tuning.needs.waterHeld * dryWeightKg;
   return {
     comfort,
     feels,
@@ -79,12 +80,13 @@ export function needsOf(
 function comfortOf({ blood, covering }: Design, wetness: number, tuning: NeedsTuning['heat']) {
   const thickness = covering.thickness / 100;
   const fur = covering.type === 'fur' ? thickness * (1 - tuning.soakedFurLoss * wetness) : 0;
+  const skin = covering.type === 'skin' ? thickness : 0;
   const scales = covering.type === 'scales' ? thickness : 0;
   const [low, high] =
     blood === 'warm' ? [tuning.warmLow, tuning.warmHigh] : [tuning.coldLow, tuning.coldHigh];
   return {
-    low: low - tuning.furWarmth * fur,
-    high: high - tuning.furOverheat * fur + tuning.scaleShade * scales,
+    low: low - tuning.furWarmth * fur - tuning.skinWarmth * skin + tuning.scaleChill * scales,
+    high: high - tuning.furOverheat * fur - tuning.skinWarmth * skin + tuning.scaleShade * scales,
   };
 }
 

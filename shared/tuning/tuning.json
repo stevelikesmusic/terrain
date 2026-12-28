@@ -77,11 +77,23 @@
       "min": 0,
       "max": 1,
       "about": "Extra share of body weight when the thickest fur is soaked."
+    },
+    "skinWeight": {
+      "value": 0.06,
+      "min": 0,
+      "max": 0.5,
+      "about": "Extra share of body weight from the thickest skin."
+    },
+    "scaleWeight": {
+      "value": 0.1,
+      "min": 0,
+      "max": 0.8,
+      "about": "Extra share of body weight from the thickest scales."
     }
   },
   "bodyMovement": {
     "strideSpeed": {
-      "value": 2.6,
+      "value": 3,
       "min": 0.5,
       "max": 6,
       "about": "Running speed of a well-muscled body, for legs of a given length."
@@ -361,6 +373,18 @@
       "min": 0,
       "max": 20,
       "about": "Degrees hotter that the thickest scales make comfortable."
+    },
+    "scaleChill": {
+      "value": 2,
+      "min": 0,
+      "max": 15,
+      "about": "Degrees of cold comfort lost with the thickest scales, which hold little warmth."
+    },
+    "skinWarmth": {
+      "value": 4,
+      "min": 0,
+      "max": 15,
+      "about": "Degrees colder that the thickest skin stays comfortable in, and sooner that it overheats."
     },
     "sunWarmth": {
       "value": 9,
