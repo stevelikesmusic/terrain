@@ -36,31 +36,32 @@ export interface BodyTraits {
   callReach: number;
 }
 
-export type BodyTuning = Pick<Tuning, 'body' | 'movement' | 'breath'>;
+export type BodyTuning = Pick<Tuning, 'body' | 'bodyMovement' | 'breath'>;
 
 export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): BodyTraits {
   const body = measure(design, at, tuning.body);
   const breath = breathing(design, at, body, tuning.breath);
-  const force = strength(body, tuning.movement);
-  const grip = tuning.movement.bluntGrip;
+  const force = strength(body, tuning.bodyMovement);
+  const grip = tuning.bodyMovement.bluntGrip;
   const claws = toolSize(design, 'claws', grip);
   return {
     weightKg: body.weight,
-    runSpeed: running(body, longest(design, 'claws'), tuning.movement) * breath.breathOnLand,
+    runSpeed: running(body, longest(design, 'claws'), tuning.bodyMovement) * breath.breathOnLand,
     swimSpeed: swimming(design, body, tuning) * Math.max(breath.breathOnLand, breath.breathInWater),
     climbSpeed:
-      ((tuning.movement.climbSpeed * force) / body.weight) * (1 + tuning.movement.clawGrip * claws),
+      ((tuning.bodyMovement.climbSpeed * force) / body.weight) *
+      (1 + tuning.bodyMovement.clawGrip * claws),
     digSpeed:
-      tuning.movement.digSpeed *
-      Math.sqrt(force / tuning.movement.strength) *
+      tuning.bodyMovement.digSpeed *
+      Math.sqrt(force / tuning.bodyMovement.strength) *
       (1 +
-        tuning.movement.clawGrip * claws +
-        tuning.movement.teethDig * toolSize(design, 'teeth', grip)),
+        tuning.bodyMovement.clawGrip * claws +
+        tuning.bodyMovement.teethDig * toolSize(design, 'teeth', grip)),
     turnSpeed:
-      (tuning.movement.turnSpeed * (1 - tuning.movement.stiffTurnLoss * body.hardness)) /
+      (tuning.bodyMovement.turnSpeed * (1 - tuning.bodyMovement.stiffTurnLoss * body.hardness)) /
       Math.sqrt(body.length),
     strengthKg: force,
-    strikeKg: force * bestStrike(design, tuning.movement.bluntStrike),
+    strikeKg: force * bestStrike(design, tuning.bodyMovement.bluntStrike),
     ...breath,
   };
 }
@@ -121,12 +122,12 @@ function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['bo
 }
 
 /** How close the legs are to being as strong as the body can use. */
-const legPower = (legs: NonNullable<Body['legs']>, { goodLegShare }: BodyTuning['movement']) =>
+const legPower = (legs: NonNullable<Body['legs']>, { goodLegShare }: BodyTuning['bodyMovement']) =>
   Math.sqrt(Math.min(1, legs.shareOfWeight / goodLegShare));
 
 const GRAVITY = 9.8;
 
-function running(body: Body, clawLength: number, tuning: BodyTuning['movement']): number {
+function running(body: Body, clawLength: number, tuning: BodyTuning['bodyMovement']): number {
   // Legs swing like pendulums, so speed grows with the square root of their length.
   if (!body.legs) return tuning.slitherSpeed * Math.sqrt(GRAVITY * body.length);
   const stride = tuning.strideSpeed * Math.sqrt(GRAVITY * body.legs.length);
@@ -136,7 +137,7 @@ function running(body: Body, clawLength: number, tuning: BodyTuning['movement'])
 
 /** Speed settles where what pushes the water balances what the water holds back. */
 function swimming(design: Design, body: Body, tuning: BodyTuning): number {
-  const { swimSpeed, finPush, bodyPush } = tuning.movement;
+  const { swimSpeed, finPush, bodyPush } = tuning.bodyMovement;
   const byId = new Map(design.parts.map((part) => [part.id, part]));
   const area = (type: PartType) => {
     const parts = design.parts.filter((part) => part.type === type);
@@ -147,7 +148,7 @@ function swimming(design: Design, body: Body, tuning: BodyTuning): number {
   return swimSpeed * Math.sqrt(push / body.front);
 }
 
-function strength(body: Body, tuning: BodyTuning['movement']): number {
+function strength(body: Body, tuning: BodyTuning['bodyMovement']): number {
   // Muscle pulls by its thickness, so strength grows more slowly than weight.
   const whole = tuning.strength * body.weight ** (2 / 3);
   const legs = body.legs ? legPower(body.legs, tuning) : 0;

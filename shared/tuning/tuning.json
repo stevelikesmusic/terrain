@@ -13,6 +13,40 @@
       "about": "Real seconds of darkness before the next sunrise."
     }
   },
+  "movement": {
+    "walkMetresPerSecond": {
+      "value": 1.5,
+      "min": 0.2,
+      "max": 10,
+      "about": "How fast a plain shape walks. Creatures will work out their own pace from their bodies."
+    },
+    "runMetresPerSecond": {
+      "value": 4,
+      "min": 0.5,
+      "max": 20,
+      "about": "How fast a plain shape runs."
+    }
+  },
+  "connection": {
+    "ticksPerSecond": {
+      "value": 30,
+      "min": 10,
+      "max": 60,
+      "about": "How often the server moves everyone. Higher is more precise and more work."
+    },
+    "mostTicksToCatchUp": {
+      "value": 15,
+      "min": 1,
+      "max": 60,
+      "about": "How many ticks of movement a player may catch up on after a network hiccup."
+    },
+    "silentAfterSeconds": {
+      "value": 10,
+      "min": 2,
+      "max": 120,
+      "about": "A device that does not answer for this long is taken out of the world."
+    }
+  },
   "body": {
     "fleshKgPerLitre": {
       "value": 1,
@@ -45,7 +79,7 @@
       "about": "Extra share of body weight when the thickest fur is soaked."
     }
   },
-  "movement": {
+  "bodyMovement": {
     "strideSpeed": {
       "value": 2.6,
       "min": 0.5,

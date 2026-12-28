@@ -375,7 +375,7 @@ describe('a plain body worked out by hand', () => {
       thinShare: 0.1,
       soakedFurWeight: 0.5,
     },
-    movement: {
+    bodyMovement: {
       strideSpeed: 2,
       slitherSpeed: 0.5,
       goodLegShare: 0.5,
