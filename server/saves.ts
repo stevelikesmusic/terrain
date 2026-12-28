@@ -36,6 +36,8 @@ const GO_BACK = 'The README says how to go back to a backup.';
 export interface Saves {
   /** Adds a player and returns their id, which is random and never used again for anyone else. */
   addPlayer(nickname: string): string;
+  /** Everyone, by nickname. */
+  players(): { id: string; nickname: string }[];
   playerNamed(nickname: string): string | undefined;
   nicknameOf(player: string): string | undefined;
   placeOf(player: string): Place | undefined;
@@ -82,6 +84,11 @@ export function openSaves(
       database.prepare('INSERT INTO players VALUES (?, ?, ?)').run(id, shown, sameName(shown));
       return id;
     },
+    players: () =>
+      database
+        .prepare('SELECT id, nickname FROM players ORDER BY name')
+        .all()
+        .map((row) => ({ id: String(row.id), nickname: String(row.nickname) })),
     playerNamed(nickname) {
       const row = database
         .prepare('SELECT id FROM players WHERE name = ?')
