@@ -41,6 +41,13 @@ test('food further away takes more of its life', () => {
   expect(life(strider, rich).searching).toBeGreaterThan(0);
 });
 
+test('an omnivore eats everything it passes, so a second food makes life easier', () => {
+  const omnivore = eating(strider, 'omnivore');
+  const plants: Zone = { ...floor, metresToFood: { plants: 20 } };
+  const both: Zone = { ...floor, metresToFood: { plants: 20, litter: 20 } };
+  expect(life(omnivore, both).searching).toBeLessThan(life(omnivore, plants).searching);
+});
+
 describe('the body decides where life is easy', () => {
   const fisher = eating(ribbon, 'piscivore');
 
