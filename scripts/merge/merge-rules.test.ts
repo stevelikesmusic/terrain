@@ -63,6 +63,13 @@ describe('merging is refused when', () => {
     ]);
   });
 
+  test('main has a lot of newer code, naming only the first few files', () => {
+    const files = ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'];
+    expect(reasons({}, files)).toEqual([
+      'main has newer code (a.ts, b.ts, c.ts and 2 more): bring the branch up to date',
+    ]);
+  });
+
   test.each([
     ['it is a draft', { isDraft: true }, 'it is a draft'],
     ['it is closed', { state: 'CLOSED' }, 'it is closed'],

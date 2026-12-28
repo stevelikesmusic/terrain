@@ -3,8 +3,8 @@ import { readFileSync, rmSync } from 'node:fs';
 import { changedFiles, projectFiles } from '../git.ts';
 import { filesToMutate } from './files-to-mutate.ts';
 import { allowedByTypes } from './types.ts';
-import { findUnbroken, hasRules, type Report } from './unbroken.ts';
-import { unnoticed } from './verdict.ts';
+import { findUnbroken, hasRules } from './unbroken.ts';
+import { type Report, unnoticed } from './verdict.ts';
 
 const reportFile = 'reports/mutation/mutation.json';
 

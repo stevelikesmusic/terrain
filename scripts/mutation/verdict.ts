@@ -1,5 +1,3 @@
-import type { Report } from './unbroken.ts';
-
 interface Position {
   line: number;
   column: number;
@@ -11,6 +9,11 @@ export interface Mutant {
   mutatorName: string;
   replacement?: string;
   location: { start: Position; end: Position };
+}
+
+/** What Stryker's JSON report says about each file. */
+export interface Report {
+  files: Record<string, { mutants: Mutant[] }>;
 }
 
 /** The code as Stryker broke it. */

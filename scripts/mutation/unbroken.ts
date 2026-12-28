@@ -1,9 +1,8 @@
 import { type Node, parse } from '../guard/syntax.ts';
-import type { Mutant } from './verdict.ts';
 
 /** What Stryker's JSON report says about each file. */
 export interface Report {
-  files: Record<string, { mutants: Mutant[] }>;
+  files: Record<string, { mutants: unknown[] }>;
 }
 
 /** Rules that Stryker found no way to break, so their tests proved nothing. */
