@@ -24,6 +24,7 @@ import {
   mostBend,
   mostLegWidth,
   mostWidthBeside,
+  type PartsById,
   spineLength,
 } from './rules.ts';
 
@@ -60,7 +61,7 @@ export function nearestValid(draft: Design): { design: Design; changes: Change[]
 
 /** Makes each change and remembers it, as one entry per field however many rules had a say. */
 class ChangeLog {
-  #changes = new Map<object, Map<string, Change>>();
+  #changes = new Map<object, { whole?: Change; fields: Map<string, Change> }>();
 
   set<T extends object, K extends keyof T & string>(
     target: T,
@@ -72,12 +73,15 @@ class ChangeLog {
     const from = target[field];
     target[field] = to;
     if (from === to) return;
-    const earlier = this.#of(target).get(field);
+    const { fields } = this.#of(target);
+    const earlier = fields.get(field);
     const first = earlier?.did === 'changed' ? earlier.from : from;
-    this.#of(target).set(field, { did: 'changed', what, field, from: first, to, why });
+    // Two rules can push a value away and back again. Then nothing happened as far as the player can see.
+    if (first === to) fields.delete(field);
+    else fields.set(field, { did: 'changed', what, field, from: first, to, why });
   }
 
-  /** Rounds to a whole number within the range. */
+  /** Rounds to a whole number within the range. Give `outside` only for a value that is already whole. */
   fit<K extends string>(
     target: { [P in K]: number },
     what: Changed,
@@ -90,25 +94,28 @@ class ChangeLog {
     const whole = Number.isNaN(value) ? min : Math.round(value) + 0;
     const to = Math.min(max, Math.max(min, whole));
     const why = to > whole ? 'too-small' : to < whole ? 'too-big' : 'not-whole';
-    this.set(target, what, field, to as (typeof target)[K], to === whole ? why : (outside ?? why));
+    this.set(target, what, field, to as (typeof target)[K], outside ?? why);
   }
 
   added(target: object, what: Changed, why: string) {
-    this.#of(target).set('', { did: 'added', what, why });
+    this.#of(target).whole = { did: 'added', what, why };
   }
 
   removed(target: object, what: Changed, why: string) {
-    this.#changes.set(target, new Map([['', { did: 'removed', what, why }]]));
+    this.#changes.set(target, { whole: { did: 'removed', what, why }, fields: new Map() });
   }
 
   changes(): Change[] {
-    return [...this.#changes.values()].flatMap((fields) => [...fields.values()]);
+    return [...this.#changes.values()].flatMap(({ whole, fields }) => [
+      ...(whole ? [whole] : []),
+      ...fields.values(),
+    ]);
   }
 
-  #of(target: object): Map<string, Change> {
-    const fields = this.#changes.get(target) ?? new Map<string, Change>();
-    this.#changes.set(target, fields);
-    return fields;
+  #of(target: object) {
+    const changes = this.#changes.get(target) ?? { fields: new Map<string, Change>() };
+    this.#changes.set(target, changes);
+    return changes;
   }
 }
 
@@ -130,20 +137,14 @@ function correctSpine({ spine }: Design, log: ChangeLog) {
   const lengths = spine.map((s) => s.length);
   const total = (limit: (length: number) => number) =>
     lengths.reduce((sum, length) => sum + limit(length), 0);
-  if (spineLength(spine) > SPINE_LENGTH.max) {
-    let longest = SEGMENT.length.max;
-    while (total((length) => Math.min(length, longest)) > SPINE_LENGTH.max) longest--;
-    spine.forEach((s, i) => {
-      log.set(s, { segment: i }, 'length', Math.min(s.length, longest), 'too-long');
-    });
-  }
-  if (spineLength(spine) < SPINE_LENGTH.min) {
-    let shortest = SEGMENT.length.min;
-    while (total((length) => Math.max(length, shortest)) < SPINE_LENGTH.min) shortest++;
-    spine.forEach((s, i) => {
-      log.set(s, { segment: i }, 'length', Math.max(s.length, shortest), 'too-short');
-    });
-  }
+  let longest = SEGMENT.length.max;
+  while (total((length) => Math.min(length, longest)) > SPINE_LENGTH.max) longest--;
+  let shortest = SEGMENT.length.min;
+  while (total((length) => Math.max(length, shortest)) < SPINE_LENGTH.min) shortest++;
+  spine.forEach((s, i) => {
+    log.set(s, { segment: i }, 'length', Math.min(s.length, longest), 'too-long');
+    log.set(s, { segment: i }, 'length', Math.max(s.length, shortest), 'too-short');
+  });
 
   // Narrowing a segment can leave the one before it too wide, so go along the spine and back again.
   const narrow = (i: number, neighbor: number) => {
@@ -191,7 +192,7 @@ function correctTwin(part: Part, log: ChangeLog) {
 
 /** Drops parts that have nowhere to sit, and any beyond the number a body may have. */
 function attachedParts(parts: Part[], log: ChangeLog): Part[] {
-  const kept = new Map<number, Part>();
+  const kept: PartsById = new Map();
   const count = new Map<PartType, number>();
   const taken = new Set<string>();
   const isIdFine = (id: number) =>
@@ -200,7 +201,7 @@ function attachedParts(parts: Part[], log: ChangeLog): Part[] {
   const reasonToDrop = (part: Part): string | undefined => {
     const { single, most } = PARTS[part.type];
     if (!isIdFine(part.id)) return 'repeated-id';
-    const parent = part.on === 'spine' ? undefined : kept.get(part.on);
+    const parent = kept.get(part.on);
     if (part.on !== 'spine' && !parent) return 'no-such-part';
     if (!canSitOn(part, parent)) return 'wrong-place';
     if (single && taken.has(`${part.type} on ${part.on}`)) return 'too-many';
@@ -257,11 +258,11 @@ function withoutNewest(parts: Part[], log: ChangeLog): Part[] {
   while (kept.length > MOST_PARTS) {
     const newest = kept.findLast((part) => !face.includes(part)) as Part;
     log.removed(newest, named(newest), 'too-many');
-    const gone = new Set([newest.id]);
+    const gone = new Set<Part['on']>([newest.id]);
     // Parents are not always listed before their parts, so repeat until nothing more falls off.
     for (let before = 0; before !== gone.size; ) {
       before = gone.size;
-      for (const part of kept) if (part.on !== 'spine' && gone.has(part.on)) gone.add(part.id);
+      for (const part of kept) if (gone.has(part.on)) gone.add(part.id);
     }
     for (const part of kept)
       if (gone.has(part.id) && part !== newest) log.removed(part, named(part), 'no-such-part');
@@ -319,9 +320,9 @@ function spreadLegs({ parts, spine }: Design, log: ChangeLog) {
 function correctOrgans({ organs }: Design, log: ChangeLog) {
   for (const organ of Object.keys(ORGANS) as (keyof typeof ORGANS)[])
     log.fit(organs, 'organs', organ, ORGANS[organ]);
-  const { lungs, gills } = organs;
-  if (Math.max(lungs, gills) < LEAST_BREATH)
-    log.set(organs, 'organs', gills > lungs ? 'gills' : 'lungs', LEAST_BREATH, 'cannot-breathe');
+  const stronger = organs.gills > organs.lungs ? 'gills' : 'lungs';
+  const breath = Math.max(organs[stronger], LEAST_BREATH);
+  log.set(organs, 'organs', stronger, breath, 'cannot-breathe');
 }
 
 function correctLooks({ covering, color }: Design, log: ChangeLog) {
