@@ -50,7 +50,7 @@ Each stage is playable and gets its own design and plan.
 
 ### Stage 1 is built in two parts (new call)
 
-Sky's notes roughly double Stage 1, so it ships as two playable parts:
+[Sky's notes](https://github.com/stevelikesmusic/terrain/blob/main/docs/skys-notes.md) roughly double Stage 1, so it ships as two playable parts:
 - **1A, First life:** body building, breathing, circulation, six diets, heat and cold, day and night, hunger and
   thirst, growing up, health, wounds, predators and prey, defenses, skills, accounts, and the next
   generation arriving by egg.
@@ -250,7 +250,8 @@ propose and the leader's to approve.
 - One adult administrator (the user) creates, pauses and deletes accounts. No sign-up page exists.
 - A child's account has a nickname and nothing else personal. Deleting it deletes its data.
 - **Typed creature names (1B)** pass three steps: a local blocklist that sees through disguised
-  spelling, then Jev (by TypeSafe) with our written rules, then a confidence threshold that we set.
+  spelling, then [Jev](https://neon.com/guides/jev-content-moderation) (by
+  [TypeSafe](https://typesafe.ai/blog/introducing-system-one-models-and-jev)) with our written rules, then a confidence threshold that we set.
   Anything unsuitable, uncertain or resembling personal details is refused. If Jev is unavailable, the
   name builder is offered. Only the name is sent, with nothing that identifies a player. The
   administrator can see and change any name.
@@ -266,12 +267,13 @@ propose and the leader's to approve.
 ## 10. Technology (user delegated these choices)
 
 - TypeScript throughout, one repository: `client`, `server`, `shared` (biology, skills, ecosystem).
-- Three.js, WebGPU with a WebGL2 fallback. Vite.
+- [Three.js](https://threejs.org), WebGPU with a WebGL2 fallback. [Vite](https://vite.dev).
 - Node server running the world at a fixed tick over WebSockets, even for one player, so Stage 2 does
   not require a rebuild. Client predicts its own movement.
-- Call: SQLite with backups. The group is small, and one server is enough.
+- Call: [SQLite](https://sqlite.org) with backups. The group is small, and one server is enough.
 - Creature: one continuous skinned body generated from the design, with detailed parts modeled by
-  Blender scripts. The look tests on 2026-12-28 confirmed this
+  Blender scripts. The look tests on 2026-12-28
+  ([test 1](https://github.com/stevelikesmusic/terrain/blob/main/docs/look-tests/test-1-notes.md), [test 2](https://github.com/stevelikesmusic/terrain/blob/main/docs/look-tests/test-2-notes.md)) confirmed this
   approach within limits: freeform shapes still need automatic gaits and limbs that avoid each other.
 - **Tuning values live in one place.** Growth budget, baby stage, lifespan, hunger, healing, damage,
   spawn rates and similar numbers sit in one validated configuration file, never scattered in code.
@@ -292,7 +294,7 @@ someone tests on a real one, and must be reported that way.
 
 ## 11. Look and sound
 
-Modern Spore as a reference for charm and freedom, never for copied designs or assets. Expressive
+Modern [Spore](https://www.spore.com) as a reference for charm and freedom, never for copied designs or assets. Expressive
 shapes, realistic skin and eyes, light through thin tissue, lush scenery. Voice pitch and volume come
 from lungs, throat and size. Third-party assets need a compatible license and a credits entry;
 purchases need the user's approval.

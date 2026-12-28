@@ -1,6 +1,7 @@
 # Terrain 1A "First life": build plan
 
-Status: draft, awaiting the user's approval. Design: `docs/superpowers/specs/2026-12-28-terrain-stage-1-design.md`.
+Status: draft, awaiting the user's approval. Design: [Stage 1 design](https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/specs/2026-12-28-terrain-stage-1-design.md).
+Evidence: [test 1 notes](https://github.com/stevelikesmusic/terrain/blob/main/docs/look-tests/test-1-notes.md), [test 2 notes](https://github.com/stevelikesmusic/terrain/blob/main/docs/look-tests/test-2-notes.md).
 The design wins if the two disagree; tell `leader`.
 
 **Goal:** a child signs in, builds a creature, and lives a full life with it in one valley, on a Mac, PC,
@@ -94,6 +95,9 @@ Requirements come from the look tests:
 - **Limbs avoid the body and each other** through walking, running, spins and sudden reversals.
 - **No holes.** Find the cause of the 3 in 324, rather than hiding them.
 - Skin stretch at rough handling is back to 4x or less, from 6.2x to 7x.
+- **The walk is natural, not stilted.** The user finds the two-legged run smooth but the walk a little
+  stilted. Look at stride length, knee bend, hip sway, foot roll and pauses at each step, on all bodies.
+  The balance and weight the user liked must stay. The user signs off by eye.
 - Parts are interchangeable, including heads. The spike shared one head.
 - Bone count follows the body, and the mesh gets cheaper with distance.
 - Known limits are written down and enforced in the design format, so a player cannot build a broken body.
