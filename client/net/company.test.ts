@@ -98,21 +98,33 @@ test('nobody is anywhere before the server has said so', () => {
 
 test('after joining again, on a server that started anew, everything goes on from its word', () => {
   const company = new Company();
+  let started = 50;
   const hear = (tick: number, you: number, z: number) => {
     const players = [
       { id: you, x: 0, z, heading: 0 },
       { id: 9, x: tick, z: 0, heading: 0 },
     ];
-    company.hear({ type: 'world', tick, confirmed: 0, players }, 50 + tick / 30);
+    company.hear({ type: 'world', tick, confirmed: 0, players }, started + tick / 30);
   };
   const welcome = { type: 'welcome', tickSeconds: 1 / 30, pace: settings.pace } as const;
   company.hear({ ...welcome, you: 7 }, 0);
   for (let tick = 5000; tick < 5010; tick++) hear(tick, 7, 3);
-  company.hear({ ...welcome, you: 1 }, 1);
+  company.pass(0.5, forward);
+  started = 300;
+  company.hear({ ...welcome, you: 1 }, started);
   for (let tick = 1; tick < 30; tick++) hear(tick, 1, 40);
   expect(company.you()?.z).toBe(40);
+  expect(company.serverSeconds(started + 29 / 30)).toBeCloseTo(29 / 30);
+  // A server that starts anew counts steps from the beginning.
+  const newcomer = new Company();
+  newcomer.hear({ ...welcome, you: 1 }, 1);
+  newcomer.hear(
+    { type: 'world', tick: 1, confirmed: 0, players: [{ id: 1, x: 0, z: 40, heading: 0 }] },
+    1,
+  );
+  expect(company.pass(0.1, forward)).toEqual(newcomer.pass(0.1, forward));
   // Another player's place from before the restart must not be mixed in.
-  const x = company.others(50 + 29 / 30).get(9)?.x ?? Number.NaN;
+  const x = company.others(started + 29 / 30).get(9)?.x ?? Number.NaN;
   expect(x).toBeGreaterThan(20);
   expect(x).toBeLessThan(30);
 });
