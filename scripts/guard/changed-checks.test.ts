@@ -10,6 +10,9 @@ test.each([
   '.gitleaksignore',
   '.gitleaks.toml',
   '.gitignore',
+  '.npmrc',
+  'client/.npmrc',
+  '.pnpmfile.cjs',
   'biome.json',
   'client/biome.json',
   'tsconfig.base.json',
@@ -40,14 +43,15 @@ test.each([
   expect(changed(file, 'a', 'b')).toEqual([]);
 });
 
-test('package.json must be explained when a command changes, not when a package is added', () => {
-  const before = { scripts: { test: 'vitest run' } };
-  const quieter = { scripts: { test: 'true' } };
-  const withPackage = { ...before, dependencies: { three: '1.0.0' } };
+test('package.json must be explained unless only its packages change', () => {
+  const before = { scripts: { test: 'vitest run' }, dependencies: { three: '1.0.0' } };
   const json = JSON.stringify;
-  expect(changed('package.json', json(before), json(quieter))).toEqual(['package.json']);
-  expect(changed('client/package.json', json(before), json(quieter))).toEqual([
+  const explained = (after: object) => changed('client/package.json', json(before), json(after));
+
+  expect(explained({ ...before, scripts: { test: 'true' } })).toEqual(['client/package.json']);
+  expect(explained({ ...before, pnpm: { auditConfig: { ignoreGhsas: ['GHSA-0'] } } })).toEqual([
     'client/package.json',
   ]);
-  expect(changed('package.json', json(before), json(withPackage))).toEqual([]);
+  expect(explained({ ...before, dependencies: { three: '2.0.0' } })).toEqual([]);
+  expect(explained({ ...before, devDependencies: { ws: '1.0.0' } })).toEqual([]);
 });
