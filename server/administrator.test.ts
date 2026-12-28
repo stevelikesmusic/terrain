@@ -335,7 +335,7 @@ test('a request that never ends is cut off', async () => {
   slow.write('POST /list HTTP/1.1\r\nX: ');
   const sending = setInterval(() => slow.write('x'), 50);
   const began = performance.now();
-  await once(slow, 'close');
+  await new Promise((closed) => slow.on('close', closed));
   clearInterval(sending);
   expect(performance.now() - began).toBeLessThan(2500);
 });

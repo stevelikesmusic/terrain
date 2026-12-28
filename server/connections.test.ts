@@ -99,7 +99,9 @@ test.each([
     const other = createServer((socket) => game.server.emit('connection', socket));
     await new Promise<void>((ready) => other.listen(0, '::1', ready));
     await many(already);
+    const known = once(game.server, 'connection');
     const player = await connectWith('', (other.address() as AddressInfo).port, '::1');
+    await known;
     await many(60);
     player.socket.write(`GET /sky HTTP/1.1\r\nHost: ${host}\r\nCookie: ${cookie}\r\n\r\n`);
     await expect.poll(player.received).toContain('200 OK');
