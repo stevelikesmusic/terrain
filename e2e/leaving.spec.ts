@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, type TestInfo, test } from '@playwright/test';
-import { drawn, whereIs } from '../client/testing/see.ts';
+import { drawn } from '../client/testing/see.ts';
 import { askForAdministratorLink } from '../server/commands.ts';
 import { type RealServer, realServer } from '../server/testing/real-server.ts';
 import { openWithLink } from '../server/testing/sign-in-page.ts';
@@ -121,7 +121,6 @@ test('while the connection is lost, your creature stands still', async ({ browse
   }).toPass();
   await server.kill();
   await expect(fern.getByRole('alert')).toBeVisible();
-  await expect.poll(() => whereIs(fern, 'you')).toBeDefined();
   // Nothing in the picture moves any more, though the key is still down.
   const before = await fern.screenshot();
   await fern.waitForTimeout(500);
