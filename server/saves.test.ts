@@ -34,6 +34,11 @@ function open(upgrades?: string[], from = folder) {
   opened.push(saves);
   return saves;
 }
+/** Opens a new game with two players in it. */
+function openWithPlayers() {
+  const saves = open();
+  return { saves, one: saves.addPlayer('One'), two: saves.addPlayer('Two') };
+}
 function reopen(upgrades?: string[]) {
   opened.pop()?.close();
   return open(upgrades);
@@ -47,36 +52,37 @@ async function restore(backup: string) {
 }
 
 test('places are still there after closing and opening again', () => {
-  open().savePlaces(
+  const { saves: before, one, two } = openWithPlayers();
+  before.savePlaces(
     new Map([
-      ['one', place],
-      ['two', elsewhere],
+      [one, place],
+      [two, elsewhere],
     ]),
   );
   const saves = reopen();
-  expect(saves.placeOf('one')).toEqual(place);
-  expect(saves.placeOf('two')).toEqual(elsewhere);
+  expect(saves.placeOf(one)).toEqual(place);
+  expect(saves.placeOf(two)).toEqual(elsewhere);
   expect(saves.placeOf('three')).toBeUndefined();
 });
 
 test('the latest place replaces the one before', () => {
-  const saves = open();
-  saves.savePlaces(new Map([['one', place]]));
-  saves.savePlaces(new Map([['one', elsewhere]]));
-  expect(saves.placeOf('one')).toEqual(elsewhere);
+  const { saves, one } = openWithPlayers();
+  saves.savePlaces(new Map([[one, place]]));
+  saves.savePlaces(new Map([[one, elsewhere]]));
+  expect(saves.placeOf(one)).toEqual(elsewhere);
 });
 
 test('a save that fails halfway changes nothing', () => {
-  const saves = open();
-  saves.savePlaces(new Map([['one', place]]));
+  const { saves, one, two } = openWithPlayers();
+  saves.savePlaces(new Map([[one, place]]));
   const broken = new Map([
-    ['one', elsewhere],
-    ['two', { ...place, x: Number.NaN }],
+    [one, elsewhere],
+    [two, { ...place, x: Number.NaN }],
   ]);
   expect(() => saves.savePlaces(broken)).toThrow();
-  expect(saves.placeOf('one')).toEqual(place);
-  saves.savePlaces(new Map([['one', elsewhere]]));
-  expect(saves.placeOf('one')).toEqual(elsewhere);
+  expect(saves.placeOf(one)).toEqual(place);
+  saves.savePlaces(new Map([[one, elsewhere]]));
+  expect(saves.placeOf(one)).toEqual(elsewhere);
 });
 
 describe('a saved game that cannot be used is refused and left alone', () => {
@@ -93,8 +99,8 @@ describe('a saved game that cannot be used is refused and left alone', () => {
   });
 
   test('because part of it was wiped', async () => {
-    const everyone = Array.from({ length: 1000 }, (_, i) => [`player ${i}`, place] as const);
-    open().savePlaces(new Map(everyone));
+    const saves = open();
+    for (let i = 0; i < 1000; i++) saves.addPlayer(`player ${i}`);
     opened.pop()?.close();
     const file = join(folder, 'terrain.db');
     const wiped = (await readFile(file)).fill(0, 5 * 4096, 6 * 4096);
@@ -117,7 +123,8 @@ describe('a saved game that cannot be used is refused and left alone', () => {
   test.each(['empty', 'missing'])(
     'because it is %s though the newest progress is still beside it',
     async (lost) => {
-      open().savePlaces(new Map([['one', place]]));
+      const { saves, one } = openWithPlayers();
+      saves.savePlaces(new Map([[one, place]]));
       // What a killed server leaves behind: the newest progress is not in the main file yet.
       const killed = await mkdtemp(join(folder, 'killed-'));
       const progress = join(killed, 'terrain.db-wal');
@@ -181,12 +188,12 @@ describe('backups', () => {
   const hours = (count: number) => new Date(start + count * 3_600_000);
 
   test('a backup can be used as the saved game', async () => {
-    const saves = open();
-    saves.savePlaces(new Map([['one', place]]));
+    const { saves, one } = openWithPlayers();
+    saves.savePlaces(new Map([[one, place]]));
     saves.backUpIfDue(hours(0));
-    saves.savePlaces(new Map([['one', elsewhere]]));
+    saves.savePlaces(new Map([[one, elsewhere]]));
     const [backup] = await backups();
-    expect((await restore(backup ?? 'none')).placeOf('one')).toEqual(place);
+    expect((await restore(backup ?? 'none')).placeOf(one)).toEqual(place);
   });
 
   test('are made when due, however often the server restarts', async () => {
@@ -198,13 +205,13 @@ describe('backups', () => {
   });
 
   test('old ones make way, keeping the newest few and one for each recent day', async () => {
-    const saves = open();
+    const { saves, one } = openWithPlayers();
     for (let hour = 0; hour < 24 * 10; hour++) {
-      saves.savePlaces(new Map([['one', { ...place, x: hour }]]));
+      saves.savePlaces(new Map([[one, { ...place, x: hour }]]));
       saves.backUpIfDue(hours(hour));
     }
     const kept = await Promise.all(
-      (await backups()).map(async (b) => (await restore(b)).placeOf('one')?.x),
+      (await backups()).map(async (b) => (await restore(b)).placeOf(one)?.x),
     );
     // Hour 239 is the last. The day before it ended at hour 215, and so on back.
     expect(kept.toSorted((a = 0, b = 0) => a - b)).toEqual([143, 167, 191, 215, 237, 238, 239]);
