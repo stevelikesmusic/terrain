@@ -167,8 +167,10 @@ Requirements come from the look tests:
 - The growth budget and organ room must make extra legs and big lungs a real cost: a creature built for the
   ridge does clearly worse by the river than one built for the river.
 - Every part has a purpose beyond looks. Eyes, ears and snout: senses. Feet: hooves are fast on firm ground, paws
-  are quiet and grip, toes climb. Knee position: jumping against steadiness. Other styles are only looks, and the
-  creature builder says so.
+  are quiet and grip, toes climb. Knee position: jumping against steadiness. Horns: reach, so they strike first and
+  keep danger further away than teeth can. Other styles are only looks, and the creature builder says so.
+- No valid creature feels stuck. About 1 in 100 random bodies run at 0.22 m/s or less; a tuning number sets the
+  slowest useful pace, and the tips suggest what would help.
 - A life simulator plays whole lives without graphics, thousands in minutes. It reports causes of death,
   lifespan and the best design per zone. No design may be best in every zone, and each of the six diets
   must support a full life.
