@@ -135,7 +135,13 @@ function send(response: ServerResponse, status: number, text: string) {
 
 /** Starts the server for this computer only, until it can limit connections. Returns its address. */
 export async function listenLocally(app: Server, port: number): Promise<string> {
-  await new Promise<void>((ready) => app.listen(port, '127.0.0.1', ready));
+  await new Promise<void>((ready, failed) => {
+    app.once('error', failed);
+    app.listen(port, '127.0.0.1', () => {
+      app.off('error', failed);
+      ready();
+    });
+  });
   return `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
 }
 

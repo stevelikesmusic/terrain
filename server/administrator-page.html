@@ -386,13 +386,23 @@
         ask(`Delete ${nickname}?`, content, 'Delete for good', async () => {
           const answer = await send('delete', { player, nickname: input.value });
           if (answer.problem) return answer.problem;
-          if (!answer.uncleaned) return undefined;
+          const { damaged, unfinished } = answer;
+          if (!damaged) return undefined;
           await refresh();
           dialog.close();
+          const trouble = [];
+          if (unfinished.length)
+            trouble.push(
+              `Some backups still hold them, because something such as a full disk got in the way: ${unfinished.join(', ')}. Make some room and start the server again to finish.`,
+            );
+          if (damaged.length)
+            trouble.push(
+              `These backups are damaged and may still hold them: ${damaged.join(', ')}. Nothing can clean or use them, so remove them from the backups folder.`,
+            );
           say(
-            answer.uncleaned.length === 0
-              ? `${nickname} is deleted, here and in every backup.`
-              : `${nickname} is deleted here, but these backups can't be read and may still hold them: ${answer.uncleaned.join(', ')}. To finish, remove those files from the backups folder.`,
+            trouble.length
+              ? `${nickname} can no longer play. ${trouble.join(' ')}`
+              : `${nickname} is deleted, here and in every backup.`,
           );
         });
       };
