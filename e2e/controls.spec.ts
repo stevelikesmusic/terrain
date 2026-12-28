@@ -9,7 +9,7 @@ declare global {
   }
 }
 
-test.describe.configure({ mode: 'parallel', timeout: 10_000 });
+test.setTimeout(10_000);
 test.use({ hasTouch: true, viewport: { width: 800, height: 400 } });
 
 let script: string;
@@ -72,30 +72,36 @@ const ways = [
   { keys: ['KeyD'], arrows: ['ArrowRight'], right: 1, forward: 0 },
   { keys: ['KeyW', 'KeyD'], arrows: ['ArrowUp', 'ArrowRight'], right: 0.71, forward: 0.71 },
 ];
-for (const run of [false, true])
-  for (const { keys, arrows, right, forward } of ways)
-    test(`${run ? 'running' : 'walking'} by ${keys.join('+')}, by arrows and by thumb is the same`, async ({
-      page,
-    }) => {
-      const wanted = { right, forward, run };
-      for (const held of [keys, arrows]) {
-        const all = run ? ['ShiftLeft', ...held] : held;
-        for (const key of all) await page.keyboard.down(key);
-        expect(rounded(await asked(page))).toEqual(wanted);
-        for (const key of all) await page.keyboard.up(key);
-        expect(rounded(await asked(page))).toEqual(still);
-      }
+/** Goes every way by letters, by arrows and by thumb, stopping in between, and checks that all ask for the same. */
+async function goEveryWay(page: Page, run: boolean) {
+  const touch = await touchscreen(page);
+  const push = run ? 90 : 30;
+  for (const { keys, arrows, right, forward } of ways) {
+    const wanted = { right, forward, run };
+    for (const held of [keys, arrows]) {
+      const all = run ? ['ShiftLeft', ...held] : held;
+      for (const key of all) await page.keyboard.down(key);
+      expect(rounded(await asked(page)), all.join('+')).toEqual(wanted);
+      for (const key of all) await page.keyboard.up(key);
+      expect(rounded(await asked(page)), `after ${all.join('+')}`).toEqual(still);
+      expect(await page.evaluate(() => window.scrollY), 'the page stays put').toBe(0);
+    }
+    await touch('touchStart', thumb(150, 250));
+    expect(rounded(await asked(page)), 'thumb landing').toEqual(still);
+    await touch('touchMove', thumb(150 + right * push, 250 - forward * push));
+    expect(rounded(await asked(page)), `thumb instead of ${keys.join('+')}`).toEqual(wanted);
+    await touch('touchEnd');
+    expect(rounded(await asked(page)), 'thumb lifted').toEqual(still);
+  }
+}
 
-      const touch = await touchscreen(page);
-      const push = run ? 90 : 30;
-      await touch('touchStart', thumb(150, 250));
-      expect(rounded(await asked(page))).toEqual(still);
-      await touch('touchMove', thumb(150 + right * push, 250 - forward * push));
-      expect(rounded(await asked(page))).toEqual(wanted);
-      await touch('touchEnd');
-      expect(rounded(await asked(page))).toEqual(still);
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    });
+test('walking is the same by letters, by arrows and by thumb', async ({ page }) => {
+  await goEveryWay(page, false);
+});
+
+test('running is the same by letters, by arrows and by thumb', async ({ page }) => {
+  await goEveryWay(page, true);
+});
 
 test('a thumb at the edge of the stick does not flicker between walking and running', async ({
   page,
