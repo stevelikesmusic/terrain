@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { encode } from 'uqr';
+import { newComplaints } from './complaints.ts';
 import { SavesProblem } from './database.ts';
 import { deletePlayer } from './deletion.ts';
 import { readJson, readPage, setUsualHeaders } from './pages.ts';
@@ -37,6 +38,9 @@ interface Action {
   does: (asked: Asked) => unknown;
 }
 
+const FAILED =
+  'That failed, and nothing was changed. The window where the server runs says why. Try again later.';
+
 const page = readPage('administrator-page.html');
 
 /**
@@ -69,6 +73,7 @@ export function createAdministrator(options: AdministratorOptions): Administrato
     return false;
   };
 
+  const complain = newComplaints("The administrator's page asked for something that failed:");
   const actions: Record<string, Action> = {
     ...actionsFor(options),
     leave: {
@@ -107,7 +112,15 @@ export function createAdministrator(options: AdministratorOptions): Administrato
     }
     // The page asks for the list by itself every few seconds, so that says nothing about anyone being there.
     if (visit && name !== 'list') visit.lastBusy = now();
-    sendJson(response, attempt(action, asked as Asked));
+    let answer: unknown;
+    try {
+      answer = action.does(asked as Asked);
+    } catch (error) {
+      const isExplained = error instanceof SavesProblem;
+      if (!isExplained || error.cause) complain(error);
+      answer = { problem: isExplained ? error.message : FAILED };
+    }
+    sendJson(response, answer);
   });
 
   return {
@@ -184,19 +197,6 @@ export function createAdministrator(options: AdministratorOptions): Administrato
           return deletePlayer({ saves, signIn }, player ?? '');
         },
       },
-    };
-  }
-}
-
-function attempt({ does }: Action, asked: Asked): unknown {
-  try {
-    return does(asked);
-  } catch (error) {
-    if (error instanceof SavesProblem) return { problem: error.message };
-    console.error("Something the administrator asked for didn't work:", error);
-    return {
-      problem:
-        'That was not finished. If you were deleting a player, they can no longer play, and starting the server again finishes it.',
     };
   }
 }

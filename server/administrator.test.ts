@@ -273,6 +273,20 @@ test.each(['pause', 'resume', 'remove', 'seen', 'delete', 'link', 'add', 'list']
   },
 );
 
+test('a deletion that stops halfway says that the player is out, and how to finish', async () => {
+  const complaints = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { player } = game.newPlayer('Fern');
+  const [device] = game.signIn.devices();
+  const broken = vi.spyOn(game.saves, 'erase').mockImplementation(() => {
+    throw new Error('database or disk is full');
+  });
+  const { answer } = await press('delete', await signedIn(), { player, nickname: 'Fern' });
+  expect(answer.problem).toMatch(/^That failed halfway.*can no longer play.*start.* again/);
+  expect(game.signIn.mayStay({ id: device?.id ?? '', player })).toBe(false);
+  broken.mockRestore();
+  complaints.mockRestore();
+});
+
 test('nonsense from the page is refused without stopping the server', async () => {
   const secret = await signedIn();
   const headers = { origin: `http://${address}`, authorization: `Bearer ${secret}` };

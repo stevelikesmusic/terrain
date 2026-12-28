@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { readdirSync, statSync } from 'node:fs';
 import { copyFile, cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -166,17 +167,24 @@ test('killed at any moment, a deletion has either not begun or is finished at th
   for (let hour = 0; hour < 10; hour++) saves.backUpIfDue(hours(hour));
   close();
   const runner = fileURLToPath(new URL('testing/delete-player.ts', import.meta.url));
-  /** Kills the deletion this long after it starts, or lets it finish, and returns how long it took. */
-  const deleteIn = (copy: string, killAfterMs: number) =>
-    new Promise<number>((ended) => {
-      const child = spawn(process.execPath, [runner, copy, fern]);
-      let began = 0;
-      child.stdout.once('data', () => {
-        began = performance.now();
-        setTimeout(() => child.kill('SIGKILL'), killAfterMs);
-      });
-      child.on('close', () => ended(performance.now() - began));
-    });
+  /** Kills the deletion once it has replaced this many backups, or lets it finish. */
+  const deleteIn = async (copy: string, killAfter: number) => {
+    const inside = join(copy, 'backups');
+    const before = new Set(readdirSync(inside).map((file) => statSync(join(inside, file)).ino));
+    const replaced = () =>
+      readdirSync(inside).filter(
+        (file) =>
+          file.endsWith('.db') &&
+          !before.has(statSync(join(inside, file), { throwIfNoEntry: false })?.ino ?? 0),
+      ).length;
+    const child = spawn(process.execPath, [runner, copy, fern]);
+    await new Promise((began) => child.stdout.once('data', began));
+    const watching = setInterval(() => {
+      if (replaced() >= killAfter) child.kill('SIGKILL');
+    }, 1);
+    await new Promise((ended) => child.on('close', ended));
+    clearInterval(watching);
+  };
   const copyOf = async () => {
     const copy = await mkdtemp(join(tmpdir(), 'terrain-'));
     await cp(folder, copy, { recursive: true });
@@ -184,14 +192,14 @@ test('killed at any moment, a deletion has either not begun or is finished at th
   };
 
   const whole = await copyOf();
-  const takes = await deleteIn(whole, 60_000);
+  await deleteIn(whole, Number.POSITIVE_INFINITY);
   expect(await filesNaming('Fernanda', whole)).toEqual([]);
   await rm(whole, { recursive: true });
 
   const unfinished: string[][] = [];
-  for (let kill = 0; kill < 12; kill++) {
+  for (let kill = 0; kill < 9; kill++) {
     const copy = await copyOf();
-    await deleteIn(copy, (takes * kill) / 12);
+    await deleteIn(copy, kill);
     unfinished.push(await filesNaming('Fernanda', copy));
     open(copy);
     finishDeletions({ saves, signIn });

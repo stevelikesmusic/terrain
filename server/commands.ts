@@ -13,6 +13,9 @@ export interface Invitation {
   isNew: boolean;
 }
 
+/** What `pnpm admin` asks. It is a different question, so that inviting a player can never give this out. */
+const ADMINISTRATOR = { administrator: true };
+
 type Answer = { link: string } | { problem: string };
 
 interface CommandOptions {
@@ -21,6 +24,8 @@ interface CommandOptions {
   now: () => number;
   /** Where players open the game. */
   address: string;
+  /** Makes a link to the administrator's page. */
+  administratorLink: () => string;
 }
 
 /**
@@ -39,7 +44,11 @@ export async function listenForCommands(
     try {
       let text = '';
       for await (const chunk of asked) text += chunk;
-      result = answer(readInvitation(text), options);
+      const command = parse(text);
+      result =
+        command?.administrator === true
+          ? { link: options.administratorLink() }
+          : answer(invitationIn(command), options);
     } catch (error) {
       if (!(error instanceof SavesProblem)) complain(error);
       const problem = 'That did not work. The window where the server runs says why.';
@@ -75,13 +84,15 @@ function answer({ nickname, isNew }: Invitation, options: CommandOptions): Answe
   return { link: `${address}/sign-in#${secret}` };
 }
 
-function readInvitation(text: string): Invitation {
-  let asked: Partial<Invitation> | null = null;
+function parse(text: string): Record<string, unknown> | undefined {
   try {
-    asked = JSON.parse(text);
+    return JSON.parse(text) ?? undefined;
   } catch {
-    // Answered below, like everything else that is no invitation.
+    return undefined;
   }
+}
+
+function invitationIn(asked: Record<string, unknown> | undefined): Invitation {
   const { nickname, isNew } = asked ?? {};
   if (typeof nickname !== 'string' || typeof isNew !== 'boolean')
     throw new SavesProblem('The server did not understand that. Use pnpm invite.');
@@ -89,7 +100,9 @@ function readInvitation(text: string): Invitation {
 }
 
 /** Asks the server that uses this folder for a link. */
-export function askForLink(folder: string, invitation: Invitation): Promise<Answer> {
+export const askForLink = (folder: string, invitation: Invitation) => send(folder, invitation);
+
+function send(folder: string, command: object): Promise<Answer> {
   return new Promise((answered) => {
     const asking = request({ socketPath: fileIn(folder), method: 'POST' }, async (response) => {
       let text = '';
@@ -99,7 +112,7 @@ export function askForLink(folder: string, invitation: Invitation): Promise<Answ
     asking.on('error', () =>
       answered({ problem: 'The server is not running here. Start it first, with pnpm dev.' }),
     );
-    asking.end(JSON.stringify(invitation));
+    asking.end(JSON.stringify(command));
   });
 }
 
@@ -117,6 +130,4 @@ export function checkFolderForCommands(folder: string) {
 }
 
 /** Asks the server that uses this folder for a link to the administrator's page. */
-export async function askForAdministratorLink(_folder: string): Promise<Answer> {
-  return { problem: 'not made yet' };
-}
+export const askForAdministratorLink = (folder: string) => send(folder, ADMINISTRATOR);

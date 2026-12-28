@@ -207,7 +207,7 @@ test('the administrator gets in with a link from the terminal, on another port t
           headers: { origin, authorization: `Bearer ${secret}` },
           body: JSON.stringify(body),
         })
-      ).json();
+      ).json() as Promise<{ secret?: string; players?: unknown }>;
     const { secret } = await send('enter', { link: hash.slice(1) });
     ({ players } = await send('list', {}, secret));
   });

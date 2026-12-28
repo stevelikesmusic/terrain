@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
+import { createAdministrator } from './administrator.ts';
 import { createApp, listenLocally } from './app.ts';
 import { keepBackingUp } from './backups.ts';
 import { checkFolderForCommands, listenForCommands } from './commands.ts';
+import { finishDeletions } from './deletion.ts';
 import { dataFolder, inRepository, makePrivate } from './folders.ts';
 import { Gate } from './gate.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
@@ -34,6 +36,20 @@ try {
   console.error('The history of settings could not be written. The game starts anyway:', error);
 }
 
+try {
+  const { uncleaned } = finishDeletions({ saves, signIn });
+  if (uncleaned.length > 0)
+    console.error(
+      `These backups can't be read, and may still hold a player who was deleted: ${uncleaned.join(', ')}. Remove them if you can do without them.`,
+    );
+} catch (error) {
+  // They are kept out all the same, so everyone else can play.
+  console.error(
+    'A player who was deleted is not erased completely. The next start tries again:',
+    error,
+  );
+}
+
 const gate = new Gate(signIn, { overHttps: false, now: Date.now });
 const app = createApp({
   clientFolder: inRepository('client/dist'),
@@ -62,7 +78,21 @@ for (const signal of ['SIGINT', 'SIGTERM'])
   });
 
 const address = await listenLocally(app, port);
-await listenForCommands(dataFolder, { saves, signIn, now: Date.now, address });
+const administrator = createAdministrator({
+  saves,
+  signIn,
+  now: Date.now,
+  gameAddress: address,
+});
+// A port of its own, next to the game's, and always for this computer only.
+const administratorAddress = await listenLocally(administrator.server, port && port + 1);
+await listenForCommands(dataFolder, {
+  saves,
+  signIn,
+  now: Date.now,
+  address,
+  administratorLink: () => `${administratorAddress}/#${administrator.makeLink()}`,
+});
 console.log(`Terrain is at ${address}`);
 
 function openOrStop(): { saves: Saves; signIn: SignIn } {
