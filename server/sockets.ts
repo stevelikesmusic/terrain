@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, Server } from 'node:http';
 import {
   MOST_MESSAGE_BYTES,
@@ -5,11 +6,18 @@ import {
   type ServerMessage,
 } from '@terrain/shared/protocol/messages.ts';
 import { type WebSocket, WebSocketServer } from 'ws';
+import { isOurName } from './our-name.ts';
 import { World, type WorldSettings } from './world.ts';
 
 export interface SocketOptions extends WorldSettings {
   /** A device that has not answered for this long is taken out of the world. */
   silentAfterSeconds: number;
+}
+
+interface Device {
+  id: number;
+  /** Sent with the last check, and undefined once it has come back. Only a device that reads can send it back. */
+  unanswered?: string | undefined;
 }
 
 /** After a longer stop than this, such as a laptop asleep, the world carries on from where it was. */
@@ -21,17 +29,19 @@ const BROKE_THE_RULES = 1008;
 export function openWorld(server: Server, options: SocketOptions) {
   const world = new World(options);
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MOST_MESSAGE_BYTES });
-  const devices = new Map<WebSocket, { id: number; answered: boolean }>();
+  const devices = new Map<WebSocket, Device>();
   const send = (socket: WebSocket, message: ServerMessage) => socket.send(JSON.stringify(message));
 
   server.on('upgrade', (request, connection, head) => {
+    // Without this, one visitor hanging up at the wrong moment would stop the whole server.
+    connection.on('error', () => connection.destroy());
     if (request.url !== '/world' || !isFromOurPage(request)) {
       connection.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
     sockets.handleUpgrade(request, connection, head, (socket) => {
       const welcome = world.join();
-      const device = { id: welcome.you, answered: true };
+      const device: Device = { id: welcome.you };
       devices.set(socket, device);
       send(socket, welcome);
       socket.on('message', (data) => {
@@ -39,8 +49,8 @@ export function openWorld(server: Server, options: SocketOptions) {
         if (message) world.receive(device.id, message);
         else socket.close(BROKE_THE_RULES);
       });
-      socket.on('pong', () => {
-        device.answered = true;
+      socket.on('pong', (data) => {
+        if (String(data) === device.unanswered) device.unanswered = undefined;
       });
       // A message that is too big arrives as an error. The connection is closed for us right after.
       socket.on('error', () => socket.terminate());
@@ -57,9 +67,12 @@ export function openWorld(server: Server, options: SocketOptions) {
   });
   const listening = setInterval(() => {
     for (const [socket, device] of devices) {
-      if (!device.answered) socket.terminate();
-      device.answered = false;
-      socket.ping();
+      if (device.unanswered) {
+        socket.terminate();
+        continue;
+      }
+      device.unanswered = randomUUID();
+      socket.ping(device.unanswered);
     }
   }, options.silentAfterSeconds * 1000);
   server.on('close', () => {
@@ -70,7 +83,7 @@ export function openWorld(server: Server, options: SocketOptions) {
 
 /** Any website open in a player's browser can try to connect here. Only our own page may. */
 function isFromOurPage({ headers }: IncomingMessage): boolean {
-  return URL.parse(headers.origin ?? '')?.host === headers.host;
+  return isOurName(headers.host) && URL.parse(headers.origin ?? '')?.host === headers.host;
 }
 
 /** Timers run late when the computer is busy, so this counts the ticks that are due instead of trusting them. */
