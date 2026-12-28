@@ -11,23 +11,29 @@
     }
   },
   "scripts": {
-    "check": "pnpm run \"/^(format|lint|types|test|build)$/\" && pnpm run size && pnpm run smoke",
+    "prepare": "git config core.hooksPath .githooks",
+    "check": "pnpm run \"/^(format|lint|types|test|build|guard)$/\" && pnpm run size && pnpm run smoke",
     "dev": "pnpm run \"/^dev:/\"",
     "dev:client": "pnpm --filter @terrain/client run dev",
     "dev:server": "pnpm --filter @terrain/server run dev",
     "format": "biome format .",
     "format:fix": "biome format --write .",
-    "lint": "biome lint --error-on-warnings . && ! git grep --untracked -n @ts-nocheck -- '*.ts' '*.tsx' '*.js'",
+    "lint": "biome lint --error-on-warnings .",
     "types": "tsc -p shared && tsc -p server && tsc -p client && tsc -p .",
     "test": "vitest run",
     "build": "pnpm --filter @terrain/client run build",
     "audit:all": "pnpm audit --audit-level moderate",
     "size": "node scripts/check-size.ts",
-    "smoke": "playwright test"
+    "smoke": "playwright test",
+    "guard": "node scripts/guard/main.ts",
+    "mutation": "node scripts/mutation/main.ts",
+    "merge": "node scripts/merge/main.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/node": "^24.0.0",
     "@types/ws": "^8.18.2",
     "typescript": "7.1.2",
