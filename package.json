@@ -16,6 +16,7 @@
     "dev": "pnpm run \"/^dev:/\"",
     "dev:client": "pnpm --filter @terrain/client run dev",
     "dev:server": "pnpm --filter @terrain/server run dev",
+    "invite": "node server/invite.ts",
     "format": "biome format .",
     "format:fix": "biome format --write .",
     "lint": "biome lint --error-on-warnings .",

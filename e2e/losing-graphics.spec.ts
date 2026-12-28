@@ -1,8 +1,10 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from '@playwright/test';
 import { drawn, picture, wholePicture } from '../client/testing/see.ts';
+import { signIn } from '../server/testing/sign-in-page.ts';
 
 test.use({ viewport: { width: 800, height: 400 } });
+test.beforeEach(({ page }) => signIn(page));
 
 /** Takes the graphics away, as phones do to pages in the background. */
 const loseGraphics = (page: Page) =>

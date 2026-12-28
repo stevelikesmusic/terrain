@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { type BackupSettings, Backups } from './backups.ts';
+import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
+
+export { SavesProblem } from './database.ts';
 
 /**
  * The steps that build the save format, oldest first. A saved game remembers how many it has had.
@@ -15,15 +19,26 @@ const UPGRADES: readonly string[] = [
     z REAL NOT NULL,
     heading REAL NOT NULL
   ) STRICT, WITHOUT ROWID`,
+  // The one place saved before there were players belonged to nobody. A player's name is what counts as the same one.
+  `CREATE TABLE players (
+    id TEXT PRIMARY KEY,
+    nickname TEXT NOT NULL,
+    name TEXT NOT NULL UNIQUE
+  ) STRICT, WITHOUT ROWID;
+  DELETE FROM places`,
 ];
 
-/** A reason the saved game cannot be used, written for the person running the server. */
-export class SavesProblem extends Error {}
+const MOST_NICKNAME_LETTERS = 20;
+const GO_BACK = 'The README says how to go back to a backup.';
 
 /** The saved game: one database file, with its backups in a folder beside it. */
 export interface Saves {
+  /** Adds a player and returns their id, which is random and never used again for anyone else. */
+  addPlayer(nickname: string): string;
+  playerNamed(nickname: string): string | undefined;
+  nicknameOf(player: string): string | undefined;
   placeOf(player: string): Place | undefined;
-  /** Saves all of these or, if anything goes wrong, none. */
+  /** Saves all of these or, if anything goes wrong, none. Leaves out anyone who is not a player. */
   savePlaces(places: ReadonlyMap<string, Place>): void;
   backUpIfDue(now: Date): void;
   close(): void;
@@ -38,18 +53,39 @@ export function openSaves(
   mkdirSync(folder, { recursive: true });
   const file = join(folder, 'terrain.db');
   checkForLoss(folder, file);
-  const database = new DatabaseSync(file);
-  const backups = new Backups(database, join(folder, 'backups'), settings);
-  try {
-    lock(database);
-    checkForDamage(database);
-    upgrade(database, upgrades, backups);
-  } catch (error) {
-    database.close();
-    throw explained(error, file);
-  }
+  const backupsOf = (database: DatabaseSync) =>
+    new Backups(database, join(folder, 'backups'), settings);
+  const database = openDatabase(file, {
+    name: 'saved game',
+    ifDamaged: GO_BACK,
+    upgrades,
+    beforeUpgrade: (old, had) => backupsOf(old).make(`before-upgrade-${had}-to-${upgrades.length}`),
+  });
+  const backups = backupsOf(database);
 
   return {
+    addPlayer(nickname) {
+      const shown = nickname.trim();
+      const letters = [...shown].length;
+      if (letters === 0 || letters > MOST_NICKNAME_LETTERS || /\p{C}/u.test(shown))
+        throw new SavesProblem(
+          `A nickname has 1 to ${MOST_NICKNAME_LETTERS} letters, all on one line.`,
+        );
+      if (this.playerNamed(shown)) throw new SavesProblem('Another player has that nickname.');
+      const id = randomUUID();
+      database.prepare('INSERT INTO players VALUES (?, ?, ?)').run(id, shown, sameName(shown));
+      return id;
+    },
+    playerNamed(nickname) {
+      const row = database
+        .prepare('SELECT id FROM players WHERE name = ?')
+        .get(sameName(nickname.trim()));
+      return row && String(row.id);
+    },
+    nicknameOf(player) {
+      const row = database.prepare('SELECT nickname FROM players WHERE id = ?').get(player);
+      return row && String(row.nickname);
+    },
     placeOf(player) {
       const row = database.prepare('SELECT x, z, heading FROM places WHERE player = ?').get(player);
       return row && { x: Number(row.x), z: Number(row.z), heading: Number(row.heading) };
@@ -57,18 +93,21 @@ export function openSaves(
     savePlaces(places) {
       // Leaving out places that did not change means an idle game does not wear out the disk.
       const save = database.prepare(
-        `INSERT INTO places VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE
+        `INSERT INTO places SELECT id, ?, ?, ? FROM players WHERE id = ? ON CONFLICT DO UPDATE
          SET x = excluded.x, z = excluded.z, heading = excluded.heading
          WHERE x <> excluded.x OR z <> excluded.z OR heading <> excluded.heading`,
       );
       allOrNothing(database, () => {
-        for (const [player, { x, z, heading }] of places) save.run(player, x, z, heading);
+        for (const [player, { x, z, heading }] of places) save.run(x, z, heading, player);
       });
     },
     backUpIfDue: (now) => backups.makeIfDue(now),
     close: () => database.close(),
   };
 }
+
+/** Nicknames that differ only in capitals or in how an accent is stored are the same. */
+const sameName = (nickname: string) => nickname.normalize('NFKC').toLowerCase();
 
 /** SQLite would take a missing or empty file for a new game, and everyone would start again from nothing. */
 function checkForLoss(folder: string, file: string) {
@@ -88,62 +127,4 @@ const sizeOf = (file: string) => statSync(file, { throwIfNoEntry: false })?.size
 function hasBackups(folder: string) {
   const exists = statSync(folder, { throwIfNoEntry: false })?.isDirectory();
   return exists && readdirSync(folder).some((name) => name.endsWith('.db'));
-}
-
-/** Keeps the file for this server alone, since two servers would overwrite each other's saves. */
-function lock(database: DatabaseSync) {
-  database.exec(`
-    PRAGMA locking_mode = EXCLUSIVE;
-    PRAGMA journal_mode = WAL;
-    PRAGMA synchronous = FULL;
-    BEGIN IMMEDIATE;
-    COMMIT;
-  `);
-}
-
-function checkForDamage(database: DatabaseSync) {
-  const found = database.prepare('PRAGMA quick_check').get()?.quick_check;
-  if (found !== 'ok') throw new SavesProblem(`it is damaged (${found}). ${GO_BACK}`);
-}
-
-function upgrade(database: DatabaseSync, upgrades: readonly string[], backups: Backups) {
-  const had = Number(database.prepare('PRAGMA user_version').get()?.user_version);
-  if (had === upgrades.length) return;
-  if (had > upgrades.length) throw new SavesProblem('a newer version of the game made it.');
-  if (had > 0) backups.make(`before-upgrade-${had}-to-${upgrades.length}`);
-  allOrNothing(database, () => {
-    for (const step of upgrades.slice(had)) database.exec(step);
-    database.exec(`PRAGMA user_version = ${upgrades.length}`);
-  });
-}
-
-function allOrNothing(database: DatabaseSync, change: () => void) {
-  database.exec('BEGIN IMMEDIATE');
-  try {
-    change();
-    database.exec('COMMIT');
-  } catch (error) {
-    // Some failures, such as a full disk, have already undone everything.
-    if (database.isTransaction) database.exec('ROLLBACK');
-    throw error;
-  }
-}
-
-const GO_BACK = 'The README says how to go back to a backup.';
-
-/** SQLite's codes for the problems a person can do something about. */
-const REASONS = new Map([
-  [5, 'another server is using it.'],
-  [11, `it is damaged. ${GO_BACK}`],
-  [26, `it is damaged. ${GO_BACK}`],
-]);
-
-function explained(error: unknown, file: string): unknown {
-  const reason =
-    error instanceof SavesProblem
-      ? error.message
-      : REASONS.get((error as { errcode?: number }).errcode ?? 0);
-  return reason
-    ? new SavesProblem(`The saved game ${file} cannot be used: ${reason}`, { cause: error })
-    : error;
 }

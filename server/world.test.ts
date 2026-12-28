@@ -125,3 +125,32 @@ test('a message that arrives after its player left is ignored', () => {
   world.tick();
   expect(world.seenBy(world.join().you).players).toHaveLength(1);
 });
+
+test('a player who joins again stays where they are, and counts their steps from 1', () => {
+  const { world, you, send, moved, confirmed } = joined();
+  send(forward(1, 3));
+  world.tick();
+  expect(confirmed()).toBe(1);
+  expect(world.joinAgain(you)).toMatchObject({ type: 'welcome', you });
+  world.tick();
+  expect(moved()).toBeCloseTo(0.2);
+  expect(confirmed()).toBe(0);
+  send(forward(1, 1));
+  world.tick();
+  expect(moved()).toBeCloseTo(0.4);
+  expect(confirmed()).toBe(1);
+});
+
+test('joining again and again does not get a player further than time allows', () => {
+  const { world, you, send, moved } = joined();
+  for (let tick = 0; tick < 20; tick++) {
+    for (let again = 0; again < 5; again++) {
+      world.joinAgain(you);
+      send(forward(1, 5));
+    }
+    world.tick();
+  }
+  // 20 ticks of walking is 4 m.
+  expect(moved()).toBeLessThanOrEqual(4.001);
+  expect(moved()).toBeGreaterThan(0);
+});
