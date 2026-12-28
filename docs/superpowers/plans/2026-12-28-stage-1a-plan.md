@@ -161,6 +161,10 @@ Requirements come from the look tests:
   The balance and weight the user liked must stay. The user signs off by eye.
 - Parts are interchangeable, including heads. The spike shared one head.
 - Bone count follows the body, and the mesh gets cheaper with distance.
+- **Movement stays steady at any frame rate.** Springs and smoothing are stepped in small fixed amounts of time,
+  never once per frame. In the look-test code, a creature jumped off the screen whenever frames took longer than
+  about 34 ms, so that code can't be copied as it is. Tests cover steady 16, 33, 50 and 100 ms frames, uneven
+  frames, and a pause of several seconds, as when switching apps. The same goes for the camera.
 - Eyes, claws, teeth and other small parts are merged into a few meshes. In the first Pixel 6 forest test, one
   creature took about 100 of the 125 draw calls, and over half the triangles before any foliage was added.
 - Known limits are written down and enforced in the design format, so a player cannot build a broken body.
