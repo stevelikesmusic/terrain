@@ -1,25 +1,24 @@
 import { expect, test } from 'vitest';
-import { findUnbroken } from './unbroken.ts';
+import { findUnbroken, hasRules } from './unbroken.ts';
 
 const file = 'shared/world/sky.ts';
-const unbroken = (source: string, mutants: unknown[] | undefined) =>
-  findUnbroken([{ file, source }], { files: mutants ? { [file]: { mutants } } : {} });
 
 test('a rule that was broken at least once is accepted', () => {
-  expect(unbroken('export const isDay = (time) => time < 5;', [{}])).toEqual([]);
+  expect(findUnbroken([file], { files: { [file]: { mutants: [{}] } } })).toEqual([]);
 });
 
 test.each([
-  ['with no breakages', []],
-  ['missing from the report', undefined],
-])('a rule %s is refused, because its tests proved nothing', (_, mutants) => {
-  expect(unbroken('export const isDay = (time) => time < 5;', mutants)).toEqual([file]);
+  ['with no breakages', { [file]: { mutants: [] } }],
+  ['missing from the report', {}],
+])('a rule %s is refused, because its tests proved nothing', (_, files) => {
+  expect(findUnbroken([file], { files })).toEqual([file]);
 });
 
-test('a file of types and re-exports has nothing to break', () => {
-  const source = `import type { Sky } from './sky.ts';
+test('a file of types and re-exports has nothing to break, so it is left out', () => {
+  const types = `import type { Sky } from './sky.ts';
     export type Phase = 'day' | 'night';
     export interface Clock { sky: Sky }
     export { skyAt } from './sky.ts';`;
-  expect(unbroken(source, [])).toEqual([]);
+  expect(hasRules(types)).toBe(false);
+  expect(hasRules(`${types} export const isDay = (time) => time < 5;`)).toBe(true);
 });

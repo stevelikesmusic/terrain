@@ -2,12 +2,15 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { changedFiles, projectFiles } from '../git.ts';
 import { filesToMutate } from './files-to-mutate.ts';
-import { findUnbroken } from './unbroken.ts';
+import { findUnbroken, hasRules } from './unbroken.ts';
 
 const reportFile = 'reports/mutation/mutation.json';
 
 const existing = projectFiles();
-const files = filesToMutate(process.argv.includes('--all') ? existing : changedFiles(), existing);
+const changed = process.argv.includes('--all') ? existing : changedFiles();
+const files = filesToMutate(changed, existing).filter((file) =>
+  hasRules(readFileSync(file, 'utf8')),
+);
 
 if (files.length === 0) {
   console.log('No rules in shared changed, so there is nothing to break on purpose.');
@@ -25,8 +28,7 @@ const { status, error } = spawnSync(
 if (error) throw error;
 if (status !== 0) process.exit(1);
 
-const rules = files.map((file) => ({ file, source: readFileSync(file, 'utf8') }));
-const unbroken = findUnbroken(rules, JSON.parse(readFileSync(reportFile, 'utf8')));
+const unbroken = findUnbroken(files, JSON.parse(readFileSync(reportFile, 'utf8')));
 if (unbroken.length > 0) {
   console.error('Nothing in these files could be broken, so their tests proved nothing.');
   console.error('If a file only holds numbers, they belong in a JSON file.');

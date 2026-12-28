@@ -6,17 +6,15 @@ export interface Report {
 }
 
 /** Rules that Stryker found no way to break, so their tests proved nothing. */
-export function findUnbroken(rules: { file: string; source: string }[], report: Report): string[] {
-  return rules
-    .filter(
-      ({ file, source }) =>
-        parse(source, file).some(runsCode) && !report.files[file]?.mutants.length,
-    )
-    .map(({ file }) => file);
+export function findUnbroken(files: string[], report: Report): string[] {
+  return files.filter((file) => !report.files[file]?.mutants.length);
 }
 
-function runsCode(statement: Node): boolean {
-  if (statement.type === 'ImportDeclaration' || statement.source) return false;
-  const declared = (statement.declaration as Node | undefined) ?? statement;
-  return !/^TS(Interface|TypeAlias)Declaration$/.test(declared.type);
+/** Whether a file does anything, rather than only describing types or passing on other files. */
+export function hasRules(source: string): boolean {
+  return parse(source, 'rule.ts').some((statement: Node) => {
+    if (statement.type === 'ImportDeclaration' || statement.source) return false;
+    const declared = (statement.declaration as Node | undefined) ?? statement;
+    return !/^TS(Interface|TypeAlias)Declaration$/.test(declared.type);
+  });
 }
