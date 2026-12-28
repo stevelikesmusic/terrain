@@ -93,9 +93,9 @@ describe('someone who is not the administrator', () => {
   test('gets nowhere with a link that was used, is too old, was replaced or is for a player', async () => {
     const used = administrator.makeLink();
     await enter(used);
+    expect(await enter(used)).toBeUndefined();
     const replaced = administrator.makeLink();
     const old = administrator.makeLink();
-    expect(await enter(used)).toBeUndefined();
     expect(await enter(replaced)).toBeUndefined();
     game.clock.now += 10 * MINUTE + 1;
     expect(await enter(old)).toBeUndefined();
@@ -292,7 +292,8 @@ test('nonsense from the page is refused without stopping the server', async () =
   const headers = { origin: `http://${address}`, authorization: `Bearer ${secret}` };
   const send = (path: string, body: string) =>
     ask(administrator.server, path, { method: 'POST', headers, body });
-  for (const body of ['', '{', 'null', '[]', '7', '{"player":7}', `"${'x'.repeat(5000)}"`])
+  const tooLong = JSON.stringify({ player: 'x'.repeat(5000), device: '', label: '', nickname: '' });
+  for (const body of [tooLong, '', '{', 'null', '[]', '7', '{"player":7}', `"${'x'.repeat(5000)}"`])
     for (const action of ['pause', 'link', 'delete', 'add', 'remove'])
       expect((await send(`/${action}`, body)).status, `${action} ${body.slice(0, 9)}`).toBe(400);
   expect((await send('/constructor', '{}')).status).toBe(400);

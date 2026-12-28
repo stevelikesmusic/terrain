@@ -39,6 +39,10 @@
         font-size: 1.2rem;
         overflow-wrap: anywhere;
       }
+      .about {
+        flex: 1 1 14rem;
+        overflow-wrap: anywhere;
+      }
       .push {
         margin-left: auto;
       }
@@ -96,6 +100,10 @@
       button.main {
         border-color: var(--leaf);
         background: var(--leaf);
+        color: #fff;
+      }
+      button.main.danger {
+        background: var(--danger);
         color: #fff;
       }
       button.danger {
@@ -259,10 +267,14 @@
         return make(
           'li',
           { className: 'row' },
-          make('span', { text: name }),
-          ...(isNew ? [make('mark', { text: 'New' })] : []),
-          make('small', { text: `Added ${when(added)}. Last used ${when(lastUsed)}.` }),
-          make('span', { className: 'push' }),
+          make(
+            'div',
+            { className: 'about' },
+            make('span', { text: name }),
+            ...(isNew ? [' ', make('mark', { text: 'New' })] : []),
+            make('br'),
+            make('small', { text: `Added ${when(added)}. Last used ${when(lastUsed)}.` }),
+          ),
           ...(isNew
             ? [
                 make('button', {
@@ -286,6 +298,7 @@
         at('problem').textContent = '';
         at('go').hidden = !goText;
         at('go').textContent = goText;
+        at('go').classList.toggle('danger', goText === 'Delete for good');
         at('close').textContent = closeText;
         dialog.querySelector('form').onsubmit = async (event) => {
           event.preventDefault();
