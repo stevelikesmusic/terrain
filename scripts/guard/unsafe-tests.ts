@@ -1,4 +1,12 @@
-import { asTestCall, children, descendants, isExpectCall, type Node, parse } from './syntax.ts';
+import {
+  asTestCall,
+  children,
+  descendants,
+  isExpectCall,
+  isPoll,
+  type Node,
+  parse,
+} from './syntax.ts';
 
 const testNames = /^(test|it|describe|suite)$/;
 const playwrightSettings = /^((before|after)(Each|All)|use|setTimeout)$/;
@@ -60,7 +68,8 @@ function swallowsFailure(node: Node): boolean {
   return catches && expects(node.callee as Node);
 }
 
-const expects = (node: Node) => descendants(node).some(isExpectCall);
+const expects = (node: Node) =>
+  descendants(node).some((inner) => isExpectCall(inner) || isPoll(inner));
 
 const propertyOf = (node: Node | undefined) =>
   node?.type === 'MemberExpression' ? String((node.property as Node).name) : '';

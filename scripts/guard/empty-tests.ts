@@ -3,6 +3,7 @@ import {
   children,
   descendants,
   isExpectCall,
+  isPoll,
   meaning,
   type Node,
   parse,
@@ -44,17 +45,6 @@ function checksSomething(node: Node): boolean {
     }
   }
   return children(node).some(checksSomething);
-}
-
-/** `expect.poll(() => value)`, which asks again and again until the matcher after it passes. */
-function isPoll(node: Node): boolean {
-  const callee = node.callee as Node | undefined;
-  return (
-    node.type === 'CallExpression' &&
-    callee?.type === 'MemberExpression' &&
-    (callee.object as Node).name === 'expect' &&
-    (callee.property as Node).name === 'poll'
-  );
 }
 
 /** What a poll's function returns, when that is all it does. Otherwise the function itself. */
