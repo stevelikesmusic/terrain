@@ -47,8 +47,10 @@ export const oneOf =
     return NOTHING;
   };
 
+export const isHexColor = (text: string) => /^#[0-9a-f]{6}$/.test(text);
+
 export const hexColor: Reader<string> = (value, at, problems) => {
-  if (typeof value === 'string' && /^#[0-9a-f]{6}$/.test(value)) return value;
+  if (typeof value === 'string' && isHexColor(value)) return value;
   problems.push({ at, why: 'not-a-color' });
   return NOTHING;
 };
