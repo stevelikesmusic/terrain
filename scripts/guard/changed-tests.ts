@@ -35,17 +35,18 @@ interface TestFile {
 export function findChangedTests(files: ChangedFile[]): Change[] {
   const read = files.map(({ file, before, after }) => ({
     file,
+    isNew: before === undefined,
     before: readTestFile(before ?? '', file),
     after: after === undefined ? undefined : readTestFile(after, file),
   }));
   const testsAfter = read.flatMap(({ after }) => after?.tests ?? []);
 
-  return read.flatMap(({ file, before, after }) => {
+  return read.flatMap(({ file, isNew, before, after }) => {
     const changed = before.tests
       .filter((test) => !(after?.tests ?? testsAfter).some((other) => stillCovers(other, test)))
       .map(({ title }) => ({ file, title }));
     const isKept = before.tests.length > changed.length;
-    const hasOldTests = before.tests.length > 0 || isTestingCode(file);
+    const hasOldTests = before.tests.length > 0 || (!isNew && isTestingCode(file));
     // A moved file always needs a reason, because its tests may now use other code.
     const setupChanged = after ? hasOldTests && isSetupChanged(before, after) : isKept;
     return setupChanged ? [...changed, { file, title: `setup in ${file}` }] : changed;
