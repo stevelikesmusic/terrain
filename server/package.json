@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@terrain/shared": "workspace:*",
+    "uqr": "0.1.3",
     "ws": "^8.23.4"
   },
   "scripts": {
