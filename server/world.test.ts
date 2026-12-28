@@ -78,6 +78,17 @@ test('waiting does not save up more than the allowance', () => {
   expect(moved()).toBeCloseTo(1);
 });
 
+test('after a long wait, a device that keeps sending all it can gets the allowance only once', () => {
+  const { world, send, moved } = joined();
+  for (let tick = 0; tick < 1000; tick++) world.tick();
+  for (let tick = 0; tick < 10; tick++) {
+    send(forward(tick * 5 + 1, tick * 5 + 5));
+    world.tick();
+  }
+  // 5 steps at once, then 1 for each of the other 9 ticks.
+  expect(moved()).toBeCloseTo(14 * 0.2);
+});
+
 test('steps beyond the allowance are given up, so an old hiccup does not delay new steps', () => {
   const { world, send, confirmed } = joined();
   for (let tick = 0; tick < 10; tick++) world.tick();
