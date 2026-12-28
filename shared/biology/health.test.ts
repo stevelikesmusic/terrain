@@ -40,12 +40,16 @@ describe('toughness', () => {
 });
 
 describe('healing', () => {
-  const rate = (design: Design, stage: 'young' | 'adult' | 'elder') =>
+  const rate = (design: Design, stage: 'baby' | 'young' | 'adult' | 'elder') =>
     healingOf(design, stage, tuning);
 
   test('the young heal fastest and elders slowest', () => {
     expect(rate(strider, 'young')).toBeGreaterThan(rate(strider, 'adult'));
     expect(rate(strider, 'adult')).toBeGreaterThan(rate(strider, 'elder'));
+  });
+
+  test('babies heal as fast as the young', () => {
+    expect(rate(strider, 'baby')).toBeGreaterThan(rate(strider, 'adult'));
   });
 
   test('cold blood heals more slowly', () => {
