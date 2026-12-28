@@ -2,25 +2,10 @@ import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { ribbon, strider, trundler } from './examples.ts';
 import type { Design, PartOf, PartType } from './format.ts';
+import { altered, first, limitCases, segment } from './limit-cases.ts';
 import { type Change, nearestValid } from './nearest.ts';
 import { randomDesign, wildDraft } from './random-designs.ts';
 import { loadDesign, saveDesign } from './save.ts';
-
-const copy = (design: Design): Design => JSON.parse(JSON.stringify(design));
-
-function altered(design: Design, alter: (draft: Design) => void): Design {
-  const draft = copy(design);
-  alter(draft);
-  return draft;
-}
-
-function first<T extends PartType>(design: Design, type: T): PartOf<T> {
-  return design.parts.find((part) => part.type === type) as PartOf<T>;
-}
-
-function segment(design: Design, index: number) {
-  return design.spine[index] as Design['spine'][number];
-}
 
 const without = (design: Design, ...types: PartType[]) =>
   altered(design, (d) => {
@@ -59,9 +44,18 @@ describe('correcting any draft', () => {
 
   test('the draft the player is holding is left alone', () => {
     const draft = without(strider, 'eye', 'leg');
-    const before = copy(draft);
+    const before = altered(draft, () => {});
     nearestValid(draft);
     expect(draft).toEqual(before);
+  });
+});
+
+describe('at each limit', () => {
+  test.each(limitCases)('$name is left alone inside and corrected outside', (limit) => {
+    expect(nearestValid(limit.inside)).toEqual({ design: limit.inside, changes: [] });
+    const { design, changes } = nearestValid(limit.outside);
+    expect(loadDesign(saveDesign(design)).ok).toBe(true);
+    expect(changes).not.toEqual([]);
   });
 });
 
@@ -178,6 +172,46 @@ describe('what the player is told', () => {
       design: { spine: [{ length: 150 }, { length: 100 }] },
       changes: [{ what: { segment: 1 }, from: 40, to: 100, why: 'too-short' }],
     });
+  });
+
+  test('segments beyond the most are taken from the head end', () => {
+    const draft = altered(ribbon, (d) => {
+      d.spine = Array.from({ length: 14 }, (_, i) => ({ ...segment(ribbon, 0), hardness: i }));
+    });
+    const { design, changes } = nearestValid(draft);
+    expect(design.spine.map((s) => s.hardness)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(changes).toEqual([
+      { did: 'removed', what: { segment: 13 }, why: 'too-many' },
+      { did: 'removed', what: { segment: 12 }, why: 'too-many' },
+    ]);
+  });
+
+  test('a spine of one segment gains another like it', () => {
+    const draft = altered(ribbon, (d) => {
+      d.spine = d.spine.slice(0, 1);
+    });
+    expectCorrection(draft, [{ did: 'added', what: { segment: 1 }, why: 'too-few' }], (d) => {
+      d.spine.push(segment(ribbon, 0));
+    });
+  });
+
+  test('when a part is dropped to make room, what sat on it goes too', () => {
+    const draft = altered(trundler, (d) => {
+      const horn = first(d, 'horn');
+      const eye = first(d, 'eye');
+      for (let i = 0; i < 11; i++) d.parts.push({ ...horn, id: 100 + i });
+      for (let i = 0; i < 7; i++)
+        d.parts.push({ ...first(ribbon, 'fin'), id: 200 + i, on: 'spine' });
+      d.parts.push({ ...eye, id: 300 });
+      // The tail is newest, and its fin is listed before it.
+      d.parts.unshift({ ...first(ribbon, 'fin'), id: 400, on: 401 });
+      d.parts.push({ ...first(ribbon, 'tail'), id: 401 });
+    });
+    expect(draft.parts).toHaveLength(33);
+    expect(nearestValid(draft).changes).toEqual([
+      { did: 'removed', what: { part: 401, type: 'tail' }, why: 'too-many' },
+      { did: 'removed', what: { part: 400, type: 'fin' }, why: 'no-such-part' },
+    ]);
   });
 
   test('removing a leg also removes the foot and claws that were on it', () => {

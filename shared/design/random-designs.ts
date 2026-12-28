@@ -191,5 +191,6 @@ export const wildDraft: fc.Arbitrary<Design> = fc
     spine: keepSpine ? design.spine : spine,
     parts: [...(keepParts ? design.parts : []), ...(extraParts as unknown as Part[])],
     organs: { ...design.organs, heart: organ, lungs: breath, gills: breath },
+    covering: { ...design.covering, thickness: breath },
     color: { ...design.color, belly: color, patternSize: organ },
   }));
