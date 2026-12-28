@@ -2,7 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { ribbon, strider, trundler } from '../testing/examples.ts';
 import type { Design, PartType } from './format.ts';
-import { altered, first, limitCases, ribbonWithLeg } from '../testing/limit-cases.ts';
+import { altered, first, limitCases, ribbonWithLeg, segment } from '../testing/limit-cases.ts';
 import { randomDesign } from '../testing/random-designs.ts';
 import { loadDesign, saveDesign } from './save.ts';
 
@@ -149,6 +149,69 @@ describe('junk sent as a design', () => {
       'organs.diet: unknown-choice',
     ],
     [
+      'a design from a newer game that also has new fields',
+      alteredText(strider, (d) => {
+        Object.assign(d, { version: 2, feathers: 'long' });
+      }),
+      'version: unknown-version',
+    ],
+    [
+      'a yes-or-no written as text',
+      alteredText(strider, (d) => {
+        loosely(first(d, 'eye')).mirrored = 'yes';
+      }),
+      `parts.${strider.parts.findIndex((part) => part.type === 'eye')}.mirrored: wrong-kind`,
+    ],
+    [
+      'something else where a list belongs',
+      alteredText(strider, (d) => {
+        loosely(d).parts = {};
+      }),
+      'parts: wrong-kind',
+    ],
+    [
+      'something else where a part belongs',
+      alteredText(strider, (d) => {
+        loosely(d.parts)[0] = 'head';
+      }),
+      'parts.0: wrong-kind',
+    ],
+    [
+      'something else where a group of fields belongs',
+      alteredText(strider, (d) => {
+        loosely(d).color = 'red';
+      }),
+      'color: wrong-kind',
+    ],
+    [
+      'a parent that is neither a number nor the spine',
+      alteredText(strider, (d) => {
+        loosely(first(d, 'tail')).on = 'head';
+      }),
+      `parts.${strider.parts.findIndex((part) => part.type === 'tail')}.on: wrong-kind`,
+    ],
+    [
+      'a color inside a list',
+      alteredText(strider, (d) => {
+        loosely(d.color).base = ['#aabbcc'];
+      }),
+      'color.base: not-a-color',
+    ],
+    [
+      'a color with something before it',
+      alteredText(strider, (d) => {
+        d.color.base = 'x#aabbcc';
+      }),
+      'color.base: not-a-color',
+    ],
+    [
+      'a color with something after it',
+      alteredText(strider, (d) => {
+        d.color.base = '#aabbcc;x';
+      }),
+      'color.base: not-a-color',
+    ],
+    [
       'a color that is not a color',
       alteredText(strider, (d) => {
         d.color.base = 'url(x)';
@@ -157,6 +220,19 @@ describe('junk sent as a design', () => {
     ],
   ])('%s is refused with the reason', (_, text, problem) => {
     expect(problemsWith(text)).toEqual([problem]);
+  });
+
+  test('thousands of unknown fields are refused with one problem, not thousands', () => {
+    const extra = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`x${i}`, 1]));
+    expect(problemsWith(JSON.stringify({ ...strider, ...extra }))).toEqual(['x0: unknown-field']);
+  });
+
+  test('a minus zero is read as the plain zero it would be saved as', () => {
+    const text = alteredText(strider, (d) => {
+      segment(d, 1).bend = 0;
+    }).replace('"bend":0', '"bend":-0');
+    const loaded = loadDesign(text);
+    expect(loaded).toEqual({ ok: true, design: JSON.parse(saveDesign(JSON.parse(text))) });
   });
 
   test('every separate problem is reported, not only the first', () => {
@@ -250,6 +326,17 @@ describe('how parts are attached', () => {
   ])('%s is refused', (_, text, problem) => {
     expect(problemsWith(text)).toEqual([problem]);
   });
+
+  test.each(['head', 'tail', 'mouth', 'teeth', 'foot', 'claws'] as const)(
+    'a %s cannot have a twin',
+    (type) => {
+      const text = alteredText(strider, (d) => {
+        Object.assign(first(d, type), { mirrored: true, around: 90 });
+      });
+      const at = strider.parts.findIndex((part) => part.type === type);
+      expect(problemsWith(text)).toEqual([`parts.${at}.mirrored: no-twin`]);
+    },
+  );
 
   test('two parts attached in a loop are refused', () => {
     const text = alteredText(trundler, (d) => {

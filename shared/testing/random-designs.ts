@@ -194,3 +194,14 @@ export const wildDraft: fc.Arbitrary<Design> = fc
     covering: { ...design.covering, thickness: breath },
     color: { ...design.color, belly: color, patternSize: organ },
   }));
+
+/** A valid design whose legs were then dragged anywhere along the body. */
+export const draggedLegs: fc.Arbitrary<Design> = fc
+  .tuple(randomDesign, fc.array(percent, { minLength: 4, maxLength: 4 }))
+  .map(([design, places]) => {
+    let leg = 0;
+    const parts = design.parts.map((p) =>
+      p.type === 'leg' ? { ...p, along: places[leg++] ?? 0 } : p,
+    );
+    return { ...design, parts };
+  });
