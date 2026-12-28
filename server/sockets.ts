@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { IncomingMessage, Server } from 'node:http';
+import type { Server } from 'node:http';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import {
   MOST_MESSAGE_BYTES,
@@ -8,9 +8,8 @@ import {
 } from '@terrain/shared/protocol/messages.ts';
 import { type WebSocket, WebSocketServer } from 'ws';
 import type { Gate } from './gate.ts';
-import { isOurName } from './our-name.ts';
 import type { Saves } from './saves.ts';
-import type { SignIn } from './sign-in.ts';
+import type { Device, SignIn } from './sign-in.ts';
 import { World, type WorldSettings } from './world.ts';
 
 export interface SocketOptions extends WorldSettings {
@@ -22,16 +21,16 @@ export interface SocketOptions extends WorldSettings {
   gate: Gate;
 }
 
-interface Device {
+interface Connection {
+  /** The player's number in the world. */
   id: number;
+  device: Device;
   /** Sent with the last check, and undefined once it has come back. Only a device that reads can send it back. */
   unanswered?: string | undefined;
 }
 
 /** After a longer stop than this, such as a laptop asleep, the world carries on from where it was. */
 const MOST_SECONDS_TO_CATCH_UP = 1;
-/** Until there is sign-in, everyone on this computer is the same player to the saved game. */
-const ONLY_PLAYER = 'only-player';
 /** A device that is told to leave and does not is cut off after this long. */
 const MOST_GOODBYE_MS = 1000;
 /** Told to a device whose player went on playing on another. */
@@ -46,21 +45,22 @@ const BROKE_THE_RULES = 1008;
  * Returns a function that saves everyone now.
  */
 export function openWorld(server: Server, options: SocketOptions): () => void {
-  const { saves } = options;
+  const { saves, signIn, gate } = options;
   const world = new World(options);
   const sockets = new WebSocketServer({
     noServer: true,
     maxPayload: MOST_MESSAGE_BYTES,
   });
-  const devices = new Map<WebSocket, Device>();
+  /** Everyone who is playing. A connection that is not in here is on its way out, and nobody listens to it. */
+  const connections = new Map<WebSocket, Connection>();
   const send = (socket: WebSocket, message: ServerMessage) => socket.send(JSON.stringify(message));
 
   let failing = false;
-  const save = (ids: Iterable<number>) => {
+  const save = (playing: Iterable<Connection>) => {
     const places = new Map<string, Place>();
-    for (const id of ids) {
+    for (const { id, device } of playing) {
       const place = world.placeOf(id);
-      if (place) places.set(ONLY_PLAYER, place);
+      if (place) places.set(device.player, place);
     }
     if (places.size === 0) return;
     try {
@@ -73,58 +73,83 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       console.error('Saving failed. The game goes on, but new progress is not safe:', error);
     }
   };
-  const saveAll = () => save([...devices.values()].map(({ id }) => id));
+  const saveAll = () => save(connections.values());
+  const takeOut = (socket: WebSocket, saving = true) => {
+    const connection = connections.get(socket);
+    if (!connection) return;
+    connections.delete(socket);
+    if (saving) save([connection]);
+    world.leave(connection.id);
+  };
+  const sendAway = (socket: WebSocket, code: number) => {
+    socket.close(code);
+    setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
+  };
+  /** Puts a player in the world, or lets this connection take over from the one they had. */
+  const letIn = (socket: WebSocket, device: Device) => {
+    for (const [old, connection] of connections) {
+      if (connection.device.player !== device.player) continue;
+      connections.delete(old);
+      connections.set(socket, { id: connection.id, device });
+      sendAway(old, PLAYING_ELSEWHERE);
+      return world.joinAgain(connection.id);
+    }
+    const welcome = world.join(saves.placeOf(device.player));
+    connections.set(socket, { id: welcome.you, device });
+    return welcome;
+  };
+  signIn.onRefused(() => {
+    for (const [socket, { device }] of connections) {
+      if (signIn.mayStay(device)) continue;
+      // Someone who was deleted must not come back by being saved once more.
+      takeOut(socket, signIn.isKnown(device.player));
+      sendAway(socket, SIGNED_OUT);
+    }
+  });
 
   server.on('upgrade', (request, connection, head) => {
     // Without this, one visitor hanging up at the wrong moment would stop the whole server.
     connection.on('error', () => connection.destroy());
-    if (request.url !== '/world' || !isFromOurPage(request)) {
+    const device = gate.isFromOurPage(request) ? gate.deviceOf(request) : undefined;
+    if (!device || request.url !== '/world') {
       connection.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
     sockets.handleUpgrade(request, connection, head, (socket) => {
-      const welcome = world.join(saves.placeOf(ONLY_PLAYER));
-      const device: Device = { id: welcome.you };
-      devices.set(socket, device);
-      send(socket, welcome);
-      const takeOut = () => {
-        devices.delete(socket);
-        save([device.id]);
-        world.leave(device.id);
-      };
+      send(socket, letIn(socket, device));
       socket.on('message', (data) => {
-        // A device that was sent away can go on talking until it is cut off. Nobody listens.
-        if (!devices.has(socket)) return;
+        const playing = connections.get(socket);
+        if (!playing) return;
         const message = readDeviceMessage(String(data));
         if (message) {
-          world.receive(device.id, message);
+          world.receive(playing.id, message);
           return;
         }
-        takeOut();
-        socket.close(BROKE_THE_RULES);
-        setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
+        takeOut(socket);
+        sendAway(socket, BROKE_THE_RULES);
       });
       socket.on('pong', (data) => {
-        if (String(data) === device.unanswered) device.unanswered = undefined;
+        const playing = connections.get(socket);
+        if (playing && String(data) === playing.unanswered) playing.unanswered = undefined;
       });
       // A message that is too big arrives as an error. The connection is closed for us right after.
       socket.on('error', () => socket.terminate());
-      socket.on('close', takeOut);
+      socket.on('close', () => takeOut(socket));
     });
   });
 
   const moving = everyTick(options.ticksPerSecond, () => {
     world.tick();
-    for (const [socket, { id }] of devices) send(socket, world.seenBy(id));
+    for (const [socket, { id }] of connections) send(socket, world.seenBy(id));
   });
   const listening = setInterval(() => {
-    for (const [socket, device] of devices) {
-      if (device.unanswered) {
+    for (const [socket, connection] of connections) {
+      if (connection.unanswered) {
         socket.terminate();
         continue;
       }
-      device.unanswered = randomUUID();
-      socket.ping(device.unanswered);
+      connection.unanswered = randomUUID();
+      socket.ping(connection.unanswered);
     }
   }, options.silentAfterSeconds * 1000);
   const saving = setInterval(saveAll, options.saveEverySeconds * 1000);
@@ -132,16 +157,11 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     clearInterval(saving);
     // Devices report that they have gone only after this, when the saved game may be closed already.
     saveAll();
-    for (const { id } of devices.values()) world.leave(id);
+    connections.clear();
     clearInterval(moving);
     clearInterval(listening);
   });
   return saveAll;
-}
-
-/** Any website open in a player's browser can try to connect here. Only our own page may. */
-function isFromOurPage({ headers }: IncomingMessage): boolean {
-  return isOurName(headers.host) && URL.parse(headers.origin ?? '')?.host === headers.host;
 }
 
 /** Timers run late when the computer is busy, so this counts the ticks that are due instead of trusting them. */

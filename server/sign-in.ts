@@ -62,6 +62,8 @@ export interface SignIn {
   deviceWith(secret: string, overHttps: boolean, now: Date): Device | undefined;
   /** Whether a device that was let in before may stay. */
   mayStay(device: Device): boolean;
+  /** Whether this player still exists, paused or not. */
+  isKnown(player: string): boolean;
   devices(): ListedDevice[];
   remove(device: string): void;
   /** Refuses a player everywhere until resumed. */
@@ -146,6 +148,9 @@ export function openSignIn(folder: string, saves: Pick<Saves, 'nicknameOf'>): Si
         database.prepare('SELECT 1 FROM devices WHERE id = ?').get(id) !== undefined
       );
     },
+    isKnown: (player) =>
+      saves.nicknameOf(player) !== undefined &&
+      !database.prepare('SELECT 1 FROM refused_players WHERE player = ? AND for_good').get(player),
     devices: () =>
       database
         .prepare('SELECT id, player, label, added, last_used FROM devices ORDER BY added')

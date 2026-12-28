@@ -56,7 +56,8 @@ afterEach(async () => {
 });
 
 /** Signs in a device of this player, or of a new one, and returns its cookie. */
-function newDevice(player = saves.addPlayer(`Player ${signIn.devices().length + 1}`)) {
+let players = 0;
+function newDevice(player = saves.addPlayer(`Player ${++players}`)) {
   const link = signIn.makeLink(player, 'tablet', new Date());
   return { player, cookie: `terrain=${signIn.useLink(link, false, new Date())?.secret}` };
 }
