@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { type SkyLengths, skyAt } from '@terrain/shared/world/sky.ts';
 
@@ -41,6 +42,12 @@ export function createApp({ clientFolder, lengths, now }: AppOptions): Server {
     response.setHeader('content-type', file.contentType);
     response.end(file.content);
   });
+}
+
+/** Starts the server for this computer only, because there is no sign-in yet. Returns its address. */
+export async function listenLocally(app: Server, port: number): Promise<string> {
+  await new Promise<void>((ready) => app.listen(port, '127.0.0.1', ready));
+  return `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
 }
 
 /** The decoded path of a request, or undefined when it is malformed. */

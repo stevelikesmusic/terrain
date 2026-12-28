@@ -18,7 +18,7 @@
     "dev:server": "pnpm --filter @terrain/server run dev",
     "format": "biome format .",
     "format:fix": "biome format --write .",
-    "lint": "biome lint --error-on-warnings .",
+    "lint": "biome lint --error-on-warnings . && ! git grep --untracked -n @ts-nocheck -- '*.ts' '*.tsx' '*.js'",
     "types": "tsc -p shared && tsc -p server && tsc -p client && tsc -p .",
     "test": "vitest run",
     "build": "pnpm --filter @terrain/client run build",
