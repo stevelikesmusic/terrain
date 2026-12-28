@@ -8,8 +8,10 @@ import {
   seenAt,
   wholePicture,
 } from '../client/testing/see.ts';
+import { signIn } from '../server/testing/sign-in-page.ts';
 
 test.use({ viewport: { width: 800, height: 400 } });
+test.beforeEach(({ page }) => signIn(page));
 
 const sizeOf = (page: Page) =>
   page.locator('canvas').evaluate((canvas) => {

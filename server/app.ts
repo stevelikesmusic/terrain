@@ -1,9 +1,13 @@
 import { readFile } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { type SkyLengths, skyAt } from '@terrain/shared/world/sky.ts';
+import { newComplaints } from './complaints.ts';
+import type { Gate } from './gate.ts';
 import { isOurName } from './our-name.ts';
+import { NOBODY_ELSES, readJson, readPage, setUsualHeaders } from './pages.ts';
+import type { Saves } from './saves.ts';
 
 const contentTypes: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
@@ -18,41 +22,126 @@ interface AppOptions {
   lengths: SkyLengths;
   /** Milliseconds, such as Date.now. */
   now: () => number;
+  gate: Gate;
+  saves: Pick<Saves, 'nicknameOf'>;
 }
 
-export function createApp({ clientFolder, lengths, now }: AppOptions): Server {
+interface Route {
+  /** Who may use it. There is no choice that lets strangers in. */
+  for: 'player';
+  answer: (world: { elapsedSeconds: number; lengths: SkyLengths }) => unknown;
+}
+
+export const ROUTES: Record<string, Route> = {
+  '/sky': {
+    for: 'player',
+    answer: ({ elapsedSeconds, lengths }) => skyAt(elapsedSeconds, lengths),
+  },
+};
+
+const SIGN_IN = '/sign-in';
+/** A request to use a link is far shorter than this. */
+const MOST_SIGN_IN_BYTES = 1024;
+
+const signInPage = readPage('sign-in-page.html');
+const GAME_RULES = `default-src 'self'; img-src 'self' data: blob:; ${NOBODY_ELSES}`;
+
+export function createApp({ clientFolder, lengths, now, gate, saves }: AppOptions): Server {
   const root = resolve(clientFolder);
   const startedAt = now();
+  const complain = newComplaints('A request failed. The game goes on:');
 
-  return createServer(async (request, response) => {
+  return createServer((request, response) => {
+    answer(request, response).catch((error) => {
+      // Such as a full disk. One request must never end the game for everyone.
+      complain(error);
+      if (response.headersSent) response.destroy();
+      else send(response, 500, 'That did not work just now. Try again later.');
+    });
+  });
+
+  async function answer(request: IncomingMessage, response: ServerResponse) {
+    setUsualHeaders(response, GAME_RULES);
     if (!isOurName(request.headers.host)) {
-      response.statusCode = 403;
-      response.end('Forbidden');
+      send(response, 403, 'Forbidden');
+      return;
+    }
+
+    // The gate. The only thing a stranger can do is use a link. Whatever else they ask for, they get the page for that.
+    if (request.method === 'POST' && request.url === SIGN_IN) {
+      await useLink(request, response);
+      return;
+    }
+    if (!gate.deviceOf(request)) {
+      showSignIn(response, 401);
+      return;
+    }
+
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      send(response, 405, 'Not allowed');
       return;
     }
     const path = pathOf(request.url);
-
-    if (path === '/sky') {
-      const sky = skyAt((now() - startedAt) / 1000, lengths);
-      response.setHeader('content-type', 'application/json');
-      response.end(JSON.stringify(sky));
+    if (path === SIGN_IN) {
+      showSignIn(response, 200);
       return;
     }
-
+    const route = path && Object.hasOwn(ROUTES, path) ? ROUTES[path] : undefined;
+    if (route) {
+      const world = { elapsedSeconds: (now() - startedAt) / 1000, lengths };
+      sendJson(response, route.answer(world));
+      return;
+    }
     const file = path && (await readInside(root, path === '/' ? 'index.html' : path));
     if (!file) {
-      response.statusCode = 404;
-      response.end('Not found');
+      send(response, 404, 'Not found');
       return;
     }
+    const cookie = path === '/' && gate.renewedCookie(request);
+    if (cookie) response.setHeader('set-cookie', cookie);
     response.setHeader('content-type', file.contentType);
     response.end(file.content);
-  });
+  }
+
+  async function useLink(request: IncomingMessage, response: ServerResponse) {
+    const link = gate.isFromOurPage(request) && (await readJson(request, MOST_SIGN_IN_BYTES))?.link;
+    const device = typeof link === 'string' && gate.useLink(request, link);
+    if (!device) {
+      showSignIn(response, 401);
+      return;
+    }
+    response.setHeader('set-cookie', device.cookie);
+    sendJson(response, { nickname: saves.nicknameOf(device.player) });
+  }
 }
 
-/** Starts the server for this computer only, because there is no sign-in yet. Returns its address. */
+function showSignIn(response: ServerResponse, status: 200 | 401) {
+  response.setHeader('content-security-policy', signInPage.rules);
+  response.setHeader('content-type', 'text/html; charset=utf-8');
+  // Whatever else a stranger is still sending is not waited for.
+  if (status === 401) response.setHeader('connection', 'close');
+  send(response, status, signInPage.html);
+}
+
+function sendJson(response: ServerResponse, content: unknown) {
+  response.setHeader('content-type', 'application/json');
+  response.end(JSON.stringify(content));
+}
+
+function send(response: ServerResponse, status: number, text: string) {
+  response.statusCode = status;
+  response.end(text);
+}
+
+/** Starts the server for this computer only, until it can limit connections. Returns its address. */
 export async function listenLocally(app: Server, port: number): Promise<string> {
-  await new Promise<void>((ready) => app.listen(port, '127.0.0.1', ready));
+  await new Promise<void>((ready, failed) => {
+    app.once('error', failed);
+    app.listen(port, '127.0.0.1', () => {
+      app.off('error', failed);
+      ready();
+    });
+  });
   return `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
 }
 

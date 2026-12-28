@@ -40,7 +40,17 @@ export class World {
   join(place: Place = START): WelcomeMessage {
     const you = ++this.#lastId;
     this.#players.set(you, { place, waiting: [], confirmed: 0, allowance: 0 });
-    return { type: 'welcome', you, tickSeconds: this.#tickSeconds, pace: this.#settings.pace };
+    return this.#welcome(you);
+  }
+
+  /** Welcomes a player who is still here on a new connection, which counts its steps from 1. */
+  joinAgain(id: number): WelcomeMessage {
+    const player = this.#players.get(id);
+    if (!player) throw new Error('Nobody by that number is here');
+    // The allowance stays as it was, or joining again and again would be a way to move faster.
+    player.waiting = [];
+    player.confirmed = 0;
+    return this.#welcome(id);
   }
 
   leave(id: number) {
@@ -86,6 +96,10 @@ export class World {
       confirmed: this.#players.get(id)?.confirmed ?? 0,
       players: [...this.#players].map(([playerId, { place }]) => ({ id: playerId, ...place })),
     };
+  }
+
+  #welcome(you: number): WelcomeMessage {
+    return { type: 'welcome', you, tickSeconds: this.#tickSeconds, pace: this.#settings.pace };
   }
 
   get #tickSeconds() {

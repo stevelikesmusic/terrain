@@ -15,14 +15,16 @@ pnpm exec playwright install chromium --only-shell   # once per computer
 
 ## Everyday commands
 
-| Command           | What it does                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------- |
-| `pnpm dev`        | Runs the server and the game, reloading as you edit                                               |
-| `pnpm check`      | Everything quick that CI runs. Do this before you push                                            |
-| `pnpm mutation`   | Breaks the rules you changed in `shared` and checks that tests notice. Add `--all` for every rule |
-| `pnpm merge 12`   | Merges pull request 12, only if every check passed on its latest commit. `leader` only            |
-| `pnpm format:fix` | Tidies formatting                                                                                 |
-| `pnpm test sky`   | Unit tests whose file name contains "sky"                                                         |
+| Command            | What it does                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `pnpm dev`         | Runs the server and the game, reloading as you edit                                               |
+| `pnpm admin`       | Makes a link to the administrator's page, where you add, pause and delete players                 |
+| `pnpm invite Fern` | Makes a link that signs one device in as Fern. Add `--new` for a new player                       |
+| `pnpm check`       | Everything quick that CI runs. Do this before you push                                            |
+| `pnpm mutation`    | Breaks the rules you changed in `shared` and checks that tests notice. Add `--all` for every rule |
+| `pnpm merge 12`    | Merges pull request 12, only if every check passed on its latest commit. `leader` only            |
+| `pnpm format:fix`  | Tidies formatting                                                                                 |
+| `pnpm test sky`    | Unit tests whose file name contains "sky"                                                         |
 
 Node runs the TypeScript files directly, so there is no server build. Import files with their `.ts` ending, and
 other packages by path: `import { skyAt } from '@terrain/shared/world/sky.ts'`. `shared` runs in both the browser
@@ -46,6 +48,26 @@ Add `?webgl` to draw with WebGL2, as phones do over plain http.
 Every number that affects play is in [shared/tuning/tuning.json](shared/tuning/tuning.json), with its allowed range and
 what it does. Change a `value` and restart the server. If something is wrong, the server says what and does not start.
 Each change is kept in `data/tuning-history.jsonl`. A new number also needs its name in `shared/tuning/tuning.ts`.
+
+## Who may play
+
+Nobody gets anything but the sign-in page until their device is signed in. While the server runs, `pnpm invite Fern --new`
+adds a player and prints a link for one device. It works once, for 10 minutes. Leave out `--new` for a player who is
+there already. With `pnpm dev`, open the link on port 5173 instead of 3000, at `localhost`.
+
+Each player has one place in the world. Joining on another device takes over from the first.
+
+`pnpm admin` prints a link to the administrator's page, which opens only on this Mac, on a port of its own. There
+you can add players, make links with a QR code, see each device and remove it, pause a player, and delete one. You are
+signed out after 15 minutes of doing nothing, and always after 4 hours.
+
+Deleting a player erases them from the game and from every backup. If the server stops halfway, it finishes when it next
+starts. It can't reach copies made outside the game: a saved game that was moved aside, a copy of the data folder, or the
+Mac's own backups and disk snapshots. Delete those yourself.
+
+Who is signed in is kept in `data/sign-in.db`, which is **not** in the backups, so that going back to a backup never lets a
+removed device back in. If that file is lost or damaged, move it away and make new links. No progress is lost, but a
+paused player is no longer paused.
 
 ## The saved game and its backups
 

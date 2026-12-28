@@ -1,11 +1,26 @@
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  stat,
+  readFile,
+  rm,
+  truncate,
+  writeFile,
+} from 'node:fs/promises';
+import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
+import { askForAdministratorLink } from './commands.ts';
+import { linkFor, signInAt } from './testing/visit.ts';
+import { openSaves } from './saves.ts';
+import { openSignIn } from './sign-in.ts';
 
 let folder: string;
 beforeEach(async () => {
@@ -14,11 +29,16 @@ beforeEach(async () => {
 afterEach(() => rm(folder, { recursive: true }));
 
 /** Starts the real server with this tuning file, until it stops by itself or the visit to the game is over. */
-async function start(tuning: string, visit = async (_address: string) => {}) {
+async function start(
+  tuning: string,
+  visit = async (_address: string) => {},
+  data = 'data',
+  port = '0',
+) {
   const path = join(folder, 'tuning.json');
   await writeFile(path, tuning);
   const server = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url))], {
-    env: { ...process.env, PORT: '0', TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, 'data') },
+    env: { ...process.env, PORT: port, TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, data) },
   });
   let said = '';
   let visiting: Promise<void> | undefined;
@@ -72,10 +92,14 @@ test('changed numbers reach the running game', async () => {
     },
   };
   await start(JSON.stringify(changed), async (address) => {
-    const sky = async () => (await fetch(`${address}/sky`)).json();
+    const cookie = await signInAt(address, join(folder, 'data'), 'Fern');
+    const sky = async () => (await fetch(`${address}/sky`, { headers: { cookie } })).json();
     await expect.poll(sky).toMatchObject({ phase: 'night' });
 
-    const socket = new WebSocket(`${address.replace('http', 'ws')}/world`, { origin: address });
+    const socket = new WebSocket(`${address.replace('http', 'ws')}/world`, {
+      origin: address,
+      headers: { cookie },
+    });
     const welcome = await new Promise((arrived, failed) => {
       socket.on('message', (data) => arrived(JSON.parse(String(data))));
       socket.on('error', failed);
@@ -116,4 +140,141 @@ test('a second server is refused without advice to restore a backup', async () =
     expect(said).toContain('another server is using it');
     expect(said).not.toContain('README');
   });
+});
+
+test('what the server writes is for this user of the computer alone', async () => {
+  await start(JSON.stringify(file));
+  const data = join(folder, 'data');
+  const files = await readdir(data, { recursive: true });
+  expect(files).toContain('terrain.db');
+  expect(files).toContain('sign-in.db');
+  for (const name of files) {
+    const { mode } = await stat(join(data, name));
+    expect(mode & 0o077, name).toBe(0);
+  }
+});
+
+test('the link for signing in is never in what the server says', async () => {
+  let link = '';
+  const { said } = await start(JSON.stringify(file), async (address) => {
+    link = new URL(await linkFor(join(folder, 'data'), 'Fern')).hash.slice(1);
+    const headers = { origin: address };
+    await fetch(`${address}/sign-in#${link}`);
+    await fetch(`${address}/sign-in`, { method: 'POST', headers, body: JSON.stringify({ link }) });
+    await fetch(`${address}/sign-in`, { method: 'POST', headers, body: `{"link":"${link}"` });
+  });
+  expect(link).not.toBe('');
+  expect(said).toContain('Terrain is at');
+  expect(said).not.toContain(link);
+  expect(said).not.toContain('Fern');
+});
+
+test('a data folder from before, open to everyone, becomes private', async () => {
+  const data = join(folder, 'data');
+  await mkdir(data);
+  await chmod(data, 0o755);
+  await start(JSON.stringify(file));
+  expect((await stat(data)).mode & 0o777).toBe(0o700);
+});
+
+test('a data folder with too long a path is explained', async () => {
+  const { said, code } = await start(JSON.stringify(file), undefined, 'd'.repeat(120));
+  expect(code).toBe(1);
+  expect(said).toMatch(/path .* too long/);
+  expect(said).not.toContain('EINVAL');
+});
+
+test('a history of settings that cannot be written is reported, and the game starts', async () => {
+  await mkdir(join(folder, 'data', 'tuning-history.jsonl'), { recursive: true });
+  let status = 0;
+  const { said } = await start(JSON.stringify(file), async (address) => {
+    status = (await fetch(address)).status;
+  });
+  expect(status).toBe(401);
+  expect(said).toContain('history of settings');
+});
+
+test('the administrator gets in with a link from the terminal, on another port than the game', async () => {
+  const data = join(folder, 'data');
+  let link = '';
+  let players: unknown;
+  const { said } = await start(JSON.stringify(file), async (address) => {
+    await linkFor(data, 'Fern');
+    const answer = await askForAdministratorLink(data);
+    if ('problem' in answer) throw new Error(answer.problem);
+    link = answer.link;
+    const { origin, hash } = new URL(link);
+    expect(origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(origin).not.toBe(address);
+    const send = async (action: string, body: object, secret = '') =>
+      (
+        await fetch(`${origin}/${action}`, {
+          method: 'POST',
+          headers: { origin, authorization: `Bearer ${secret}` },
+          body: JSON.stringify(body),
+        })
+      ).json() as Promise<{ secret?: string; players?: unknown }>;
+    const { secret } = await send('enter', { link: hash.slice(1) });
+    ({ players } = await send('list', {}, secret));
+  });
+  expect(players).toEqual([expect.objectContaining({ nickname: 'Fern' })]);
+  expect(said).not.toContain(new URL(link).hash.slice(1));
+});
+
+test('a deletion that was cut short is finished before anyone can join', async () => {
+  const data = join(folder, 'data');
+  await mkdir(data);
+  const saves = openSaves(data, {
+    backUpEveryMinutes: 60,
+    latestBackupsToKeep: 1,
+    daysOfBackupsToKeep: 1,
+  });
+  const signIn = openSignIn(data, saves);
+  const player = saves.addPlayer('Fernanda');
+  saves.backUpIfDue(new Date());
+  signIn.shutOut(player);
+  signIn.close();
+  saves.close();
+  let left: string[] = ['not looked'];
+  await start(JSON.stringify(file), async () => {
+    left = [];
+    for (const name of await readdir(data, { recursive: true, withFileTypes: true }))
+      if (name.isFile() && (await readFile(join(name.parentPath, name.name))).includes('Fernanda'))
+        left.push(name.name);
+  });
+  expect(left).toEqual([]);
+});
+
+/** Takes a port, and gives back its number. */
+async function takePort() {
+  const taking = createServer();
+  await new Promise<void>((ready) => taking.listen(0, '127.0.0.1', ready));
+  return { port: (taking.address() as AddressInfo).port, free: () => taking.close() };
+}
+
+test("the administrator's page moves to another port when the one after the game's is taken", async () => {
+  const taken = await takePort();
+  let link = '';
+  await start(
+    JSON.stringify(file),
+    async () => {
+      const answer = await askForAdministratorLink(join(folder, 'data'));
+      link = 'link' in answer ? answer.link : answer.problem;
+      expect((await fetch(link)).status).toBe(200);
+    },
+    'data',
+    String(taken.port - 1),
+  );
+  taken.free();
+  expect(link).toMatch(/^http:/);
+  expect(new URL(link).port).not.toBe(String(taken.port));
+});
+
+test('a game port that is taken is explained', async () => {
+  const taken = await takePort();
+  const { said, code } = await start(JSON.stringify(file), undefined, 'data', String(taken.port));
+  taken.free();
+  expect(code).toBe(1);
+  expect(said).toContain(`Port ${taken.port} is in use`);
+  expect(said).not.toContain('EADDRINUSE');
 });

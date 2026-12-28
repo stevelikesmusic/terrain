@@ -7,11 +7,15 @@ import type { ServerMessage } from '@terrain/shared/protocol/messages.ts';
 import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
+import { signInAt } from './testing/visit.ts';
 
 let folder: string;
+/** The device that plays here, which stays signed in when the server restarts. */
+let cookie: string | undefined;
 const running = new Set<ChildProcess>();
 beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), 'terrain-'));
+  cookie = undefined;
 });
 afterEach(async () => {
   await Promise.all([...running].map((server) => stop(server, 'SIGKILL')));
@@ -35,6 +39,7 @@ async function start() {
     server.stderr.on('data', listen);
     server.on('close', () => failed(new Error(`The server stopped: ${said}`)));
   });
+  cookie ??= await signInAt(address, folder, 'Fern');
   return { server, address };
 }
 
@@ -47,7 +52,10 @@ async function stop(server: ChildProcess, signal: 'SIGKILL' | 'SIGTERM') {
 
 /** Walks without pause for this many ticks, and returns how far along the player started and ended. */
 async function walkFor(address: string, ticks: number) {
-  const socket = new WebSocket(`${address.replace('http', 'ws')}/world`, { origin: address });
+  const socket = new WebSocket(`${address.replace('http', 'ws')}/world`, {
+    origin: address,
+    headers: { cookie },
+  });
   let you = 0;
   let from: number | undefined;
   return new Promise<{ from: number; to: number; leave: () => void }>((done, failed) => {
