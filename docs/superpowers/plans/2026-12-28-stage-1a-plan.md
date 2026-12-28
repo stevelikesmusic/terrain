@@ -105,7 +105,27 @@ five minutes, and `reviewer` agrees.
    number) and closes refused connections that never hang up. Both have tests.
    When a player joins again, the new connection takes over, and the old one can no longer move or save them.
    Message size is limited before a message is read, and creature designs go through `loadDesign`.
-6. **Input:** keyboard and touch drive the same actions.
+   Decided by the user on December 28, 2026:
+   - **Links:** a link or QR code is for one player and one device, works once and lasts 10 minutes. The first
+     device to use it gets in straight away and is marked "New" in the administrator's list until they look.
+     One press removes a device and closes its connection.
+   - **Plain http** is only for our own tests on the home network, and is off by default. Other children play
+     only once the connection is encrypted.
+   - **Deleting an account** removes it from every backup too. The administrator types the nickname to confirm.
+     "Pause" sits beside it as the choice that can be undone, and refuses the player everywhere at once.
+
+   Design:
+   - One gate checks every request and socket before any route runs. Every route must be marked "player" or
+     "administrator". Strangers get the same answer whether or not a page exists.
+   - The server keeps only hashes of link and device secrets. Signed-in devices are stored outside the game's
+     backups, so restoring a backup can't let a removed device back in.
+   - Administrator pages work only on this Mac, through a one-time link from a command, with a sign-in separate
+     from playing. Being on localhost alone is never proof.
+   - Three pull requests: (a) gate, devices and takeover; (b) administrator command and page, links and QR
+     codes; (c) limits and the home network setting. The server listens beyond this Mac only after (c).
+6. **Input:** keyboard and touch drive the same actions. Losing the screen or turning the phone lets go of
+   everything held. On the Pixel 6, check switching apps and swiping in from the edge, which can mean "back":
+   neither may leave the creature running or lose progress.
 7. **Rendering shell:** Three.js with WebGPU and WebGL2, High and Low, on-screen fps in development.
 8. **First walk:** a plain capsule walks on a small hill with a friend-ready server behind it.
 
