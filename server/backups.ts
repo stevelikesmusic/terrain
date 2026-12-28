@@ -27,10 +27,10 @@ export class Backups {
 
   make(name: string) {
     mkdirSync(this.#folder, { recursive: true });
+    this.#removeUnfinished();
     const file = this.#fileOf(name);
     // It gets its name only when complete, so a crash never leaves half a backup that looks whole.
     const part = `${file}.part`;
-    rmSync(part, { force: true });
     this.#database.prepare('VACUUM INTO ?').run(part);
     renameSync(part, file);
   }
@@ -41,6 +41,12 @@ export class Backups {
     if (last && last > nameOf(new Date(due))) return;
     this.make(nameOf(now));
     this.#removeOld(now);
+  }
+
+  /** Failed backups leave these behind. The saved game is locked, so nobody else is still writing one. */
+  #removeUnfinished() {
+    for (const file of readdirSync(this.#folder))
+      if (/\.db\.part(-journal)?$/.test(file)) rmSync(join(this.#folder, file));
   }
 
   #removeOld(now: Date) {
@@ -67,6 +73,19 @@ export class Backups {
   #fileOf(name: string) {
     return join(this.#folder, `${name}.db`);
   }
+}
+
+/** Makes a backup now if one is due, and looks again every minute for as long as the server runs. */
+export function keepBackingUp(saves: { backUpIfDue(now: Date): void }) {
+  const backUp = () => {
+    try {
+      saves.backUpIfDue(new Date());
+    } catch (error) {
+      console.error('The backup failed. The game goes on, and tries again in a minute:', error);
+    }
+  };
+  backUp();
+  setInterval(backUp, 60_000);
 }
 
 /** Names sort by time, and hold no colons because some disks refuse them. */

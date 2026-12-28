@@ -49,6 +49,9 @@ Each change is kept in `data/tuning-history.jsonl`. A new number also needs its 
 The game is saved in `data/terrain.db`, with copies in `data/backups`. How often, and how many are kept, is in the tuning
 file. The copies are on the same disk, so they help with a mistake or a damaged file, not with a lost computer.
 
+If `data/terrain.db` is missing or empty but there are signs of an earlier game, the server does not start. Go back to a
+backup, or start a new game by moving the whole `data` folder away.
+
 To go back to a backup:
 
 1. Stop the server.

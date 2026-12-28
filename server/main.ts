@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
 import { createApp, listenLocally } from './app.ts';
+import { keepBackingUp } from './backups.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
 import { openWorld } from './sockets.ts';
 import { recordTuning } from './tuning-history.ts';
@@ -38,15 +39,7 @@ const saveAll = openWorld(
   saves,
 );
 
-const backUp = () => {
-  try {
-    saves.backUpIfDue(new Date());
-  } catch (error) {
-    console.error('The backup failed. The game goes on, and tries again in a minute:', error);
-  }
-};
-backUp();
-setInterval(backUp, 60_000);
+keepBackingUp(saves);
 
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.once(signal, () => {
@@ -63,7 +56,6 @@ function openSavesOrStop(): Saves {
   } catch (error) {
     if (!(error instanceof SavesProblem)) throw error;
     console.error(error.message);
-    console.error('The README says how to go back to a backup.');
     process.exit(1);
   }
 }

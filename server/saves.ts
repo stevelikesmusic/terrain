@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Place } from '@terrain/shared/movement/walk.ts';
@@ -37,6 +37,7 @@ export function openSaves(
 ): Saves {
   mkdirSync(folder, { recursive: true });
   const file = join(folder, 'terrain.db');
+  checkForLoss(folder, file);
   const database = new DatabaseSync(file);
   const backups = new Backups(database, join(folder, 'backups'), settings);
   try {
@@ -69,6 +70,26 @@ export function openSaves(
   };
 }
 
+/** SQLite would take a missing or empty file for a new game, and everyone would start again from nothing. */
+function checkForLoss(folder: string, file: string) {
+  if (sizeOf(file) > 0) return;
+  const found = [];
+  if (hasBackups(join(folder, 'backups'))) found.push('there are backups');
+  if (sizeOf(`${file}-wal`) > 0) found.push('terrain.db-wal still holds progress');
+  if (found.length === 0) return;
+  throw new SavesProblem(
+    `The saved game ${file} cannot be used: it is missing or empty, but ${found.join(' and ')}. ${GO_BACK}
+To start a new game instead, move the whole folder ${folder} away.`,
+  );
+}
+
+const sizeOf = (file: string) => statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+
+function hasBackups(folder: string) {
+  const exists = statSync(folder, { throwIfNoEntry: false })?.isDirectory();
+  return exists && readdirSync(folder).some((name) => name.endsWith('.db'));
+}
+
 /** Keeps the file for this server alone, since two servers would overwrite each other's saves. */
 function lock(database: DatabaseSync) {
   database.exec(`
@@ -82,13 +103,13 @@ function lock(database: DatabaseSync) {
 
 function checkForDamage(database: DatabaseSync) {
   const found = database.prepare('PRAGMA quick_check').get()?.quick_check;
-  if (found !== 'ok') throw new SavesProblem(`it is damaged (${found})`);
+  if (found !== 'ok') throw new SavesProblem(`it is damaged (${found}). ${GO_BACK}`);
 }
 
 function upgrade(database: DatabaseSync, upgrades: readonly string[], backups: Backups) {
   const had = Number(database.prepare('PRAGMA user_version').get()?.user_version);
   if (had === upgrades.length) return;
-  if (had > upgrades.length) throw new SavesProblem('a newer version of the game made it');
+  if (had > upgrades.length) throw new SavesProblem('a newer version of the game made it.');
   if (had > 0) backups.make(`before-upgrade-${had}-to-${upgrades.length}`);
   allOrNothing(database, () => {
     for (const step of upgrades.slice(had)) database.exec(step);
@@ -108,11 +129,13 @@ function allOrNothing(database: DatabaseSync, change: () => void) {
   }
 }
 
+const GO_BACK = 'The README says how to go back to a backup.';
+
 /** SQLite's codes for the problems a person can do something about. */
 const REASONS = new Map([
-  [5, 'another server is using it'],
-  [11, 'it is damaged'],
-  [26, 'it is damaged'],
+  [5, 'another server is using it.'],
+  [11, `it is damaged. ${GO_BACK}`],
+  [26, `it is damaged. ${GO_BACK}`],
 ]);
 
 function explained(error: unknown, file: string): unknown {
@@ -121,6 +144,6 @@ function explained(error: unknown, file: string): unknown {
       ? error.message
       : REASONS.get((error as { errcode?: number }).errcode ?? 0);
   return reason
-    ? new SavesProblem(`The saved game ${file} cannot be used: ${reason}.`, { cause: error })
+    ? new SavesProblem(`The saved game ${file} cannot be used: ${reason}`, { cause: error })
     : error;
 }
