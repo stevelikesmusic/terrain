@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Terrain project hub</title>
+<meta name="claude:search" content="Project hub for Terrain, a creature-building survival game. Shows decisions waiting for the owner, what the team is doing, every decision grouped by stage, the full Stage 1 design, and a place to leave notes. People answer questions, agree with or challenge decisions, and search. Separate pages for each area under a navigation bar that stays in view. Deep green rainforest valley header with a glowing egg. Also a decision log, project tracker or status board.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f8ec,#0b1f1a);--ink:light-dark(#12302a,#e6f1e3);--soft:light-dark(#47635a,#a5bfb2);--card:light-dark(#fff,#12302a);--line:light-dark(#cfdcc6,#2a4d43);--deep:#0f3d33;--leaf:light-dark(#1d6b4f,#7fd0a4);--on:light-dark(#fff,#0b1f1a);--hot:light-dark(#c8324a,#ff8d93);--hotbg:light-dark(#ffe6e3,#4a2029);--band:light-dark(#e3eed6,#0f2a23)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Gabarito,Figtree,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:clamp(26px,3.6vw,34px)}h3{font-size:20px;line-height:1.25}
+p{margin:0;max-width:68ch}
+.band{padding:clamp(28px,4vw,52px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+header{background:var(--deep);color:#f1f8e9;position:relative;overflow:hidden;min-height:290px;padding:36px max(5vw,16px) 150px}
+[hidden]{display:none!important}
+header svg{position:absolute;inset:0;width:100%;height:100%}
+header .in{position:relative}header p{margin-top:10px;font-size:18px;max-width:34ch}
+nav{position:sticky;top:0;z-index:5;background:var(--deep);padding:10px max(5vw,16px)}
+nav .in{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;color:#f1f8e9;border-radius:22px;padding:0 16px;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;text-decoration:none}
+nav a[aria-current]{background:#f1f8e9;color:#0f3d33}
+#cnt{background:#c8324a;color:#fff;border-radius:11px;min-width:22px;text-align:center;font-size:14px;padding:0 6px}
+main{min-height:70vh}
+.read{display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;align-items:start}
+#toc{position:sticky;top:88px;display:grid;margin-top:18px;max-height:calc(100vh - 110px);overflow-y:auto}
+#toc a{color:var(--ink);text-decoration:none;padding:8px 10px;border-radius:8px;font-size:15px;line-height:1.35}#toc a:hover{background:var(--card)}
+#toc a[aria-current]{background:var(--card);font-weight:600}
+.sub{color:var(--soft);margin-top:6px}
+.list{display:grid;gap:16px;margin-top:22px}
+.ask{background:var(--card);border-radius:18px;padding:clamp(18px,3vw,28px);display:grid;gap:14px}
+.ask p{color:var(--soft)}.ask .rec{color:var(--ink)}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}legend{font-weight:600;padding:0 0 8px}
+.opt{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:9px 14px;min-height:44px;cursor:pointer}
+.opt:has(:checked){border-color:var(--leaf);background:var(--band);font-weight:600}
+input[type=radio]{accent-color:var(--leaf);width:18px;height:18px;margin:0;flex:none}
+textarea,input[type=search]{width:100%;font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;min-height:44px}
+textarea{resize:vertical;min-height:76px}
+::placeholder{color:var(--soft);opacity:1}
+button{font:600 16px/1.2 Figtree,system-ui,sans-serif;min-height:44px;border-radius:22px;padding:8px 18px;border:1.5px solid var(--leaf);background:none;color:var(--leaf);cursor:pointer}
+button.main{background:var(--leaf);color:var(--on)}button:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true]{background:var(--leaf);color:var(--on)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tag{display:inline-block;font-size:14px;font-weight:600;border-radius:8px;padding:2px 9px;background:var(--band);white-space:nowrap}
+.tag.hot{background:var(--hotbg);color:var(--hot)}
+.err{color:var(--hot);font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px)}
+.pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}figure{margin:0}img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px}figcaption{font-size:15px;color:var(--soft);margin-top:6px}
+.alt{background:var(--band)}.alt .tag{background:var(--card)}.alt .tag.hot{background:var(--hotbg)}
+.line{border-top:1.5px solid var(--line);padding:14px 0;display:grid;gap:6px}
+.line b{font-weight:600}.line p{color:var(--soft)}
+#filters{margin:20px 0 14px}
+.scope{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:8px 40px;padding-top:30px}
+.scope>div>p{color:var(--soft);margin-top:6px}
+.line .row button{min-height:44px;padding:6px 14px;font-size:15px}
+#doc{margin-top:18px;background:var(--card);border-radius:18px;padding:8px clamp(18px,4vw,44px) 28px}
+#doc h1{font-size:28px;margin-top:24px}#doc h2{font-size:24px;margin:32px 0 8px}#doc h3{margin:20px 0 6px}
+#doc p,#doc li{max-width:75ch}#doc p{margin:10px 0}#doc ul,#doc ol{padding-left:22px}
+#doc .scroll{overflow-x:auto}#doc table{border-collapse:collapse;min-width:520px}#doc td,#doc th{text-align:start;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+code{overflow-wrap:anywhere}
+@media(max-width:760px){.two,.scope{grid-template-columns:minmax(0,1fr)}header{padding-bottom:170px}.read{grid-template-columns:minmax(0,1fr);gap:0}#toc{position:static;max-height:none;grid-template-columns:repeat(2,minmax(0,1fr))}#toc a{min-height:44px}}
+</style></head><body>
+<header>
+<svg viewBox="0 0 1200 400" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#0f3d33"/><stop offset="1" stop-color="#2f8a69"/></linearGradient><radialGradient id="g"><stop stop-color="#ffd9a8" stop-opacity=".85"/><stop offset="1" stop-color="#ffd9a8" stop-opacity="0"/></radialGradient><linearGradient id="e" x2="1" y2="1"><stop stop-color="#fff3dc"/><stop offset="1" stop-color="#ff8f7d"/></linearGradient></defs>
+<path fill="url(#s)" d="M0 0h1200v400H0z"/>
+<path fill="#3f9c78" d="M0 270C140 190 230 250 340 210S560 130 690 205s230-70 330-40 120 60 180 50v185H0z"/>
+<path fill="#23755a" d="M0 310c130-60 260-10 400-40s260 30 400-5 260-50 400 5v130H0z"/>
+<path fill="#8fd3c4" d="M640 400c-20-40 60-50 20-80s30-32 10-52c60 20 20 40 60 58s0 40 60 74z"/>
+<path fill="#14503f" d="M0 345c180-40 330 10 520 0s200 30 340 5 220-30 340-5v55H0z"/>
+<circle cx="925" cy="296" r="120" fill="url(#g)"/>
+<path fill="url(#e)" d="M925 232c30 0 48 44 48 74 0 28-22 44-48 44s-48-16-48-44c0-30 18-74 48-74z"/>
+<g fill="#c8324a"><circle cx="908" cy="282" r="8"/><circle cx="940" cy="304" r="11"/><circle cx="905" cy="318" r="6"/><circle cx="932" cy="262" r="5"/></g>
+<g fill="none" stroke-linecap="round" stroke-width="9"><path stroke="#7a5230" d="M848 334c40 34 116 34 154 0"/><path stroke="#a87443" d="M856 350c40 24 100 24 138 0"/><path stroke="#5d3c22" d="M866 364c36 16 84 16 118 0"/></g>
+<g fill="#0a2c25"><path d="M0 400V270c50 20 70 70 74 130zM40 400c0-70 40-120 110-130-20 60-40 100-60 130zM1200 400V240c-60 30-80 90-84 160zM1150 400c0-60-40-110-104-116 16 50 34 90 54 116z"/></g>
+</svg>
+<div class="in"><h1>Terrain project hub</h1><p id="lead" role="status">Loading decisions…</p>
+</div>
+</header>
+<nav aria-label="Hub pages"><div class="in"><a href="#needs">Needs you <span id="cnt" hidden></span></a><a href="#team">Team</a><a href="#decisions">Decisions</a><a href="#design">Stage 1 design</a><a href="#notes">Notes</a></div></nav>
+<main>
+<section class="band" id="v-needs"><div class="in"><h2>Needs you</h2><p class="sub">Pick an answer, add a comment if you like, and save. Claude sees saved answers when you say “check the hub” in the terminal, or when you send Claude a comment on this page.</p><div class="list" id="asks"></div><div id="sent"></div></div></section>
+<section class="band alt" id="v-team"><div class="in two"><div><h2>What the team is doing</h2><div id="work" style="margin-top:18px"></div></div><div><h2>Coming up for you</h2><div id="later" style="margin-top:18px"></div></div></div></section>
+<section class="band" id="v-decisions"><div class="in"><h2>Decisions so far</h2><p class="sub">Grouped by scope of work. Items marked “Claude’s call” are ones you haven’t confirmed yet.</p>
+<div class="row" id="filters"><button data-f="all" aria-pressed="true">All</button><button data-f="call" aria-pressed="false">Claude’s calls</button><button data-f="you" aria-pressed="false">Confirmed by you</button></div>
+<label for="q" style="font-weight:600">Search decisions</label><input type="search" id="q" placeholder="Try “venom” or “sign-in”"><div id="scopes"></div></div></section>
+<section class="band alt" id="v-design"><div class="in"><h2>Stage 1 design</h2><p class="sub">Approved on December 28, 2026, with your changes included. Select any text to leave a comment.</p><div class="read"><div id="toc"></div><div id="doc">Loading…</div></div></div></section>
+<section class="band" id="v-notes"><div class="in two"><div><h2>Leave a note</h2><p class="sub">Ideas, questions or anything Claude should pick up.</p><form id="nf" class="list"><label for="nt" style="font-weight:600">Your note</label><textarea id="nt" required></textarea><div class="row"><button class="main">Save note</button><span id="nm" role="status"></span></div></form></div><div><h2>Notes</h2><div id="nl" style="margin-top:18px"></div></div></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const SC=[['game','The whole game','What Terrain is and what it never does'],['s1','Stage 1: Creature and survival','Builder, one biome, skills, eggs, accounts'],['s2','Stage 2: Friends','Hosting, visiting and greetings'],['s3','Stage 3: More worlds','Terrain building, biomes, migration'],['s4','Stage 4: Community','Friendly creatures who join you'],['s5','Stage 5: Civilization','Brains, tools, gardens, villages'],['look','Look and technology','How it is built and how it should look'],['team','How we work','Roles, reviews and approvals']];
+let db=null, items=[], work=[], notes=[], F='all', loaded=false, D={};   // D: unsaved drafts by item id
+const when=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+const waiting=i=>i.answeredAt&&!i.handled, open=i=>i.status==='needed'&&!i.answeredAt;
+const keyed={};
+function patch(box,list,html,empty){           // keyed rows; never replaces a row being typed in
+  const m=keyed[box.id]??={}; const seen=new Set();
+  if(!list.length){box.innerHTML=empty?`<p class="sub">${empty}</p>`:'';keyed[box.id]={};return}
+  if(!Object.keys(m).length)box.innerHTML='';
+  list.forEach((x,n)=>{seen.add(x.id);let r=m[x.id];const h=html(x);
+    if(!r){r=m[x.id]={el:document.createElement('div')}}
+    if(r.h!==h&&!(r.h&&r.el.contains(document.activeElement)&&document.activeElement.matches('textarea'))){r.el.innerHTML=h;r.h=h}
+    if(box.children[n]!==r.el)box.insertBefore(r.el,box.children[n]||null)});
+  for(const k in m)if(!seen.has(k)){m[k].el.remove();delete m[k]}
+}
+const pics=i=>{const l=(i.imgs||[]).filter(p=>/^img\/[a-z0-9-]+\.jpg$/.test(p.src));return l.length?`<div class="pics">${l.map(p=>`<figure><img src="${p.src}" alt="${esc(p.cap)}" loading="lazy"><figcaption>${esc(p.cap)}</figcaption></figure>`).join('')}</div>`:''};
+const ask=i=>{const d=D[i.id]||{};return `<form class="ask" data-id="${esc(i.id)}"><h3>${esc(i.title)}</h3><p>${esc(i.detail)}</p>${pics(i)}${i.rec?`<p class="rec"><b>Claude recommends:</b> ${esc(i.rec)}</p>`:''}${i.blocks?`<p><span class="tag hot">Holding up</span> ${esc(i.blocks)}</p>`:''}
+${(i.options||[]).length?`<fieldset><legend>Your answer</legend>${i.options.map((o,n)=>`<label class="opt"><input type="radio" id="${esc(i.id)}-${n}" name="${esc(i.id)}" value="${esc(o)}"${d.pick===o?' checked':''}>${esc(o)}</label>`).join('')}</fieldset>`:''}
+<label for="${esc(i.id)}-c"><b>${(i.options||[]).length?'Comment (optional)':'Your answer'}</b></label><textarea id="${esc(i.id)}-c">${esc(d.text)}</textarea><div class="row"><button class="main">Save answer</button><span class="err" role="status"></span></div></form>`};
+const src=i=>waiting(i)?'<span class="tag hot">Waiting on Claude</span>':i.source==='call'?'<span class="tag hot">Claude’s call</span>':i.source==='agreed'?'<span class="tag">You agreed</span>':'<span class="tag">Your decision</span>';
+const dec=i=>{const d=D[i.id];return `<div class="line" data-id="${esc(i.id)}"><div class="row"><b>${esc(i.title)}</b>${src(i)}</div><p>${esc(i.detail)}</p>${waiting(i)?`<p><b>You said:</b> ${esc([i.answer,i.comment].filter(Boolean).join(' · '))}</p>`:''}
+${d?.open?`<form data-id="${esc(i.id)}" data-change="1" class="list" style="margin-top:4px"><label for="${esc(i.id)}-c"><b>What should change?</b></label><textarea id="${esc(i.id)}-c" required>${esc(d.text)}</textarea><div class="row"><button class="main">Save</button><button type="button" data-a="cancel">Cancel</button><span class="err" role="status"></span></div></form>`:`<div class="row">${i.source==='call'&&!waiting(i)?'<button data-a="ok">Looks right</button>':''}<button data-a="change">${waiting(i)?'Edit my comment':'Suggest a change'}</button><span class="err" role="status"></span></div>`}</div>`};
+function draw(){
+  const by=(a,b)=>(a.order??99)-(b.order??99), need=items.filter(open).sort(by);
+  const answered=items.filter(i=>i.status==='needed'&&waiting(i));
+  if(loaded)$('lead').textContent=!items.length?'No decisions have been added yet.':need.length?`${need.length} ${need.length===1?'decision needs':'decisions need'} your answer.`:'Nothing needs you right now.';
+  $('cnt').textContent=need.length;$('cnt').hidden=!need.length;
+  patch($('asks'),need,ask,loaded?'You’re all caught up.':'Loading…');
+  patch($('sent'),answered,i=>`<div class="line" style="margin-top:16px" data-id="${esc(i.id)}"><div class="row"><b>${esc(i.title)}</b><span class="tag">Saved ${esc(when(i.answeredAt))}</span></div><p><b>You said:</b> ${esc([i.answer,i.comment].filter(Boolean).join(' · '))}</p><div class="row"><button data-a="reopen">Change my answer</button><span class="err" role="status"></span></div></div>`);
+  patch($('work'),[...work].sort(by),w=>`<div class="line"><div class="row"><b>${esc(w.title)}</b><span class="tag">${esc(w.state)}</span></div><p>${esc(w.who)}: ${esc(w.note)}</p><p>Updated ${esc(when(w.at))}</p></div>`,loaded?'No work in progress.':'Loading…');
+  patch($('later'),items.filter(i=>i.status==='later').sort(by),i=>`<div class="line"><b>${esc(i.title)}</b><p>${esc(i.detail)}</p><p><b>When:</b> ${esc(i.when)}</p></div>`,loaded?'Nothing coming up.':'Loading…');
+  patch($('nl'),[...notes].sort((a,b)=>b.at-a.at),n=>`<div class="line" data-note="${esc(n.id)}"><p style="color:var(--ink);white-space:pre-wrap">${esc(n.text)}</p>${n.reply?`<p><b>Claude:</b> ${esc(n.reply)}</p>`:''}<div class="row"><span class="sub">${esc(when(n.at))}</span><button data-a="delnote">Delete</button></div></div>`,loaded?'No notes yet.':'Loading…');
+  const q=$('q').value.trim().toLowerCase();
+  const show=items.filter(i=>i.status==='settled'&&(F==='all'||(F==='call')===(i.source==='call'))&&(!q||(i.title+' '+i.detail).toLowerCase().includes(q))).sort(by);
+  for(const [k,t,s] of SC){let el=$('sc-'+k);if(!el){el=document.createElement('div');el.className='scope';el.id='sc-'+k;el.innerHTML=`<div><h3>${t}</h3><p>${s}</p></div><div id="l-${k}"></div>`;$('scopes').append(el)}
+    const l=show.filter(i=>i.scope===k);patch($('l-'+k),l,dec);el.hidden=!l.length;el.style.display=l.length?'':'none'}
+  let no=$('none');if(!no){no=document.createElement('p');no.id='none';no.className='sub';$('scopes').append(no)}no.textContent=loaded&&!show.length?'No decisions match.':'';
+}
+async function save(id,data,el){
+  const e=el?.querySelector('.err'),b=el?.querySelectorAll('button')||[];
+  if(!db){if(e)e.textContent='Not connected, so this wasn’t saved. Your text is still here.';return false}
+  b.forEach(x=>x.disabled=true);if(e)e.textContent='Saving…';
+  try{await db.doc('items/'+id).update(data);delete D[id];document.activeElement?.blur();if(e)e.textContent='';const i=items.find(x=>x.id===id);if(i)Object.assign(i,data);for(const k in keyed)if(keyed[k][id])keyed[k][id].h=null;draw();return true}
+  catch(x){if(e)e.textContent='That didn’t save. Please try again.';return false}
+  finally{b.forEach(x=>x.disabled=false)}
+}
+document.addEventListener('input',e=>{const f=e.target.closest('form[data-id]');if(!f)return;const d=D[f.dataset.id]??={};if(e.target.type==='radio')d.pick=e.target.value;else d.text=e.target.value;snap()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.id==='nf')return note();if(!f.dataset.id)return;
+  const id=f.dataset.id,d=D[id]||{},text=(d.text||'').trim();
+  if(!d.pick&&!text){f.querySelector('.err').textContent='Pick an answer or write one first.';return}
+  save(id,{answer:f.dataset.change?'Change this':d.pick||'',comment:text,answeredAt:Date.now(),handled:false},f)});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.f){F=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));return draw()}
+  const a=b.dataset.a,r=b.closest('.line');if(!a||!r)return;const id=r.dataset.id,i=items.find(x=>x.id===id);
+  if(a==='ok')save(id,{source:'agreed',answer:'Looks right',comment:'',answeredAt:Date.now(),handled:true},r);
+  if(a==='change'){D[id]={open:true,text:waiting(i)?i.comment||'':''};draw();$(id+'-c')?.focus();snap()}
+  if(a==='cancel'){delete D[id];draw();snap()}
+  if(a==='reopen'){D[id]={pick:i.answer,text:i.comment};const keep=D[id];if(await save(id,{answeredAt:null,handled:false},r)){D[id]=keep;if(keyed.asks?.[id])keyed.asks[id].h=null;draw();snap()}else D[id]=keep}
+  if(a==='delnote'){if(b.dataset.sure){b.disabled=true;try{await db.doc('notes/'+r.dataset.note).delete()}catch(x){b.disabled=false;b.textContent='Couldn’t delete. Try again'}}else{b.dataset.sure=1;b.textContent='Delete this note?'}}
+});
+async function note(){const t=$('nt').value.trim(),m=$('nm');if(!t)return;if(!db){m.textContent='Not connected, so this wasn’t saved.';return}m.textContent='Saving…';
+  try{await db.doc('notes/n'+Date.now()).set({text:t,at:Date.now()});$('nt').value='';m.textContent='Saved.';snap()}catch(x){m.textContent='That didn’t save. Please try again.'}}
+$('q').addEventListener('input',draw);$('nt').addEventListener('input',()=>{$('nm').textContent='';snap()});
+const snap=()=>window.claude?.hot?.snapshot(()=>({D,F,note:$('nt').value}));
+async function loadDoc(){if($('doc').dataset.ok)return;try{const r=await fetch('stage-1-design.md');if(!r.ok)throw 0;const t=await r.text();
+  if(window.marked&&window.DOMPurify){$('doc').innerHTML=DOMPurify.sanitize(marked.parse(t));$('doc').querySelectorAll('table').forEach(x=>{const w=document.createElement('div');w.className='scroll';x.replaceWith(w);w.append(x)})}else{$('doc').style.whiteSpace='pre-wrap';$('doc').textContent=t}$('doc').dataset.ok=1;
+  $('toc').replaceChildren(...[...$('doc').querySelectorAll('h2')].map((h,n)=>{h.id='design-'+(n+1);h.tabIndex=-1;const a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;return a}))}catch(x){$('doc').textContent='The design couldn’t load. Open another page of the hub, then come back to try again.'}}
+const V=['needs','team','decisions','design','notes'];let cur='';
+async function route(){const h=location.hash.slice(1),v=V.find(x=>h===x||h.startsWith(x+'-'))||'needs';
+  V.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelector('header').hidden=v!=='needs';
+  document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');if(on&&v!==cur)a.scrollIntoView({block:'nearest',inline:'nearest'})});
+  if(v!==cur||h===v)scrollTo(0,0);cur=v;
+  if(v==='design'){await loadDoc();document.querySelectorAll('#toc a').forEach(a=>a.hash==='#'+h?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));if(h!==v)$(h)?.scrollIntoView()}}
+addEventListener('hashchange',route);
+async function start(s){D=s?.D||{};F=s?.F||'all';if(s?.note)$('nt').value=s.note;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===F));draw();route();
+  const timer=setTimeout(()=>{if(!loaded)$('lead').textContent='Decisions are taking a while to load. Check that you’re signed in.'},10000);
+  try{db=await window.claude?.use('db')}catch(x){}
+  if(!db){clearTimeout(timer);$('lead').textContent='Decisions can’t load in this view. Open the page on claude.ai while signed in.';for(const i of['asks','work','later','nl'])$(i).innerHTML='<p class="sub">Not available in this view.</p>';return}
+  const sub=(c,set)=>db.collection(c).onSnapshot(q=>{set(q.docs.map(d=>({...d.data(),id:d.id})));if(c==='items'&&(q.docs.length||!q.metadata?.fromCache)){loaded=true;clearTimeout(timer)}draw()},()=>{clearTimeout(timer);$('lead').textContent='Some of the hub couldn’t load. Reopen the page to try again.'});
+  sub('items',v=>items=v);sub('work',v=>work=v);sub('notes',v=>notes=v);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script></body></html>
