@@ -62,7 +62,8 @@ interface PartLimits {
   most: number;
   /** At most one on each parent. */
   single?: true;
-  twin: 'always' | 'never' | 'either';
+  /** Left out when it may have one or not. */
+  twin?: 'always' | 'never';
 }
 
 export const PARTS: Record<PartType, PartLimits> = {
@@ -82,18 +83,16 @@ export const PARTS: Record<PartType, PartLimits> = {
     length: range(40, 900),
     width: range(30, 700),
     most: 8,
-    twin: 'either',
   },
   mouth: { on: ['head'], length: range(20, 400), width: range(20, 400), most: 1, twin: 'never' },
   teeth: { on: ['mouth'], length: range(3, 80), width: range(3, 60), most: 1, twin: 'never' },
-  eye: { on: ['head'], length: range(10, 150), width: range(10, 150), most: 6, twin: 'either' },
-  ear: { on: ['head'], length: range(20, 500), width: range(10, 300), most: 4, twin: 'either' },
+  eye: { on: ['head'], length: range(10, 150), width: range(10, 150), most: 6 },
+  ear: { on: ['head'], length: range(20, 500), width: range(10, 300), most: 4 },
   horn: {
     on: ['head', 'spine'],
     length: range(20, 700),
     width: range(10, 200),
     most: 12,
-    twin: 'either',
   },
   claws: {
     on: ['foot'],

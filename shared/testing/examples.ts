@@ -1,4 +1,4 @@
-import type { Design, Part } from './format.ts';
+import type { Design, Part } from '../design/format.ts';
 
 const face = (head: number, eyeSize: number): Part[] => [
   // biome-ignore format: one part per line reads as a table

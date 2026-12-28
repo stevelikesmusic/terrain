@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Terrain project hub</title>
-<meta name="claude:search" content="Project hub for Terrain, a creature-building survival game. Shows decisions waiting for the owner, what the team is doing, every decision grouped by stage, the full Stage 1 design and 1A build plan, and a place to leave notes. People answer questions, agree with or challenge decisions, and search. Separate pages for each area under a navigation bar that stays in view. Deep green rainforest valley header with a glowing egg. Also a decision log, project tracker or status board.">
+<meta name="claude:search" content="Project hub for Terrain, a creature-building survival game. Shows decisions waiting for the owner, a progress map of what each builder has finished and is building, what the team is doing, every decision grouped by stage, the full Stage 1 design and 1A build plan, and a place to leave notes. People answer questions, agree with or challenge decisions, and search. Separate pages for each area under a navigation bar that stays in view. Deep green rainforest valley header with a glowing egg. Also a decision log, project tracker or status board.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700&display=swap">
 <style>
@@ -63,7 +63,22 @@ button[aria-pressed=true]{background:var(--leaf);color:var(--on)}
 .doc p,.doc li{max-width:75ch}.doc p{margin:10px 0}.doc ul,.doc ol{padding-left:22px}
 .doc .scroll{overflow-x:auto}.doc table{border-collapse:collapse;min-width:520px}.doc td,.doc th{text-align:start;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
 code{overflow-wrap:anywhere}
-@media(max-width:760px){.two,.scope{grid-template-columns:minmax(0,1fr)}header{padding-bottom:170px}.read{grid-template-columns:minmax(0,1fr);gap:0}.toc{position:static;max-height:none;grid-template-columns:repeat(2,minmax(0,1fr))}.toc a{min-height:44px}}
+.stages{list-style:none;margin:22px 0 34px;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.stages li{border-top:6px solid var(--line);padding-top:8px;display:grid;align-content:start}.stages span{color:var(--soft);font-size:15px}
+.stages .on{border-color:var(--leaf)}.stages .on span{color:var(--leaf);font-weight:600}
+.key{list-style:none;margin:14px 0 20px;padding:0;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:15px}.key li{display:flex;align-items:center;gap:8px}.key i{width:26px}
+.key i,.bar i{height:12px;border-radius:4px;background:var(--line);display:block}
+.key i.done,.bar i.done{background:var(--leaf)}
+.key i.review,.bar i.review{background:repeating-linear-gradient(135deg,var(--leaf) 0 4px,var(--card) 4px 8px);box-shadow:inset 0 0 0 1.5px var(--leaf)}
+.key i.now,.bar i.now{background:var(--card);box-shadow:inset 0 0 0 3px var(--hot)}
+.map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px clamp(10px,2vw,24px);align-items:start}
+.col{display:grid;gap:14px}.lane{padding-bottom:4px}.lane p{color:var(--soft)}.lane p b{color:var(--ink)}
+.piece{background:var(--card);border-radius:14px;padding:clamp(12px,1.8vw,20px);display:grid;gap:10px}.piece.both{grid-column:1/-1}
+.piece h4{margin:0;font:600 17px/1.3 Figtree,system-ui,sans-serif}.piece .sub{margin:0;font-size:15px}
+.piece.wait{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
+.bar{display:flex;gap:4px}.bar i{flex:1}
+.note{font-size:15px}.steps{list-style:none;margin:0;padding:0;display:grid}.steps li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}.steps li span:last-child{color:var(--soft)}.steps .now span:last-child{color:var(--hot);font-weight:600}
+@media(max-width:760px){.stages{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 6px}.two,.scope{grid-template-columns:minmax(0,1fr)}header{padding-bottom:170px}.read{grid-template-columns:minmax(0,1fr);gap:0}.toc{position:static;max-height:none;grid-template-columns:repeat(2,minmax(0,1fr))}.toc a{min-height:44px}}
 </style></head><body>
 <header>
 <svg viewBox="0 0 1200 400" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
@@ -82,10 +97,15 @@ code{overflow-wrap:anywhere}
 <div class="in"><h1>Terrain project hub</h1><p id="lead" role="status">Loading decisions…</p>
 </div>
 </header>
-<nav aria-label="Hub pages"><div class="in"><a href="#needs">Needs you <span id="cnt" hidden></span></a><a href="#team">Team</a><a href="#decisions">Decisions</a><a href="#design">Stage 1 design</a><a href="#plan">1A plan</a><a href="#sky">Sky’s notes</a><a href="#notes">Notes</a></div></nav>
+<nav aria-label="Hub pages"><div class="in"><a href="#needs">Needs you <span id="cnt" hidden></span></a><a href="#progress">Progress</a><a href="#decisions">Decisions</a><a href="#design">Stage 1 design</a><a href="#plan">1A plan</a><a href="#sky">Sky’s notes</a><a href="#notes">Notes</a></div></nav>
 <main>
 <section class="band" id="v-needs"><div class="in"><h2>Needs you</h2><p class="sub">Pick an answer, add a comment if you like, and save. Claude sees saved answers when you say “check the hub” in the terminal, or when you send Claude a comment on this page.</p><div class="list" id="asks"></div><div id="sent"></div></div></section>
-<section class="band alt" id="v-team"><div class="in two"><div><h2>What the team is doing</h2><div id="work" style="margin-top:18px"></div></div><div><h2>Coming up for you</h2><div id="later" style="margin-top:18px"></div></div></div></section>
+<section class="band" id="v-progress"><div class="in"><h2>Progress</h2><p class="sub" id="psum">Loading…</p>
+<ol class="stages" aria-label="Stages"><li class="on"><b>1A First life</b><span>Building now</span></li><li><b>1B Full biology</b><span>Venom, shells, flight</span></li><li><b>2 Friends</b><span>Visit each other</span></li><li><b>3 More worlds</b><span>Build terrains</span></li><li><b>4 Community</b><span>Creatures join you</span></li><li><b>5 Civilization</b><span>Tools and villages</span></li></ol>
+<h3>Stage 1A, piece by piece</h3><p class="sub">Work runs from top to bottom. Pieces that need both builders span the page. Each bar has one block per step.</p>
+<ul class="key"><li><i class="done"></i>Done</li><li><i class="review"></i>Built, not merged yet</li><li><i class="now"></i>Being built</li><li><i></i>To do</li></ul>
+<div class="map" id="map"></div>
+<div class="two" style="margin-top:44px"><div><h3>Coming up for you</h3><div id="later" style="margin-top:14px"></div></div><div><h3>Finished before the build</h3><div id="work" style="margin-top:14px"></div></div></div></div></section>
 <section class="band" id="v-decisions"><div class="in"><h2>Decisions so far</h2><p class="sub">Grouped by scope of work. Items marked “Claude’s call” are ones you haven’t confirmed yet.</p>
 <div class="row" id="filters"><button data-f="all" aria-pressed="true">All</button><button data-f="call" aria-pressed="false">Claude’s calls</button><button data-f="you" aria-pressed="false">Confirmed by you</button></div>
 <label for="q" style="font-weight:600">Search decisions</label><input type="search" id="q" placeholder="Try “venom” or “sign-in”"><div id="scopes"></div></div></section>
@@ -100,7 +120,7 @@ code{overflow-wrap:anywhere}
 {
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const SC=[['game','The whole game','What Terrain is and what it never does'],['s1','Stage 1: Creature and survival','Builder, one biome, skills, eggs, accounts'],['s2','Stage 2: Friends','Hosting, visiting and greetings'],['s3','Stage 3: More worlds','Terrain building, biomes, migration'],['s4','Stage 4: Community','Friendly creatures who join you'],['s5','Stage 5: Civilization','Brains, tools, gardens, villages'],['look','Look and technology','How it is built and how it should look'],['team','How we work','Roles, reviews and approvals']];
-let db=null, items=[], work=[], notes=[], F='all', loaded=false, D={};   // D: unsaved drafts by item id
+let db=null, items=[], work=[], notes=[], pieces=[], gotPieces=false, F='all', loaded=false, D={};   // D: unsaved drafts by item id
 const GH='https://github.com/stevelikesmusic/terrain/blob/main/docs/',DOCS={design:['stage-1-design.md',GH+'superpowers/specs/2026-12-28-terrain-stage-1-design.md'],plan:['stage-1a-plan.md',GH+'superpowers/plans/2026-12-28-stage-1a-plan.md'],sky:['skys-notes.md',GH+'skys-notes.md']};
 // words that always link to what they refer to; add new references here
 const REFS=[['1A (?:build )?plan','#plan'],['Stage 1 design','#design'],['Jev','https://neon.com/guides/jev-content-moderation'],['DigitalOcean','https://www.digitalocean.com/pricing/droplets'],['Three\\.js','https://threejs.org'],['Spore','https://www.spore.com'],['GitHub','https://github.com/stevelikesmusic/terrain'],['[Ss]econd (?:throwaway |look )?test',GH+'look-tests/test-2-notes.md'],['[Ll]ook test',GH+'look-tests/test-1-notes.md']];
@@ -131,14 +151,36 @@ ${(i.options||[]).length?`<fieldset><legend>Your answer</legend>${i.options.map(
 const src=i=>waiting(i)?'<span class="tag hot">Waiting on Claude</span>':i.source==='call'?'<span class="tag hot">Claude’s call</span>':i.source==='agreed'?'<span class="tag">You agreed</span>':'<span class="tag">Your decision</span>';
 const dec=i=>{const d=D[i.id];return `<div class="line" data-id="${esc(i.id)}"><div class="row"><b>${esc(i.title)}</b>${src(i)}</div><p>${rich(i.detail)}</p>${waiting(i)?`<p><b>You said:</b> ${esc([i.answer,i.comment].filter(Boolean).join(' · '))}</p>`:''}
 ${d?.open?`<form data-id="${esc(i.id)}" data-change="1" class="list" style="margin-top:4px"><label for="${esc(i.id)}-c"><b>What should change?</b></label><textarea id="${esc(i.id)}-c" required>${esc(d.text)}</textarea><div class="row"><button class="main">Save</button><button type="button" data-a="cancel">Cancel</button><span class="err" role="status"></span></div></form>`:`<div class="row">${i.source==='call'&&!waiting(i)?'<button data-a="ok">Looks right</button>':''}<button data-a="change">${waiting(i)?'Edit my comment':'Suggest a change'}</button><span class="err" role="status"></span></div>`}</div>`};
+const WORD={done:'Done',review:'Built, not merged yet',now:'Being built',next:'To do'}, LANE=[['builder','Builder','Foundations and creatures'],['builder-2','Builder-2','Checks, biology and the world']];
+const stepState=s=>WORD[s.s]?s.s:'next', isDone=p=>p.steps.every(s=>s.s==='done'), begun=p=>p.steps.some(s=>stepState(s)!=='next');
+const pieceHtml=p=>{const n=p.steps.filter(s=>s.s==='done').length,on=begun(p)&&!isDone(p),w=work.find(x=>x.id===p.id),state=isDone(p)?'Done':on?'In progress':'Not started';
+  return `<div class="row"><h4><a href="#plan-${Number(p.plan)||1}">${esc(p.title)}</a></h4><span class="tag">${state}</span></div>
+<div class="bar" role="img" aria-label="${n} of ${p.steps.length} steps done">${p.steps.map(s=>`<i class="${stepState(s)}"></i>`).join('')}</div><p class="sub">${n} of ${p.steps.length} steps done.${isDone(p)?'':' When it’s finished:'} ${rich(p.result)}</p>
+${on&&w?`<p class="note">${rich(w.note)} <span class="sub">Updated ${esc(when(w.at))}.</span></p>`:''}
+${on?`<ul class="steps">${p.steps.map(s=>`<li class="${stepState(s)}"><span>${esc(s.t)}${Number(s.pr)?` (<a href="https://github.com/stevelikesmusic/terrain/pull/${Number(s.pr)}">pull request ${Number(s.pr)}</a>)`:''}</span><span>${WORD[stepState(s)]}</span></li>`).join('')}</ul>`:''}`};
+let mapHtml='';
+function drawProgress(){
+  if(!gotPieces)return;
+  const all=pieces.filter(p=>Array.isArray(p.steps)&&p.steps.length).sort((a,b)=>a.row-b.row||(a.who==='builder'?-1:1));
+  if(!all.length){$('psum').textContent='No progress has been added yet.';$('map').innerHTML='';mapHtml='';return}
+  const d=all.filter(isDone).length,o=all.filter(p=>begun(p)&&!isDone(p)).length;
+  $('psum').textContent=`${d} of ${all.length} pieces of Stage 1A ${d===1?'is':'are'} done and ${o} ${o===1?'is':'are'} in progress. Pieces differ in size, so this doesn’t measure time. Updated ${when(Math.max(...all.map(p=>p.at||0),...work.map(w=>w.at||0)))}.`;
+  const card=p=>`<article class="piece${p.who==='both'?' both':''}${begun(p)?'':' wait'}">${pieceHtml(p)}</article>`;
+  const groups=[];for(const p of all){if(p.who==='both')groups.push(p);else if(Array.isArray(groups.at(-1)))groups.at(-1).push(p);else groups.push([p])}   // side-by-side work between joint pieces
+  const h=LANE.map(([k,name,job])=>{const now=all.filter(p=>p.who===k||p.who==='both').flatMap(p=>p.steps).filter(s=>s.s==='now'&&(!s.who||s.who===k)).map(s=>esc(s.t));
+      return `<div class="lane"><h3>${name}</h3><p>${job}</p><p><b>Now:</b> ${now.join(', ')||'Between steps'}</p></div>`}).join('')
+    +groups.map(g=>Array.isArray(g)?LANE.map(([k])=>`<div class="col">${g.filter(p=>p.who===k).map(card).join('')}</div>`).join(''):card(g)).join('');
+  if(h!==mapHtml)$('map').innerHTML=mapHtml=h;
+}
 function draw(){
+  drawProgress();
   const by=(a,b)=>(a.order??99)-(b.order??99), need=items.filter(open).sort(by);
   const answered=items.filter(i=>i.status==='needed'&&waiting(i));
   if(loaded)$('lead').textContent=!items.length?'No decisions have been added yet.':need.length?`${need.length} ${need.length===1?'decision needs':'decisions need'} your answer.`:'Nothing needs you right now.';
   $('cnt').textContent=need.length;$('cnt').hidden=!need.length;
   patch($('asks'),need,ask,loaded?'You’re all caught up.':'Loading…');
   patch($('sent'),answered,i=>`<div class="line" style="margin-top:16px" data-id="${esc(i.id)}"><div class="row"><b>${esc(i.title)}</b><span class="tag">Saved ${esc(when(i.answeredAt))}</span></div><p><b>You said:</b> ${esc([i.answer,i.comment].filter(Boolean).join(' · '))}</p><div class="row"><button data-a="reopen">Change my answer</button><span class="err" role="status"></span></div></div>`);
-  patch($('work'),[...work].sort(by),w=>`<div class="line"><div class="row"><b>${esc(w.title)}</b><span class="tag">${esc(w.state)}</span></div><p>${esc(w.who)}: ${rich(w.note)}</p><p>Updated ${esc(when(w.at))}</p></div>`,loaded?'No work in progress.':'Loading…');
+  patch($('work'),work.filter(w=>!pieces.some(p=>p.id===w.id)).sort(by),w=>`<div class="line"><div class="row"><b>${esc(w.title)}</b><span class="tag">${esc(w.state)}</span></div><p>${esc(w.who)}: ${rich(w.note)}</p><p>Updated ${esc(when(w.at))}</p></div>`,loaded?'Nothing here yet.':'Loading…');
   patch($('later'),items.filter(i=>i.status==='later').sort(by),i=>`<div class="line"><b>${esc(i.title)}</b><p>${rich(i.detail)}</p><p><b>When:</b> ${rich(i.when)}</p></div>`,loaded?'Nothing coming up.':'Loading…');
   patch($('nl'),[...notes].sort((a,b)=>b.at-a.at),n=>`<div class="line" data-note="${esc(n.id)}"><p style="color:var(--ink);white-space:pre-wrap">${rich(n.text)}</p>${n.reply?`<p><b>Claude:</b> ${rich(n.reply)}</p>`:''}<div class="row"><span class="sub">${esc(when(n.at))}</span><button data-a="delnote">Delete</button></div></div>`,loaded?'No notes yet.':'Loading…');
   const q=$('q').value.trim().toLowerCase();
@@ -176,19 +218,19 @@ const snap=()=>window.claude?.hot?.snapshot(()=>({D,F,note:$('nt').value}));
 async function loadDoc(v){const doc=$({design:'doc',plan:'pdoc',sky:'sdoc'}[v]),toc=$({design:'toc',plan:'ptoc',sky:'stoc'}[v]),file=DOCS[v][0];if(doc.dataset.ok)return;try{const r=await fetch(file);if(!r.ok)throw 0;const t=await r.text();
   if(window.marked&&window.DOMPurify){doc.innerHTML=DOMPurify.sanitize(marked.parse(t));doc.querySelectorAll('table').forEach(x=>{const w=document.createElement('div');w.className='scroll';x.replaceWith(w);w.append(x)})}else{doc.style.whiteSpace='pre-wrap';doc.textContent=t}doc.dataset.ok=1;doc.querySelectorAll('a').forEach(a=>{for(const k in DOCS)if(a.getAttribute('href')===DOCS[k][1])a.setAttribute('href','#'+k)});if(v==='sky'){doc.querySelectorAll('ol>li').forEach((l,n)=>l.id='sky-'+(n+1));return}
   toc.replaceChildren(...[...doc.querySelectorAll('h2')].map((h,n)=>{h.id=v+'-'+(n+1);h.tabIndex=-1;const a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;return a}))}catch(x){doc.textContent='This couldn’t load. Open another page of the hub, then come back to try again.'}}
-const V=['needs','team','decisions','design','plan','sky','notes'];let cur='';
-async function route(){const h=location.hash.slice(1),v=V.find(x=>h===x||h.startsWith(x+'-'))||'needs',y=Math.min(scrollY,document.querySelector('header').offsetHeight);
+const V=['needs','progress','decisions','design','plan','sky','notes'];let cur='';
+async function route(){const h=location.hash.slice(1),v=h==='team'?'progress':V.find(x=>h===x||h.startsWith(x+'-'))||'needs',y=Math.min(scrollY,document.querySelector('header').offsetHeight);
   V.forEach(x=>$('v-'+x).hidden=x!==v);
   document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');if(on&&v!==cur)a.scrollIntoView({block:'nearest',inline:'nearest'})});
-  if(v!==cur||h===v)scrollTo(0,y);cur=v;
+  if(v!==cur||h===v||h==='team')scrollTo(0,y);cur=v;
   if(DOCS[v]){await loadDoc(v);document.querySelectorAll('.toc a').forEach(a=>a.hash==='#'+h?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));if(h!==v)$(h)?.scrollIntoView()}}
 addEventListener('hashchange',route);
 async function start(s){D=s?.D||{};F=s?.F||'all';if(s?.note)$('nt').value=s.note;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===F));draw();route();
   const timer=setTimeout(()=>{if(!loaded)$('lead').textContent='Decisions are taking a while to load. Check that you’re signed in.'},10000);
   try{db=await window.claude?.use('db')}catch(x){}
-  if(!db){clearTimeout(timer);$('lead').textContent='Decisions can’t load in this view. Open the page on claude.ai while signed in.';for(const i of['asks','work','later','nl'])$(i).innerHTML='<p class="sub">Not available in this view.</p>';return}
+  if(!db){clearTimeout(timer);$('lead').textContent='Decisions can’t load in this view. Open the page on claude.ai while signed in.';for(const i of['asks','work','later','nl','psum'])$(i).innerHTML='<p class="sub">Not available in this view.</p>';return}
   const sub=(c,set)=>db.collection(c).onSnapshot(q=>{set(q.docs.map(d=>({...d.data(),id:d.id})));if(c==='items'&&(q.docs.length||!q.metadata?.fromCache)){loaded=true;clearTimeout(timer)}draw()},()=>{clearTimeout(timer);$('lead').textContent='Some of the hub couldn’t load. Reopen the page to try again.'});
-  sub('items',v=>items=v);sub('work',v=>work=v);sub('notes',v=>notes=v);
+  sub('items',v=>items=v);sub('work',v=>work=v);sub('notes',v=>notes=v);sub('pieces',v=>{pieces=v;gotPieces=true});
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 }

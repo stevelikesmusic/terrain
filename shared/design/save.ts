@@ -13,10 +13,10 @@ import {
   SPINE_SEGMENTS,
 } from './limits.ts';
 import {
+  alreadyChecked,
   hexColor,
   isObject,
   listOf,
-  literal,
   objectOf,
   oneOf,
   type Problem,
@@ -72,7 +72,7 @@ const PART_READERS = new Map(PART_TYPES.map((type) => [type, partReader(type)]))
 function partReader(type: PartType) {
   return objectOf({
     id: wholeNumber(PART_ID),
-    type: literal(type, 'unknown-choice'),
+    type: alreadyChecked(),
     style: oneOf<string>(STYLES[type]),
     on: readParent,
     along: wholeNumber(PERCENT),
@@ -97,7 +97,7 @@ const readPart: Reader<Part> = (value, at, problems) => {
 };
 
 const readDesign = objectOf<Design>({
-  version: literal(1, 'unknown-version'),
+  version: alreadyChecked(),
   spine: listOf(
     objectOf({
       length: wholeNumber(SEGMENT.length),
