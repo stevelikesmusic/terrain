@@ -12,5 +12,191 @@
       "max": 1800,
       "about": "Real seconds of darkness before the next sunrise."
     }
+  },
+  "body": {
+    "fleshKgPerLitre": {
+      "value": 1,
+      "min": 0.5,
+      "max": 2,
+      "about": "Weight of the softest flesh."
+    },
+    "hardKgPerLitre": {
+      "value": 1.4,
+      "min": 0.5,
+      "max": 4,
+      "about": "Weight of the hardest parts."
+    },
+    "taperedShare": {
+      "value": 0.45,
+      "min": 0.1,
+      "max": 1,
+      "about": "How much of its box a tail, leg, horn, tooth or claw fills, compared with a full cylinder."
+    },
+    "thinShare": {
+      "value": 0.12,
+      "min": 0.01,
+      "max": 1,
+      "about": "The same for thin parts: fins and ears."
+    },
+    "soakedFurWeight": {
+      "value": 0.25,
+      "min": 0,
+      "max": 1,
+      "about": "Extra share of body weight when the thickest fur is soaked."
+    }
+  },
+  "movement": {
+    "strideSpeed": {
+      "value": 2.6,
+      "min": 0.5,
+      "max": 6,
+      "about": "Running speed of a well-muscled body, for legs of a given length."
+    },
+    "slitherSpeed": {
+      "value": 0.3,
+      "min": 0.05,
+      "max": 2,
+      "about": "Speed on land without legs, for a body of a given length."
+    },
+    "goodLegShare": {
+      "value": 0.2,
+      "min": 0.05,
+      "max": 0.6,
+      "about": "Share of body weight in the legs that gives full running speed and strength."
+    },
+    "clawDrag": {
+      "value": 0.2,
+      "min": 0,
+      "max": 0.8,
+      "about": "Share of running speed lost to the longest claws a foot can have."
+    },
+    "swimSpeed": {
+      "value": 1.1,
+      "min": 0.2,
+      "max": 5,
+      "about": "Swimming speed when what pushes is as large as what the water holds back."
+    },
+    "finPush": {
+      "value": 2,
+      "min": 0.5,
+      "max": 6,
+      "about": "How much better a fin pushes than a tail of the same size."
+    },
+    "bodyPush": {
+      "value": 0.3,
+      "min": 0,
+      "max": 1,
+      "about": "How well a soft body pushes water by bending, compared with a tail."
+    },
+    "turnSpeed": {
+      "value": 260,
+      "min": 60,
+      "max": 720,
+      "about": "Degrees a second a soft body one metre long can turn."
+    },
+    "stiffTurnLoss": {
+      "value": 0.6,
+      "min": 0,
+      "max": 0.95,
+      "about": "Share of turning speed lost by the hardest body."
+    },
+    "climbSpeed": {
+      "value": 0.6,
+      "min": 0.1,
+      "max": 3,
+      "about": "Climbing speed of a strong body with no claws."
+    },
+    "digSpeed": {
+      "value": 0.15,
+      "min": 0.01,
+      "max": 1,
+      "about": "Digging speed of a strong body with no claws or teeth."
+    },
+    "clawGrip": {
+      "value": 2,
+      "min": 0,
+      "max": 6,
+      "about": "How much the longest, sharpest claws add to climbing and digging."
+    },
+    "teethDig": {
+      "value": 0.5,
+      "min": 0,
+      "max": 3,
+      "about": "How much the longest, sharpest teeth add to digging."
+    },
+    "strength": {
+      "value": 9,
+      "min": 1,
+      "max": 40,
+      "about": "Kilograms a one kilogram creature could push. Bigger bodies push more, but less for their weight."
+    },
+    "leglessStrength": {
+      "value": 0.5,
+      "min": 0.1,
+      "max": 1,
+      "about": "Share of that strength left to a body with no legs to push with."
+    },
+    "bluntStrike": {
+      "value": 0.3,
+      "min": 0,
+      "max": 1,
+      "about": "Share of strength behind a blunt tooth, claw or horn, compared with the sharpest."
+    }
+  },
+  "breath": {
+    "restNeed": {
+      "value": 20,
+      "min": 5,
+      "max": 60,
+      "about": "Size of lungs or gills that is just enough at rest."
+    },
+    "gillsOnLand": {
+      "value": 0.15,
+      "min": 0,
+      "max": 1,
+      "about": "How well gills work out of water, compared with lungs."
+    },
+    "thinAirLoss": {
+      "value": 0.4,
+      "min": 0,
+      "max": 0.9,
+      "about": "Share of oxygen missing on top of the ridge."
+    },
+    "shortestSprint": {
+      "value": 6,
+      "min": 1,
+      "max": 30,
+      "about": "Seconds any creature can sprint."
+    },
+    "sprintFromBreath": {
+      "value": 40,
+      "min": 5,
+      "max": 200,
+      "about": "Extra sprint seconds for the biggest heart with the biggest lungs or gills."
+    },
+    "heavySprintLoss": {
+      "value": 0.15,
+      "min": 0,
+      "max": 0.6,
+      "about": "How quickly weight shortens a sprint."
+    },
+    "shortestDive": {
+      "value": 10,
+      "min": 1,
+      "max": 60,
+      "about": "Seconds any creature can hold its breath."
+    },
+    "diveFromLungs": {
+      "value": 60,
+      "min": 5,
+      "max": 300,
+      "about": "Extra seconds under water with the biggest lungs."
+    },
+    "callReach": {
+      "value": 60,
+      "min": 10,
+      "max": 400,
+      "about": "Metres that the call of a creature with the biggest lungs carries, for a one kilogram body."
+    }
   }
 }

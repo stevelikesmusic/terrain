@@ -1,6 +1,36 @@
 /** Every setting the game needs. A name missing from the tuning file, or one it does not know, is a mistake. */
 export const SETTINGS = {
   sky: ['dayLightSeconds', 'nightSeconds'],
+  body: ['fleshKgPerLitre', 'hardKgPerLitre', 'taperedShare', 'thinShare', 'soakedFurWeight'],
+  movement: [
+    'strideSpeed',
+    'slitherSpeed',
+    'goodLegShare',
+    'clawDrag',
+    'swimSpeed',
+    'finPush',
+    'bodyPush',
+    'turnSpeed',
+    'stiffTurnLoss',
+    'climbSpeed',
+    'digSpeed',
+    'clawGrip',
+    'teethDig',
+    'strength',
+    'leglessStrength',
+    'bluntStrike',
+  ],
+  breath: [
+    'restNeed',
+    'gillsOnLand',
+    'thinAirLoss',
+    'shortestSprint',
+    'sprintFromBreath',
+    'heavySprintLoss',
+    'shortestDive',
+    'diveFromLungs',
+    'callReach',
+  ],
 } as const;
 
 type SettingNames = Record<string, readonly string[]>;
