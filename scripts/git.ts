@@ -27,3 +27,16 @@ export const changedFiles = () => {
   const added = projectFiles().filter((file) => !committedBefore.has(file));
   return [...new Set([...differentFiles(branchStart()), ...added])];
 };
+
+/** The content of files at two commits, for comparing. Undefined where a file does not exist. */
+export function contents(files: string[], before: string, after: string) {
+  const [had, has] = [before, after].map(
+    (commit) => new Set(listFiles('ls-tree', '-r', '--name-only', commit)),
+  );
+  const show = (commit: string, file: string) => run('git', 'show', `${commit}:${file}`);
+  return files.map((file) => ({
+    file,
+    before: had?.has(file) ? show(before, file) : undefined,
+    after: has?.has(file) ? show(after, file) : undefined,
+  }));
+}

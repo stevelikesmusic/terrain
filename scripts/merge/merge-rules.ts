@@ -56,9 +56,15 @@ export function reasonsNotToMerge(
 
 /** What `leader` must be asked before merging, or undefined when nothing needs confirming. */
 export function confirmationNeeded(
-  _changedChecks: string[],
-  _commit: string,
-  _accepted: string | undefined,
+  changedChecks: string[],
+  commit: string,
+  accepted: string | undefined,
 ): string | undefined {
-  return undefined;
+  if (changedChecks.length === 0 || accepted === commit) return undefined;
+  return [
+    'This pull request changes the checks themselves:',
+    ...changedChecks.map((file) => `  ${file}`),
+    'Read those changes. If no check becomes too weak, accept them at this commit with:',
+    `  --accept-checks=${commit}`,
+  ].join('\n');
 }

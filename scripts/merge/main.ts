@@ -1,29 +1,37 @@
-import { differentFiles, run } from '../git.ts';
-import { reasonsNotToMerge } from './merge-rules.ts';
+import { parseArgs } from 'node:util';
+import { contents, differentFiles, run } from '../git.ts';
+import { findChangedChecks } from '../guard/changed-checks.ts';
+import { confirmationNeeded, reasonsNotToMerge } from './merge-rules.ts';
 
 const requiredChecks = ['Code', 'Browser', 'Security', 'Mutation', 'Test guard'];
 
-const [number, option] = process.argv.slice(2);
-if (!number || !/^\d+$/.test(number) || (option && option !== '--check')) {
-  console.error('Usage: pnpm merge <pull request number> [--check]');
-  process.exit(1);
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { check: { type: 'boolean' }, 'accept-checks': { type: 'string' } },
+});
+const number = positionals[0];
+if (!number || !/^\d+$/.test(number)) {
+  stop('Usage: pnpm merge <pull request number> [--check] [--accept-checks=<commit>]');
 }
 
 const fields = 'state,isDraft,baseRefName,mergeable,statusCheckRollup,headRefOid';
 const pullRequest = JSON.parse(run('gh', 'pr', 'view', number, '--json', fields));
 const commit: string = pullRequest.headRefOid;
-
 run('git', 'fetch', '--quiet', 'origin', 'main', `pull/${number}/head`);
-const newOnMain = differentFiles(`${commit}...origin/main`);
 
+const newOnMain = differentFiles(`${commit}...origin/main`);
 const reasons = reasonsNotToMerge(pullRequest, requiredChecks, newOnMain);
 if (reasons.length > 0) {
-  console.error(`Pull request ${number} may not merge:`);
-  for (const reason of reasons) console.error(`  ${reason}`);
-  process.exit(1);
+  stop([`Pull request ${number} may not merge:`, ...reasons].join('\n  '));
 }
 
-if (option === '--check') {
+const start = run('git', 'merge-base', 'origin/main', commit).trim();
+const changed = contents(differentFiles(start, commit), start, commit);
+const changedChecks = findChangedChecks(changed).map(({ file }) => file);
+const question = confirmationNeeded(changedChecks, commit, values['accept-checks']);
+if (question) stop(question);
+
+if (values.check) {
   console.log(`Pull request ${number} may merge. Nothing was merged.`);
   process.exit();
 }
@@ -31,3 +39,8 @@ if (option === '--check') {
 // Merges only the commit that was checked. A merge commit keeps the failing-test-first history.
 run('gh', 'pr', 'merge', number, '--merge', '--match-head-commit', commit);
 console.log(`Merged pull request ${number} at ${commit}.`);
+
+function stop(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
