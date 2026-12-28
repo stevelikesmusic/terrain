@@ -23,7 +23,7 @@ nav .in{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 nav a{flex:none;color:#f1f8e9;border-radius:22px;padding:0 16px;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;text-decoration:none}
 nav a[aria-current]{background:#f1f8e9;color:#0f3d33}
 #cnt{background:#c8324a;color:#fff;border-radius:11px;min-width:22px;text-align:center;font-size:14px;padding:0 6px}
-main{min-height:70vh}
+main{min-height:100vh}
 .read{display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;align-items:start}
 #toc{position:sticky;top:88px;display:grid;margin-top:18px;max-height:calc(100vh - 110px);overflow-y:auto}
 #toc a{color:var(--ink);text-decoration:none;padding:8px 10px;border-radius:8px;font-size:15px;line-height:1.35}#toc a:hover{background:var(--card)}
@@ -163,10 +163,10 @@ async function loadDoc(){if($('doc').dataset.ok)return;try{const r=await fetch('
   if(window.marked&&window.DOMPurify){$('doc').innerHTML=DOMPurify.sanitize(marked.parse(t));$('doc').querySelectorAll('table').forEach(x=>{const w=document.createElement('div');w.className='scroll';x.replaceWith(w);w.append(x)})}else{$('doc').style.whiteSpace='pre-wrap';$('doc').textContent=t}$('doc').dataset.ok=1;
   $('toc').replaceChildren(...[...$('doc').querySelectorAll('h2')].map((h,n)=>{h.id='design-'+(n+1);h.tabIndex=-1;const a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;return a}))}catch(x){$('doc').textContent='The design couldn’t load. Open another page of the hub, then come back to try again.'}}
 const V=['needs','team','decisions','design','notes'];let cur='';
-async function route(){const h=location.hash.slice(1),v=V.find(x=>h===x||h.startsWith(x+'-'))||'needs';
-  V.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelector('header').hidden=v!=='needs';
+async function route(){const h=location.hash.slice(1),v=V.find(x=>h===x||h.startsWith(x+'-'))||'needs',y=Math.min(scrollY,document.querySelector('header').offsetHeight);
+  V.forEach(x=>$('v-'+x).hidden=x!==v);
   document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');if(on&&v!==cur)a.scrollIntoView({block:'nearest',inline:'nearest'})});
-  if(v!==cur||h===v)scrollTo(0,0);cur=v;
+  if(v!==cur||h===v)scrollTo(0,y);cur=v;
   if(v==='design'){await loadDoc();document.querySelectorAll('#toc a').forEach(a=>a.hash==='#'+h?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));if(h!==v)$(h)?.scrollIntoView()}}
 addEventListener('hashchange',route);
 async function start(s){D=s?.D||{};F=s?.F||'all';if(s?.note)$('nt').value=s.note;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===F));draw();route();
