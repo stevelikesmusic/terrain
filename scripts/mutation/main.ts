@@ -1,9 +1,20 @@
 import { spawnSync } from 'node:child_process';
-import { changedFiles, projectFiles } from '../git.ts';
-import { filesToMutate } from './files-to-mutate.ts';
+import { branchStart, changedFiles, changedLines, listFiles, projectFiles, run } from '../git.ts';
+import { whatToMutate } from './files-to-mutate.ts';
+
+const base = branchStart();
+const existedBefore = new Set(listFiles('ls-tree', '-r', '--name-only', base));
+
+/** Where a rule differs from the start of the branch, or undefined when the whole rule is new. */
+const linesChangedIn = (file: string) =>
+  existedBefore.has(file)
+    ? changedLines(run('git', 'diff', '--unified=0', base, '--', file))
+    : undefined;
 
 const existing = projectFiles();
-const files = filesToMutate(process.argv.includes('--all') ? existing : changedFiles(), existing);
+const files = process.argv.includes('--all')
+  ? whatToMutate(existing, existing, () => undefined)
+  : whatToMutate(changedFiles(), existing, linesChangedIn);
 
 if (files.length === 0) {
   console.log('No rules in shared changed, so there is nothing to break on purpose.');

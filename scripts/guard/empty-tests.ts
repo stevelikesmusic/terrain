@@ -15,9 +15,10 @@ export function findEmptyTests(source: string, file = 'test.ts'): { title: strin
 }
 
 function checksSomething(node: Node): boolean {
-  if (isCallTo(node, /^expect.+/)) return true; // A helper such as expectFed(creature).
+  // A helper such as expectFed, whether called here or handed to something that calls it.
+  if (node.type === 'Identifier' && /^expect.+/.test(String(node.name))) return true;
   if (node.type === 'CallExpression') {
-    const subject = descendants(node.callee as Node).find((inner) => isCallTo(inner, /^expect$/));
+    const subject = descendants(node.callee as Node).find((inner) => isExpectCall(inner));
     if (subject) {
       const [actual] = subject.arguments as Node[];
       const [expected] = node.arguments as Node[];
@@ -31,7 +32,7 @@ function checksSomething(node: Node): boolean {
   return children(node).some(checksSomething);
 }
 
-function isCallTo(node: Node, name: RegExp): boolean {
+function isExpectCall(node: Node): boolean {
   const callee = node.callee as Node | undefined;
-  return node.type === 'CallExpression' && name.test(String(callee?.name));
+  return node.type === 'CallExpression' && callee?.name === 'expect';
 }

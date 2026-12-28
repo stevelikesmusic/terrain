@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "plugins": ["@stryker-mutator/vitest-runner"],
   "testRunner": "vitest",
-  "mutate": ["shared/**/*.ts", "!shared/**/*.test.ts"],
+  "mutate": ["shared/**/*.ts", "!shared/**/*.test.ts", "!shared/**/testing/**"],
   "reporters": ["clear-text"],
   "clearTextReporter": { "allowColor": false, "reportTests": false },
   "thresholds": { "high": 100, "low": 100, "break": 100 }

@@ -16,6 +16,12 @@ test('only the changed lines of a rule in shared are broken on purpose', () => {
   ]);
 });
 
+test('a new rule is broken everywhere, even before it has a test', () => {
+  expect(whatToMutate(['shared/world/sky.ts'], existing, () => undefined)).toEqual([
+    'shared/world/sky.ts',
+  ]);
+});
+
 test.each([
   ['alone', ['shared/world/sky.test.ts']],
   ['together with its rule', ['shared/world/sky.ts', 'shared/world/sky.test.ts']],
