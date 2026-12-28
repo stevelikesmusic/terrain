@@ -1,8 +1,18 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  copyFile,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  truncate,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { keepBackingUp } from './backups.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
 
 const settings = { backUpEveryMinutes: 60, latestBackupsToKeep: 3, daysOfBackupsToKeep: 5 };
@@ -81,6 +91,44 @@ describe('a saved game that cannot be used is refused and left alone', () => {
     expect(() => openSaves(folder, settings)).toThrow(SavesProblem);
     expect(await readFile(join(folder, 'terrain.db'), 'utf8')).toBe(damaged);
   });
+
+  test('because part of it was wiped', async () => {
+    const everyone = Array.from({ length: 1000 }, (_, i) => [`player ${i}`, place] as const);
+    open().savePlaces(new Map(everyone));
+    opened.pop()?.close();
+    const file = join(folder, 'terrain.db');
+    const wiped = (await readFile(file)).fill(0, 5 * 4096, 6 * 4096);
+    await writeFile(file, wiped);
+    expect(() => openSaves(folder, settings)).toThrow(SavesProblem);
+    expect(wiped.equals(await readFile(file))).toBe(true);
+  });
+
+  test.each([
+    ['empty', (file: string) => truncate(file)],
+    ['missing', (file: string) => rm(file)],
+  ])('because it is %s though there are backups', async (_, lose) => {
+    open().backUpIfDue(new Date());
+    opened.pop()?.close();
+    await lose(join(folder, 'terrain.db'));
+    expect(() => openSaves(folder, settings)).toThrow(SavesProblem);
+    expect(await backups()).toHaveLength(1);
+  });
+
+  test.each(['empty', 'missing'])(
+    'because it is %s though the newest progress is still beside it',
+    async (lost) => {
+      open().savePlaces(new Map([['one', place]]));
+      // What a killed server leaves behind: the newest progress is not in the main file yet.
+      const killed = await mkdtemp(join(folder, 'killed-'));
+      const progress = join(killed, 'terrain.db-wal');
+      await copyFile(join(folder, 'terrain.db-wal'), progress);
+      if (lost === 'empty') await writeFile(join(killed, 'terrain.db'), '');
+      const { size } = await stat(progress);
+      expect(size).toBeGreaterThan(0);
+      expect(() => openSaves(killed, settings)).toThrow(SavesProblem);
+      expect((await stat(progress)).size).toBe(size);
+    },
+  );
 
   test('because a newer version of the game made it', () => {
     const first = 'CREATE TABLE first (a)';
@@ -179,5 +227,53 @@ describe('backups', () => {
     await rm(join(folder, 'backups', backup ?? 'none'));
     reopen().backUpIfDue(hours(0));
     expect(await backups()).toEqual([backup]);
+  });
+
+  test('what failed backups left behind is cleared away by the next one', async () => {
+    open().backUpIfDue(hours(0));
+    const [backup] = await backups();
+    const leftover = join(folder, 'backups', '2029-12-31T00-00-00-000Z.db.part');
+    await writeFile(leftover, 'half a backup');
+    await writeFile(`${leftover}-journal`, 'half a backup');
+    reopen().backUpIfDue(hours(1));
+    const now = await backups();
+    expect(now).toHaveLength(2);
+    expect(now).toContain(backup);
+    expect(now.filter((file) => !file.endsWith('.db'))).toEqual([]);
+  });
+
+  describe('while the server runs', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: hours(0) });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+    const minutesPass = (count: number) => vi.advanceTimersByTime(count * 60_000);
+
+    test('are made at once and then whenever due', async () => {
+      keepBackingUp(open());
+      expect(await backups()).toHaveLength(1);
+      minutesPass(59);
+      expect(await backups()).toHaveLength(1);
+      minutesPass(1);
+      expect(await backups()).toHaveLength(2);
+      minutesPass(60);
+      expect(await backups()).toHaveLength(3);
+    });
+
+    test('that fail are reported, and tried again a minute later', async () => {
+      const complaints: unknown[] = [];
+      vi.spyOn(console, 'error').mockImplementation((complaint) => complaints.push(complaint));
+      const inTheWay = join(folder, 'backups');
+      await writeFile(inTheWay, 'not a folder');
+      keepBackingUp(open());
+      expect(complaints).toEqual([expect.stringContaining('The backup failed')]);
+      await rm(inTheWay);
+      minutesPass(1);
+      expect(await backups()).toHaveLength(1);
+      expect(complaints).toHaveLength(1);
+    });
   });
 });
