@@ -8,7 +8,7 @@ test('what is kept for a failed test explains it, and gives away no secret and n
   page,
 }) => {
   const link = await newLink('Bramble');
-  await openWithLink(page, link);
+  await openWithLink(page, link, test.info());
   await drawn(page);
   const read = async () => {
     const kept = test.info().attachments.filter(({ name }) => name === DIARY);
@@ -19,7 +19,10 @@ test('what is kept for a failed test explains it, and gives away no secret and n
     canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
   });
   await expect.poll(read).toContain('graphics lost');
-  await expect.poll(read).toMatch(/connection closed, 1\d\d\d/);
+  await drawn(page);
+  // The same player on another page takes over.
+  await (await page.context().newPage()).goto('/');
+  await expect.poll(read).toContain('connection closed, 4001');
   const diary = await read();
   expect(diary).toContain('draws with webgl2');
   expect(diary).toContain('connection open');

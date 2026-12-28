@@ -4,7 +4,7 @@ import { drawn, picture, wholePicture } from '../client/testing/see.ts';
 import { signIn } from '../server/testing/sign-in-page.ts';
 
 test.use({ viewport: { width: 800, height: 400 } });
-test.beforeEach(({ page }) => signIn(page));
+test.beforeEach(({ page }, running) => signIn(page, running));
 
 /** Takes the graphics away, as phones do to pages in the background. */
 const loseGraphics = (page: Page) =>

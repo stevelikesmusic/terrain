@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import { type Browser, expect, type Page, type TestInfo, test } from '@playwright/test';
 import { drawn, whereIs } from '../client/testing/see.ts';
 import { type RealServer, realServer } from '../server/testing/real-server.ts';
 import { openWithLink } from '../server/testing/sign-in-page.ts';
@@ -12,10 +12,15 @@ test.beforeEach(async () => {
 test.afterEach(() => server.close());
 
 /** A child at a device of their own, signed in and in the world. */
-async function child(browser: Browser, nickname: string, isNew = true): Promise<Page> {
+async function child(
+  browser: Browser,
+  running: TestInfo,
+  nickname: string,
+  isNew = true,
+): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 600, height: 400 } });
   const page = await context.newPage();
-  await openWithLink(page, await linkFor(server.data, nickname, isNew));
+  await openWithLink(page, await linkFor(server.data, nickname, isNew), running);
   await drawn(page);
   await expect.poll(() => whereIs(page, 'you')).toBeDefined();
   return page;
@@ -31,8 +36,11 @@ async function lookRight(page: Page, radians: number) {
   }
 }
 
-test('two children see each other walk', async ({ browser }) => {
-  const [fern, moss] = await Promise.all([child(browser, 'Fern'), child(browser, 'Moss')]);
+test('two children see each other walk', async ({ browser }, running) => {
+  const [fern, moss] = await Promise.all([
+    child(browser, running, 'Fern'),
+    child(browser, running, 'Moss'),
+  ]);
   const seenBy = async (page: Page) => (await whereIs(page, 'friend'))?.x ?? Number.NaN;
   await lookRight(fern, 1);
   await fern.keyboard.down('KeyW');
@@ -57,8 +65,11 @@ test('two children see each other walk', async ({ browser }) => {
 
 test('when the server crashes and comes back, everyone goes on where they were', async ({
   browser,
-}) => {
-  const [fern, moss] = await Promise.all([child(browser, 'Fern'), child(browser, 'Moss')]);
+}, running) => {
+  const [fern, moss] = await Promise.all([
+    child(browser, running, 'Fern'),
+    child(browser, running, 'Moss'),
+  ]);
   await lookRight(fern, 1);
   await fern.keyboard.down('KeyW');
   await fern.waitForTimeout(1500);
@@ -85,9 +96,9 @@ test('when the server crashes and comes back, everyone goes on where they were',
 
 test('going on on another device ends the game on the first, which can take it back', async ({
   browser,
-}) => {
-  const first = await child(browser, 'Fern');
-  const second = await child(browser, 'Fern', false);
+}, running) => {
+  const first = await child(browser, running, 'Fern');
+  const second = await child(browser, running, 'Fern', false);
   await expect(first.getByRole('alert')).toHaveText(/playing on another device/);
   // It stays that way, instead of the two taking turns.
   await first.waitForTimeout(2000);
@@ -96,16 +107,16 @@ test('going on on another device ends the game on the first, which can take it b
   await expect(second.getByRole('alert')).toHaveText(/playing on another device/);
 });
 
-test('on a phone, one thumb walks while a finger looks around', async ({ browser }) => {
+test('on a phone, one thumb walks while a finger looks around', async ({ browser }, running) => {
   const context = await browser.newContext({
     viewport: { width: 600, height: 300 },
     hasTouch: true,
     isMobile: true,
   });
   const fern = await context.newPage();
-  await openWithLink(fern, await linkFor(server.data, 'Fern'));
+  await openWithLink(fern, await linkFor(server.data, 'Fern'), running);
   await drawn(fern);
-  const moss = await child(browser, 'Moss');
+  const moss = await child(browser, running, 'Moss');
   const session = await context.newCDPSession(fern);
   const touch = (type: 'touchStart' | 'touchMove', ...touchPoints: object[]) =>
     session.send('Input.dispatchTouchEvent', { type, touchPoints } as never);

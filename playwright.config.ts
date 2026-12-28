@@ -26,7 +26,11 @@ export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*', // Every file here is a browser test, whatever it is called.
   forbidOnly: true,
-  reporter: [['list'], ['./scripts/guard/skipped-browser-tests.ts']],
+  reporter: [
+    ['list'],
+    ['./scripts/guard/skipped-browser-tests.ts'],
+    ['./scripts/testing/what-happened.ts'],
+  ],
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
