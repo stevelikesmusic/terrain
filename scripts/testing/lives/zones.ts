@@ -1,4 +1,4 @@
-import type { Food } from '../../shared/biology/needs.ts';
+import type { Food } from '../../../shared/biology/needs.ts';
 
 /**
  * Guesses about a valley that does not exist yet, used only to try the biology rules. The real valley replaces them.
@@ -63,7 +63,7 @@ export const ZONES = {
   },
 } satisfies Record<string, Zone>;
 
-/** Energy in one piece of food, in the energy of plants. An animal is a bigger meal than a leaf. */
+/** How much one piece of food fills a stomach, measured as the energy of that much plants. */
 export const PIECE: Record<Food, number> = {
   plants: 45,
   insects: 40,

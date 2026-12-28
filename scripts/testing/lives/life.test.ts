@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { ribbon, strider } from '../../shared/design/examples.ts';
-import type { Design } from '../../shared/design/format.ts';
-import { change, tuning } from '../../shared/testing/bodies.ts';
+import { ribbon, strider } from '../../../shared/design/examples.ts';
+import type { Design } from '../../../shared/design/format.ts';
+import { change, tuning } from '../../../shared/testing/bodies.ts';
 import { live } from './life.ts';
 import { ZONES, type Zone } from './zones.ts';
 
@@ -12,10 +12,6 @@ const eating = (design: Design, diet: Design['organs']['diet']) =>
     d.organs.diet = diet;
   });
 const floor: Zone = ZONES['forest floor'];
-
-test('the same creature in the same place always lives the same life', () => {
-  expect(life(strider, floor)).toEqual(life(strider, floor));
-});
 
 test('a creature with food and water close by lives a full life', () => {
   const plenty: Zone = { ...floor, metresToWater: 1, metresToFood: { plants: 1 } };

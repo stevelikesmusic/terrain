@@ -1,6 +1,6 @@
-import { ribbon, strider, trundler } from '../../shared/design/examples.ts';
-import { DIETS, type Design } from '../../shared/design/format.ts';
-import { change, tuning } from '../../shared/testing/bodies.ts';
+import { ribbon, strider, trundler } from '../../../shared/design/examples.ts';
+import { DIETS, type Design } from '../../../shared/design/format.ts';
+import { change, tuning } from '../../../shared/testing/bodies.ts';
 import { live } from './life.ts';
 import { ZONES } from './zones.ts';
 
