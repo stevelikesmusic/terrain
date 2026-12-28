@@ -17,9 +17,8 @@ export async function colorsAt(page: Page, ...spots: Spot[]) {
   const picture = await page.screenshot({ scale: 'css' });
   return page.evaluate(
     async ({ png, places }) => {
-      const bitmap = await createImageBitmap(
-        await (await fetch(`data:image/png;base64,${png}`)).blob(),
-      );
+      const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes]));
       const context = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
       return places.map(([x, y]) => {
         context?.drawImage(bitmap, x - 3, y - 3, 6, 6, 0, 0, 1, 1);
