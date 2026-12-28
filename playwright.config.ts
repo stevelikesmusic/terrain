@@ -7,6 +7,7 @@ const port = process.env.SMOKE_PORT;
 // Proves the built game loads and responds. Without a real graphics card it says nothing about looks or speed.
 export default defineConfig({
   testDir: 'e2e',
+  testMatch: '**/*', // Every file here is a browser test, whatever it is called.
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

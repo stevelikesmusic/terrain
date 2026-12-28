@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['{client,server,shared,scripts}/**/*.test.ts'],
+    // Vitest finds .test and .spec files with any ending, in every folder but these.
+    exclude: ['**/node_modules/**', '**/dist/**', 'docs/**', 'hub/**', 'e2e/**', '.stryker-tmp/**'],
   },
 });
