@@ -49,18 +49,41 @@ export interface View {
   drawnWith: 'WebGPU' | 'WebGL2';
 }
 
+/** WebGPU sometimes never answers. A player should not wait longer than this for nothing. */
+const MOST_WEBGPU_MS = 3000;
+
+async function startRenderer(forceWebGL: boolean): Promise<WebGPURenderer> {
+  const start = (forced: boolean) => {
+    const renderer = new WebGPURenderer({
+      antialias: true,
+      forceWebGL: forced,
+      powerPreference: 'high-performance',
+    });
+    return { renderer, ready: renderer.init() };
+  };
+  const first = start(forceWebGL);
+  if (forceWebGL) return first.ready.then(() => first.renderer);
+  const tooLate = new Promise<'too late'>((later) =>
+    setTimeout(() => later('too late'), MOST_WEBGPU_MS),
+  );
+  if ((await Promise.race([first.ready, tooLate])) !== 'too late') return first.renderer;
+  // If it answers after all, nobody needs it any more.
+  first.ready.then(
+    () => first.renderer.dispose(),
+    () => {},
+  );
+  const second = start(true);
+  await second.ready;
+  return second.renderer;
+}
+
 /** Fills the page with the game and draws it for as long as the page is open. Fails if this device cannot draw it. */
 export async function openView(
   { quality, forceWebGL }: ViewSettings,
   parts: readonly ScenePart[],
-  { onFrame }: ViewEvents,
+  { onFrame, onLost, onError }: ViewEvents,
 ): Promise<View> {
-  const renderer = new WebGPURenderer({
-    antialias: true,
-    forceWebGL,
-    powerPreference: 'high-performance',
-  });
-  await renderer.init();
+  const renderer = await startRenderer(forceWebGL);
   const canvas = renderer.domElement;
 
   const scene = new Scene();
@@ -85,13 +108,23 @@ export async function openView(
   canvas.className = 'view';
   document.body.prepend(canvas);
 
+  const stop = () => void renderer.setAnimationLoop(null);
+  renderer.onDeviceLost = () => {
+    stop();
+    onLost();
+  };
   const timer = new FrameTimer();
   await renderer.setAnimationLoop((now: number) => {
-    const frame: Frame = { seconds: timer.secondsAt(now), camera, quality };
-    for (const part of parts) part.update?.(frame);
-    renderer.render(scene, camera);
-    canvas.dataset.drawn = '';
-    onFrame(now);
+    try {
+      const frame: Frame = { seconds: timer.secondsAt(now), camera, quality };
+      for (const part of parts) part.update?.(frame);
+      renderer.render(scene, camera);
+      canvas.dataset.drawn = '';
+      onFrame(now);
+    } catch (error) {
+      stop();
+      onError(error);
+    }
   });
   const isWebGL = (renderer.backend as WebGLBackend).isWebGLBackend === true;
   return { camera, drawnWith: isWebGL ? 'WebGL2' : 'WebGPU' };
