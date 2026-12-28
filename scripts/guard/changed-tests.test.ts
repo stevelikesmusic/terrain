@@ -155,6 +155,12 @@ describe('edits that need no explanation', () => {
     expect(changesTo(after)).toEqual([]);
   });
 
+  test('a new file of test helpers, whatever it sets up', () => {
+    const after = 'beforeEach(() => { reset(); });\nexport const hungry = { hunger: 10 };';
+    const file = 'shared/testing/hungry.ts';
+    expect(findChangedTests([{ file, before: undefined, after }])).toEqual([]);
+  });
+
   test('a new helper beside an existing one', () => {
     const before = 'export function expectFed(creature) { expect(creature.hunger).toBe(0); }';
     const after = `${before}\nexport const thirsty = { thirst: 10 };`;
