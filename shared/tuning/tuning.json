@@ -303,6 +303,204 @@
       "about": "Share of step noise that paws take away."
     }
   },
+  "age": {
+    "ordinaryLife": {
+      "value": 45,
+      "min": 10,
+      "max": 180,
+      "about": "Minutes of play an ordinary life lasts."
+    },
+    "ordinaryKg": {
+      "value": 75,
+      "min": 1,
+      "max": 500,
+      "about": "Weight of a creature that lives an ordinary life."
+    },
+    "sizeLife": {
+      "value": 0.12,
+      "min": 0,
+      "max": 0.5,
+      "about": "How much size lengthens life."
+    },
+    "coldLife": {
+      "value": 1.1,
+      "min": 1,
+      "max": 2,
+      "about": "How many times as long a cold-blooded creature lives."
+    },
+    "careGain": {
+      "value": 0.25,
+      "min": 0,
+      "max": 1,
+      "about": "Share of life that the best care adds."
+    },
+    "neglectLoss": {
+      "value": 0.3,
+      "min": 0,
+      "max": 0.8,
+      "about": "Share of life that the worst neglect takes."
+    },
+    "leastLife": {
+      "value": 20,
+      "min": 12,
+      "max": 60,
+      "about": "Minutes that every creature lives at least, however small or neglected."
+    },
+    "babyMinutes": {
+      "value": 4,
+      "min": 1,
+      "max": 8,
+      "about": "Minutes as a protected baby."
+    },
+    "youngMinutes": {
+      "value": 6,
+      "min": 1,
+      "max": 11,
+      "about": "Minutes as a youngster, still growing."
+    },
+    "elderFrom": {
+      "value": 0.8,
+      "min": 0.5,
+      "max": 0.95,
+      "about": "Share of a life after which it is an elder."
+    },
+    "hatchSize": {
+      "value": 0.35,
+      "min": 0.2,
+      "max": 0.8,
+      "about": "Share of its adult length it has when it hatches."
+    },
+    "elderPace": {
+      "value": 0.75,
+      "min": 0.4,
+      "max": 1,
+      "about": "Share of its speed it keeps at the very end of its life."
+    },
+    "careMinutes": {
+      "value": 10,
+      "min": 2,
+      "max": 40,
+      "about": "Minutes of being well that take care from ordinary to best."
+    },
+    "neglectMinutes": {
+      "value": 5,
+      "min": 1,
+      "max": 30,
+      "about": "Minutes of being weak that take care from ordinary to worst."
+    }
+  },
+  "health": {
+    "hardToughness": {
+      "value": 0.35,
+      "min": 0,
+      "max": 0.6,
+      "about": "Share of a blow that the hardest body turns away."
+    },
+    "skinToughness": {
+      "value": 0.15,
+      "min": 0,
+      "max": 0.3,
+      "about": "Share of a blow that the thickest skin turns away."
+    },
+    "scaleToughness": {
+      "value": 0.3,
+      "min": 0,
+      "max": 0.35,
+      "about": "Share of a blow that the thickest scales turn away."
+    },
+    "youngHealing": {
+      "value": 1.5,
+      "min": 1,
+      "max": 4,
+      "about": "How many times as fast the young heal."
+    },
+    "elderHealing": {
+      "value": 0.7,
+      "min": 0.2,
+      "max": 1,
+      "about": "How fast elders heal, compared with adults."
+    },
+    "coldHealing": {
+      "value": 0.8,
+      "min": 0.3,
+      "max": 1,
+      "about": "How fast cold blood heals, compared with warm."
+    },
+    "healMinutes": {
+      "value": 6,
+      "min": 1,
+      "max": 30,
+      "about": "Minutes a warm-blooded adult takes to heal the worst wound."
+    },
+    "tendedHealing": {
+      "value": 2,
+      "min": 1,
+      "max": 5,
+      "about": "How many times as fast a tended wound heals."
+    },
+    "hungryHealing": {
+      "value": 0.5,
+      "min": 0.1,
+      "max": 1,
+      "about": "How fast a hungry or thirsty creature heals."
+    },
+    "infectFrom": {
+      "value": 0.25,
+      "min": 0.05,
+      "max": 0.9,
+      "about": "How deep a wound must be to turn bad if left alone."
+    },
+    "infectMinutes": {
+      "value": 3,
+      "min": 1,
+      "max": 20,
+      "about": "Minutes a deep wound takes to turn bad."
+    },
+    "cleanMinutes": {
+      "value": 0.5,
+      "min": 0.1,
+      "max": 5,
+      "about": "Minutes of tending that clear a wound that has turned bad."
+    },
+    "infectedHealing": {
+      "value": 0.3,
+      "min": 0.1,
+      "max": 1,
+      "about": "How fast a bad wound heals."
+    },
+    "hurtPace": {
+      "value": 0.3,
+      "min": 0,
+      "max": 0.5,
+      "about": "Share of speed lost to the worst wound."
+    },
+    "infectedPace": {
+      "value": 0.2,
+      "min": 0,
+      "max": 0.4,
+      "about": "Share of speed lost to a wound that has turned bad."
+    }
+  },
+  "learning": {
+    "leastLearning": {
+      "value": 0.6,
+      "min": 0.1,
+      "max": 2,
+      "about": "How fast the smallest brain learns."
+    },
+    "brainLearning": {
+      "value": 0.8,
+      "min": 0,
+      "max": 4,
+      "about": "Extra speed of learning from the biggest brain."
+    },
+    "youngLearning": {
+      "value": 1.5,
+      "min": 1,
+      "max": 4,
+      "about": "How many times as fast the young learn."
+    }
+  },
   "senses": {
     "leastSight": {
       "value": 8,

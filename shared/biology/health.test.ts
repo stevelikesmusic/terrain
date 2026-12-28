@@ -107,6 +107,7 @@ describe('a wound worked out by hand', () => {
   test('a small wound closes by itself and never turns bad', () => {
     const scratch = injure(unhurt, 0.2, 0);
     expect(after(1, scratch).hurt).toBeCloseTo(0.1, 5);
+    expect(after(1, scratch).infection).toBe(0);
     expect(after(3, scratch)).toMatchObject({ hurt: 0, infection: 0 });
   });
 
@@ -115,6 +116,25 @@ describe('a wound worked out by hand', () => {
     expect(after(2).hurt).toBeLessThan(0.6);
     expect(after(5).infection).toBe(1);
     expect(after(1, { hurt: 0.6, infection: 1 }).hurt).toBeCloseTo(0.55, 5);
+  });
+
+  test('only a wound deeper than 0.3 turns bad', () => {
+    const second = (force: number) =>
+      passHealing(
+        injure(unhurt, force, 0),
+        1,
+        { isTended: false, isFed: true, healing: 1 },
+        simple,
+      );
+    expect(second(0.3).infection).toBe(0);
+    expect(second(0.31).infection).toBeGreaterThan(0);
+  });
+
+  test('a longer cleaning time clears it more slowly', () => {
+    const slow = { ...simple, health: { ...simple.health, cleanMinutes: 4 } };
+    const tended = { isTended: true, isFed: true, healing: 1 };
+    const cleaned = passHealing({ hurt: 0.6, infection: 1 }, 60, tended, slow);
+    expect(cleaned.infection).toBeCloseTo(0.75, 5);
   });
 
   test('tending clears it in a minute and doubles the healing', () => {
@@ -142,6 +162,9 @@ describe('a wound worked out by hand', () => {
     expect(paceOfWound(unhurt, simple)).toBe(1);
     expect(paceOfWound({ hurt: 0.5, infection: 0 }, simple)).toBeCloseTo(0.8, 5);
     expect(paceOfWound({ hurt: 1, infection: 1 }, simple)).toBeCloseTo(0.4, 5);
-    expect(after(40, { hurt: 1, infection: 1 }).hurt).toBe(0);
+    expect(after(40, { hurt: 1, infection: 1 })).toEqual(unhurt);
+    const living = { isTended: false, isFed: true, healing: 1 };
+    const closed = { hurt: 0, infection: 0.5 };
+    expect(passHealing(closed, 0, living, simple)).toEqual(closed);
   });
 });
