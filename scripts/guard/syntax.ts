@@ -10,8 +10,8 @@ export interface Node {
 const isNode = (value: unknown): value is Node =>
   typeof value === 'object' && value !== null && 'type' in value;
 
-export function parse(source: string): Node[] {
-  const { program, errors } = parseSync('test.ts', source);
+export function parse(source: string, file: string): Node[] {
+  const { program, errors } = parseSync(file, source);
   if (errors.length > 0) throw new Error(errors.map(({ message }) => message).join('\n'));
   return program.body as unknown as Node[];
 }

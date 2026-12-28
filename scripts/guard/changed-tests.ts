@@ -7,7 +7,8 @@ export interface ChangedFile {
   after: string | undefined;
 }
 
-export interface ChangedTest {
+/** Something that needs a reason in the pull request. */
+export interface Change {
   file: string;
   title: string;
 }
@@ -30,11 +31,11 @@ interface TestFile {
  * Existing tests that were changed, removed or switched off, and existing setup that was altered.
  * New tests, new cases in a table, formatting, comments and moved files are not changes.
  */
-export function findChangedTests(files: ChangedFile[]): ChangedTest[] {
+export function findChangedTests(files: ChangedFile[]): Change[] {
   const read = files.map(({ file, before, after }) => ({
     file,
-    before: readTestFile(before ?? ''),
-    after: after === undefined ? undefined : readTestFile(after),
+    before: readTestFile(before ?? '', file),
+    after: after === undefined ? undefined : readTestFile(after, file),
   }));
   const testsAfter = read.flatMap(({ after }) => after?.tests ?? []);
 
@@ -70,33 +71,33 @@ function isSetupChanged(before: TestFile, after: TestFile): boolean {
 const separator = '\n';
 const groupOf = (path: string) => path.split(separator).slice(0, -1).join(separator);
 
-function readTestFile(source: string): TestFile {
-  const file: TestFile = { tests: [], setup: [] };
+function readTestFile(source: string, file: string): TestFile {
+  const found: TestFile = { tests: [], setup: [] };
 
   function read(statements: Node[], group: string[], callees: string) {
     for (const statement of statements) {
-      const found = asTestCall(statement, source);
-      if (found?.kind === 'group') {
-        const around = callees + found.callee + meaning(found.rows);
-        read(found.body, [...group, found.title], around);
-      } else if (found) {
-        file.tests.push({
-          title: found.title,
-          path: [...group, found.title].join(separator),
-          meaning: callees + found.callee + meaning(found.call.arguments),
-          rows: found.rows.map(meaning),
+      const call = asTestCall(statement, source);
+      if (call?.kind === 'group') {
+        const around = callees + call.callee + meaning(call.rows);
+        read(call.body, [...group, call.title], around);
+      } else if (call) {
+        found.tests.push({
+          title: call.title,
+          path: [...group, call.title].join(separator),
+          meaning: callees + call.callee + meaning(call.call.arguments),
+          rows: call.rows.map(meaning),
         });
       } else {
         const affectsOthers = statement.type === 'ExpressionStatement';
         for (const part of setupParts(statement)) {
-          file.setup.push({ group: group.join(separator), meaning: part, affectsOthers });
+          found.setup.push({ group: group.join(separator), meaning: part, affectsOthers });
         }
       }
     }
   }
 
-  read(parse(source), [], '');
-  return file;
+  read(parse(source, file), [], '');
+  return found;
 }
 
 /** Splits an import into one part per name, so importing something more is not a change. */

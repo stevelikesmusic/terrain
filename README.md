@@ -32,6 +32,7 @@ and the server, so its types include neither.
 
 - **Test guard:** you changed or removed a test that already existed. If the requirement changed, copy the lines it
   prints into the pull request under "Changed tests" and give the reason. Otherwise the code is wrong, not the test.
+  Changes to workflows, settings and scripts are explained the same way under "Changed checks".
 - **Mutation:** it lists changes to your code that no test noticed. Add a test for the behavior that broke. If a
   change truly makes no difference, write `// Stryker disable next-line <kind>: <reason>` above the line.
 - **Push refused:** only documents go straight to `main`. `pnpm install` turns this hook on.

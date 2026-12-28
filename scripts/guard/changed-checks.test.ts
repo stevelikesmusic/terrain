@@ -19,12 +19,16 @@ test.each([
   'playwright.config.ts',
   'stryker.config.json',
   'pnpm-workspace.yaml',
-  'scripts/guard/main.ts',
-  'scripts/check-size.ts',
 ])('a change to %s must be explained', (file) => {
   expect(changed(file, 'a', 'b')).toEqual([file]);
   expect(changed(file, undefined, 'b')).toEqual([file]);
   expect(changed(file, 'a', undefined)).toEqual([file]);
+});
+
+test('a change to a script the checks use must be explained, but a new script need not be', () => {
+  expect(changed('scripts/check-size.ts', 'a', 'b')).toEqual(['scripts/check-size.ts']);
+  expect(changed('scripts/check-size.ts', 'a', undefined)).toEqual(['scripts/check-size.ts']);
+  expect(changed('scripts/check-size.ts', undefined, 'b')).toEqual([]);
 });
 
 test.each([

@@ -2,7 +2,7 @@
 export function filesToMutate(changed: string[], existing: string[]): string[] {
   const rules = changed
     .filter((file) => file.startsWith('shared/') && file.endsWith('.ts'))
-    .map((file) => file.replace(/\.test\.ts$/, '.ts'))
+    .map((file) => file.replace(/\.(test|spec)\.ts$/, '.ts'))
     .filter((file) => existing.includes(file));
   return [...new Set(rules)];
 }

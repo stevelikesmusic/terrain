@@ -14,3 +14,12 @@ Only for tests that already existed. One line each, or the test guard fails:
 -->
 
 None
+
+## Changed checks
+
+<!--
+Only for workflows, settings, scripts and package.json commands. One line each, or the test guard fails:
+- file name: why, and whether any check becomes less strict
+-->
+
+None

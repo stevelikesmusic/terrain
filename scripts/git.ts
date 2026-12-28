@@ -4,14 +4,26 @@ export function run(command: string, ...args: string[]): string {
   return execFileSync(command, args, { encoding: 'utf8', maxBuffer: 100_000_000 });
 }
 
-export const lines = (text: string) => text.split('\n').filter(Boolean);
+/** Runs a git command that lists files. Without -z, git disguises unusual names. */
+export const listFiles = (...args: string[]) =>
+  run('git', ...args, '-z')
+    .split('\0')
+    .filter(Boolean);
 
-/** Runs a git command that lists files. */
-export const listFiles = (...args: string[]) => lines(run('git', ...args));
+/** Every file that differs. A moved file counts as both its old and new name. */
+export const differentFiles = (...commits: string[]) =>
+  listFiles('diff', '--name-only', '--no-renames', ...commits);
 
 /** Where this branch left main. */
 export const branchStart = () => run('git', 'merge-base', 'origin/main', 'HEAD').trim();
 
+/** Files in the project now, including new ones that are not yet committed. */
+export const projectFiles = () =>
+  listFiles('ls-files', '--cached', '--others', '--exclude-standard');
+
 /** Files that differ from the start of the branch, including work not yet committed. */
-export const changedFiles = () =>
-  lines(run('git', 'diff', '--name-only', '--no-renames', branchStart()));
+export const changedFiles = () => {
+  const committedBefore = new Set(listFiles('ls-tree', '-r', '--name-only', branchStart()));
+  const added = projectFiles().filter((file) => !committedBefore.has(file));
+  return [...new Set([...differentFiles(branchStart()), ...added])];
+};

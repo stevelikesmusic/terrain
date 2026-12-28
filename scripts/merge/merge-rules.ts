@@ -35,17 +35,21 @@ export function reasonsNotToMerge(
     reasons.push(`main has newer code (${newCode.join(', ')}): bring the branch up to date`);
   }
 
+  const finished = statusCheckRollup.filter(({ status }) => status === 'COMPLETED');
+  const waiting = statusCheckRollup.filter(({ status }) => status !== 'COMPLETED');
+  for (const { name, status } of waiting) reasons.push(`${name}: ${status.toLowerCase()}`);
+
   const latest = new Map(
-    statusCheckRollup
+    finished
       .toSorted((a, b) => a.startedAt.localeCompare(b.startedAt))
       .map((check) => [check.name, check]),
   );
-  for (const name of new Set([...requiredChecks, ...latest.keys()])) {
-    const check = latest.get(name);
-    if (!check) reasons.push(`${name}: did not run`);
-    else if (check.conclusion !== 'SUCCESS') {
-      reasons.push(`${name}: ${(check.conclusion || check.status).toLowerCase()}`);
-    }
+  const seen = new Set(statusCheckRollup.map(({ name }) => name));
+  for (const name of requiredChecks) {
+    if (!seen.has(name)) reasons.push(`${name}: did not run`);
+  }
+  for (const { name, conclusion } of latest.values()) {
+    if (conclusion !== 'SUCCESS') reasons.push(`${name}: ${conclusion.toLowerCase()}`);
   }
   return reasons;
 }

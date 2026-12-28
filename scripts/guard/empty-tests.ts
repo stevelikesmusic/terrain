@@ -1,8 +1,8 @@
 import { asTestCall, children, descendants, meaning, type Node, parse } from './syntax.ts';
 
 /** Tests that cannot fail, because nothing they check comes from the code under test. */
-export function findEmptyTests(source: string): { title: string }[] {
-  return findIn(parse(source));
+export function findEmptyTests(source: string, file = 'test.ts'): { title: string }[] {
+  return findIn(parse(source, file));
 
   function findIn(statements: Node[]): { title: string }[] {
     return statements.flatMap((statement) => {

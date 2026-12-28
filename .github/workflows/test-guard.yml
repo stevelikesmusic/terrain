@@ -23,7 +23,7 @@ jobs:
         with:
           fetch-depth: 0 # Needs the start of the branch to compare with.
       - uses: ./.github/actions/setup
-      - name: Changed, removed or empty tests
+      - name: Empty tests, and unexplained changes to tests or checks
         run: pnpm run guard
         env:
           GH_TOKEN: ${{ github.token }}
