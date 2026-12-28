@@ -91,3 +91,14 @@ export function isExpectCall(node: Node): boolean {
   const callee = node.callee as Node | undefined;
   return node.type === 'CallExpression' && callee?.name === 'expect';
 }
+
+/** `expect.poll(() => value)`, which asks again and again until the matcher after it passes. */
+export function isPoll(node: Node): boolean {
+  const callee = node.callee as Node | undefined;
+  return (
+    node.type === 'CallExpression' &&
+    callee?.type === 'MemberExpression' &&
+    (callee.object as Node).name === 'expect' &&
+    (callee.property as Node).name === 'poll'
+  );
+}

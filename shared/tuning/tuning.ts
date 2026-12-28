@@ -43,6 +43,7 @@ export const SETTINGS = {
     'diveFromLungs',
     'callReach',
   ],
+  saving: ['saveEverySeconds', 'backUpEveryMinutes', 'latestBackupsToKeep', 'daysOfBackupsToKeep'],
 } as const;
 
 type SettingNames = Record<string, readonly string[]>;
