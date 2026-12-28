@@ -10,6 +10,7 @@ import {
   truncate,
   writeFile,
 } from 'node:fs/promises';
+import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,11 +29,16 @@ beforeEach(async () => {
 afterEach(() => rm(folder, { recursive: true }));
 
 /** Starts the real server with this tuning file, until it stops by itself or the visit to the game is over. */
-async function start(tuning: string, visit = async (_address: string) => {}, data = 'data') {
+async function start(
+  tuning: string,
+  visit = async (_address: string) => {},
+  data = 'data',
+  port = '0',
+) {
   const path = join(folder, 'tuning.json');
   await writeFile(path, tuning);
   const server = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url))], {
-    env: { ...process.env, PORT: '0', TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, data) },
+    env: { ...process.env, PORT: port, TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, data) },
   });
   let said = '';
   let visiting: Promise<void> | undefined;
@@ -237,4 +243,38 @@ test('a deletion that was cut short is finished before anyone can join', async (
         left.push(name.name);
   });
   expect(left).toEqual([]);
+});
+
+/** Takes a port, and gives back its number. */
+async function takePort() {
+  const taking = createServer();
+  await new Promise<void>((ready) => taking.listen(0, '127.0.0.1', ready));
+  return { port: (taking.address() as AddressInfo).port, free: () => taking.close() };
+}
+
+test("the administrator's page moves to another port when the one after the game's is taken", async () => {
+  const taken = await takePort();
+  let link = '';
+  await start(
+    JSON.stringify(file),
+    async () => {
+      const answer = await askForAdministratorLink(join(folder, 'data'));
+      link = 'link' in answer ? answer.link : answer.problem;
+      expect((await fetch(link)).status).toBe(200);
+    },
+    'data',
+    String(taken.port - 1),
+  );
+  taken.free();
+  expect(link).toMatch(/^http:/);
+  expect(new URL(link).port).not.toBe(String(taken.port));
+});
+
+test('a game port that is taken is explained', async () => {
+  const taken = await takePort();
+  const { said, code } = await start(JSON.stringify(file), undefined, 'data', String(taken.port));
+  taken.free();
+  expect(code).toBe(1);
+  expect(said).toContain(`Port ${taken.port} is in use`);
+  expect(said).not.toContain('EADDRINUSE');
 });
