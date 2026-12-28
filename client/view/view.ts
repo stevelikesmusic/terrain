@@ -18,11 +18,26 @@ export interface Frame {
   quality: Quality;
 }
 
+/** The whole picture, before anything is drawn. */
+export interface Picture {
+  renderer: WebGPURenderer;
+  scene: Scene;
+  quality: Quality;
+}
+
+export interface ViewEvents {
+  onFrame(now: number): void;
+  /** The device took the graphics away. Nothing more is drawn. */
+  onLost(): void;
+  /** Something failed while drawing. Nothing more is drawn. */
+  onError(error: unknown): void;
+}
+
 /** One part of what is on the screen, such as the ground or the creatures. */
 export interface ScenePart {
   object: Object3D;
   /** Runs once, before the first frame, for what belongs to the whole picture: sky, fog, exposure and shadows. */
-  setup?(picture: { renderer: WebGPURenderer; scene: Scene }): void | Promise<void>;
+  setup?(picture: Picture): void | Promise<void>;
   update?(frame: Frame): void;
 }
 
@@ -38,7 +53,7 @@ export interface View {
 export async function openView(
   { quality, forceWebGL }: ViewSettings,
   parts: readonly ScenePart[],
-  onFrame: (now: number) => void,
+  { onFrame }: ViewEvents,
 ): Promise<View> {
   const renderer = new WebGPURenderer({
     antialias: true,
@@ -52,7 +67,7 @@ export async function openView(
   await Promise.all(
     parts.map((part) => {
       scene.add(part.object);
-      return part.setup?.({ renderer, scene });
+      return part.setup?.({ renderer, scene, quality });
     }),
   );
   const camera = new PerspectiveCamera(45, 1, 0.1, 1000);

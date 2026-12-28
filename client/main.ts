@@ -30,7 +30,11 @@ async function openGame() {
     location.reload();
   };
   let showFrame = (_now: number) => {};
-  const { camera, drawnWith } = await openView(settings, [plainHill()], (now) => showFrame(now));
+  const { camera, drawnWith } = await openView(settings, [plainHill()], {
+    onFrame: (now) => showFrame(now),
+    onLost() {},
+    onError() {},
+  });
   camera.position.set(0, groundAt(0, -7).height + 2.5, -7);
   camera.lookAt(0, groundAt(0, 0).height + 1.5, 0);
   if (settings.showFrameRate) {
