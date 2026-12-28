@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signIn } from '../server/testing/sign-in-page.ts';
 
 test('the game opens and answers a press without errors', async ({ page }) => {
   const problems: string[] = [];
@@ -7,6 +8,7 @@ test('the game opens and answers a press without errors', async ({ page }) => {
     if (message.type() === 'error') problems.push(message.text());
   });
 
+  await signIn(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Terrain' })).toBeVisible();
 

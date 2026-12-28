@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, stat, readFile, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
+import { linkFor, signInAt } from './testing/visit.ts';
 
 let folder: string;
 beforeEach(async () => {
@@ -72,10 +73,14 @@ test('changed numbers reach the running game', async () => {
     },
   };
   await start(JSON.stringify(changed), async (address) => {
-    const sky = async () => (await fetch(`${address}/sky`)).json();
+    const cookie = await signInAt(address, join(folder, 'data'), 'Fern');
+    const sky = async () => (await fetch(`${address}/sky`, { headers: { cookie } })).json();
     await expect.poll(sky).toMatchObject({ phase: 'night' });
 
-    const socket = new WebSocket(`${address.replace('http', 'ws')}/world`, { origin: address });
+    const socket = new WebSocket(`${address.replace('http', 'ws')}/world`, {
+      origin: address,
+      headers: { cookie },
+    });
     const welcome = await new Promise((arrived, failed) => {
       socket.on('message', (data) => arrived(JSON.parse(String(data))));
       socket.on('error', failed);
@@ -116,4 +121,31 @@ test('a second server is refused without advice to restore a backup', async () =
     expect(said).toContain('another server is using it');
     expect(said).not.toContain('README');
   });
+});
+
+test('what the server writes is for this user of the computer alone', async () => {
+  await start(JSON.stringify(file));
+  const data = join(folder, 'data');
+  const files = await readdir(data, { recursive: true });
+  expect(files).toContain('terrain.db');
+  expect(files).toContain('sign-in.db');
+  for (const name of files) {
+    const { mode } = await stat(join(data, name));
+    expect(mode & 0o077, name).toBe(0);
+  }
+});
+
+test('the link for signing in is never in what the server says', async () => {
+  let link = '';
+  const { said } = await start(JSON.stringify(file), async (address) => {
+    link = new URL(await linkFor(join(folder, 'data'), 'Fern')).hash.slice(1);
+    const headers = { origin: address };
+    await fetch(`${address}/sign-in#${link}`);
+    await fetch(`${address}/sign-in`, { method: 'POST', headers, body: JSON.stringify({ link }) });
+    await fetch(`${address}/sign-in`, { method: 'POST', headers, body: `{"link":"${link}"` });
+  });
+  expect(link).not.toBe('');
+  expect(said).toContain('Terrain is at');
+  expect(said).not.toContain(link);
+  expect(said).not.toContain('Fern');
 });
