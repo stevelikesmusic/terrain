@@ -10,6 +10,12 @@ export interface Node {
 const isNode = (value: unknown): value is Node =>
   typeof value === 'object' && value !== null && 'type' in value;
 
+/** Everything in the comments of a file. */
+export const comments = (source: string, file: string) =>
+  parseSync(file, source)
+    .comments.map(({ value }) => value)
+    .join('\n');
+
 export function parse(source: string, file: string): Node[] {
   const { program, errors } = parseSync(file, source);
   if (errors.length > 0) throw new Error(errors.map(({ message }) => message).join('\n'));
@@ -27,7 +33,10 @@ export function descendants(node: Node): Node[] {
 /** The meaning of some code, ignoring position, formatting, quotes and comments. */
 export function meaning(value: unknown): string {
   const ignored = new Set(['start', 'end', 'raw']);
-  return JSON.stringify(value, (key, inner) => (ignored.has(key) ? undefined : inner));
+  return JSON.stringify(value, (key, inner) => {
+    if (ignored.has(key)) return undefined;
+    return typeof inner === 'bigint' ? `${inner}n` : inner;
+  });
 }
 
 export interface TestCall {
@@ -51,16 +60,20 @@ export function asTestCall(statement: Node, source: string): TestCall | undefine
   const base = descendants(callee).find(({ type }) => type === 'Identifier')?.name as string;
   if (!['test', 'it', 'describe', 'suite'].includes(base)) return undefined;
 
+  const isGroup =
+    base === 'describe' || base === 'suite' || (callee.property as Node)?.name === 'describe';
+
   const [title, ...rest] = call.arguments as Node[];
   const body = rest.find(({ type }) => /Function/.test(type))?.body as Node | undefined;
-  // Playwright has calls such as test.beforeEach(() => ...), which have no title.
-  if (!title || /Function/.test(title.type)) return undefined;
+  if (isGroup && !body) return undefined;
+  // Playwright has calls such as test.beforeEach(() => ...) and test.use({ ... }), which have no title.
+  if (!title || /Function|ObjectExpression/.test(title.type)) return undefined;
 
   const table = callee.type === 'CallExpression' ? (callee.arguments as Node[])[0] : undefined;
   const rows = table ? unwrap(table) : undefined;
   const hasRows = rows?.type === 'ArrayExpression';
   return {
-    kind: base === 'describe' || base === 'suite' ? 'group' : 'test',
+    kind: isGroup ? 'group' : 'test',
     title: title.type === 'Literal' ? String(title.value) : source.slice(title.start, title.end),
     call,
     callee: meaning(hasRows ? callee.callee : callee),
@@ -72,4 +85,9 @@ export function asTestCall(statement: Node, source: string): TestCall | undefine
 /** Removes `as const` and similar from around an expression. */
 function unwrap(node: Node): Node {
   return node.type.startsWith('TS') && isNode(node.expression) ? unwrap(node.expression) : node;
+}
+
+export function isExpectCall(node: Node): boolean {
+  const callee = node.callee as Node | undefined;
+  return node.type === 'CallExpression' && callee?.name === 'expect';
 }

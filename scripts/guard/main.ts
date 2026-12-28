@@ -5,7 +5,8 @@ import { findChangedTests } from './changed-tests.ts';
 import { findEmptyTests } from './empty-tests.ts';
 import { findUnexplained } from './explanations.ts';
 import { whyIgnored } from './ignored-code.ts';
-import { isTestFile } from './test-files.ts';
+import { isTestFile, isTestingCode } from './test-files.ts';
+import { findUnsafeTests } from './unsafe-tests.ts';
 
 const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : undefined);
 
@@ -22,7 +23,9 @@ const body = pullRequest
   ? run('gh', 'pr', 'view', pullRequest, '--json', 'body', '--jq', '.body')
   : '';
 
-const changedTests = findChangedTests(changed.filter(({ file }) => isTestFile(file)));
+const changedTests = findChangedTests(
+  changed.filter(({ file }) => isTestFile(file) || isTestingCode(file)),
+);
 const tests = findUnexplained(changedTests, body, 'Changed tests');
 const checks = findUnexplained(findChangedChecks(changed), body, 'Changed checks');
 
@@ -31,7 +34,9 @@ const code = projectFiles().filter(
 );
 const ignored = code.flatMap((file) => {
   const reason = whyIgnored(file, read(file) ?? '');
-  return reason ? [`${file}: ${reason}`] : [];
+  const unsafe =
+    isTestFile(file) || isTestingCode(file) ? findUnsafeTests(read(file) ?? '', file) : [];
+  return [reason, ...unsafe].filter(Boolean).map((problem) => `${file}: ${problem}`);
 });
 const empty = code
   .filter(isTestFile)
@@ -40,7 +45,7 @@ const empty = code
   );
 
 if (ignored.length > 0) {
-  console.error('The checks would miss this code:');
+  console.error('The checks cannot vouch for this code:');
   for (const problem of ignored) console.error(`  ${problem}`);
 }
 

@@ -1,4 +1,5 @@
-import { asTestCall, meaning, type Node, parse } from './syntax.ts';
+import { asTestCall, descendants, meaning, type Node, parse } from './syntax.ts';
+import { isTestingCode } from './test-files.ts';
 
 export interface ChangedFile {
   file: string;
@@ -29,7 +30,7 @@ interface TestFile {
 
 /**
  * Existing tests that were changed, removed or switched off, and existing setup that was altered.
- * New tests, new cases in a table, formatting, comments and moved files are not changes.
+ * New tests, new cases in a table, formatting and comments are not changes.
  */
 export function findChangedTests(files: ChangedFile[]): Change[] {
   const read = files.map(({ file, before, after }) => ({
@@ -43,7 +44,10 @@ export function findChangedTests(files: ChangedFile[]): Change[] {
     const changed = before.tests
       .filter((test) => !(after?.tests ?? testsAfter).some((other) => stillCovers(other, test)))
       .map(({ title }) => ({ file, title }));
-    const setupChanged = after && before.tests.length > 0 && isSetupChanged(before, after);
+    const isKept = before.tests.length > changed.length;
+    const hasOldTests = before.tests.length > 0 || isTestingCode(file);
+    // A moved file always needs a reason, because its tests may now use other code.
+    const setupChanged = after ? hasOldTests && isSetupChanged(before, after) : isKept;
     return setupChanged ? [...changed, { file, title: `setup in ${file}` }] : changed;
   });
 }
@@ -88,7 +92,7 @@ function readTestFile(source: string, file: string): TestFile {
           rows: call.rows.map(meaning),
         });
       } else {
-        const affectsOthers = statement.type === 'ExpressionStatement';
+        const affectsOthers = group.length > 0 || !isHarmlessWhenAdded(statement);
         for (const part of setupParts(statement)) {
           found.setup.push({ group: group.join(separator), meaning: part, affectsOthers });
         }
@@ -99,6 +103,16 @@ function readTestFile(source: string, file: string): TestFile {
   read(parse(source, file), [], '');
   return found;
 }
+
+/** A new named import or value cannot affect existing tests, unless it sets up a mock or hook. */
+function isHarmlessWhenAdded(statement: Node): boolean {
+  if (!/Declaration$/.test(statement.type) || isBareImport(statement)) return false;
+  const hooks = /^(vi|(before|after)(Each|All))$/;
+  return !descendants(statement).some(({ name }) => hooks.test(String(name)));
+}
+
+const isBareImport = ({ type, specifiers }: Node) =>
+  type === 'ImportDeclaration' && !(specifiers as Node[]).length;
 
 /** Splits an import into one part per name, so importing something more is not a change. */
 function setupParts(statement: Node): string[] {

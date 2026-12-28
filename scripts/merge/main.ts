@@ -19,6 +19,11 @@ const pullRequest = JSON.parse(run('gh', 'pr', 'view', number, '--json', fields)
 const commit: string = pullRequest.headRefOid;
 run('git', 'fetch', '--quiet', 'origin', 'main', `pull/${number}/head`);
 
+// The rules must be the ones on main, not those of a branch that may have loosened them.
+if (differentFiles('origin/main').length > 0) {
+  stop('Run this from an unchanged, up-to-date checkout of main.');
+}
+
 const newOnMain = differentFiles(`${commit}...origin/main`);
 const reasons = reasonsNotToMerge(pullRequest, requiredChecks, newOnMain);
 if (reasons.length > 0) {
