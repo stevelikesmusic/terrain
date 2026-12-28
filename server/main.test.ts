@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,5 +82,38 @@ test('changed numbers reach the running game', async () => {
     });
     socket.terminate();
     expect(welcome).toMatchObject({ pace: { walkMetresPerSecond: 7, runMetresPerSecond: 9 } });
+  });
+});
+
+test('a damaged saved game stops the server, and says what is wrong and where to look', async () => {
+  await mkdir(join(folder, 'data'));
+  await writeFile(join(folder, 'data', 'terrain.db'), 'This was a saved game once. '.repeat(100));
+  const { said, code } = await start(JSON.stringify(file));
+  expect(code).toBe(1);
+  expect(said).toContain('terrain.db cannot be used: it is damaged.');
+  expect(said).toContain('README');
+  expect(said).not.toContain('Terrain is at');
+});
+
+test('an emptied saved game stops the server, and says how to go back or start again', async () => {
+  const data = join(folder, 'data');
+  await start(JSON.stringify(file));
+  // The server makes its first backup as it starts.
+  expect(await readdir(join(data, 'backups'))).toHaveLength(1);
+  await truncate(join(data, 'terrain.db'));
+  const { said, code } = await start(JSON.stringify(file));
+  expect(code).toBe(1);
+  expect(said).toContain('terrain.db cannot be used: it is missing or empty');
+  expect(said).toContain('README');
+  expect(said).toContain(`To start a new game instead, move the whole folder ${data} away.`);
+  expect(said).not.toContain('Terrain is at');
+});
+
+test('a second server is refused without advice to restore a backup', async () => {
+  await start(JSON.stringify(file), async () => {
+    const { said, code } = await start(JSON.stringify(file));
+    expect(code).toBe(1);
+    expect(said).toContain('another server is using it');
+    expect(said).not.toContain('README');
   });
 });

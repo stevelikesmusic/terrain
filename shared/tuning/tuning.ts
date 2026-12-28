@@ -3,6 +3,7 @@ export const SETTINGS = {
   sky: ['dayLightSeconds', 'nightSeconds'],
   movement: ['walkMetresPerSecond', 'runMetresPerSecond'],
   connection: ['ticksPerSecond', 'mostTicksToCatchUp', 'silentAfterSeconds'],
+  saving: ['saveEverySeconds', 'backUpEveryMinutes', 'latestBackupsToKeep', 'daysOfBackupsToKeep'],
 } as const;
 
 type SettingNames = Record<string, readonly string[]>;
