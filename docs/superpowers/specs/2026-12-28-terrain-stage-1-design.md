@@ -1,7 +1,7 @@
 # Terrain: vision and Stage 1 design
 
-Status: draft, awaiting approval. "Call" marks a choice made by `leader` that the user has not
-specifically discussed. Everything else was said or agreed to in the design conversation.
+Status: approved by the user on 2026-12-28. "Call" marks a choice that `leader` proposed and the user
+accepted by approving this document. The look test (section 10) can still change the art approach.
 
 ## 1. Vision
 
@@ -66,9 +66,7 @@ Call: a life lasts about 45 minutes of active play if nothing goes wrong. Time p
 playing. Saving is continuous, so a 20-minute session costs nothing.
 
 **Death costs** position and carried food only. Skills, parts, designs and discoveries are kept.
-Call: the conversation mentioned both "part of a skill" being inherited and skills never being lost.
-This design uses the second: skill levels carry over in full. Heavily used skills also become
-Instincts, which make related skills quicker to learn in later generations.
+Decided by the user: skill levels carry over in full. Heavily used skills also become Instincts, which make related skills quicker to learn in later generations.
 
 **Family tree:** every generation is saved with its picture, name, traits and best moments, and can
 be viewed at the nest.
@@ -167,7 +165,7 @@ propose and the leader's to approve.
 
 ## 9. Accounts and safety
 
-- One adult administrator creates, pauses and deletes accounts. No sign-up page exists.
+- One adult administrator (the user) creates, pauses and deletes accounts. No sign-up page exists.
 - A child's account has a nickname and nothing else personal. Deleting it deletes its data.
 - Call: children do not use passwords. The administrator creates a one-time link or QR code that
   signs in one device; devices can be listed and revoked.
@@ -193,6 +191,10 @@ propose and the leader's to approve.
 phone and a four-year-old iPad, first playable download under 30 MB. Quality settings change looks,
 never rules. These must be measured on real devices.
 
+**Test devices:** the user has this Mac and a Pixel 6, which is the reference phone. No iPad or iPhone is
+available. Safari on the Mac covers part of that gap, but iPad support stays unverified until
+someone tests on a real one, and must be reported that way.
+
 ## 11. Look and sound
 
 Modern Spore as a reference for charm and freedom, never for copied designs or assets. Expressive
@@ -210,6 +212,7 @@ purchases need the user's approval.
 - Progress survives death, closing the browser and a server restart.
 - An unapproved visitor can reach nothing but the sign-in screen.
 - All of it works by touch and by keyboard, at the targets above, on real devices.
+  An iPad must be borrowed for this check before any child plays on one.
 - The user has played it and likes how it looks.
 
 ## 13. How the team works
