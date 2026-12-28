@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
-import type { Design, Part, Segment } from './format.ts';
-import { BLOODS, COVERINGS, DIETS, PATTERNS, STYLES } from './format.ts';
+import type { Design, Part, Segment } from '../design/format.ts';
+import { BLOODS, COVERINGS, DIETS, PATTERNS, STYLES } from '../design/format.ts';
 
 /**
  * For tests: random valid designs with 0 to 8 legs. Valid by construction from the written limits, not by asking the

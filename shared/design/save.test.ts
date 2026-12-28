@@ -1,9 +1,9 @@
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { ribbon, strider, trundler } from './examples.ts';
+import { ribbon, strider, trundler } from '../testing/examples.ts';
 import type { Design, PartType } from './format.ts';
-import { altered, first, limitCases, ribbonWithLeg } from './limit-cases.ts';
-import { randomDesign } from './random-designs.ts';
+import { altered, first, limitCases, ribbonWithLeg } from '../testing/limit-cases.ts';
+import { randomDesign } from '../testing/random-designs.ts';
 import { loadDesign, saveDesign } from './save.ts';
 
 /** A copy of a design with one thing about it altered, as saved text. */
