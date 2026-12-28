@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
+import { createAdministrator } from './administrator.ts';
 import { createApp, listenLocally } from './app.ts';
 import { keepBackingUp } from './backups.ts';
 import { checkFolderForCommands, listenForCommands } from './commands.ts';
+import { finishDeletions } from './deletion.ts';
 import { dataFolder, inRepository, makePrivate } from './folders.ts';
 import { Gate } from './gate.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
@@ -34,6 +36,24 @@ try {
   console.error('The history of settings could not be written. The game starts anyway:', error);
 }
 
+try {
+  const { damaged, unfinished } = finishDeletions({ saves, signIn });
+  if (unfinished.length > 0)
+    console.error(
+      `A player who was deleted is still in these backups, because something such as a full disk got in the way: ${unfinished.join(', ')}. Make some room, and the next start tries again.`,
+    );
+  if (damaged.length > 0)
+    console.error(
+      `These backups are damaged, and may still hold a player who was deleted: ${damaged.join(', ')}. Nothing can clean or use them, so remove them.`,
+    );
+} catch (error) {
+  // They are kept out all the same, so everyone else can play.
+  console.error(
+    'A player who was deleted is not erased completely. The next start tries again:',
+    error,
+  );
+}
+
 const gate = new Gate(signIn, { overHttps: false, now: Date.now });
 const app = createApp({
   clientFolder: inRepository('client/dist'),
@@ -61,8 +81,31 @@ for (const signal of ['SIGINT', 'SIGTERM'])
     process.exit(0);
   });
 
-const address = await listenLocally(app, port);
-await listenForCommands(dataFolder, { saves, signIn, now: Date.now, address });
+const address = await listenLocally(app, port).catch((error) => {
+  if (error.code !== 'EADDRINUSE') throw error;
+  console.error(
+    `Port ${port} is in use, perhaps by another Terrain server. Stop that one, or set PORT to another number.`,
+  );
+  process.exit(1);
+});
+const administrator = createAdministrator({
+  saves,
+  signIn,
+  now: Date.now,
+  gameAddress: address,
+});
+// A port of its own, and always for this computer only: the one after the game's, or any other if that one is taken.
+// The link says which.
+const administratorAddress = await listenLocally(administrator.server, port && port + 1).catch(() =>
+  listenLocally(administrator.server, 0),
+);
+await listenForCommands(dataFolder, {
+  saves,
+  signIn,
+  now: Date.now,
+  address,
+  administratorLink: () => `${administratorAddress}/#${administrator.makeLink()}`,
+});
 console.log(`Terrain is at ${address}`);
 
 function openOrStop(): { saves: Saves; signIn: SignIn } {

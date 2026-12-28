@@ -18,6 +18,7 @@ beforeEach(async () => {
     signIn: game.signIn,
     now: () => game.clock.now,
     address: 'http://127.0.0.1:3000',
+    administratorLink: () => 'not for players',
   });
 });
 afterEach(async () => {
@@ -101,6 +102,7 @@ test('a file left behind by a crash does not stop the next server', async () => 
     signIn: game.signIn,
     now: () => game.clock.now,
     address: 'http://127.0.0.1:3000',
+    administratorLink: () => 'not for players',
   });
   expect((await invite(['Fern', '--new'])).code).toBe(0);
   await again();

@@ -3,8 +3,9 @@ import { mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Place } from '@terrain/shared/movement/walk.ts';
-import { type BackupSettings, Backups } from './backups.ts';
+import { type BackupSettings, Backups, type Uncleaned } from './backups.ts';
 import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
+import { erase } from './erase.ts';
 
 export { SavesProblem } from './database.ts';
 
@@ -35,11 +36,18 @@ const GO_BACK = 'The README says how to go back to a backup.';
 export interface Saves {
   /** Adds a player and returns their id, which is random and never used again for anyone else. */
   addPlayer(nickname: string): string;
+  /** Everyone, by nickname. */
+  players(): { id: string; nickname: string }[];
   playerNamed(nickname: string): string | undefined;
   nicknameOf(player: string): string | undefined;
   placeOf(player: string): Place | undefined;
   /** Saves all of these or, if anything goes wrong, none. Leaves out anyone who is not a player. */
   savePlaces(places: ReadonlyMap<string, Place>): void;
+  /**
+   * Removes every trace of these players from the saved game and its backups. Returns the names of the backups that
+   * could not be cleaned, and why.
+   */
+  erase(players: readonly string[]): Uncleaned;
   backUpIfDue(now: Date): void;
   close(): void;
 }
@@ -76,6 +84,11 @@ export function openSaves(
       database.prepare('INSERT INTO players VALUES (?, ?, ?)').run(id, shown, sameName(shown));
       return id;
     },
+    players: () =>
+      database
+        .prepare('SELECT id, nickname FROM players ORDER BY name')
+        .all()
+        .map((row) => ({ id: String(row.id), nickname: String(row.nickname) })),
     playerNamed(nickname) {
       const row = database
         .prepare('SELECT id FROM players WHERE name = ?')
@@ -100,6 +113,10 @@ export function openSaves(
       allOrNothing(database, () => {
         for (const [player, { x, z, heading }] of places) save.run(x, z, heading, player);
       });
+    },
+    erase(players) {
+      erase(database, players);
+      return backups.erase(players);
     },
     backUpIfDue: (now) => backups.makeIfDue(now),
     close: () => database.close(),

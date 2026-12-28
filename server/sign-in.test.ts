@@ -147,7 +147,14 @@ describe('a device', () => {
     const secret = newDevice(fern);
     signIn.deviceWith(secret, true, days(3));
     expect(signIn.devices()).toEqual([
-      { id: expect.any(String), player: fern, label: 'tablet', added: now, lastUsed: days(3) },
+      {
+        id: expect.any(String),
+        player: fern,
+        label: 'tablet',
+        added: now,
+        lastUsed: days(3),
+        isNew: true,
+      },
     ]);
   });
 

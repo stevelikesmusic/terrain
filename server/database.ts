@@ -40,7 +40,7 @@ function lock(database: DatabaseSync) {
 
 class Damaged extends Error {}
 
-function checkForDamage(database: DatabaseSync) {
+export function checkForDamage(database: DatabaseSync) {
   const found = database.prepare('PRAGMA quick_check').get()?.quick_check;
   if (found !== 'ok') throw new Damaged(String(found));
 }
@@ -73,6 +73,13 @@ export function allOrNothing<T>(database: DatabaseSync, change: () => T): T {
 const BUSY = 5;
 const CORRUPT = 11;
 const NOT_A_DATABASE = 26;
+
+/** Whether an error means that the file itself is damaged, and not that something got in the way. */
+export function isDamage(error: unknown): boolean {
+  // The rest of the number only says more about the same problem.
+  const code = ((error as { errcode?: number }).errcode ?? 0) & 0xff;
+  return error instanceof Damaged || code === CORRUPT || code === NOT_A_DATABASE;
+}
 
 function explained(error: unknown, file: string, { name, ifDamaged }: DatabaseOptions): unknown {
   const reason = reasonFor(error, ifDamaged);
