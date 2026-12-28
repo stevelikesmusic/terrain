@@ -5,7 +5,7 @@ import { PARTS } from '../design/limits.ts';
 import { change, partsOf, tuning, withoutParts } from '../testing/bodies.ts';
 import { type BodyTraits, type BodyTuning, bodyTraits, type Conditions } from './body.ts';
 
-const ordinary: Conditions = { altitude: 0, wetness: 0 };
+const ordinary: Conditions = { altitude: 0, wetness: 0, roughness: 0 };
 const traits = (design: Design, at: Partial<Conditions> = {}) =>
   bodyTraits(design, { ...ordinary, ...at }, tuning);
 
@@ -20,6 +20,12 @@ const harder = (design: Design) => {
 const allLegs = (edit: { length?: number; width?: number }) => (design: Design) => {
   for (const leg of partsOf(design, 'leg')) Object.assign(leg, edit);
 };
+/** The same creature on this many pairs of its first leg, with no feet. */
+const withLegs = (design: Design, pairs: number) =>
+  change(withoutParts(design, 'leg', 'foot', 'claws'), (copy) => {
+    for (const leg of partsOf(design, 'leg').slice(0, 1))
+      for (let pair = 0; pair < pairs; pair++) copy.parts.push({ ...leg, id: 100 + pair });
+  });
 const claws = (edit: { length?: number; sharpness?: number }) => (design: Design) => {
   for (const claw of partsOf(design, 'claws')) Object.assign(claw, edit);
 };
@@ -200,6 +206,41 @@ describe('turning', () => {
       for (const s of d.spine) s.length /= 2;
     });
     expect(after.turnSpeed).toBeGreaterThan(before.turnSpeed);
+  });
+});
+
+describe('the number of legs', () => {
+  const bipedal = withLegs(strider, 1);
+  /** The same weight of legs, shared between three pairs. */
+  const sixLegged = change(withLegs(strider, 3), (d) => {
+    for (const leg of partsOf(d, 'leg')) leg.width /= Math.sqrt(3);
+  });
+
+  test('two thick legs and six thin ones can weigh the same', () => {
+    expect(traits(sixLegged).weightKg).toBeCloseTo(traits(bipedal).weightKg, 8);
+  });
+
+  test('more legs are steadier on rough ground, climb better and are harder to knock back', () => {
+    const [two, six] = [traits(bipedal), traits(sixLegged)];
+    expect(six.climbSpeed).toBeGreaterThan(two.climbSpeed);
+    expect(six.braceKg).toBeGreaterThan(two.braceKg);
+    const rough = { roughness: 0.8 };
+    expect(traits(sixLegged, rough).runSpeed).toBeGreaterThan(traits(bipedal, rough).runSpeed);
+  });
+
+  test('two legs turn faster, and are just as fast on firm ground', () => {
+    const [two, six] = [traits(bipedal), traits(sixLegged)];
+    expect(two.turnSpeed).toBeGreaterThan(six.turnSpeed);
+    expect(two.runSpeed).toBeCloseTo(six.runSpeed, 8);
+  });
+
+  test('every extra pair of legs of the same size adds weight', () => {
+    expect(traits(withLegs(strider, 3)).weightKg).toBeGreaterThan(traits(bipedal).weightKg);
+  });
+
+  test('rough ground slows everyone', () => {
+    for (const design of [bipedal, sixLegged, ribbon])
+      expect(traits(design, { roughness: 1 }).runSpeed).toBeLessThan(traits(design).runSpeed);
   });
 });
 
@@ -394,6 +435,11 @@ describe('a plain body worked out by hand', () => {
       strength: 10,
       leglessStrength: 0.5,
       bluntStrike: 0.2,
+      steadyLegs: 2,
+      leglessFooting: 0.25,
+      climbFooting: 2,
+      fewLegsTurn: 0.5,
+      brace: 3,
     },
     breath: {
       restNeed: 20,
@@ -496,13 +542,36 @@ describe('a plain body worked out by hand', () => {
     });
   });
 
+  test('two legs give half of perfect footing, six give three quarters, a belly a quarter', () => {
+    expect(at(plain).footing).toBeCloseTo(0.5, 5);
+    expect(at(withLegs(plain, 3)).footing).toBeCloseTo(0.75, 5);
+    expect(at(legless).footing).toBeCloseTo(0.25, 5);
+  });
+
+  test('braces with its footing, three times its weight at best', () => {
+    expect(at(plain).braceKg).toBeCloseTo(3 * 0.5 * 2 * bodyKg, 2);
+  });
+
+  test('on the roughest ground it keeps the share of speed its footing gives', () => {
+    const share = (design: Design, roughness: number) =>
+      at(design, { roughness }).runSpeed / at(design).runSpeed;
+    expect(share(plain, 1)).toBeCloseTo(0.5, 5);
+    expect(share(plain, 0.5)).toBeCloseTo(0.75, 5);
+    expect(share(legless, 1)).toBeCloseTo(0.25, 5);
+  });
+
+  test('two legs turn half as fast again as none, and six legs a sixth faster', () => {
+    expect(at(plain).turnSpeed / at(legless).turnSpeed).toBeCloseTo(1.5, 5);
+    expect(at(withLegs(plain, 3)).turnSpeed / at(legless).turnSpeed).toBeCloseTo(1 + 0.5 / 3, 5);
+  });
+
   test('hardness is averaged by length when it turns', () => {
     const halfHard = change(plain, (d) => {
       Object.assign(d.spine[0] ?? {}, { length: 750, hardness: 100 });
       Object.assign(d.spine[1] ?? {}, { length: 250 });
     });
-    expect(at(plain).turnSpeed).toBeCloseTo(200, 5);
-    expect(at(halfHard).turnSpeed).toBeCloseTo(200 * (1 - 0.5 * 0.75), 5);
+    expect(at(plain).turnSpeed).toBeCloseTo(300, 5);
+    expect(at(halfHard).turnSpeed).toBeCloseTo(300 * (1 - 0.5 * 0.75), 5);
   });
 
   test('pushes ten times its weight to the two thirds, and half that without legs', () => {
@@ -510,9 +579,9 @@ describe('a plain body worked out by hand', () => {
     expect(at(legless).strengthKg).toBeCloseTo(5 * bodyKg ** (2 / 3), 2);
   });
 
-  test('climbs by strength for its weight, and digs by strength', () => {
+  test('climbs by strength for its weight, doubled by its footing, and digs by strength', () => {
     const { climbSpeed, digSpeed, strengthKg, weightKg } = at(plain);
-    expect(climbSpeed).toBeCloseTo(strengthKg / weightKg, 5);
+    expect(climbSpeed).toBeCloseTo((2 * strengthKg) / weightKg, 5);
     expect(digSpeed).toBeCloseTo(Math.sqrt(strengthKg / 10), 5);
   });
 

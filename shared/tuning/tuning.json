@@ -187,6 +187,36 @@
       "min": 0,
       "max": 1,
       "about": "Share of strength behind a blunt tooth, claw or horn, compared with the sharpest."
+    },
+    "steadyLegs": {
+      "value": 2,
+      "min": 0.5,
+      "max": 8,
+      "about": "Legs that give half of perfect footing. More legs are steadier."
+    },
+    "leglessFooting": {
+      "value": 0.6,
+      "min": 0,
+      "max": 1,
+      "about": "Footing of a creature that slides on its belly, where 1 never slips."
+    },
+    "climbFooting": {
+      "value": 1,
+      "min": 0,
+      "max": 4,
+      "about": "How much perfect footing adds to climbing speed."
+    },
+    "fewLegsTurn": {
+      "value": 0.5,
+      "min": 0,
+      "max": 2,
+      "about": "How much faster two legs turn than a creature without any. More legs gain less."
+    },
+    "brace": {
+      "value": 1.5,
+      "min": 0.1,
+      "max": 10,
+      "about": "Kilograms of push that a creature with perfect footing withstands, for each kilogram it weighs."
     }
   },
   "breath": {

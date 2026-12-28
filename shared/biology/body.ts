@@ -9,6 +9,8 @@ export interface Conditions {
   altitude: number;
   /** 0 is dry, 1 is soaked. */
   wetness: number;
+  /** 0 is firm and level, 1 is as steep or slippery as ground gets. */
+  roughness: number;
 }
 
 /** What a body can do, in real units. */
@@ -21,6 +23,10 @@ export interface BodyTraits {
   digSpeed: number;
   /** Degrees a second. */
   turnSpeed: number;
+  /** How surely it stands, from 0 to 1. The share of its speed it keeps on the roughest ground. */
+  footing: number;
+  /** Kilograms of push it withstands before it is knocked back. */
+  braceKg: number;
   /** Kilograms it can push. */
   strengthKg: number;
   /** Kilograms of force behind its best tooth, claw or horn. */
@@ -60,6 +66,8 @@ export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): 
     turnSpeed:
       (tuning.bodyMovement.turnSpeed * (1 - tuning.bodyMovement.stiffTurnLoss * body.hardness)) /
       Math.sqrt(body.length),
+    footing: 0,
+    braceKg: 0,
     strengthKg: force,
     strikeKg: force * bestStrike(design, tuning.bodyMovement.bluntStrike),
     ...breath,

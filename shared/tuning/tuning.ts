@@ -23,6 +23,11 @@ export const SETTINGS = {
     'strength',
     'leglessStrength',
     'bluntStrike',
+    'steadyLegs',
+    'leglessFooting',
+    'climbFooting',
+    'fewLegsTurn',
+    'brace',
   ],
   breath: [
     'restNeed',
