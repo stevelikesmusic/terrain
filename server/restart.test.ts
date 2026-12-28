@@ -101,6 +101,7 @@ test('stopping the server normally loses nothing', async () => {
 test('a player who leaves comes back to where they were', async () => {
   const { address } = await start();
   const walked = await walkFor(address, 5);
+  expect(walked.to).toBeGreaterThan(walked.from);
   walked.leave();
   // The server hears of the leaving a moment later, so look until it has.
   await expect
