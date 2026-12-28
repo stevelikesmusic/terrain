@@ -1,0 +1,127 @@
+import type { Step } from '@terrain/shared/protocol/messages.ts';
+import { expect, test } from 'vitest';
+import { World } from './world.ts';
+
+// At 10 ticks a second and 2 m/s, one step is 0.2 m.
+const settings = {
+  ticksPerSecond: 10,
+  mostTicksToCatchUp: 5,
+  pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
+};
+
+const forward = (first: number, last: number): Step[] =>
+  Array.from({ length: last - first + 1 }, (_, i) => ({
+    number: first + i,
+    x: 0,
+    z: 1,
+    run: false,
+  }));
+
+function joined() {
+  const world = new World(settings);
+  const { you } = world.join();
+  const send = (steps: Step[]) => world.receive(you, { type: 'steps', steps });
+  const me = () => {
+    const { players, confirmed } = world.seenBy(you);
+    const place = players.find((player) => player.id === you);
+    return { z: place?.z ?? Number.NaN, confirmed };
+  };
+  const startZ = me().z;
+  return { world, you, send, moved: () => me().z - startZ, confirmed: () => me().confirmed };
+}
+
+test('a step moves the player on the next tick and is confirmed', () => {
+  const { world, send, moved, confirmed } = joined();
+  send(forward(1, 1));
+  expect(moved()).toBe(0);
+  world.tick();
+  expect(moved()).toBeCloseTo(0.2);
+  expect(confirmed()).toBe(1);
+});
+
+test('a step sent again is not taken again', () => {
+  const { world, send, moved } = joined();
+  send(forward(1, 1));
+  send(forward(1, 1));
+  world.tick();
+  send(forward(1, 1));
+  world.tick();
+  expect(moved()).toBeCloseTo(0.2);
+});
+
+test('a device that sends steps faster than time passes does not get further', () => {
+  const { world, send, moved } = joined();
+  let next = 1;
+  for (let tick = 0; tick < 100; tick++) {
+    send(forward(next, next + 9));
+    next += 10;
+    world.tick();
+  }
+  // 100 ticks of walking is 20 m. The catch-up allowance is worth 5 ticks, 1 m, once.
+  expect(moved()).toBeGreaterThan(19.9);
+  expect(moved()).toBeLessThanOrEqual(21.01);
+});
+
+test('steps held up by a short network hiccup are caught up at once', () => {
+  const { world, send, moved } = joined();
+  for (let tick = 0; tick < 4; tick++) world.tick();
+  send(forward(1, 4));
+  world.tick();
+  expect(moved()).toBeCloseTo(0.8);
+});
+
+test('waiting does not save up more than the allowance', () => {
+  const { world, send, moved } = joined();
+  for (let tick = 0; tick < 1000; tick++) world.tick();
+  send(forward(1, 50));
+  world.tick();
+  expect(moved()).toBeCloseTo(1);
+});
+
+test('after a long wait, a device that keeps sending all it can gets the allowance only once', () => {
+  const { world, send, moved } = joined();
+  for (let tick = 0; tick < 1000; tick++) world.tick();
+  for (let tick = 0; tick < 10; tick++) {
+    send(forward(tick * 5 + 1, tick * 5 + 5));
+    world.tick();
+  }
+  // 5 steps at once, then 1 for each of the other 9 ticks.
+  expect(moved()).toBeCloseTo(14 * 0.2);
+});
+
+test('steps beyond the allowance are given up, so an old hiccup does not delay new steps', () => {
+  const { world, send, confirmed } = joined();
+  for (let tick = 0; tick < 10; tick++) world.tick();
+  send(forward(1, 50));
+  world.tick();
+  world.tick();
+  expect(confirmed()).toBe(50);
+});
+
+test('players see each other move, and stop seeing one who leaves', () => {
+  const { world, you, send } = joined();
+  const friend = world.join().you;
+  const seen = () => world.seenBy(friend).players.find((player) => player.id === you);
+  const before = seen()?.z ?? Number.NaN;
+  send(forward(1, 1));
+  world.tick();
+  expect(seen()?.z).toBeCloseTo(before + 0.2);
+  world.leave(you);
+  expect(seen()).toBeUndefined();
+});
+
+test('one player cannot move another', () => {
+  const { world, moved } = joined();
+  const other = world.join().you;
+  world.receive(other, { type: 'steps', steps: forward(1, 1) });
+  world.tick();
+  expect(moved()).toBe(0);
+});
+
+test('a message that arrives after its player left is ignored', () => {
+  const { world, you, send } = joined();
+  world.leave(you);
+  send(forward(1, 1));
+  world.tick();
+  expect(world.seenBy(world.join().you).players).toHaveLength(1);
+});

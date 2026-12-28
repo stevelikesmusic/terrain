@@ -74,6 +74,17 @@ describe('the tuning file', () => {
     ]);
   });
 
+  test('a group with nothing in it is reported as missing', () => {
+    expect(problemsWith({ sky: null })).toEqual(['sky is missing.']);
+  });
+
+  test('an explanation that is not text is refused', () => {
+    const sky = { dayLightSeconds: { ...day, about: 480 }, nightSeconds: night };
+    expect(problemsWith({ sky })).toEqual([
+      'sky.dayLightSeconds needs an "about" that says what it does.',
+    ]);
+  });
+
   test('every mistake is reported at once, so the file is fixed in one go', () => {
     const sky = { dayLightSeconds: { ...day, value: 1 }, nightSeconds: { ...night, value: 1 } };
     expect(problemsWith({ sky })).toHaveLength(2);

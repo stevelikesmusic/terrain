@@ -1,0 +1,63 @@
+import type { Pace, Place, Push } from '../movement/walk.ts';
+
+/** One tick of a player's movement. Steps are numbered from 1 so repeats can be ignored. */
+export interface Step extends Push {
+  number: number;
+}
+
+/** From a device: every step the server has not confirmed yet, so losing a message loses nothing. */
+export interface StepsMessage {
+  type: 'steps';
+  steps: Step[];
+}
+
+/** To a device when it joins. */
+export interface WelcomeMessage {
+  type: 'welcome';
+  you: number;
+  tickSeconds: number;
+  pace: Pace;
+}
+
+/** To every device each tick. */
+export interface WorldMessage {
+  type: 'world';
+  tick: number;
+  /** The last of this player's steps that the server has dealt with. */
+  confirmed: number;
+  players: ({ id: number } & Place)[];
+}
+
+export type ServerMessage = WelcomeMessage | WorldMessage;
+
+/** The most steps a device may send at once. */
+export const MOST_STEPS = 60;
+/** Bigger messages from a device are cut off before they are read. */
+export const MOST_MESSAGE_BYTES = 8192;
+
+/** Reads a message from a device. Undefined when it is not one a real client would send. */
+export function readDeviceMessage(text: string): StepsMessage | undefined {
+  let message: unknown;
+  try {
+    message = JSON.parse(text);
+  } catch {
+    // It stays undefined, and is refused with everything else that is no message.
+  }
+  if (!isObject(message) || message.type !== 'steps' || !Array.isArray(message.steps))
+    return undefined;
+  if (message.steps.length > MOST_STEPS) return undefined;
+  const steps = message.steps.map(readStep);
+  return steps.every((step) => step !== undefined) ? { type: 'steps', steps } : undefined;
+}
+
+function readStep(value: unknown): Step | undefined {
+  if (!isObject(value)) return undefined;
+  const { number, x, z, run } = value;
+  if (!Number.isSafeInteger(number) || Number(number) < 1) return undefined;
+  if (!Number.isFinite(x) || !Number.isFinite(z) || typeof run !== 'boolean') return undefined;
+  return { number: Number(number), x: Number(x), z: Number(z), run };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
