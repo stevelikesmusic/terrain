@@ -1,0 +1,135 @@
+import type { Place } from '@terrain/shared/movement/walk.ts';
+import type { ServerMessage, StepsMessage } from '@terrain/shared/protocol/messages.ts';
+import { describe, expect, test } from 'vitest';
+import { World } from '../../server/world.ts';
+import { Walker } from './walker.ts';
+
+const settings = {
+  ticksPerSecond: 30,
+  mostTicksToCatchUp: 15,
+  pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
+};
+const FRAME = 1 / 60;
+const forward = { x: 0, z: 1, run: false };
+const still = { x: 0, z: 0, run: false };
+const apart = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** The real client and the real server world, with a link between them that delays and loses messages. */
+function game({ delay, loses }: { delay: number; loses: (message: number) => boolean }) {
+  const world = new World(settings);
+  const { you, tickSeconds, pace } = world.join();
+  const onServer = () => world.seenBy(you).players.find((player) => player.id === you) as Place;
+  const walker = new Walker({ start: onServer(), pace, tickSeconds });
+  const underWay: { due: number; arrive: () => void }[] = [];
+  let sent = 0;
+  let now = 0;
+  let sinceTick = 0;
+  const post = <T extends ServerMessage | StepsMessage>(message: T, arrive: (m: T) => void) => {
+    if (!loses(sent++)) underWay.push({ due: now + delay, arrive: () => arrive(message) });
+  };
+  const frame = (push: typeof forward) => {
+    now += FRAME;
+    while (underWay[0] && underWay[0].due <= now) underWay.shift()?.arrive();
+    const steps = walker.pass(FRAME, push);
+    if (steps) post(steps, (message) => world.receive(you, message));
+    sinceTick += FRAME;
+    if (sinceTick >= tickSeconds - 1e-9) {
+      sinceTick -= tickSeconds;
+      world.tick();
+      post(world.seenBy(you), (message) => {
+        const me = message.players.find((player) => player.id === you);
+        if (me) walker.correct(me, message.confirmed);
+      });
+    }
+  };
+  const play = (seconds: number, push: typeof forward) => {
+    let biggestJump = 0;
+    for (let t = 0; t < seconds; t += FRAME) {
+      const before = walker.shown();
+      frame(push);
+      biggestJump = Math.max(biggestJump, apart(before, walker.shown()));
+    }
+    return { biggestJump };
+  };
+  return { walker, play, onServer, world, you };
+}
+
+const goodLink = { delay: 0.01, loses: () => false };
+/** 200 ms each way, and every fifth message lost. */
+const badLink = { delay: 0.2, loses: (message: number) => message % 5 === 0 };
+
+describe('walking', () => {
+  test('starts at once, however slow the link', () => {
+    const { walker, play, onServer } = game(badLink);
+    const start = walker.shown();
+    play(0.1, forward);
+    expect(apart(start, walker.shown())).toBeGreaterThan(0.1);
+    expect(apart(start, onServer())).toBe(0);
+  });
+
+  test.each([
+    ['good', goodLink],
+    ['slow and lossy', badLink],
+  ])('ends where the server says, over a %s link', (_, link) => {
+    const { walker, play, onServer } = game(link);
+    const start = walker.shown();
+    play(3, forward);
+    play(2, { x: 1, z: 0, run: true });
+    play(2, still);
+    expect(apart(walker.shown(), onServer())).toBeLessThan(0.01);
+    expect(apart(start, onServer())).toBeGreaterThan(10);
+  });
+
+  test.each([
+    ['good', goodLink],
+    ['slow and lossy', badLink],
+  ])('is smooth over a %s link: no frame jumps further than walking takes it', (_, link) => {
+    const { play } = game(link);
+    // 2 m/s for a sixtieth of a second is 33 mm.
+    expect(play(5, forward).biggestJump).toBeLessThan(0.036);
+  });
+
+  test('messages stay small while the server is silent', () => {
+    const walker = new Walker({
+      start: { x: 0, z: 0, heading: 0 },
+      pace: settings.pace,
+      tickSeconds: 1 / 30,
+    });
+    let longest = 0;
+    for (let i = 0; i < 600; i++)
+      longest = Math.max(longest, walker.pass(FRAME, forward)?.steps.length ?? 0);
+    expect(longest).toBe(60);
+  });
+
+  test('a player standing still with nothing unconfirmed sends nothing', () => {
+    const { walker, play } = game(goodLink);
+    play(1, forward);
+    play(1, still);
+    expect(walker.pass(0.2, still)).toBeUndefined();
+  });
+});
+
+describe('when the server disagrees', () => {
+  test('a small difference is blended away instead of jumping', () => {
+    const { walker, play } = game(goodLink);
+    play(1, still);
+    const before = walker.shown();
+    walker.correct({ ...before, x: before.x + 0.5 }, 0);
+    expect(apart(before, walker.shown())).toBeLessThan(0.001);
+    let last = walker.shown();
+    for (let i = 0; i < 60; i++) {
+      walker.pass(FRAME, still);
+      const next = walker.shown();
+      expect(next.x).toBeGreaterThanOrEqual(last.x);
+      expect(next.x - last.x).toBeLessThan(0.1);
+      last = next;
+    }
+    expect(last.x).toBeCloseTo(before.x + 0.5, 2);
+  });
+
+  test('a large difference, such as being moved to the nest, is shown at once', () => {
+    const { walker } = game(goodLink);
+    walker.correct({ x: 100, z: 50, heading: 0 }, 0);
+    expect(walker.shown()).toMatchObject({ x: 100, z: 50 });
+  });
+});
