@@ -83,7 +83,7 @@ describe('a creature in the wrong place', () => {
     const isSaved = (away: keyof typeof ZONES) => {
       for (let minutes = 1; minutes <= 30; minutes++) {
         const stay = { zone: ZONES[away], minutes };
-        if (live(design, [stay], tuning).worst === 'slow')
+        if (['slow', 'weak', 'dead'].includes(live(design, [stay], tuning).worst))
           return !live(design, [stay, { zone: ZONES[home], minutes: 15 }], tuning).ranOutOf;
       }
       return true;

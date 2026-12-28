@@ -122,6 +122,22 @@ describe('fur', () => {
     expect(traits(thin, { wetness: 1 }).weightKg).toBeLessThan(soaked);
   });
 
+  test('water in the fur is not counted as its own weight', () => {
+    expect(traits(furry, { wetness: 1 }).dryWeightKg).toBe(traits(furry).weightKg);
+  });
+
+  test.each(['skin', 'scales'] as const)('thicker %s weighs more', (type) => {
+    const covered = (thickness: number) =>
+      traits(change(strider, (d) => Object.assign(d, { covering: { type, thickness } })));
+    expect(covered(100).weightKg).toBeGreaterThan(covered(10).weightKg);
+  });
+
+  test('scales weigh more than skin of the same thickness', () => {
+    const covered = (type: 'skin' | 'scales') =>
+      traits(change(strider, (d) => Object.assign(d, { covering: { type, thickness: 60 } })));
+    expect(covered('scales').weightKg).toBeGreaterThan(covered('skin').weightKg);
+  });
+
   test('is the only covering that soaks up water', () => {
     expect(traits(strider, { wetness: 1 }).weightKg).toBe(traits(strider).weightKg);
   });

@@ -5,13 +5,13 @@ import { ribbon, strider, trundler } from '../testing/examples.ts';
 import { bodyTraits } from './body.ts';
 import { type NeedsTuning, needsOf, type Weather } from './needs.ts';
 
-const weightOf = (design: Design) =>
-  bodyTraits(design, { altitude: 0, wetness: 0, roughness: 0 }, tuning).weightKg;
+const bodyOf = (design: Design, wetness = 0) =>
+  bodyTraits(design, { altitude: 0, wetness, roughness: 0 }, tuning);
 const { warmestDay, coldestNight, ridgeCooler } = tuning.climate;
 const day: Weather = { temperature: warmestDay, sunshine: 0, wetness: 0 };
 const night: Weather = { ...day, temperature: coldestNight };
 const ridgeNight: Weather = { ...day, temperature: coldestNight - ridgeCooler };
-const needs = (design: Design, weather = day) => needsOf(design, weightOf(design), weather, tuning);
+const needs = (design: Design, weather = day) => needsOf(design, bodyOf(design), weather, tuning);
 
 const bare = change(strider, (d) => {
   d.covering = { type: 'skin', thickness: 0 };
@@ -72,10 +72,25 @@ describe('covering', () => {
     expect(needs(furry, wet).pace).toBeLessThan(needs(furry, ridgeNight).pace);
   });
 
-  test('scales save water and stand heat, but are no help in the cold', () => {
+  test('scales save water and stand heat, but are colder than skin and cost more food', () => {
     expect(needs(scaly).waterPerMinute).toBeLessThan(needs(bare).waterPerMinute);
     expect(needs(scaly).comfort.high).toBeGreaterThan(needs(bare).comfort.high);
-    expect(needs(scaly).comfort.low).toBe(needs(bare).comfort.low);
+    expect(needs(scaly).comfort.low).toBeGreaterThan(needs(bare).comfort.low);
+    expect(needs(scaly).energyPerMinute).toBeGreaterThan(needs(bare).energyPerMinute);
+  });
+
+  test('thick skin is warmer, so it helps in the cold and overheats sooner', () => {
+    const thick = change(bare, (d) => {
+      d.covering.thickness = 100;
+    });
+    expect(needs(thick).comfort.low).toBeLessThan(needs(bare).comfort.low);
+    expect(needs(thick).comfort.high).toBeLessThan(needs(bare).comfort.high);
+  });
+
+  test('soaked fur does not make a bigger stomach or a bigger drink', () => {
+    const soaked = needsOf(furry, bodyOf(furry, 1), day, tuning);
+    expect(soaked.mostWater).toBe(needs(furry).mostWater);
+    expect(soaked.energyFrom).toEqual(needs(furry).energyFrom);
   });
 
   test('fur saves no water', () => {
@@ -182,6 +197,8 @@ describe('a 16 kilogram creature worked out by hand', () => {
       furOverheat: 10,
       soakedFurLoss: 0.5,
       scaleShade: 8,
+      scaleChill: 3,
+      skinWarmth: 4,
       sunWarmth: 6,
       wetCooling: 4,
       warmPaceLoss: 0.1,
@@ -216,15 +233,21 @@ describe('a 16 kilogram creature worked out by hand', () => {
   };
   const warm: Design = {
     ...bare,
+    covering: { type: 'skin', thickness: 0 },
     organs: { heart: 50, lungs: 50, gills: 0, brain: 50, stomach: 50, diet: 'herbivore' },
   };
   const cold: Design = { ...warm, blood: 'cold' };
-  const wearing = (type: 'fur' | 'scales'): Design => ({
+  const wearing = (type: 'skin' | 'fur' | 'scales'): Design => ({
     ...warm,
     covering: { type, thickness: 50 },
   });
   const at = (design: Design, temperature = 20, weather: Partial<Weather> = {}) =>
-    needsOf(design, 16, { temperature, sunshine: 0, wetness: 0, ...weather }, simple);
+    needsOf(
+      design,
+      { dryWeightKg: 16 },
+      { temperature, sunshine: 0, wetness: 0, ...weather },
+      simple,
+    );
 
   test('16 kg to the power 0.75 is 8, and half a heart and brain add 0.75 to its energy', () => {
     expect(at(cold).energyPerMinute).toBeCloseTo(8 * 1.75, 5);
@@ -252,11 +275,12 @@ describe('a 16 kilogram creature worked out by hand', () => {
     expect(digestSeconds).toBe(10);
   });
 
-  test('is comfortable from 10 to 30 degrees, with fur from 0 to 25, with scales to 34', () => {
+  test('is comfortable from 10 to 30 degrees, with fur from 0 to 25, with scales from 11.5 to 34', () => {
     expect(at(warm).comfort).toEqual({ low: 10, high: 30 });
     expect(at(cold).comfort).toEqual({ low: 20, high: 40 });
     expect(at(wearing('fur')).comfort).toEqual({ low: 0, high: 25 });
-    expect(at(wearing('scales')).comfort).toEqual({ low: 10, high: 34 });
+    expect(at(wearing('scales')).comfort).toEqual({ low: 11.5, high: 34 });
+    expect(at(wearing('skin')).comfort).toEqual({ low: 8, high: 28 });
   });
 
   test('half-soaked fur keeps three quarters of its warmth', () => {

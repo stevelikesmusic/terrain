@@ -99,6 +99,15 @@ describe('eating and drinking', () => {
     expect(passTime(fed, needs, 4, resting, tuning).digesting).toBeCloseTo(80, 5);
   });
 
+  test('a long step leaves it as weak as the same time in short ones', () => {
+    const resting = { isMoving: false, isProtected: false };
+    const atOnce = passTime(full, needs, 420, resting, tuning);
+    const bySeconds = after(7, full);
+    expect(atOnce.thirst).toBeCloseTo(bySeconds.thirst, 5);
+    expect(atOnce.hunger).toBeCloseTo(bySeconds.hunger, 5);
+    expect(atOnce.thirst).toBeLessThan(1);
+  });
+
   test('it cannot eat more than its stomach holds', () => {
     expect(eat({ ...full, energy: 70 }, 50, needs).digesting).toBeCloseTo(30, 5);
     expect(eat({ ...full, energy: 40, digesting: 50 }, 50, needs).digesting).toBeCloseTo(60, 5);
