@@ -37,6 +37,10 @@ test.each<[string, string]>([
   expect(readDeviceMessage(text)).toBeUndefined();
 });
 
+test('one bad step spoils the whole message, even among good ones', () => {
+  expect(readDeviceMessage(steps(step, { ...step, number: -1 }))).toBeUndefined();
+});
+
 test('anything extra a device adds is dropped, not passed on', () => {
   expect(readDeviceMessage(steps({ ...step, speed: 99 }))?.steps).toEqual([step]);
 });

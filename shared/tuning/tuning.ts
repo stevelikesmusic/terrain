@@ -22,18 +22,16 @@ export function readSettings<S extends SettingNames>(text: string, expected: S):
   if (!file) return { ok: false, problems: [UNREADABLE] };
 
   const problems: string[] = [];
-  const tuning: Record<string, Record<string, number>> = {};
+  const tuning: Record<string, Record<string, number | undefined>> = {};
   for (const [group, names] of Object.entries(expected)) {
     const settings = file[group];
     if (!isObject(settings)) {
       problems.push(`${group} is missing.`);
       continue;
     }
-    const values: Record<string, number> = {};
-    for (const name of names) {
-      const value = readSetting(`${group}.${name}`, settings[name], problems);
-      if (value !== undefined) values[name] = value;
-    }
+    const values: Record<string, number | undefined> = {};
+    for (const name of names)
+      values[name] = readSetting(`${group}.${name}`, settings[name], problems);
     tuning[group] = values;
     problems.push(...unknownNames(settings, names, `${group}.`));
   }
@@ -71,12 +69,13 @@ const unknownNames = (found: object, known: readonly string[], before: string) =
     .map((name) => `${before}${name} is not a setting the game knows. Check the spelling.`);
 
 function parseObject(text: string): Record<string, unknown> | undefined {
+  let value: unknown;
   try {
-    const value: unknown = JSON.parse(text);
-    return isObject(value) ? value : undefined;
+    value = JSON.parse(text);
   } catch {
-    return undefined;
+    // It stays undefined, which is no object either.
   }
+  return isObject(value) ? value : undefined;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
