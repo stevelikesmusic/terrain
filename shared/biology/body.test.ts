@@ -601,6 +601,7 @@ describe('a plain body worked out by hand', () => {
   };
   const legless = withoutParts(plain, 'leg');
   const simple: BodyTuning = {
+    organs: { chestRoom: 400 },
     body: {
       fleshKgPerLitre: 1,
       hardKgPerLitre: 3,

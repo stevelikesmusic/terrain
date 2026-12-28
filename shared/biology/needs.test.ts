@@ -188,6 +188,8 @@ test.each([strider, trundler, ribbon])(
 /** Round numbers that are not the game's, so that each answer can be worked out by hand. */
 describe('a 16 kilogram creature worked out by hand', () => {
   const simple: NeedsTuning = {
+    // Room for anything, and nothing extra for legs, lungs or senses: these are worked out further down.
+    organs: { chestRoom: 400 },
     heat: {
       warmLow: 10,
       warmHigh: 30,
@@ -206,6 +208,9 @@ describe('a 16 kilogram creature worked out by hand', () => {
       slowest: 0.3,
     },
     needs: {
+      legBurn: 0,
+      lungBurn: 0,
+      senseBurn: 0,
       burn: 1,
       warmBurn: 2,
       brainBurn: 1,
@@ -337,6 +342,11 @@ describe('what a body costs to keep', () => {
     expect(upkeep(withLegs(3))).toBeGreaterThan(upkeep(withLegs(2)));
     expect(upkeep(withLegs(2))).toBeGreaterThan(upkeep(withLegs(1)));
     expect(upkeep(withLegs(0))).toBe(upkeep(withLegs(1)));
+  });
+
+  test('and watered', () => {
+    const water = (design: Design) => needsOf(design, bodyOf(bare), day, tuning).waterPerMinute;
+    expect(water(withLegs(3))).toBeGreaterThan(water(withLegs(2)));
   });
 
   test('so do big lungs, eyes and ears', () => {
