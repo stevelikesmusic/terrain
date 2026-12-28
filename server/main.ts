@@ -99,6 +99,7 @@ const administrator = createAdministrator({
   signIn,
   now: Date.now,
   gameAddress: address,
+  slowestRequestSeconds: tuning.connection.slowestRequestSeconds,
 });
 // A port of its own, and always for this computer only: the one after the game's, or any other if that one is taken.
 // The link says which.

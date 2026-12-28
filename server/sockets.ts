@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
+import type { Duplex } from 'node:stream';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import {
   CLOSED_BECAUSE,
@@ -122,11 +123,11 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       if (device) place = saves.placeOf(device.player);
     } catch (error) {
       complain(error);
-      connection.end('HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n');
+      refuse(connection, '500 Internal Server Error');
       return;
     }
     if (!device || request.url !== '/world') {
-      connection.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      refuse(connection, '403 Forbidden');
       return;
     }
     const { player } = device;
@@ -183,6 +184,12 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     clearInterval(listening);
   });
   return saveAll;
+}
+
+/** Answers a visitor who may not join, and cuts them off soon after, since they may never hang up themselves. */
+function refuse(connection: Duplex, status: string) {
+  connection.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
+  setTimeout(() => connection.destroy(), MOST_GOODBYE_MS);
 }
 
 /** Timers run late when the computer is busy, so this counts the ticks that are due instead of trusting them. */

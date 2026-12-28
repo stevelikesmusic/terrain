@@ -17,6 +17,7 @@ export interface AdministratorOptions {
   now: () => number;
   /** Where players open the game. */
   gameAddress: string;
+  slowestRequestSeconds: number;
 }
 
 export interface Administrator {
@@ -29,7 +30,6 @@ const MINUTE = 60_000;
 const LINK_LASTS = 10 * MINUTE;
 const MOST_IDLE = 15 * MINUTE;
 const LONGEST_VISIT = 4 * 60 * MINUTE;
-const SLOWEST_REQUEST = 10_000;
 const MOST_REQUEST_BYTES = 1024;
 const MOST_LABEL_LETTERS = 40;
 
@@ -87,48 +87,51 @@ export function createAdministrator(options: AdministratorOptions): Administrato
     },
   };
 
-  const server = createServer(timeLimits(SLOWEST_REQUEST), async (request, response) => {
-    setUsualHeaders(response, page.rules);
-    if (request.method !== 'POST') {
-      response.setHeader('content-type', 'text/html; charset=utf-8');
-      response.end(page.html);
-      return;
-    }
-    const name = request.url?.slice(1) ?? '';
-    const isOurs = isFromOurPage(request, server);
-    if (!isOurs || (name !== 'enter' && !isSignedIn(request))) {
-      refuse(response, 401);
-      return;
-    }
-    const asked = await readJson(request, MOST_REQUEST_BYTES);
-    // The rest of the request may have taken a while, and the administrator may have left since.
-    if (name !== 'enter' && !isSignedIn(request)) {
-      refuse(response, 401);
-      return;
-    }
-    if (name === 'enter') {
-      const secret = enter(asked?.link);
-      if (secret) sendJson(response, { secret });
-      else refuse(response, 401);
-      return;
-    }
-    const action = Object.hasOwn(actions, name) ? actions[name] : undefined;
-    if (!action || !asked || action.needs.some((need) => typeof asked[need] !== 'string')) {
-      refuse(response, 400);
-      return;
-    }
-    // The page asks for the list by itself every few seconds, so that says nothing about anyone being there.
-    if (visit && name !== 'list') visit.lastBusy = now();
-    let answer: unknown;
-    try {
-      answer = action.does(asked as Asked);
-    } catch (error) {
-      const isExplained = error instanceof SavesProblem;
-      if (!isExplained || error.cause) complain(error);
-      answer = { problem: isExplained ? error.message : FAILED };
-    }
-    sendJson(response, answer);
-  });
+  const server = createServer(
+    timeLimits(options.slowestRequestSeconds * 1000),
+    async (request, response) => {
+      setUsualHeaders(response, page.rules);
+      if (request.method !== 'POST') {
+        response.setHeader('content-type', 'text/html; charset=utf-8');
+        response.end(page.html);
+        return;
+      }
+      const name = request.url?.slice(1) ?? '';
+      const isOurs = isFromOurPage(request, server);
+      if (!isOurs || (name !== 'enter' && !isSignedIn(request))) {
+        refuse(response, 401);
+        return;
+      }
+      const asked = await readJson(request, MOST_REQUEST_BYTES);
+      // The rest of the request may have taken a while, and the administrator may have left since.
+      if (name !== 'enter' && !isSignedIn(request)) {
+        refuse(response, 401);
+        return;
+      }
+      if (name === 'enter') {
+        const secret = enter(asked?.link);
+        if (secret) sendJson(response, { secret });
+        else refuse(response, 401);
+        return;
+      }
+      const action = Object.hasOwn(actions, name) ? actions[name] : undefined;
+      if (!action || !asked || action.needs.some((need) => typeof asked[need] !== 'string')) {
+        refuse(response, 400);
+        return;
+      }
+      // The page asks for the list by itself every few seconds, so that says nothing about anyone being there.
+      if (visit && name !== 'list') visit.lastBusy = now();
+      let answer: unknown;
+      try {
+        answer = action.does(asked as Asked);
+      } catch (error) {
+        const isExplained = error instanceof SavesProblem;
+        if (!isExplained || error.cause) complain(error);
+        answer = { problem: isExplained ? error.message : FAILED };
+      }
+      sendJson(response, answer);
+    },
+  );
 
   return {
     server,
