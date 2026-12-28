@@ -16,7 +16,15 @@ const GAME = {
 };
 
 /** A server with real files, saves and sign-in in a folder of its own, and a clock that only moves when told. */
-export async function startGame({ overHttps = false, limits = {} } = {}) {
+export async function startGame({
+  overHttps = false,
+  limits = {},
+  home,
+}: {
+  overHttps?: boolean;
+  limits?: object;
+  home?: string;
+} = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'terrain-'));
   const clientFolder = join(folder, 'client');
   for (const [name, content] of Object.entries(GAME)) {
@@ -40,7 +48,7 @@ export async function startGame({ overHttps = false, limits = {} } = {}) {
     ...limits,
   };
   const connections = new Connections(allLimits);
-  const gate = new Gate(signIn, { overHttps, now, connections });
+  const gate = new Gate(signIn, { overHttps, now, connections, home });
   const lengths = { dayLightSeconds: 100, nightSeconds: 50 };
   let broken = false;
   const closeFiles = () => {

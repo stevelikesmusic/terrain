@@ -17,6 +17,7 @@ export interface SocketOptions extends WorldSettings {
   /** A device that has not answered for this long is taken out of the world. */
   silentAfterSeconds: number;
   saveEverySeconds: number;
+  mostPlayers: number;
   saves: Saves;
   signIn: SignIn;
   gate: Gate;
@@ -36,6 +37,8 @@ const MOST_SECONDS_TO_CATCH_UP = 1;
 const MOST_GOODBYE_MS = 1000;
 /** Told to a device whose player went on playing on another. */
 export const PLAYING_ELSEWHERE = 4001;
+/** Told to a device whose player has to wait until someone else leaves. */
+export const WORLD_FULL = 4002;
 /** Told to a device that may no longer play. */
 export const SIGNED_OUT = 4003;
 /** The standard code for closing on a message that breaks the rules. */

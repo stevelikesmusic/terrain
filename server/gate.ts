@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'node:http';
+import type { Connections } from './connections.ts';
 import { isOurName } from './our-name.ts';
 import { DEVICE_LASTS, type Device, type SignIn } from './sign-in.ts';
 
@@ -7,6 +8,9 @@ interface GateOptions {
   overHttps: boolean;
   /** Milliseconds, such as Date.now. */
   now: () => number;
+  connections?: Connections;
+  /** This computer's address on the home network, when the game is open to it. */
+  home?: string | undefined;
 }
 
 /** Decides who a request is from. Everything that arrives passes here before anything else looks at it. */

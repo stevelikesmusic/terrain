@@ -28,11 +28,22 @@ beforeEach(async () => {
 afterEach(() => rm(folder, { recursive: true }));
 
 /** Starts the real server with this tuning file, until it stops by itself or the visit to the game is over. */
-async function start(tuning: string, visit = async (_address: string) => {}, data = 'data') {
+async function start(
+  tuning: string,
+  visit = async (_address: string) => {},
+  data = 'data',
+  more = {},
+) {
   const path = join(folder, 'tuning.json');
   await writeFile(path, tuning);
   const server = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url))], {
-    env: { ...process.env, PORT: '0', TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, data) },
+    env: {
+      ...process.env,
+      PORT: '0',
+      TERRAIN_TUNING: path,
+      TERRAIN_DATA: join(folder, data),
+      ...more,
+    },
   });
   let said = '';
   let visiting: Promise<void> | undefined;
@@ -237,4 +248,13 @@ test('a deletion that was cut short is finished before anyone can join', async (
         left.push(name.name);
   });
   expect(left).toEqual([]);
+});
+
+test('a home network setting that would open the game to more than a home stops it', async () => {
+  const { said, code } = await start(JSON.stringify(file), undefined, 'data', {
+    TERRAIN_HOME_NETWORK: '0.0.0.0',
+  });
+  expect(code).toBe(1);
+  expect(said).toContain('TERRAIN_HOME_NETWORK');
+  expect(said).not.toContain('Terrain is at');
 });

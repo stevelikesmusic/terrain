@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { type SkyLengths, skyAt } from '@terrain/shared/world/sky.ts';
 import { newComplaints } from './complaints.ts';
+import type { Connections } from './connections.ts';
 import type { Gate } from './gate.ts';
 import { isOurName } from './our-name.ts';
 import { NOBODY_ELSES, readJson, readPage, setUsualHeaders } from './pages.ts';
@@ -24,6 +25,14 @@ interface AppOptions {
   now: () => number;
   gate: Gate;
   saves: Pick<Saves, 'nicknameOf'>;
+  connections: Connections;
+  limits: RequestLimits;
+}
+
+interface RequestLimits {
+  slowestRequestSeconds: number;
+  wrongLinksEach: number;
+  wrongLinksInAll: number;
 }
 
 interface Route {
