@@ -304,14 +304,32 @@
     }
   },
   "age": {
-    "ordinaryLife": {
-      "value": 45,
+    "thrivingLife": {
+      "value": 57,
+      "min": 20,
+      "max": 240,
+      "about": "Minutes a whole life lasts when always well fed and unhurt."
+    },
+    "peckishLife": {
+      "value": 38,
       "min": 10,
       "max": 180,
-      "about": "Minutes of play an ordinary life lasts."
+      "about": "Minutes a whole life lasts when always getting low."
+    },
+    "sufferingLife": {
+      "value": 29,
+      "min": 5,
+      "max": 120,
+      "about": "Minutes a whole life lasts when always weak."
+    },
+    "contentAbove": {
+      "value": 0.55,
+      "min": 0.2,
+      "max": 0.9,
+      "about": "How full of food and water it must be to thrive."
     },
     "ordinaryKg": {
-      "value": 75,
+      "value": 285,
       "min": 1,
       "max": 500,
       "about": "Weight of a creature that lives an ordinary life."
@@ -327,18 +345,6 @@
       "min": 1,
       "max": 2,
       "about": "How many times as long a cold-blooded creature lives."
-    },
-    "careGain": {
-      "value": 0.25,
-      "min": 0,
-      "max": 1,
-      "about": "Share of life that the best care adds."
-    },
-    "neglectLoss": {
-      "value": 0.3,
-      "min": 0,
-      "max": 0.8,
-      "about": "Share of life that the worst neglect takes."
     },
     "leastLife": {
       "value": 20,
@@ -375,18 +381,6 @@
       "min": 0.4,
       "max": 1,
       "about": "Share of its speed it keeps at the very end of its life."
-    },
-    "careMinutes": {
-      "value": 10,
-      "min": 2,
-      "max": 40,
-      "about": "Minutes of being well that take care from ordinary to best."
-    },
-    "neglectMinutes": {
-      "value": 5,
-      "min": 1,
-      "max": 30,
-      "about": "Minutes of being weak that take care from ordinary to worst."
     }
   },
   "health": {

@@ -8,9 +8,10 @@ import { randomDesign } from '../../../shared/testing/random-designs.ts';
 import { sharesOf } from './care.ts';
 
 const here = { altitude: 0, wetness: 0, roughness: 0 };
-const bodies = fc
-  .sample(randomDesign, { numRuns: 1000, seed: 1 })
-  .map((design) => ({ design, body: bodyTraits(design, here, tuning) }));
+const bodies = (await fc.sample(randomDesign, { numRuns: 1000, seed: 1 })).map((design) => ({
+  design,
+  body: bodyTraits(design, here, tuning),
+}));
 
 /** Minutes a body lives when its time is split between conditions like this. */
 const lifeOf = ({ design, body }: (typeof bodies)[number], shares: Record<Condition, number>) =>
