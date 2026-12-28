@@ -145,13 +145,30 @@ test('a thumb at the edge of the stick does not flicker between walking and runn
   expect(await running(240)).toBe(false);
 });
 
-test('a thumb that lands at the very edge of the screen can still run that way', async ({
+test('landing near an edge does nothing until the thumb pushes, and it can still push that way', async ({
   page,
 }) => {
   const touch = await touchscreen(page);
-  await touch('touchStart', thumb(10, 250));
-  await touch('touchMove', thumb(0, 250));
+  const landings = [];
+  for (const [x, y] of [
+    [20, 200],
+    [5, 395],
+    [150, 5],
+  ] as const) {
+    await touch('touchStart', thumb(x, y));
+    landings.push(rounded(await asked(page)));
+    await touch('touchEnd');
+  }
+  expect(landings).toEqual([still, still, still]);
+
+  await touch('touchStart', thumb(30, 370));
+  await touch('touchMove', thumb(0, 370));
   expect(rounded(await asked(page))).toEqual({ right: -1, forward: 0, run: true });
+  await touch('touchMove', thumb(30, 400));
+  expect(rounded(await asked(page))).toEqual({ right: 0, forward: -1, run: true });
+  // The other way there is plenty of room, so it takes a whole push to run.
+  await touch('touchMove', thumb(60, 370));
+  expect(rounded(await asked(page))).toEqual({ right: 1, forward: 0, run: false });
 });
 
 test('dragging looks around by the same amount with a mouse and with a finger, and only once', async ({
@@ -198,21 +215,62 @@ test('a drag let go of over something else, such as a menu, is over', async ({ p
   expect((await asked(page)).look).toEqual({ right: 0, up: 0 });
 });
 
-test('one thumb moves while the other looks, and each lets go by itself', async ({ page }) => {
+/** One thumb walks forward and the other looks to the right. */
+async function moveAndLook(page: Page) {
   const touch = await touchscreen(page);
   await touch('touchStart', thumb(150, 250));
   await touch('touchMove', thumb(150, 220));
   await touch('touchStart', thumb(150, 220), otherThumb(600, 200));
   await touch('touchMove', thumb(150, 220), otherThumb(650, 200));
+  return touch;
+}
+const walking = { right: 0, forward: 1, run: false };
+
+test('one thumb moves while the other looks, and lifting the looking one keeps moving', async ({
+  page,
+}) => {
+  const touch = await moveAndLook(page);
   const both = await asked(page);
-  expect(rounded(both)).toEqual({ right: 0, forward: 1, run: false });
+  expect(rounded(both)).toEqual(walking);
   expect(both.look.right).toBeGreaterThan(0);
 
-  // The finger that is left out has been lifted.
-  await touch('touchMove', thumb(150, 220));
-  expect(rounded(await asked(page))).toEqual({ right: 0, forward: 1, run: false });
-  await touch('touchEnd');
+  await touch('touchEnd', otherThumb(650, 200));
+  expect(rounded(await asked(page))).toEqual(walking);
+  await touch('touchEnd', thumb(150, 220));
   expect(rounded(await asked(page))).toEqual(still);
+});
+
+test('lifting the moving thumb stops, and the other goes on looking', async ({ page }) => {
+  const touch = await moveAndLook(page);
+  await touch('touchEnd', thumb(150, 220));
+  expect(rounded(await asked(page))).toEqual(still);
+  await touch('touchMove', otherThumb(700, 200));
+  expect((await asked(page)).look.right).toBeGreaterThan(0);
+});
+
+test('a second finger on the left does not take over the stick', async ({ page }) => {
+  const touch = await touchscreen(page);
+  await touch('touchStart', thumb(150, 250));
+  await touch('touchMove', thumb(150, 220));
+  await touch('touchStart', thumb(150, 220), otherThumb(250, 150));
+  await touch('touchMove', thumb(150, 220), otherThumb(250, 250));
+  expect(rounded(await asked(page))).toEqual(walking);
+});
+
+test('turning the phone lets go of the stick until the thumb lands again', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 });
+  const touch = await touchscreen(page);
+  await touch('touchStart', thumb(150, 650));
+  await touch('touchMove', thumb(150, 560));
+  expect((await asked(page)).run).toBe(true);
+  await page.setViewportSize({ width: 800, height: 400 });
+  expect(rounded(await asked(page))).toEqual(still);
+  await touch('touchMove', thumb(150, 300));
+  expect(rounded(await asked(page))).toEqual(still);
+  await touch('touchEnd');
+  await touch('touchStart', thumb(150, 250));
+  await touch('touchMove', thumb(150, 220));
+  expect(rounded(await asked(page))).toEqual(walking);
 });
 
 test('a touch the phone takes away, as for a notification, stops the player', async ({ page }) => {
@@ -224,11 +282,32 @@ test('a touch the phone takes away, as for a notification, stops the player', as
   expect(rounded(await asked(page))).toEqual(still);
 });
 
-test('a key held while switching to something else does not stay held', async ({ page }) => {
-  await page.keyboard.down('KeyW');
-  expect((await asked(page)).forward).toBe(1);
-  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  expect(rounded(await asked(page))).toEqual(still);
+test('losing the screen lets go of everything, even if the browser never says so', async ({
+  page,
+}) => {
+  // What the page hears when another window, tab or app takes over. A test cannot really switch away.
+  const losses = {
+    blur: () => window.dispatchEvent(new Event('blur')),
+    hidden: () => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
+    pagehide: () => window.dispatchEvent(new Event('pagehide')),
+  };
+  const touch = await touchscreen(page);
+  for (const lose of Object.values(losses)) {
+    await page.keyboard.down('KeyD');
+    await touch('touchStart', thumb(150, 250));
+    await touch('touchMove', thumb(150, 160));
+    await touch('touchStart', thumb(150, 160), otherThumb(600, 200));
+    expect((await asked(page)).run).toBe(true);
+    await page.evaluate(lose);
+    expect(rounded(await asked(page)), lose.name).toEqual(still);
+    await touch('touchMove', thumb(150, 150), otherThumb(700, 200));
+    expect(await asked(page), lose.name).toEqual({ ...still, look: { right: 0, up: 0 } });
+    await touch('touchEnd');
+    await page.keyboard.up('KeyD');
+  }
 });
 
 // A Mac never says that a key was let go while Command is down.
