@@ -152,10 +152,5 @@ describe('zones', () => {
 test('changing the shape of the valley needs a new map version', () => {
   let sum = 0;
   for (const height of valley.heights) sum = (Math.imul(sum, 31) + Math.round(height * 100)) | 0;
-  expect([valley.version, sum]).toMatchInlineSnapshot(`
-    [
-      1,
-      -1784561739,
-    ]
-  `);
+  expect([valley.version, sum]).toEqual([1, -1784561739]);
 });
