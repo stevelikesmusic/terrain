@@ -61,8 +61,8 @@ test('switching to Low draws fewer pixels, and is remembered', async ({ page }) 
   // As sharp as a phone's screen.
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setDeviceMetricsOverride', {
-    width: 800,
-    height: 400,
+    width: 400,
+    height: 200,
     deviceScaleFactor: 3,
     mobile: false,
   });

@@ -28,6 +28,9 @@ Node runs the TypeScript files directly, so there is no server build. Import fil
 other packages by path: `import { skyAt } from '@terrain/shared/world/sky.ts'`. `shared` runs in both the browser
 and the server, so its types include neither.
 
+Add `?fps` to the game's address to see the frame rate and switch between High and Low, which `pnpm dev` always shows.
+Add `?webgl` to draw with WebGL2, as phones do over plain http.
+
 ## When a check stops you
 
 - **Test guard:** you changed or removed a test that already existed. If the requirement changed, copy the lines it

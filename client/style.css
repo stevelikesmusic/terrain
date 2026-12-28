@@ -3,8 +3,12 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #8fb8e8;
   font-family: system-ui, sans-serif;
+}
+
+/* Only here: a background on the body would cover the view. */
+html {
+  background: #8fb8e8;
 }
 
 .view {
