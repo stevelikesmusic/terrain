@@ -87,7 +87,7 @@
       "about": "Running speed of a well-muscled body, for legs of a given length."
     },
     "slitherSpeed": {
-      "value": 0.3,
+      "value": 0.5,
       "min": 0.05,
       "max": 2,
       "about": "Speed on land without legs, for a body of a given length."
@@ -96,7 +96,7 @@
       "value": 0.2,
       "min": 0.05,
       "max": 0.6,
-      "about": "Share of body weight in the legs that gives full running speed and strength."
+      "about": "Share of the body's bulk in the legs that gives full running speed and strength."
     },
     "clawDrag": {
       "value": 0.2,
@@ -217,6 +217,24 @@
       "min": 0.1,
       "max": 10,
       "about": "Kilograms of push that a creature with perfect footing withstands, for each kilogram it weighs."
+    },
+    "hardLegLoss": {
+      "value": 0.25,
+      "min": 0,
+      "max": 0.8,
+      "about": "Share of running speed lost by the hardest legs."
+    },
+    "slitherSlim": {
+      "value": 0.5,
+      "min": 0,
+      "max": 2,
+      "about": "How much a body that slides gains from being long for its weight, and loses from being stout."
+    },
+    "leastBend": {
+      "value": 0.1,
+      "min": 0.01,
+      "max": 1,
+      "about": "How much the stiffest body still wriggles in water, compared with a soft one."
     }
   },
   "breath": {
