@@ -139,3 +139,57 @@ export const randomDesign: fc.Arbitrary<Design> = fc
 function hexColor() {
   return fc.integer({ min: 0, max: 0xffffff }).map((n) => `#${n.toString(16).padStart(6, '0')}`);
 }
+
+/** For tests: what a buggy or careless builder screen might hold. The right kinds of fields with wild values. */
+const wildNumber = fc.oneof(
+  between(-200, 1200),
+  between(-1_000_000, 1_000_000),
+  fc.double({ min: -2, max: 100 }),
+  fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -0),
+);
+const smallId = between(1, 14);
+const PART_TYPES = Object.keys(STYLES) as (keyof typeof STYLES)[];
+const HAS_SHARPNESS = ['horn', 'teeth', 'claws'];
+
+const wildPart = fc.constantFrom(...PART_TYPES).chain((type) =>
+  part(type, {
+    id: smallId,
+    on: fc.oneof(fc.constant('spine'), smallId),
+    along: wildNumber,
+    around: wildNumber,
+    mirrored: fc.boolean(),
+    length: wildNumber,
+    width: wildNumber,
+    hardness: wildNumber,
+    ...(type === 'leg' ? { knee: wildNumber } : {}),
+    ...(HAS_SHARPNESS.includes(type) ? { sharpness: wildNumber } : {}),
+  }),
+);
+
+export const wildDraft: fc.Arbitrary<Design> = fc
+  .record({
+    design: randomDesign,
+    spine: fc.array(
+      fc.record({
+        length: wildNumber,
+        width: wildNumber,
+        depth: wildNumber,
+        bend: wildNumber,
+        hardness: wildNumber,
+      }),
+      { maxLength: 16 },
+    ),
+    keepSpine: fc.boolean(),
+    keepParts: fc.boolean(),
+    extraParts: fc.array(wildPart, { maxLength: 40 }),
+    organ: wildNumber,
+    breath: wildNumber,
+    color: fc.constantFrom('#ABCDEF', 'red', '', '#12345'),
+  })
+  .map(({ design, spine, keepSpine, keepParts, extraParts, organ, breath, color }) => ({
+    ...design,
+    spine: keepSpine ? design.spine : spine,
+    parts: [...(keepParts ? design.parts : []), ...(extraParts as unknown as Part[])],
+    organs: { ...design.organs, heart: organ, lungs: breath, gills: breath },
+    color: { ...design.color, belly: color, patternSize: organ },
+  }));
