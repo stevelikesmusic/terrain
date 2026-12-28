@@ -24,6 +24,8 @@ A 3D creature-building survival game for children aged 7 to 13. Design:
 - One worktree and branch per piece, from the latest `main`. Changes reach `main` by pull request, only when CI
   passes. `leader` merges. Only `leader` pushes documents directly.
 - Never bypass, loosen or make optional a CI check to get a pull request through. Raise it with `leader`.
-- Numbers that affect play live in the tuning file, never in code.
+- Numbers that affect play live in the tuning file, never in code. One exception: shape limits that keep a body
+  buildable live with the creature design format in `shared/design`, so tuning can never make a saved creature
+  invalid. Changing those limits needs a new format version and a migration.
 - Child safety and the "Never" list in the design apply everywhere, test data and names included.
 - No personal data, secrets or real names in code, tests, logs or commits.
