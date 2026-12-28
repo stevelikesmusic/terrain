@@ -43,6 +43,10 @@ export class World {
     return { type: 'welcome', you, tickSeconds: this.#tickSeconds, pace: this.#settings.pace };
   }
 
+  joinAgain(_id: number): WelcomeMessage {
+    return this.join();
+  }
+
   leave(id: number) {
     this.#players.delete(id);
   }

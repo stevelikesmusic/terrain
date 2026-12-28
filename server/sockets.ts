@@ -7,14 +7,19 @@ import {
   type ServerMessage,
 } from '@terrain/shared/protocol/messages.ts';
 import { type WebSocket, WebSocketServer } from 'ws';
+import type { Gate } from './gate.ts';
 import { isOurName } from './our-name.ts';
 import type { Saves } from './saves.ts';
+import type { SignIn } from './sign-in.ts';
 import { World, type WorldSettings } from './world.ts';
 
 export interface SocketOptions extends WorldSettings {
   /** A device that has not answered for this long is taken out of the world. */
   silentAfterSeconds: number;
   saveEverySeconds: number;
+  saves: Saves;
+  signIn: SignIn;
+  gate: Gate;
 }
 
 interface Device {
@@ -29,6 +34,10 @@ const MOST_SECONDS_TO_CATCH_UP = 1;
 const ONLY_PLAYER = 'only-player';
 /** A device that is told to leave and does not is cut off after this long. */
 const MOST_GOODBYE_MS = 1000;
+/** Told to a device whose player went on playing on another. */
+export const PLAYING_ELSEWHERE = 4001;
+/** Told to a device that may no longer play. */
+export const SIGNED_OUT = 4003;
 /** The standard code for closing on a message that breaks the rules. */
 const BROKE_THE_RULES = 1008;
 
@@ -36,7 +45,8 @@ const BROKE_THE_RULES = 1008;
  * Opens the world to devices at /world, and keeps it moving and saved until the server closes.
  * Returns a function that saves everyone now.
  */
-export function openWorld(server: Server, options: SocketOptions, saves: Saves): () => void {
+export function openWorld(server: Server, options: SocketOptions): () => void {
+  const { saves } = options;
   const world = new World(options);
   const sockets = new WebSocketServer({
     noServer: true,

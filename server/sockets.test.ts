@@ -4,15 +4,18 @@ import { type AddressInfo, createConnection, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messages.ts';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
 import { openSaves, type Saves } from './saves.ts';
-import { openWorld } from './sockets.ts';
+import { Gate } from './gate.ts';
+import { openSignIn, type SignIn } from './sign-in.ts';
+import { openWorld, PLAYING_ELSEWHERE, SIGNED_OUT } from './sockets.ts';
 
 let server: Server;
 let host: string;
 let folder: string;
 let saves: Saves;
+let signIn: SignIn;
 /** What the server complained about. Any test that expects a complaint must take it out. */
 let complaints: unknown[];
 const devices: WebSocket[] = [];
@@ -26,18 +29,18 @@ beforeEach(async () => {
     latestBackupsToKeep: 1,
     daysOfBackupsToKeep: 1,
   });
+  signIn = openSignIn(folder, saves);
   server = createServer();
-  openWorld(
-    server,
-    {
-      ticksPerSecond: 100,
-      mostTicksToCatchUp: 10,
-      pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
-      silentAfterSeconds: 0.3,
-      saveEverySeconds: 0.05,
-    },
+  openWorld(server, {
+    ticksPerSecond: 100,
+    mostTicksToCatchUp: 10,
+    pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
+    silentAfterSeconds: 0.3,
+    saveEverySeconds: 0.05,
     saves,
-  );
+    signIn,
+    gate: new Gate(signIn, { overHttps: false, now: Date.now }),
+  });
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
   host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -45,15 +48,27 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const socket of devices.splice(0)) socket.terminate();
   await new Promise((closed) => server.close(closed));
+  signIn.close();
   saves.close();
   await rm(folder, { recursive: true });
   vi.restoreAllMocks();
   expect(complaints).toEqual([]);
 });
 
-/** Opens a socket the way a browser showing the game would. */
+/** Signs in a device of this player, or of a new one, and returns its cookie. */
+function newDevice(player = saves.addPlayer(`Player ${signIn.devices().length + 1}`)) {
+  const link = signIn.makeLink(player, 'tablet', new Date());
+  return { player, cookie: `terrain=${signIn.useLink(link, false, new Date())?.secret}` };
+}
+
+/** Opens a socket the way a browser showing the game would. Without a cookie of its own, it is a new player's. */
 function connect(options: ClientOptions = {}, address = '/world') {
-  const socket = new WebSocket(`ws://${host}${address}`, { origin: `http://${host}`, ...options });
+  const headers = { cookie: newDevice().cookie, ...options.headers };
+  const socket = new WebSocket(`ws://${host}${address}`, {
+    origin: `http://${host}`,
+    ...options,
+    headers,
+  });
   devices.push(socket);
   const messages: ServerMessage[] = [];
   const waiting = new Set<() => void>();
@@ -69,7 +84,9 @@ function connect(options: ClientOptions = {}, address = '/world') {
     state = 'refused';
     wake();
   });
-  socket.on('close', () => {
+  let closedWith: number | undefined;
+  socket.on('close', (code) => {
+    closedWith = code;
     if (state === 'open') state = 'closed';
     wake();
   });
@@ -86,7 +103,7 @@ function connect(options: ClientOptions = {}, address = '/world') {
       check();
     });
   const latest = () => messages.findLast((m): m is WorldMessage => m.type === 'world');
-  return { socket, messages, until, latest, state: () => state };
+  return { socket, messages, until, latest, state: () => state, closedWith: () => closedWith };
 }
 
 /** Joins the world and waits until in it. */
@@ -163,10 +180,11 @@ test('a device sent away for junk is out at once, though it ignores the goodbye 
 });
 
 /** A device that joins and answers every check, but takes no notice of being told to leave. */
-async function stubbornDevice() {
+async function stubbornDevice(cookie = newDevice().cookie) {
   const connection = await new Promise<Socket>((connected, failed) => {
     const headers = {
       origin: `http://${host}`,
+      cookie,
       connection: 'Upgrade',
       upgrade: 'websocket',
       'sec-websocket-version': '13',
@@ -282,4 +300,115 @@ test('the world keeps real time even when the computer is briefly busy', async (
   const ticks = (device.latest()?.tick ?? 0) - from;
   expect(ticks / seconds).toBeGreaterThan(85);
   expect(ticks / seconds).toBeLessThan(115);
+});
+
+test.each([
+  ['no cookie', () => ''],
+  ['a made-up cookie', () => 'terrain=made-up'],
+  [
+    'the cookie of a removed device',
+    () => {
+      const { player, cookie } = newDevice();
+      signIn.remove(signIn.devices().find((device) => device.player === player)?.id ?? '');
+      return cookie;
+    },
+  ],
+  [
+    'the cookie of a paused player',
+    () => {
+      const { player, cookie } = newDevice();
+      signIn.pause(player);
+      return cookie;
+    },
+  ],
+])('a visitor with %s cannot connect', async (_, cookie) => {
+  const device = connect({ headers: { cookie: cookie() } });
+  await device.until(() => device.state() === 'refused');
+  expect(device.messages).toEqual([]);
+});
+
+describe('a player who joins again', () => {
+  const walk = (from: number, to: number) =>
+    JSON.stringify({
+      type: 'steps',
+      steps: Array.from({ length: to - from + 1 }, (_, i) => ({
+        number: from + i,
+        x: 0,
+        z: 1,
+        run: false,
+      })),
+    });
+
+  test('goes on from where they are, as the same one player, and the old connection closes', async () => {
+    const { player, cookie } = newDevice();
+    const other = await join();
+    const old = await join({ headers: { cookie } });
+    old.socket.send(walk(1, 10));
+    await old.until(() => old.latest()?.confirmed === 10);
+    const reached = old.sees(old.you)?.z ?? 0;
+    expect(reached).toBeGreaterThan(0);
+
+    const next = await join({ headers: { cookie: newDevice(player).cookie } });
+    expect(next.sees(next.you)?.z).toBe(reached);
+    await old.until(() => old.state() === 'closed');
+    expect(old.closedWith()).toBe(PLAYING_ELSEWHERE);
+    expect(other.latest()?.players).toHaveLength(2);
+
+    next.socket.send(walk(1, 5));
+    await next.until(() => next.latest()?.confirmed === 5);
+    expect(next.sees(next.you)?.z).toBeCloseTo(reached + 0.1);
+  });
+
+  test('is not moved or saved by an old connection that froze or will not go', async () => {
+    const { player, cookie } = newDevice();
+    const old = await stubbornDevice(cookie);
+    const next = await join({ headers: { cookie } });
+    const walking = setInterval(() => old.say(walk(1, 5)), 5);
+    const from = next.sees(next.you)?.z ?? Number.NaN;
+    await old.cutOff;
+    clearInterval(walking);
+    expect(next.sees(next.you)?.z).toBe(from);
+
+    next.socket.send(walk(1, 10));
+    await next.until(() => next.latest()?.confirmed === 10);
+    const reached = next.sees(next.you)?.z ?? Number.NaN;
+    next.socket.close();
+    await next.until(() => next.state() === 'closed');
+    await expect.poll(() => saves.placeOf(player)?.z).toBeCloseTo(reached);
+  });
+});
+
+describe('a device that may no longer play', () => {
+  test.each([
+    ['removed', () => signIn.remove(signIn.devices().at(-1)?.id ?? '')],
+    ['paused', () => signIn.pause(signIn.devices().at(-1)?.player ?? '')],
+    ['deleted', () => signIn.shutOut(signIn.devices().at(-1)?.player ?? '')],
+  ])('because it was %s is cut off at once, and nobody else is', async (_, refuse) => {
+    const other = await join();
+    const device = await join();
+    await other.until(() => other.sees(device.you));
+    refuse();
+    await device.until(() => device.state() === 'closed');
+    expect(device.closedWith()).toBe(SIGNED_OUT);
+    await other.until(() => !other.sees(device.you));
+    expect(other.state()).toBe('open');
+  });
+
+  test('is never saved again once its player is deleted', async () => {
+    const other = newDevice();
+    await join({ headers: { cookie: other.cookie } });
+    const { player, cookie } = newDevice();
+    const device = await join({ headers: { cookie } });
+    const saved: string[] = [];
+    const { savePlaces } = saves;
+    saves.savePlaces = (places) => {
+      saved.push(...places.keys());
+      savePlaces(places);
+    };
+    saved.length = 0;
+    signIn.shutOut(player);
+    await device.until(() => device.state() === 'closed');
+    await expect.poll(() => saved.length).toBeGreaterThan(3);
+    expect(new Set(saved)).toEqual(new Set([other.player]));
+  });
 });
