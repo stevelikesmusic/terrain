@@ -33,7 +33,13 @@ and the server, so its types include neither.
 - **Test guard:** you changed or removed a test that already existed. If the requirement changed, copy the lines it
   prints into the pull request under "Changed tests" and give the reason. Otherwise the code is wrong, not the test.
   Changes to workflows, settings and scripts are explained the same way under "Changed checks".
-- **Mutation:** it lists changes to your code that no test noticed. Add a test for the behavior that broke. If a
+- **Mutation:** it lists changes to your code that no test noticed. Add a test for the behavior that broke.
   Put code that only helps tests, such as a maker of random creatures, in a `testing` folder; it is left out. If a
   change truly makes no difference, write `// Stryker disable next-line <kind>: <reason>` above the line.
 - **Push refused:** only documents go straight to `main`. `pnpm install` turns this hook on.
+
+## Changing how the game plays
+
+Every number that affects play is in [shared/tuning/tuning.json](shared/tuning/tuning.json), with its allowed range and
+what it does. Change a `value` and restart the server. If something is wrong, the server says what and does not start.
+Each change is kept in `data/tuning-history.jsonl`. A new number also needs its name in `shared/tuning/tuning.ts`.

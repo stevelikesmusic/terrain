@@ -1,0 +1,82 @@
+/** Every setting the game needs. A name missing from the tuning file, or one it does not know, is a mistake. */
+export const SETTINGS = {
+  sky: ['dayLightSeconds', 'nightSeconds'],
+} as const;
+
+type SettingNames = Record<string, readonly string[]>;
+type Numbers<S extends SettingNames> = { [G in keyof S]: { [N in S[G][number]]: number } };
+/** The numbers that affect play, by group and name. */
+export type Tuning = Numbers<typeof SETTINGS>;
+
+type TuningRead<S extends SettingNames> =
+  { ok: true; tuning: Numbers<S> } | { ok: false; problems: string[] };
+
+/** Reads the game's tuning file. Problems are written for the person who edited it. */
+export const readTuning = (text: string) => readSettings(text, SETTINGS);
+
+/** Reads a tuning file that must hold exactly these settings. */
+export function readSettings<S extends SettingNames>(text: string, expected: S): TuningRead<S> {
+  const file = parseObject(text);
+  if (!file) return { ok: false, problems: [UNREADABLE] };
+
+  const problems: string[] = [];
+  const tuning: Record<string, Record<string, number>> = {};
+  for (const [group, names] of Object.entries(expected)) {
+    const settings = file[group];
+    if (!isObject(settings)) {
+      problems.push(`${group} is missing.`);
+      continue;
+    }
+    const values: Record<string, number> = {};
+    for (const name of names) {
+      const value = readSetting(`${group}.${name}`, settings[name], problems);
+      if (value !== undefined) values[name] = value;
+    }
+    tuning[group] = values;
+    problems.push(...unknownNames(settings, names, `${group}.`));
+  }
+  problems.push(...unknownNames(file, Object.keys(expected), ''));
+  // Every group and name was read above, or there is a problem.
+  return problems.length === 0
+    ? { ok: true, tuning: tuning as Numbers<S> }
+    : { ok: false, problems };
+}
+
+const UNREADABLE = 'The tuning file cannot be read. Look for a missing comma, quote or bracket.';
+
+function readSetting(name: string, setting: unknown, problems: string[]): number | undefined {
+  if (setting === undefined) {
+    problems.push(`${name} is missing.`);
+    return undefined;
+  }
+  if (!isObject(setting)) {
+    problems.push(`${name} needs a "value", "min", "max" and "about".`);
+    return undefined;
+  }
+  const { value, min, max, about } = setting;
+  const missing = Object.entries({ value, min, max }).find(([, n]) => typeof n !== 'number');
+  if (missing) problems.push(`${name} needs a number as its "${missing[0]}".`);
+  else if (typeof about !== 'string' || about.trim() === '')
+    problems.push(`${name} needs an "about" that says what it does.`);
+  else if (Number(value) >= Number(min) && Number(value) <= Number(max)) return Number(value);
+  else problems.push(`${name} is ${value}, but must be from ${min} to ${max}.`);
+  return undefined;
+}
+
+const unknownNames = (found: object, known: readonly string[], before: string) =>
+  Object.keys(found)
+    .filter((name) => !known.includes(name))
+    .map((name) => `${before}${name} is not a setting the game knows. Check the spelling.`);
+
+function parseObject(text: string): Record<string, unknown> | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+    return isObject(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
