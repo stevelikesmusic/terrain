@@ -1,0 +1,226 @@
+# Terrain: vision and Stage 1 design
+
+Status: draft, awaiting approval. "Call" marks a choice made by `leader` that the user has not
+specifically discussed. Everything else was said or agreed to in the design conversation.
+
+## 1. Vision
+
+You design a creature from the inside out, then help it live in balance with a place.
+Anatomy is gameplay: the heart, lungs, gut and venom glands you choose decide how it lives.
+
+**Players:** children aged 7 to 13 and their friends, on iPads, Android phones, PCs and Macs.
+
+**The hook:** within thirty seconds a player is absorbed in building a creature that is theirs.
+
+**The point:** peaceful equilibrium. You win by belonging to a place, not conquering it.
+Exploiting the environment has consequences.
+
+### Never
+- Anything lewd or suggestive. New generations come from eggs only: no mating, courtship or
+  pairing, and the word "breeding" never appears. Use "next generation", "hatch", "lineage".
+- Blood, gore or cruelty. Tense is fine, frightening is not.
+- Contact with strangers, typed or voice chat, public sign-up, ads, purchases, outside tracking.
+- Lost progress.
+- One best creature that beats every other design.
+- Biology that is only cosmetic.
+
+## 2. Stages
+
+Each stage is playable and gets its own design and plan.
+
+1. **Creature and survival** (this document)
+2. **Friends:** any player opens their terrain; approved friends join with their own creatures.
+   Wave, dance, say hi through set phrases, share food, warn each other. No harming friends.
+   Sessions run on the server. Target: 8 players.
+3. **More worlds:** terrain building, more biomes, migration, deeper skill combinations.
+4. **Community:** friendly creatures join you; shared nests; size limited by what the land supports.
+5. **Civilization:** brain power (which costs energy), tools, gardens, villages that help the land.
+
+## 3. Stage 1 goals and non-goals
+
+**Goals**
+- A creature builder that is fun by itself.
+- A body whose biology visibly and measurably changes survival.
+- One lush biome with a small ecosystem that reacts to the player.
+- Skills that grow through use and combine with anatomy.
+- Death, egg, redesign, next generation, with nothing earned lost.
+- Private accounts controlled by an adult.
+- Works by touch and by keyboard.
+
+**Not in Stage 1:** playing with others, terrain building, a second biome, recruiting creatures,
+tools, farming, villages, native apps, offline play.
+Call: Stage 1 offers three ready-made variations of the biome, so choosing a home still matters
+before terrain building arrives.
+
+## 4. Play loop
+
+1. Sign in, then meet your nest and egg.
+2. Build a creature. It hatches.
+3. Explore, eat, drink, rest, avoid or fend off danger, and discover.
+4. Actions raise skills and unlock parts.
+5. The creature dies of age, hunger, harm or climate, or the player chooses to rest it at the nest.
+6. It lies down and fades into light that drifts to the nest. The egg glows.
+7. Redesign using what the last generation unlocked. Hatch again.
+
+Call: a life lasts about 45 minutes of active play if nothing goes wrong. Time passes only while
+playing. Saving is continuous, so a 20-minute session costs nothing.
+
+**Death costs** position and carried food only. Skills, parts, designs and discoveries are kept.
+Call: the conversation mentioned both "part of a skill" being inherited and skills never being lost.
+This design uses the second: skill levels carry over in full. Heavily used skills also become
+Instincts, which make related skills quicker to learn in later generations.
+
+**Family tree:** every generation is saved with its picture, name, traits and best moments, and can
+be viewed at the nest.
+
+## 5. Creature builder
+
+- Direct manipulation: drag to stretch the spine, thicken the body, place and scale parts.
+  Mirrored by default. Undo and redo. No invalid states.
+- Outside: spine, limbs, feet, mouth, eyes, ears, claws, horns, tail, fins, wings, skin, color.
+- Inside (x-ray view): heart, lungs or gills, stomach, gland, brain size.
+- Changes show at once: pulse, breathing, posture, gait and a creature that reacts to its new body.
+- Two depths. Simple: pictures and five plain ratings (speed, stamina, strength, senses, toughness).
+  Deep: the numbers for oxygen, energy, heat and venom, for older players.
+- "Try it" lets the player run the creature in a small area before hatching.
+- Names come from a name builder made of approved word parts; no free text.
+- Any creature can hatch and move. Odd designs struggle in funny, readable ways, and the game
+  suggests what to try.
+- Call: a growth budget limits total body, and it widens with discoveries, not play time.
+- Call: tablet layout first, then phone and desktop.
+
+### Biology rules
+
+One shared, deterministic module computes these for the builder and the server.
+
+| Choice | Gives | Costs |
+|---|---|---|
+| Bigger heart | Stamina, sprint length, supports flight | Food, chest space |
+| Bigger lungs | Oxygen, high ground, loud calls | Chest space, water loss |
+| Gills | Breathing in water | Weak on land unless paired with lungs |
+| Plant stomach | Lives on common plants | Slow digestion, large belly |
+| Meat stomach | Fast energy | Food is scarcer and riskier |
+| Mixed stomach | Flexible | Less energy from everything |
+| Sharp claws, teeth | Digging, climbing, defense | Growth budget, slower running feet |
+| Armor, thick skin | Toughness, warmth | Weight, overheating |
+| Wings | Glide or fly if light and strong enough | Weight, food, fragile |
+| Venom gland | Defense, special abilities | Food plus elements found in the world |
+| Bigger brain | Faster learning, more instincts | A steady food cost |
+
+- Flight is worked out from wing area, weight, heart and lungs. Results: flutter, glide or fly.
+- Venom is mixed from two of five in-world elements (call: Ember, Frost, Bloom, Mire, Spark).
+  Effects are sleepy, sticky, dizzy, stinky or numbing. They wear off. No real-world chemistry.
+- Digestion decides which foods give energy; the wrong food makes a creature queasy.
+- Effects of biology must be visible on the body before they appear as a number.
+
+## 6. World
+
+**Biome (call): a river valley rainforest.** Its zones are riverbank, deep water, forest floor,
+canopy, and a cool, thin-aired ridge. One map therefore tests swimming, climbing, flight, lungs and
+climate. Size: about 500 m across.
+
+**Living things (call, starting set):** 12 plants, 4 grazers, 2 predators, 2 small scavengers or
+pollinators. Creature behavior: feed, drink, rest, flee, warn, hunt, avoid.
+
+**Balance**
+- The valley is divided into regions. Each tracks plants, grazers, predators, water and soil.
+- Overeating thins plants; grazers leave; hungry predators roam closer to the player.
+- Health is seen and heard first: loud and colorful, or quiet, dusty and pale.
+- Early warnings, slow damage, and always recoverable. Every species keeps a small protected
+  population, so none can disappear for good.
+- Restoring land (spreading seeds, leaving areas to regrow, protecting pollinators) earns
+  discoveries equal in value to those from hunting.
+- Day and night, rain and temperature affect the creature.
+
+**Danger:** predators give clear signals before attacking. Defenses: flee, hide, climb, swim, warn,
+brace, swipe, venom. A predator that is driven off runs away. Hunting for food is shown with the same
+fade into light as any other death.
+
+## 7. Skills
+
+Skill use = body (what anatomy allows) x practice (what you did) x situation (where and when).
+Both the player and the creature learn: the player improves at control, while practiced skills gain
+levels and small automatic reflexes, such as bracing on a slippery slope.
+
+Starting set of 25 (call):
+- **Movement:** run, jump, climb, swim, dive, glide, fly, dig
+- **Senses:** sight, hearing, scent, night sense
+- **Feeding:** forage, hunt, digest
+- **Defense:** brace, swipe, hide, warn
+- **Body chemistry:** venom, resist
+- **Endurance and climate:** stamina, warmth, cooling
+- **Social:** call
+
+Abilities are defined as data with tags and conditions, not one-off code, so new parts and skills
+combine with old ones. Fifteen standout combinations ship in Stage 1; players discover them. Examples:
+swim + venom = toxic cloud; glide + hearing = silent night hunting; dig + warmth = burrow; strong
+lungs + call = valley-wide warning; hide + skin color = camouflage. The rest are the builder's to
+propose and the leader's to approve.
+
+## 8. Controls
+
+- Keyboard: WASD or arrows, Shift run, Space jump/fly, E interact, 1 to 4 abilities, X x-ray;
+  mouse orbits.
+- Touch: move stick, drag to orbit, one context button, up to four ability buttons.
+- Any action possible on one is possible on the other. Text is minimal, readable at age 7, and
+  paired with icons. Color is never the only signal. Reduced motion and separate volume controls.
+
+## 9. Accounts and safety
+
+- One adult administrator creates, pauses and deletes accounts. No sign-up page exists.
+- A child's account has a nickname and nothing else personal. Deleting it deletes its data.
+- Call: children do not use passwords. The administrator creates a one-time link or QR code that
+  signs in one device; devices can be listed and revoked.
+- Every page, asset beyond the sign-in screen, API route and socket checks for a valid session.
+- No third-party analytics, ads, fonts or scripts. Logs hold no names. Sessions use secure cookies.
+- The server decides outcomes; it never trusts positions, skills or unlocks sent by a device.
+
+## 10. Technology (user delegated these choices)
+
+- TypeScript throughout, one repository: `client`, `server`, `shared` (biology, skills, ecosystem).
+- Three.js, WebGPU with a WebGL2 fallback. Vite.
+- Node server running the world at a fixed tick over WebSockets, even for one player, so Stage 2 does
+  not require a rebuild. Client predicts its own movement.
+- Call: SQLite with backups. The group is small, and one server is enough.
+- Creature: one continuous skinned body generated from the design, with detailed parts modeled by
+  Blender scripts. **This depends on the look test in `../terrain-spike`. Its verdict may change
+  this section before planning starts.**
+- Versioned save format with migrations from the first release.
+- Hosting needs a paid or existing server for friends outside the home. The user chooses and
+  approves that before any deployment; development runs locally.
+
+**Performance targets (call):** 60 fps on an M-series Mac, 30 fps or better on a mid-range Android
+phone and a four-year-old iPad, first playable download under 30 MB. Quality settings change looks,
+never rules. These must be measured on real devices.
+
+## 11. Look and sound
+
+Modern Spore as a reference for charm and freedom, never for copied designs or assets. Expressive
+shapes, realistic skin and eyes, light through thin tissue, lush scenery. Voice pitch and volume come
+from lungs, throat and size. Third-party assets need a compatible license and a credits entry;
+purchases need the user's approval.
+
+## 12. Done when
+
+- A child can sign in on a tablet, build a creature and hatch it without adult help.
+- At least five clearly different designs survive a full life by different means, and automated
+  simulations find no design that is best in every zone.
+- Changing heart, lungs, stomach or wings visibly changes how a creature moves and survives.
+- Overeating visibly harms a region; restoring it visibly heals it.
+- Progress survives death, closing the browser and a server restart.
+- An unapproved visitor can reach nothing but the sign-in screen.
+- All of it works by touch and by keyboard, at the targets above, on real devices.
+- The user has played it and likes how it looks.
+
+## 13. How the team works
+
+- `leader` owns design and plan; `builder` implements in small milestones on branches; `reviewer`
+  runs and tests each milestone, then reports to both.
+- Shared rules, saves, permissions and ecosystem get automated tests. Look and feel get browser
+  checks with screenshots.
+- A milestone is done after `reviewer` passes it. The user plays at each visible milestone.
+
+## 14. Left to the builder
+
+Internal structure, libraries, network message format, mesh generation method, animation technique,
+tuning values, and the exact species and parts, within the rules above.
