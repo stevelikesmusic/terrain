@@ -189,6 +189,10 @@ Requirements come from the look tests:
 ### B1 Biology rules
 - `computeTraits(design, age, conditions)` gives speed, stamina, strength, senses, toughness, food and
   water needs, heat limits, healing, learning rate and lifespan. Same input, same output, everywhere.
+- **Length of life:** the middle one of 1,000 random bodies lives about 45 minutes of play with ordinary care,
+  about 60 with excellent care all its life, and about 30 if neglected throughout. Body design moves these.
+  Care counts over the whole life: each minute counts the same whenever it happens, and one bad spell never
+  suddenly takes many minutes away. Early neglect is remembered, and later good care makes up for it gradually.
 - Every row of the design's biology table that belongs to 1A has a test for both its gain and its cost.
 - The number of legs matters: more legs are steadier, climb better and resist knock-back, and cost weight,
   food and growth budget. Two legs turn faster. Neither is simply better.
