@@ -100,6 +100,8 @@ five minutes, and `reviewer` agrees.
    devices can be listed and revoked. Every page, file, route and socket beyond the sign-in screen
    refuses anyone else. Plain http is allowed only on the home network, by explicit setting; cookies are
    Secure whenever https is used.
+   Before the server accepts any device besides this Mac, it limits how many devices can connect (a tuning
+   number) and closes refused connections that never hang up. Both have tests.
 6. **Input:** keyboard and touch drive the same actions.
 7. **Rendering shell:** Three.js with WebGPU and WebGL2, High and Low, on-screen fps in development.
 8. **First walk:** a plain capsule walks on a small hill with a friend-ready server behind it.
