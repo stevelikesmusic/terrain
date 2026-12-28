@@ -12,7 +12,7 @@
   },
   "scripts": {
     "check": "pnpm run \"/^(format|lint|types|test|build)$/\" && pnpm run size && pnpm run smoke",
-    "dev": "pnpm run --parallel \"/^dev:/\"",
+    "dev": "pnpm run \"/^dev:/\"",
     "dev:client": "pnpm --filter @terrain/client run dev",
     "dev:server": "pnpm --filter @terrain/server run dev",
     "format": "biome format .",
