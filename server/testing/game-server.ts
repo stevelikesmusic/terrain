@@ -32,6 +32,11 @@ export async function startGame({ overHttps = false } = {}) {
   const now = () => clock.now;
   const gate = new Gate(signIn, { overHttps, now });
   const lengths = { dayLightSeconds: 100, nightSeconds: 50 };
+  let broken = false;
+  const closeFiles = () => {
+    signIn.close();
+    saves.close();
+  };
   const server = createApp({ clientFolder, lengths, now, gate, saves });
   return {
     server,
@@ -50,11 +55,15 @@ export async function startGame({ overHttps = false } = {}) {
       return { player, cookie: `${overHttps ? '__Host-terrain' : 'terrain'}=${secret}` };
     },
     listen: () => new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready)),
+    /** From now on, nothing can be read from or written to the saved game or the sign-in file. */
+    loseFiles() {
+      broken = true;
+      closeFiles();
+    },
     async close() {
       server.closeAllConnections();
       await new Promise((closed) => server.close(closed));
-      signIn.close();
-      saves.close();
+      if (!broken) closeFiles();
       await rm(folder, { recursive: true });
     },
   };

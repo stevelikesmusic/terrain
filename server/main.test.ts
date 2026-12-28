@@ -1,12 +1,25 @@
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, stat, readFile, rm, truncate, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  stat,
+  readFile,
+  rm,
+  truncate,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
+import { askForAdministratorLink } from './commands.ts';
 import { linkFor, signInAt } from './testing/visit.ts';
+import { openSaves } from './saves.ts';
+import { openSignIn } from './sign-in.ts';
 
 let folder: string;
 beforeEach(async () => {
@@ -15,11 +28,11 @@ beforeEach(async () => {
 afterEach(() => rm(folder, { recursive: true }));
 
 /** Starts the real server with this tuning file, until it stops by itself or the visit to the game is over. */
-async function start(tuning: string, visit = async (_address: string) => {}) {
+async function start(tuning: string, visit = async (_address: string) => {}, data = 'data') {
   const path = join(folder, 'tuning.json');
   await writeFile(path, tuning);
   const server = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url))], {
-    env: { ...process.env, PORT: '0', TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, 'data') },
+    env: { ...process.env, PORT: '0', TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, data) },
   });
   let said = '';
   let visiting: Promise<void> | undefined;
@@ -148,4 +161,80 @@ test('the link for signing in is never in what the server says', async () => {
   expect(said).toContain('Terrain is at');
   expect(said).not.toContain(link);
   expect(said).not.toContain('Fern');
+});
+
+test('a data folder from before, open to everyone, becomes private', async () => {
+  const data = join(folder, 'data');
+  await mkdir(data);
+  await chmod(data, 0o755);
+  await start(JSON.stringify(file));
+  expect((await stat(data)).mode & 0o777).toBe(0o700);
+});
+
+test('a data folder with too long a path is explained', async () => {
+  const { said, code } = await start(JSON.stringify(file), undefined, 'd'.repeat(120));
+  expect(code).toBe(1);
+  expect(said).toMatch(/path .* too long/);
+  expect(said).not.toContain('EINVAL');
+});
+
+test('a history of settings that cannot be written is reported, and the game starts', async () => {
+  await mkdir(join(folder, 'data', 'tuning-history.jsonl'), { recursive: true });
+  let status = 0;
+  const { said } = await start(JSON.stringify(file), async (address) => {
+    status = (await fetch(address)).status;
+  });
+  expect(status).toBe(401);
+  expect(said).toContain('history of settings');
+});
+
+test('the administrator gets in with a link from the terminal, on another port than the game', async () => {
+  const data = join(folder, 'data');
+  let link = '';
+  let players: unknown;
+  const { said } = await start(JSON.stringify(file), async (address) => {
+    await linkFor(data, 'Fern');
+    const answer = await askForAdministratorLink(data);
+    if ('problem' in answer) throw new Error(answer.problem);
+    link = answer.link;
+    const { origin, hash } = new URL(link);
+    expect(origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(origin).not.toBe(address);
+    const send = async (action: string, body: object, secret = '') =>
+      (
+        await fetch(`${origin}/${action}`, {
+          method: 'POST',
+          headers: { origin, authorization: `Bearer ${secret}` },
+          body: JSON.stringify(body),
+        })
+      ).json();
+    const { secret } = await send('enter', { link: hash.slice(1) });
+    ({ players } = await send('list', {}, secret));
+  });
+  expect(players).toEqual([expect.objectContaining({ nickname: 'Fern' })]);
+  expect(said).not.toContain(new URL(link).hash.slice(1));
+});
+
+test('a deletion that was cut short is finished before anyone can join', async () => {
+  const data = join(folder, 'data');
+  await mkdir(data);
+  const saves = openSaves(data, {
+    backUpEveryMinutes: 60,
+    latestBackupsToKeep: 1,
+    daysOfBackupsToKeep: 1,
+  });
+  const signIn = openSignIn(data, saves);
+  const player = saves.addPlayer('Fernanda');
+  saves.backUpIfDue(new Date());
+  signIn.shutOut(player);
+  signIn.close();
+  saves.close();
+  let left: string[] = ['not looked'];
+  await start(JSON.stringify(file), async () => {
+    left = [];
+    for (const name of await readdir(data, { recursive: true, withFileTypes: true }))
+      if (name.isFile() && (await readFile(join(name.parentPath, name.name))).includes('Fernanda'))
+        left.push(name.name);
+  });
+  expect(left).toEqual([]);
 });

@@ -1,6 +1,7 @@
 import { chmod, rm } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import { join } from 'node:path';
+import { newComplaints } from './complaints.ts';
 import { SavesProblem } from './database.ts';
 import type { Saves } from './saves.ts';
 import type { SignIn } from './sign-in.ts';
@@ -32,10 +33,19 @@ export async function listenForCommands(
   options: CommandOptions,
 ): Promise<() => Promise<void>> {
   const file = fileIn(folder);
+  const complain = newComplaints('A command failed. The game goes on:');
   const server = createServer(async (asked, response) => {
-    let text = '';
-    for await (const chunk of asked) text += chunk;
-    response.end(JSON.stringify(answer(JSON.parse(text), options)));
+    let result: Answer;
+    try {
+      let text = '';
+      for await (const chunk of asked) text += chunk;
+      result = answer(readInvitation(text), options);
+    } catch (error) {
+      if (!(error instanceof SavesProblem)) complain(error);
+      const problem = 'That did not work. The window where the server runs says why.';
+      result = { problem: error instanceof SavesProblem ? error.message : problem };
+    }
+    response.end(JSON.stringify(result));
   });
   // A server that was killed leaves its file behind.
   await rm(file, { force: true });
@@ -55,19 +65,27 @@ export async function listenForCommands(
 
 function answer({ nickname, isNew }: Invitation, options: CommandOptions): Answer {
   const { saves, signIn, now, address } = options;
+  const player = isNew ? saves.addPlayer(nickname) : saves.playerNamed(nickname);
+  if (!player)
+    throw new SavesProblem(
+      `Nobody is called ${nickname}. To add a new player, put --new after the name.`,
+    );
+  const secret = signIn.makeLink(player, '', new Date(now()));
+  // After the #, browsers keep it to themselves instead of sending it with the address.
+  return { link: `${address}/sign-in#${secret}` };
+}
+
+function readInvitation(text: string): Invitation {
+  let asked: Partial<Invitation> | null = null;
   try {
-    const player = isNew ? saves.addPlayer(nickname) : saves.playerNamed(nickname);
-    if (!player)
-      return {
-        problem: `Nobody is called ${nickname}. To add a new player, put --new after the name.`,
-      };
-    const secret = signIn.makeLink(player, '', new Date(now()));
-    // After the #, browsers keep it to themselves instead of sending it with the address.
-    return { link: `${address}/sign-in#${secret}` };
-  } catch (error) {
-    if (error instanceof SavesProblem) return { problem: error.message };
-    throw error;
+    asked = JSON.parse(text);
+  } catch {
+    // Answered below, like everything else that is no invitation.
   }
+  const { nickname, isNew } = asked ?? {};
+  if (typeof nickname !== 'string' || typeof isNew !== 'boolean')
+    throw new SavesProblem('The server did not understand that. Use pnpm invite.');
+  return { nickname, isNew };
 }
 
 /** Asks the server that uses this folder for a link. */
@@ -86,3 +104,19 @@ export function askForLink(folder: string, invitation: Invitation): Promise<Answ
 }
 
 const fileIn = (folder: string) => join(folder, 'commands.sock');
+
+/** The operating system allows no longer path for a file that programs talk through. Linux allows a little more. */
+const MOST_PATH_BYTES = 103;
+
+/** Throws if the file for commands cannot be in this folder. */
+export function checkFolderForCommands(folder: string) {
+  if (Buffer.byteLength(fileIn(folder)) > MOST_PATH_BYTES)
+    throw new SavesProblem(
+      `The path of the data folder ${folder} is too long. Set TERRAIN_DATA to a folder with a shorter one.`,
+    );
+}
+
+/** Asks the server that uses this folder for a link to the administrator's page. */
+export async function askForAdministratorLink(_folder: string): Promise<Answer> {
+  return { problem: 'not made yet' };
+}

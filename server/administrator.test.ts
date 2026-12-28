@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Administrator, createAdministrator } from './administrator.ts';
 import { ask, type Game, startGame } from './testing/game-server.ts';
 
@@ -253,6 +253,25 @@ describe('the administrator', () => {
     expect(players.map((left: { nickname: string }) => left.nickname)).toEqual(['Moss']);
   });
 });
+
+test.each(['pause', 'resume', 'remove', 'seen', 'delete', 'link', 'add', 'list'])(
+  'when %s cannot be stored or read, the administrator is told that it failed',
+  async (action) => {
+    const complaints = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const secret = await signedIn();
+    const { player } = game.newPlayer('Fern');
+    const [device] = game.signIn.devices();
+    game.loseFiles();
+    const asked = { player, nickname: 'Fern', label: '', device: device?.id };
+    for (let i = 0; i < 2; i++) {
+      const { status, answer } = await press(action, secret, asked);
+      expect(status).toBe(200);
+      expect(answer).toEqual({ problem: expect.stringMatching(/^That failed/) });
+    }
+    expect(complaints).toHaveBeenCalled();
+    complaints.mockRestore();
+  },
+);
 
 test('nonsense from the page is refused without stopping the server', async () => {
   const secret = await signedIn();
