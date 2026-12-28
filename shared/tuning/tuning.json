@@ -45,6 +45,42 @@
       "min": 2,
       "max": 120,
       "about": "A device that does not answer for this long is taken out of the world."
+    },
+    "mostPlayers": {
+      "value": 12,
+      "min": 1,
+      "max": 50,
+      "about": "How many players can be in the world at once. Someone who is in it can always go on on another device."
+    },
+    "mostVisitors": {
+      "value": 40,
+      "min": 10,
+      "max": 1000,
+      "about": "How many connections may be open at once from devices that are not signed in, or have yet to say so."
+    },
+    "mostConnectionsEach": {
+      "value": 10,
+      "min": 8,
+      "max": 100,
+      "about": "How many of them may come from one address, and how many one signed-in device may have. Browsers use up to 7."
+    },
+    "slowestRequestSeconds": {
+      "value": 10,
+      "min": 2,
+      "max": 60,
+      "about": "A request or answer that takes longer than this is cut off, unless a signed-in device keeps receiving."
+    },
+    "wrongLinksEach": {
+      "value": 10,
+      "min": 1,
+      "max": 100,
+      "about": "How many sign-in links that do not work one address may try in a minute before it gets no more help."
+    },
+    "wrongLinksInAll": {
+      "value": 60,
+      "min": 1,
+      "max": 1000,
+      "about": "The same for all addresses together. A link that works is always accepted."
     }
   },
   "body": {
