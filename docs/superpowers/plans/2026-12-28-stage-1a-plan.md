@@ -11,6 +11,7 @@ tablet or phone.
 
 | Piece | Track | What the user can try at the end |
 |---|---|---|
+| F0 Automatic checks | builder-2 | Nothing visual: every change is tested before it joins |
 | F1 Foundations | builder | A plain shape walking on a hill, on the Mac and the Pixel 6 |
 | A1 Any body | builder | Random creatures that all walk, one after another |
 | B1 Biology rules | builder-2 | Nothing visual: a report of simulated lives |
@@ -24,7 +25,9 @@ tablet or phone.
 | J3 Skills | both | Climb, swim, dig, hide, and discover combinations |
 | J4 Ready for kids | both | **1A finished** |
 
-`builder` does F1 alone. When it passes review, the user opens `builder-2` and the tracks run side by side.
+`builder-2` does F0 first. `builder` starts F1 from it, and when F1 passes review the two tracks run side by side.
+While F1 is under way, `builder-2` starts B1, whose rules need only the creature design format; `builder`
+writes that format first and shares it early.
 `builder` owns A pieces, `builder-2` owns B pieces, and each J piece names an owner for each part.
 
 **The biggest risk goes first.** A1 decides how free the creature builder can be. If it fails its checks
@@ -33,11 +36,16 @@ after two review rounds, stop and report. The fallback is limits on allowed shap
 ## 2. Rules for every piece
 
 - One git worktree and branch per piece, from the latest `main`: `f1-foundations`, `a1-any-body`, and so on.
-- `leader` sends a short brief per piece. The builder writes tests for rules first, then the code.
-- The builder opens a pull request. All checks must pass. `reviewer` reads the code and plays the build,
-  for two rounds at most. `leader` merges.
-- The branch protection of a private repository may depend on the GitHub plan. If it is unavailable, the
-  rule still holds by agreement: nobody pushes to `main` directly except `leader` for documents.
+- `leader` sends a short brief per piece.
+- **Test-driven development, by the user's rule.** The full testing rules are in
+  [CLAUDE.md](https://github.com/stevelikesmusic/terrain/blob/main/CLAUDE.md). In short: failing test first, high-value tests of real behavior, and no
+  test is ever changed just to make code pass.
+- **Pull requests merge only when CI passes.** CI decides whether the code is sound. `reviewer` covers what CI
+  cannot: whether the tests exercise the right behavior, any "Changed tests" section, and how it plays and
+  looks. Two rounds at most. `leader` merges.
+- GitHub cannot enforce this on a private repository on the current plan. Until that changes, merging goes
+  through a script that refuses unless every check passed on the latest commit, and a local hook blocks pushes
+  of code to `main`.
 - Nothing is copied from `terrain-spike` unread. Ideas and proven pieces may be ported, with tests and
   readable code; the spike is dense and was never meant to last.
 - Speed tests run one at a time on a quiet Mac. Use one shared lock script so two sessions never measure
@@ -59,33 +67,47 @@ after two review rounds, stop and report. The fallback is limits on allowed shap
 | `client/ui`, `client/input` | builder | Menus, status display, touch and keyboard |
 | `server` | builder for F1, then by feature | World loop, saving, sign-in |
 
-## 3. F1 Foundations (builder)
+## 3. F0 Automatic checks (builder-2)
 
-1. **Project:** pnpm workspace with `client`, `server`, `shared`; strict TypeScript; formatting and lint;
-   `pnpm dev`, `pnpm dev:lan`, `pnpm check`, `pnpm build`. `pnpm check` should take about a minute.
-2. **Checks on GitHub:** every pull request runs types, lint, unit tests, a browser smoke test, a download
-   size limit (30 MB) and a scan for secrets. Independent jobs run in parallel.
-3. **Settings:** one validated tuning file with a description and allowed range for each number. A bad
+1. **Project skeleton:** pnpm workspace with `client`, `server` and `shared`, strict TypeScript, and one tiny
+   real behavior in each so every check has something true to test.
+2. **Checks on every pull request, in parallel:** format, lint, types, unit tests, build, a browser smoke test,
+   download size limit (30 MB), secret scan and known-vulnerability scan.
+3. **Test guard:** fails on skipped or focused tests, tests without assertions, and deleted or changed tests
+   that the pull request does not explain under "Changed tests".
+4. **Mutation testing on `shared`:** the tool breaks the code on purpose and checks that tests notice. It runs on
+   changed files in pull requests. This is how weak tests get caught; there is no coverage target.
+5. **Same checks locally:** `pnpm check` runs them in about a minute, without the slow ones.
+6. **Pull request template, merge script and push hook** as described in section 2.
+7. **Proof that it works:** for each check, a deliberately broken example shown failing on a throwaway pull
+   request, closed afterwards.
+
+**Done when** each check has been seen to fail for the right reason and pass when fixed, CI finishes in about
+five minutes, and `reviewer` agrees.
+
+## 4. F1 Foundations (builder)
+
+1. **Settings:** one validated tuning file with a description and allowed range for each number. A bad
    value stops the server with a clear message. Changes are logged.
-4. **Creature design format, version 1:** a spine; a list of parts, each with type, position, length,
+2. **Creature design format, version 1:** a spine; a list of parts, each with type, position, length,
    width, hardness and mirroring; covering; warm or cold blood; organs; color. Designs are validated, and
    any random valid design survives saving and loading unchanged.
-5. **Server world:** fixed tick over WebSockets. The server decides positions; the client predicts its own
+3. **Server world:** fixed tick over WebSockets. The server decides positions; the client predicts its own
    movement and corrects smoothly. Tested with 200 ms of delay and lost messages.
-6. **Saving:** SQLite with versioned migrations, continuous saves and automatic backups. Killing the
+4. **Saving:** SQLite with versioned migrations, continuous saves and automatic backups. Killing the
    server mid-play loses 5 seconds at most.
-7. **Sign-in from day one:** the administrator makes a one-time link or QR code; it signs in one device;
+5. **Sign-in from day one:** the administrator makes a one-time link or QR code; it signs in one device;
    devices can be listed and revoked. Every page, file, route and socket beyond the sign-in screen
    refuses anyone else. Plain http is allowed only on the home network, by explicit setting; cookies are
    Secure whenever https is used.
-8. **Input:** keyboard and touch drive the same actions.
-9. **Rendering shell:** Three.js with WebGPU and WebGL2, High and Low, on-screen fps in development.
-10. **First walk:** a plain capsule walks on a small hill with a friend-ready server behind it.
+6. **Input:** keyboard and touch drive the same actions.
+7. **Rendering shell:** Three.js with WebGPU and WebGL2, High and Low, on-screen fps in development.
+8. **First walk:** a plain capsule walks on a small hill with a friend-ready server behind it.
 
 **Done when:** the user walks the capsule on the Mac and the Pixel 6 with a real fps reading; a test
 suite of unapproved requests gets nothing; two browsers see each other move; the crash test passes.
 
-## 4. Track A: creatures (builder)
+## 5. Track A: creatures (builder)
 
 ### A1 Any body
 Requirements come from the look tests:
@@ -123,7 +145,7 @@ Requirements come from the look tests:
   healing moss covers the rest. Infection is dull green, and care clears it.
 - Lie down, fade into light, and drift to the nest.
 
-## 5. Track B: world (builder-2)
+## 6. Track B: world (builder-2)
 
 ### B1 Biology rules
 - `computeTraits(design, age, conditions)` gives speed, stamina, strength, senses, toughness, food and
@@ -153,7 +175,7 @@ Requirements come from the look tests:
 - Predators always signal before attacking and run when driven off. Babies are protected.
 - Prey fades into light. No species can disappear for good.
 
-## 6. Joined pieces
+## 7. Joined pieces
 
 - **J1 First walk.** builder: creature in the real world, camera, controls. builder-2: ground, water and
   collision. The user builds a creature and explores the valley.
@@ -165,16 +187,15 @@ Requirements come from the look tests:
 - **J4 Ready for kids.** Sound, icons and reading level; security test; long-play test of two hours; real
   device tests; every 1A item in the design's "Done when" list. An iPad must be borrowed first.
 
-## 7. When the user is needed
+## 8. When the user is needed
 
 - Approve this plan.
 - Try F1 on the Pixel 6.
-- Open a session named `builder-2` when F1 passes review.
 - See A1's result, and choose shape limits if any are needed.
 - Play A2, J1, J2, J3 and J4, and say what feels wrong.
 - Borrow an iPad before J4.
 
-## 8. Not in 1A
+## 9. Not in 1A
 
 Playing with friends, terrain building, other biomes, venom, elements, shells, exoskeletons, flight, partners,
 pouches, live young, typed names, movement styles and online hosting. The server already supports several

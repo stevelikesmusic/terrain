@@ -1,0 +1,27 @@
+# Terrain
+
+A 3D creature-building survival game for children aged 7 to 13. Design:
+`docs/superpowers/specs/2026-12-28-terrain-stage-1-design.md`. Plan:
+`docs/superpowers/plans/2026-12-28-stage-1a-plan.md`.
+
+## Testing: rules set by the user
+1. **Test-driven development.** Write a failing test for the behavior, see it fail for the right reason,
+   write the least code that passes, then tidy. Commit the failing test before the code that passes it.
+2. **Tests must be high value.** Each test names a behavior a player, a rule or another module depends on, and
+   would fail if that behavior broke. Test through public interfaces with real code. Replace only what is
+   slow or outside our control (network, clock, randomness), never the thing being tested.
+3. **Never change a test to make code pass.** If a test fails, the code is wrong until shown otherwise.
+   Changing, weakening, skipping or deleting an existing test needs a changed requirement, named in the
+   pull request under "Changed tests" with the reason and what still covers the old behavior.
+4. **A bug fix starts with a test that reproduces the bug.**
+5. Not wanted: tests that repeat the code, only check that something was called, snapshot large output,
+   assert nothing meaningful, or exist to raise a coverage number.
+6. Look and feel cannot be proved by a unit test. Use a browser check plus human eyes, and say so.
+
+## Working rules
+- One worktree and branch per piece, from the latest `main`. Changes reach `main` by pull request, only when CI
+  passes. `leader` merges. Only `leader` pushes documents directly.
+- Never bypass, loosen or make optional a CI check to get a pull request through. Raise it with `leader`.
+- Numbers that affect play live in the tuning file, never in code.
+- Child safety and the "Never" list in the design apply everywhere, test data and names included.
+- No personal data, secrets or real names in code, tests, logs or commits.
