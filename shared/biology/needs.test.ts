@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { ribbon, strider, trundler } from '../design/examples.ts';
 import type { Design } from '../design/format.ts';
 import { change, tuning } from '../testing/bodies.ts';
+import { ribbon, strider, trundler } from '../testing/examples.ts';
 import { bodyTraits } from './body.ts';
 import { type NeedsTuning, needsOf, type Weather } from './needs.ts';
 

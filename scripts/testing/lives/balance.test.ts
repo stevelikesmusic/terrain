@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { ribbon, strider, trundler } from '../../../shared/design/examples.ts';
-import { DIETS, type Design } from '../../../shared/design/format.ts';
+import { type Design, DIETS } from '../../../shared/design/format.ts';
 import { change, partsOf, tuning } from '../../../shared/testing/bodies.ts';
+import { ribbon, strider, trundler } from '../../../shared/testing/examples.ts';
 import { live } from './life.ts';
 import { ZONES } from './zones.ts';
 
