@@ -51,7 +51,7 @@ Each stage is playable and gets its own design and plan.
 ### Stage 1 is built in two parts (new call)
 
 Sky's notes roughly double Stage 1, so it ships as two playable parts:
-- **1A, First life:** body building, breathing, circulation, six diets, heat and cold, hunger and
+- **1A, First life:** body building, breathing, circulation, six diets, heat and cold, day and night, hunger and
   thirst, growing up, health, wounds, predators and prey, defenses, skills, accounts, and the next
   generation arriving by egg.
 - **1B, Full biology:** venom, elements, proteins and immunity; shells and exoskeletons; partners,
@@ -194,7 +194,23 @@ kinds of insects including a pollinator, and leaf litter and fungi. Every diet h
   population, so none can disappear for good.
 - Restoring land (spreading seeds, leaving areas to regrow, protecting pollinators) earns
   discoveries equal in value to those from hunting.
-- Day and night, rain and temperature affect the creature.
+- Time of day, weather and temperature affect the creature.
+
+**Time and sky (1A)**, requested by the user after approval:
+- A continuous day: sunrise, day, a visible setting sun, dusk, a rising moon, a starry night, dawn.
+  Sun and moon cross the sky, and light, shadow direction, color and fog follow them.
+- Clouds drift, vary from clear to overcast, catch sunset color and hide stars and moon. Rain comes
+  only from rain clouds.
+- Call: a full day lasts about 12 minutes, 8 light and 4 dark, so an average life sees three or four
+  days. The moon goes through phases over 8 game days. These numbers live in the tuning file.
+- Call: time matters to play. Nights are cooler, so cold-blooded creatures slow down and bask at
+  sunrise; fur and warm blood help. Night sense, hearing and scent matter more. Some plants open, some
+  insects glow and some animals wake only at night. A full moon makes nights brighter.
+- Call: night is beautiful, not frightening. It is never too dark to see the creature, the ground and
+  any danger, and resting at the nest is always safe.
+- The server keeps one clock per terrain, so everyone there sees the same sky. The clock stops when
+  nobody is playing, and it is saved.
+- Low quality keeps the sun, moon, stars, clouds and sunset colors in a simpler form.
 
 **Danger:** predators give clear signals before attacking. Defenses: flee, hide, climb, swim, warn,
 brace, swipe, venom. A predator that is driven off runs away. Hunting for food is shown with the same
@@ -291,6 +307,8 @@ purchases need the user's approval.
 - Each of the six diets can support a full life in the valley.
 - Neglect visibly weakens a creature, and care visibly restores it. Wounds heal when treated.
 - Nothing in the game shows or implies how young are made, checked across all text, art and animation.
+- A full day passes on screen with a setting sun, rising moon, stars and clouds, on High and Low, and night
+  visibly changes how at least three designs fare.
 - Overeating visibly harms a region; restoring it visibly heals it.
 - Progress survives death, closing the browser and a server restart.
 - An unapproved visitor can reach nothing but the sign-in screen.
