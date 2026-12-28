@@ -23,7 +23,7 @@ const { status, error } = spawnSync(
   'stryker',
   // Leave half of a shared computer free. CI has nothing else to do.
   ['run', '--mutate', files.join(','), '--concurrency', process.env.CI ? '100%' : '50%'],
-  { stdio: 'inherit' },
+  { stdio: 'inherit', env: { ...process.env, BREAKING_RULES: 'true' } },
 );
 if (error) throw error;
 if (status !== 0) process.exit(1);
