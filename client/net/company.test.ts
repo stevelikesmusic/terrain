@@ -1,0 +1,118 @@
+import type { ServerMessage, StepsMessage } from '@terrain/shared/protocol/messages.ts';
+import { expect, test } from 'vitest';
+import { World } from '../../server/world.ts';
+import { Company } from './company.ts';
+
+const settings = {
+  ticksPerSecond: 30,
+  mostTicksToCatchUp: 15,
+  pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
+};
+const FRAME = 1 / 60;
+const forward = { x: 0, z: 1, run: false };
+const still = { x: 0, z: 0, run: false };
+
+/** Several real devices on one real server world, with a tenth of a second between them each way. */
+function together() {
+  const world = new World(settings);
+  const devices: { you: number; company: Company; push: typeof forward }[] = [];
+  const underWay: { due: number; arrive: () => void }[] = [];
+  let now = 100;
+  let frames = 0;
+  const post = (arrive: () => void) => underWay.push({ due: now + 0.1, arrive });
+  const join = () => {
+    const company = new Company();
+    const welcome = world.join();
+    const device = { you: welcome.you, company, push: still };
+    devices.push(device);
+    post(() => company.hear(welcome, now));
+    return device;
+  };
+  const play = (seconds: number, eachFrame = () => {}) => {
+    for (let i = 0; i < Math.round(seconds / FRAME); i++) {
+      now += FRAME;
+      while (underWay[0] && underWay[0].due <= now) underWay.shift()?.arrive();
+      for (const { you, company, push } of devices) {
+        const steps: StepsMessage | undefined = company.pass(FRAME, push);
+        if (steps) post(() => world.receive(you, steps));
+      }
+      if (++frames % 2 === 0) {
+        world.tick();
+        for (const { you, company } of devices) {
+          const seen: ServerMessage = world.seenBy(you);
+          post(() => company.hear(seen, now));
+        }
+      }
+      eachFrame();
+    }
+  };
+  return { world, join, play, now: () => now, devices };
+}
+
+test('friends see each other walk smoothly, and end up where the server says', () => {
+  const { join, play, now } = together();
+  const [fern, moss] = [join(), join()];
+  play(1);
+  fern.push = forward;
+  const seen = () => moss.company.others(now()).get(fern.you)?.z ?? Number.NaN;
+  let last = seen();
+  let biggestStep = 0;
+  play(2, () => {
+    const next = seen();
+    expect(next).toBeGreaterThanOrEqual(last);
+    biggestStep = Math.max(biggestStep, next - last);
+    last = next;
+  });
+  // Walking is 33 mm in a frame.
+  expect(biggestStep).toBeLessThan(0.045);
+  fern.push = still;
+  play(1);
+  expect(seen()).toBeCloseTo(4, 1);
+  expect(fern.company.you()?.z).toBeCloseTo(seen(), 5);
+});
+
+test('you are not one of the others', () => {
+  const { join, play, now } = together();
+  const [fern, moss] = [join(), join()];
+  play(1);
+  expect([...fern.company.others(now()).keys()]).toEqual([moss.you]);
+});
+
+test('a friend who leaves is no longer there', () => {
+  const { join, play, now, world, devices } = together();
+  const [fern, moss] = [join(), join()];
+  play(1);
+  world.leave(moss.you);
+  devices.pop();
+  play(0.5);
+  expect(fern.company.others(now()).size).toBe(0);
+});
+
+test('nobody is anywhere before the server has said so', () => {
+  const company = new Company();
+  company.hear({ type: 'welcome', you: 1, tickSeconds: 1 / 30, pace: settings.pace }, 1);
+  expect(company.pass(0.1, forward)).toBeUndefined();
+  expect(company.you()).toBeUndefined();
+  expect(company.others(1).size).toBe(0);
+});
+
+test('after joining again, on a server that started anew, everything goes on from its word', () => {
+  const company = new Company();
+  const hear = (tick: number, you: number, z: number) => {
+    const players = [
+      { id: you, x: 0, z, heading: 0 },
+      { id: 9, x: tick, z: 0, heading: 0 },
+    ];
+    company.hear({ type: 'world', tick, confirmed: 0, players }, 50 + tick / 30);
+  };
+  const welcome = { type: 'welcome', tickSeconds: 1 / 30, pace: settings.pace } as const;
+  company.hear({ ...welcome, you: 7 }, 0);
+  for (let tick = 5000; tick < 5010; tick++) hear(tick, 7, 3);
+  company.hear({ ...welcome, you: 1 }, 1);
+  for (let tick = 1; tick < 30; tick++) hear(tick, 1, 40);
+  expect(company.you()?.z).toBe(40);
+  // Another player's place from before the restart must not be mixed in.
+  const x = company.others(50 + 29 / 30).get(9)?.x ?? Number.NaN;
+  expect(x).toBeGreaterThan(20);
+  expect(x).toBeLessThan(30);
+});
