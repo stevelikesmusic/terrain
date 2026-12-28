@@ -6,11 +6,28 @@ interface Game {
   signIn: SignIn;
 }
 
-export function deletePlayer({ signIn }: Game, player: string): { unreadable: string[] } {
-  signIn.shutOut(player);
-  return { unreadable: [] };
+/** The backups that could not be cleaned, and may still hold someone who was deleted. */
+interface Deleted {
+  uncleaned: string[];
 }
 
-export function finishDeletions(_game: Game): { unreadable: string[] } {
-  return { unreadable: [] };
+/**
+ * Deletes a player for good: from the game, the saved game, who is signed in, and every backup. If it is cut short,
+ * `finishDeletions` completes it.
+ */
+export function deletePlayer(game: Game, player: string): Deleted {
+  // First, and on the disk before anything else, so that from here on they are gone whatever happens.
+  game.signIn.shutOut(player);
+  return finishDeletions(game);
+}
+
+/**
+ * Erases everyone who was ever deleted from wherever they still are. Do this before letting anyone in: the server
+ * may have stopped in the middle of a deletion, or someone may have gone back to an older saved game.
+ */
+export function finishDeletions({ saves, signIn }: Game): Deleted {
+  const players = signIn.deletedPlayers();
+  if (players.length === 0) return { uncleaned: [] };
+  signIn.wipeTraces();
+  return { uncleaned: saves.erase(players) };
 }

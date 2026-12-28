@@ -1,6 +1,15 @@
-import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
+import {
+  closeSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { erase, hasAny } from './erase.ts';
 
 export interface BackupSettings {
   backUpEveryMinutes: number;
@@ -43,6 +52,22 @@ export class Backups {
     this.#removeOld(now);
   }
 
+  /** Removes every trace of these players from every backup. Returns the names of the files it could not clean. */
+  erase(players: readonly string[]): string[] {
+    mkdirSync(this.#folder, { recursive: true });
+    this.#removeUnfinished();
+    return readdirSync(this.#folder)
+      .filter((file) => file.endsWith('.db'))
+      .filter((file) => {
+        try {
+          eraseFrom(join(this.#folder, file), players);
+          return false;
+        } catch {
+          return true;
+        }
+      });
+  }
+
   /** Failed backups leave these behind. The saved game is locked, so nobody else is still writing one. */
   #removeUnfinished() {
     for (const file of readdirSync(this.#folder))
@@ -72,6 +97,39 @@ export class Backups {
 
   #fileOf(name: string) {
     return join(this.#folder, `${name}.db`);
+  }
+}
+
+/** Puts a cleaned copy in the place of a backup, so that there is a whole one at every moment. */
+function eraseFrom(file: string, players: readonly string[]) {
+  const part = `${file}.part`;
+  const backup = new DatabaseSync(file);
+  try {
+    const found = backup.prepare('PRAGMA quick_check').get()?.quick_check;
+    if (found !== 'ok') throw new Error('This backup is damaged.');
+    if (!hasAny(backup, players)) return;
+    backup.prepare('VACUUM INTO ?').run(part);
+  } finally {
+    backup.close();
+  }
+  const copy = new DatabaseSync(part);
+  try {
+    erase(copy, players);
+  } finally {
+    copy.close();
+  }
+  flush(part);
+  renameSync(part, file);
+  flush(dirname(file));
+}
+
+/** Waits until a file, or the list of files in a folder, is really on the disk. */
+function flush(path: string) {
+  const open = openSync(path, 'r');
+  try {
+    fsyncSync(open);
+  } finally {
+    closeSync(open);
   }
 }
 

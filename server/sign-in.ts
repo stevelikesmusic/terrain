@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
+import { wipeTraces } from './erase.ts';
 import type { Saves } from './saves.ts';
 
 /** Never change or remove a step that has reached `main`: add another. */
@@ -71,6 +72,10 @@ export interface SignIn {
   resume(player: string): void;
   /** Refuses a player everywhere for good, and forgets their devices. */
   shutOut(player: string): void;
+  /** Everyone who was ever shut out. */
+  deletedPlayers(): string[];
+  /** Rewrites the file, so that nothing removed from it, such as a device's label, can still be read there. */
+  wipeTraces(): void;
   /** Calls this after anyone who could play before no longer can. */
   onRefused(listener: () => void): void;
   close(): void;
@@ -190,6 +195,12 @@ export function openSignIn(folder: string, saves: Pick<Saves, 'nicknameOf'>): Si
       });
       nowRefused();
     },
+    deletedPlayers: () =>
+      database
+        .prepare('SELECT player FROM refused_players WHERE for_good')
+        .all()
+        .map((row) => String(row.player)),
+    wipeTraces: () => wipeTraces(database),
     onRefused: (listener) => listeners.push(listener),
     close: () => database.close(),
   };

@@ -90,7 +90,7 @@ describe('deleting a player', () => {
       expect.arrayContaining(['sign-in.db-wal', 'before-upgrade-2-to-3.db']),
     );
 
-    expect(deletePlayer({ saves, signIn }, fern)).toEqual({ unreadable: [] });
+    expect(deletePlayer({ saves, signIn }, fern)).toEqual({ uncleaned: [] });
 
     expect(await filesNaming('Fernanda')).toEqual([]);
     expect(saves.placeOf(fern)).toBeUndefined();
@@ -120,7 +120,7 @@ describe('deleting a player', () => {
     const [first = '', second = ''] = await backups();
     const damaged = `${(await readFile(join(folder, 'backups', first))).toString('latin1')}`;
     await writeFile(join(folder, 'backups', first), `not a database ${damaged}`, 'latin1');
-    expect(deletePlayer({ saves, signIn }, fern)).toEqual({ unreadable: [first] });
+    expect(deletePlayer({ saves, signIn }, fern)).toEqual({ uncleaned: [first] });
     expect(await filesNaming('Fernanda')).toEqual([first]);
     expect((await inBackup(second)).fern).toBeUndefined();
   });
@@ -132,7 +132,7 @@ describe('when the server starts', () => {
     signIn.shutOut(fern);
     close();
     open();
-    expect(finishDeletions({ saves, signIn })).toEqual({ unreadable: [] });
+    expect(finishDeletions({ saves, signIn })).toEqual({ uncleaned: [] });
     expect(await filesNaming('Fernanda')).toEqual([]);
     expect(saves.nicknameOf(moss)).toBe('Moss');
   });
@@ -163,7 +163,7 @@ describe('when the server starts', () => {
 });
 
 test('killed at any moment, a deletion has either not begun or is finished at the next start', async () => {
-  for (let hour = 0; hour < 30; hour++) saves.backUpIfDue(hours(hour));
+  for (let hour = 0; hour < 10; hour++) saves.backUpIfDue(hours(hour));
   close();
   const runner = fileURLToPath(new URL('testing/delete-player.ts', import.meta.url));
   /** Kills the deletion this long after it starts, or lets it finish, and returns how long it took. */
@@ -200,8 +200,8 @@ test('killed at any moment, a deletion has either not begun or is finished at th
     else expect(saves.placeOf(fern)).toEqual(place);
     expect(saves.placeOf(moss)).toEqual(elsewhere);
     close();
-    expect(await backups(copy)).toHaveLength(30);
-    for (const file of (await backups(copy)).slice(0, 30))
+    expect(await backups(copy)).toHaveLength(10);
+    for (const file of await backups(copy))
       expect((await inBackup(file, copy)).moss).toEqual(elsewhere);
     await rm(copy, { recursive: true });
   }

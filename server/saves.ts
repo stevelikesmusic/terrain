@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { type BackupSettings, Backups } from './backups.ts';
 import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
+import { erase } from './erase.ts';
 
 export { SavesProblem } from './database.ts';
 
@@ -40,6 +41,11 @@ export interface Saves {
   placeOf(player: string): Place | undefined;
   /** Saves all of these or, if anything goes wrong, none. Leaves out anyone who is not a player. */
   savePlaces(places: ReadonlyMap<string, Place>): void;
+  /**
+   * Removes every trace of these players from the saved game and its backups. Returns the names of the backups that
+   * could not be cleaned.
+   */
+  erase(players: readonly string[]): string[];
   backUpIfDue(now: Date): void;
   close(): void;
 }
@@ -100,6 +106,10 @@ export function openSaves(
       allOrNothing(database, () => {
         for (const [player, { x, z, heading }] of places) save.run(x, z, heading, player);
       });
+    },
+    erase(players) {
+      erase(database, players);
+      return backups.erase(players);
     },
     backUpIfDue: (now) => backups.makeIfDue(now),
     close: () => database.close(),
