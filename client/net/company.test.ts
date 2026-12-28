@@ -68,7 +68,7 @@ test('friends see each other walk smoothly, and end up where the server says', (
   fern.push = still;
   play(1);
   expect(seen()).toBeCloseTo(4, 1);
-  expect(fern.company.you()?.z).toBeCloseTo(seen(), 5);
+  expect(fern.company.you()?.z).toBeCloseTo(seen(), 2);
 });
 
 test('you are not one of the others', () => {

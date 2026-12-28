@@ -1,11 +1,15 @@
 import type { Sky } from '@terrain/shared/world/sky.ts';
+import { log } from './log.ts';
 import { recall, remember } from './memory.ts';
 import { skyWords } from './sky-words.ts';
+import { openAgainButton, tell } from './ui/message.ts';
+import { capsules } from './view/capsules.ts';
 import { frameRatePanel } from './view/frame-rate-panel.ts';
 import { groundAt, plainHill } from './view/plain-hill.ts';
 import { reopening } from './view/reopening.ts';
 import { type Quality, viewSettings } from './view/settings.ts';
 import { openView } from './view/view.ts';
+import { startWalking } from './walk.ts';
 
 const QUALITY = 'quality';
 const LOST = 'graphics lost';
@@ -30,16 +34,20 @@ async function openGame() {
     location.reload();
   };
   let showFrame = (_now: number) => {};
-  const { camera, drawnWith } = await openView(settings, [plainHill()], {
+  const creatures = capsules(groundAt);
+  const { drawnWith } = await openView(settings, [plainHill(), creatures], {
+    beforeFrame: startWalking(creatures, groundAt),
     onFrame: (now) => showFrame(now),
-    onLost: () => void openAgain(),
+    onLost() {
+      log('graphics lost');
+      void openAgain();
+    },
     onError(error) {
       console.error(error);
       askToOpenAgain();
     },
   });
-  camera.position.set(0, groundAt(0, -7).height + 2.5, -7);
-  camera.lookAt(0, groundAt(0, 0).height + 1.5, 0);
+  log('drawn with', drawnWith);
   if (settings.showFrameRate) {
     const show = frameRatePanel(settings.quality, choose);
     showFrame = (now) => show(now, drawnWith);
@@ -59,21 +67,10 @@ async function openAgain() {
 }
 
 function askToOpenAgain() {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = 'Open the game again';
-  button.addEventListener('click', () => location.reload());
-  tell('The picture stopped. Your place in Terrain is safe.', button);
-}
-
-function tell(text: string, ...more: Node[]) {
-  const message = document.createElement('div');
-  message.className = 'message';
-  message.setAttribute('role', 'alert');
-  const words = document.createElement('p');
-  words.textContent = text;
-  message.append(words, ...more);
-  document.body.append(message);
+  tell(
+    'The picture stopped. Your place in Terrain is safe.',
+    openAgainButton('Open the game again'),
+  );
 }
 
 const button = document.querySelector('main button');

@@ -30,6 +30,16 @@ export interface WorldMessage {
 
 export type ServerMessage = WelcomeMessage | WorldMessage;
 
+/** Why the server closed a connection, as the number it closes with. */
+export const CLOSED_BECAUSE = {
+  /** The player went on on another device. */
+  playingElsewhere: 4001,
+  /** The player has to wait until someone else leaves. */
+  worldFull: 4002,
+  /** The device may no longer play. */
+  signedOut: 4003,
+};
+
 /** The most steps a device may send at once. */
 export const MOST_STEPS = 60;
 /** Bigger messages from a device are cut off before they are read. */

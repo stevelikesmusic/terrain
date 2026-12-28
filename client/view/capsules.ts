@@ -1,0 +1,58 @@
+import type { Place } from '@terrain/shared/movement/walk.ts';
+import {
+  CapsuleGeometry,
+  Group,
+  Mesh,
+  MeshStandardNodeMaterial,
+  SphereGeometry,
+} from 'three/webgpu';
+import type { ScenePart } from './view.ts';
+
+// Plain shapes that stand in for creatures until bodies are here.
+
+const RADIUS = 0.4;
+const HEIGHT = 1.6;
+
+export interface Capsules extends ScenePart {
+  /** Says where everyone is now. Anyone who is not mentioned is gone. */
+  show(you: Place | undefined, others: ReadonlyMap<number, Place>): void;
+}
+
+export function capsules(groundAt: (x: number, z: number) => { height: number }): Capsules {
+  const object = new Group();
+  const body = new CapsuleGeometry(RADIUS, HEIGHT - 2 * RADIUS, 8, 16).translate(0, HEIGHT / 2, 0);
+  const nose = new SphereGeometry(0.15, 12, 8).translate(0, HEIGHT * 0.75, RADIUS);
+  const yours = new MeshStandardNodeMaterial({ color: 0xffc020, roughness: 0.8 });
+  const theirs = new MeshStandardNodeMaterial({ color: 0xb040d0, roughness: 0.8 });
+  const newOne = (material: MeshStandardNodeMaterial) => {
+    const one = new Group();
+    one.add(new Mesh(body, material), new Mesh(nose, material));
+    object.add(one);
+    return one;
+  };
+  const put = (one: Group, { x, z, heading }: Place) => {
+    one.position.set(x, groundAt(x, z).height, z);
+    one.rotation.y = heading;
+  };
+
+  const own = newOne(yours);
+  own.visible = false;
+  const friends = new Map<number, Group>();
+  return {
+    object,
+    show(you, others) {
+      own.visible = you !== undefined;
+      if (you) put(own, you);
+      for (const [id, one] of friends) {
+        if (others.has(id)) continue;
+        object.remove(one);
+        friends.delete(id);
+      }
+      for (const [id, place] of others) {
+        const one = friends.get(id) ?? newOne(theirs);
+        friends.set(id, one);
+        put(one, place);
+      }
+    },
+  };
+}

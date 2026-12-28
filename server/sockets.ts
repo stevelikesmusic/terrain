@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import {
+  CLOSED_BECAUSE,
   MOST_MESSAGE_BYTES,
   readDeviceMessage,
   type ServerMessage,
@@ -35,12 +36,11 @@ interface Connection {
 const MOST_SECONDS_TO_CATCH_UP = 1;
 /** A device that is told to leave and does not is cut off after this long. */
 const MOST_GOODBYE_MS = 1000;
-/** Told to a device whose player went on playing on another. */
-export const PLAYING_ELSEWHERE = 4001;
-/** Told to a device whose player has to wait until someone else leaves. */
-export const WORLD_FULL = 4002;
-/** Told to a device that may no longer play. */
-export const SIGNED_OUT = 4003;
+export const {
+  playingElsewhere: PLAYING_ELSEWHERE,
+  worldFull: WORLD_FULL,
+  signedOut: SIGNED_OUT,
+} = CLOSED_BECAUSE;
 /** The standard code for closing on a message that breaks the rules. */
 const BROKE_THE_RULES = 1008;
 
