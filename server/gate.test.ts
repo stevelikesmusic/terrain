@@ -97,6 +97,14 @@ describe('a signed-in device', () => {
     expect((await get('/sky', { cookie: old?.cookie ?? '' })).status).toBe(401);
   });
 
+  test('gets its full 90 days again each time the game opens', async () => {
+    const { cookie } = game.newPlayer('Moss');
+    const renewed = String((await get('/', { cookie })).headers['set-cookie']);
+    expect(renewed.split('; ')).toEqual(
+      expect.arrayContaining([cookie, 'HttpOnly', 'Max-Age=7776000']),
+    );
+  });
+
   test('may only look: nothing but reading is allowed on pages and files', async () => {
     const { cookie } = game.newPlayer('Moss');
     const answer = await ask(game.server, '/sky', { method: 'DELETE', headers: { cookie } });
