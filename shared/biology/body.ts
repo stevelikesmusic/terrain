@@ -1,5 +1,5 @@
-import type { Design, Part, PartType, Segment } from '../design/format.ts';
-import { PARTS } from '../design/limits.ts';
+import type { Design, Part, PartOf, PartType, Segment } from '../design/format.ts';
+import { KNEE, PARTS } from '../design/limits.ts';
 import { copies } from '../design/rules.ts';
 import type { Tuning } from '../tuning/tuning.ts';
 
@@ -42,6 +42,12 @@ export interface BodyTraits {
   diveSeconds: number;
   /** Metres away that its call can be heard. */
   callReach: number;
+  /** Metres away that its steps can be heard. */
+  stepReach: number;
+  /** Metres it can jump straight up. */
+  jumpHeight: number;
+  /** Metres of its longest tooth, claw or horn: the longer strikes first and keeps danger further off. */
+  reach: number;
 }
 
 export type BodyTuning = Pick<Tuning, 'body' | 'bodyMovement' | 'breath'>;
@@ -50,19 +56,28 @@ export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): 
   const body = measure(design, at, tuning.body);
   const breath = breathing(design, at, body, tuning.breath);
   const force = strength(body, tuning.bodyMovement);
-  const footing = footingOf(body, tuning.bodyMovement);
+  const footing = footingOf(design, body, tuning.bodyMovement);
   const grip = tuning.bodyMovement.bluntGrip;
   const claws = toolSize(design, 'claws', grip);
+  const { bodyMovement: move } = tuning;
+  const feet = feetOf(design);
+  const atLeast = (speed: number) => Math.max(move.slowestPace, speed);
   return {
     weightKg: body.weight,
     dryWeightKg: body.dryWeight,
-    runSpeed:
-      running(body, longest(design, 'claws'), tuning.bodyMovement) *
-      breath.breathOnLand *
-      (1 - at.roughness * (1 - footing)),
-    swimSpeed: swimming(design, body, tuning) * Math.max(breath.breathOnLand, breath.breathInWater),
+    runSpeed: atLeast(
+      running(body, longest(design, 'claws'), move) *
+        breath.breathOnLand *
+        // Hooves are only fast where the ground is firm.
+        (1 + move.hoofSpeed * feet.hoof * (1 - at.roughness)) *
+        (1 - at.roughness * (1 - footing)),
+    ),
+    swimSpeed: atLeast(
+      swimming(design, body, tuning) * Math.max(breath.breathOnLand, breath.breathInWater),
+    ),
     climbSpeed:
       ((tuning.bodyMovement.climbSpeed * force) / body.weight) *
+      (1 + move.toeClimb * feet.toes) *
       (1 + tuning.bodyMovement.clawGrip * claws) *
       (1 + tuning.bodyMovement.climbFooting * footing),
     digSpeed:
@@ -76,6 +91,16 @@ export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): 
     braceKg: tuning.bodyMovement.brace * footing * body.weight,
     strengthKg: force,
     strikeKg: force * bestStrike(design, tuning.bodyMovement.bluntStrike),
+    stepReach: move.stepReach * Math.cbrt(body.weight) * (1 - move.pawHush * feet.paw),
+    jumpHeight: body.legs
+      ? move.jump *
+        body.legs.length *
+        legPower(body.legs, move) *
+        (1 - move.kneeJump * body.legs.kneeDrop)
+      : 0,
+    reach:
+      Math.max(0, ...(['horn', 'teeth', 'claws'] as const).flatMap((t) => lengths(design, t))) /
+      1000,
     ...breath,
   };
 }
@@ -90,7 +115,16 @@ interface Body {
   dryWeight: number;
   /** Weight if it were all soft flesh and dry: the muscle that pushes, pulls and calls. */
   fleshKg: number;
-  legs: { count: number; length: number; hardness: number; muscleShare: number } | undefined;
+  legs:
+    | {
+        count: number;
+        length: number;
+        hardness: number;
+        muscleShare: number;
+        /** Where the knees sit: -1 is as high as allowed, 0 half way down, 1 as low as allowed. */
+        kneeDrop: number;
+      }
+    | undefined;
 }
 
 const TAPERED: PartType[] = ['tail', 'leg', 'horn', 'teeth', 'claws'];
@@ -124,7 +158,7 @@ function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['bo
   const hide = hideWeight[covering.type] * thickness;
 
   const length = sum(spine.map((s) => s.length));
-  const legs = parts.filter(({ type }) => type === 'leg');
+  const legs = parts.filter((part) => part.type === 'leg');
   const weight = dry * (1 + hide + soaked);
   return {
     length: length / 1000,
@@ -138,6 +172,10 @@ function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['bo
           count: sum(legs.map((leg) => copies(leg, byId))),
           length: sum(legs.map((leg) => leg.length)) / legs.length / 1000,
           hardness: sum(legs.map((leg) => leg.hardness)) / legs.length / 100,
+          kneeDrop:
+            sum(legs.map((leg) => leg.knee - (KNEE.min + KNEE.max) / 2)) /
+            legs.length /
+            ((KNEE.max - KNEE.min) / 2),
           // Hard parts add no muscle, and a covering or the water in it is more for the legs to carry.
           muscleShare: sum(legs.map(partLitres)) / litres / (1 + hide + soaked),
         }
@@ -171,9 +209,27 @@ function running(body: Body, clawLength: number, tuning: BodyTuning['bodyMovemen
   );
 }
 
-/** Each leg more adds less than the one before. */
-const footingOf = ({ legs }: Body, tuning: BodyTuning['bodyMovement']) =>
-  legs ? legs.count / (legs.count + tuning.steadyLegs) : tuning.leglessFooting;
+/** Each leg more adds less than the one before. Low knees and paws stand surer. */
+function footingOf(design: Design, { legs }: Body, tuning: BodyTuning['bodyMovement']): number {
+  if (!legs) return tuning.leglessFooting;
+  const fromLegs = legs.count / (legs.count + tuning.steadyLegs);
+  const kneed = surer(fromLegs, tuning.kneeSteady * legs.kneeDrop);
+  return surer(kneed, tuning.pawGrip * feetOf(design).paw);
+}
+
+/** A share closes part of the gap to perfect footing, or, below zero, gives up part of what there is. */
+const surer = (footing: number, share: number) =>
+  footing + Math.max(0, share) * (1 - footing) + Math.min(0, share) * footing;
+
+/** The share of legs that end in each kind of foot. */
+function feetOf({ parts }: Design): Record<PartOf<'foot'>['style'], number> {
+  const byId = new Map(parts.map((part) => [part.id, part]));
+  const legs = sum(parts.map((part) => (part.type === 'leg' ? copies(part, byId) : 0)));
+  // Only feet have these styles.
+  const share = (style: string) =>
+    legs && sum(parts.map((part) => (part.style === style ? copies(part, byId) : 0))) / legs;
+  return { paw: share('paw'), toes: share('toes'), hoof: share('hoof') };
+}
 
 /** Long and stiff bodies turn slowly. Two legs pivot easily, and more legs get in each other's way. */
 function turning(body: Body, tuning: BodyTuning['bodyMovement']): number {

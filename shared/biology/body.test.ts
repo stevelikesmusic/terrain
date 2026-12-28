@@ -296,6 +296,11 @@ describe('knees', () => {
     expect(low.footing).toBeGreaterThan(high.footing);
   });
 
+  test('thin legs jump lower', () => {
+    const { before, after } = compare(strider, allLegs({ width: 60 }));
+    expect(after.jumpHeight).toBeLessThan(before.jumpHeight);
+  });
+
   test('longer legs jump higher, and a body without legs cannot jump', () => {
     const { before, after } = compare(strider, allLegs({ length: 1000 }));
     expect(after.jumpHeight).toBeGreaterThan(before.jumpHeight);
@@ -844,6 +849,12 @@ describe('a plain body worked out by hand', () => {
     expect(at(kneed(plain, 70)).jumpHeight).toBeCloseTo(0.25, 5);
     expect(at(kneed(plain, 70)).footing).toBeCloseTo(0.75, 5);
     expect(at(kneed(plain, 30)).footing).toBeCloseTo(0.25, 5);
+  });
+
+  test('on six legs, a low knee closes half the gap left, and a high one halves what there is', () => {
+    const sixLegs = withLegs(plain, 3);
+    expect(at(kneed(sixLegs, 70)).footing).toBeCloseTo(0.875, 5);
+    expect(at(kneed(sixLegs, 30)).footing).toBeCloseTo(0.375, 5);
   });
 
   test('never runs slower than the slowest useful pace', () => {
