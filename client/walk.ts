@@ -54,9 +54,13 @@ export function startWalking(
 
 /** Tells the player about the connection when there is something to know. */
 function connectionNews() {
+  let told: ConnectionState | undefined;
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let takeAway = () => {};
   return (state: ConnectionState) => {
+    // It says the same after every try, and a screen reader would speak each time.
+    if (state === told) return;
+    told = state;
     clearTimeout(waiting);
     const say = (text: string, ...more: Node[]) => {
       takeAway();

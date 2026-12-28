@@ -14,20 +14,26 @@ const BEHIND_SECONDS = 0.1;
 /** Everyone in the world, as this device sees them. Times are in seconds by this device's clock. */
 export class Company {
   #welcome: WelcomeMessage | undefined;
+  /** Until the first word about the world, everyone stays in the picture as they were. */
+  #isNew = false;
   #you: Walker | undefined;
   #others = new Map<number, Follower>();
   #clock = new ServerClock();
 
   hear(message: ServerMessage, now: number) {
     if (message.type === 'welcome') {
-      // The server may have started anew, so nothing from before counts.
       this.#welcome = message;
-      this.#you = undefined;
-      this.#others = new Map();
-      this.#clock = new ServerClock();
+      this.#isNew = true;
       return;
     }
     if (!this.#welcome) return;
+    if (this.#isNew) {
+      // The server may have started anew, so nothing from before counts.
+      this.#isNew = false;
+      this.#you = undefined;
+      this.#others = new Map();
+      this.#clock = new ServerClock();
+    }
     const { you, pace, tickSeconds } = this.#welcome;
     const seconds = message.tick * tickSeconds;
     this.#clock.hear(seconds, now);
@@ -45,7 +51,7 @@ export class Company {
 
   /** Lets time pass while the player pushes this way. Returns a message for the server when there is something to say. */
   pass(seconds: number, push: Push): StepsMessage | undefined {
-    return this.#you?.pass(seconds, push);
+    return this.#isNew ? undefined : this.#you?.pass(seconds, push);
   }
 
   /** Where the player's own creature is, once the server has said so. */

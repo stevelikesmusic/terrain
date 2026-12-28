@@ -65,7 +65,7 @@ export function joinWorld({ onMessage, onState }: ConnectionEvents) {
   };
   /** A browser does not say why a connection was refused, so this asks first. */
   const again = async () => {
-    const status = await fetch('/sky').then(
+    const status = await fetch('/sky', { signal: AbortSignal.timeout(MOST_SILENT_MS) }).then(
       (answer) => answer.status,
       () => undefined,
     );
