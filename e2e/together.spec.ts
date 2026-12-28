@@ -13,7 +13,11 @@ test.beforeEach(async ({ browserName: _ }, running) => {
   running.setTimeout(90_000);
   server = await realServer();
 });
-test.afterEach(() => server.close());
+// A page left open goes on drawing, and slows down every test after it.
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => context.close()));
+  await server.close();
+});
 
 /** A child at a device of their own, signed in and in the world. */
 async function child(
@@ -22,7 +26,8 @@ async function child(
   nickname: string,
   isNew = true,
 ): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width: 600, height: 400 } });
+  // Small, since drawing without a graphics card costs time for every point of the screen.
+  const context = await browser.newContext({ viewport: { width: 300, height: 200 } });
   const page = await context.newPage();
   await openWithLink(page, await linkFor(server.data, nickname, isNew), running);
   await drawn(page);
@@ -33,9 +38,9 @@ async function child(
 /** Turns the view this far to the right, in radians, by dragging. */
 async function lookRight(page: Page, radians: number) {
   for (let i = 0; i < 2; i++) {
-    await page.mouse.move(300, 350);
+    await page.mouse.move(150, 180);
     await page.mouse.down();
-    await page.mouse.move(300 + radians * 100, 350, { steps: 4 });
+    await page.mouse.move(150 + radians * 100, 180, { steps: 4 });
     await page.mouse.up();
   }
 }
@@ -48,11 +53,11 @@ test('two children see each other walk', async ({ browser }, running) => {
   const seenBy = async (page: Page) => (await whereIs(page, 'friend'))?.x ?? Number.NaN;
   await lookRight(fern, 1);
   await fern.keyboard.down('KeyW');
-  await expect.poll(() => seenBy(moss), PATIENT).toBeGreaterThan(330);
-  await expect.poll(() => seenBy(moss), PATIENT).toBeGreaterThan(380);
+  await expect.poll(() => seenBy(moss), PATIENT).toBeGreaterThan(165);
+  await expect.poll(() => seenBy(moss), PATIENT).toBeGreaterThan(190);
   await fern.keyboard.up('KeyW');
   // The camera stays with your own creature.
-  expect(Math.abs(((await whereIs(fern, 'you'))?.x ?? 0) - 300)).toBeLessThan(20);
+  expect(Math.abs(((await whereIs(fern, 'you'))?.x ?? 0) - 150)).toBeLessThan(10);
 
   // Now the other way round. Fern looks back to where they came from.
   await lookRight(fern, Math.PI);
@@ -61,7 +66,7 @@ test('two children see each other walk', async ({ browser }, running) => {
   await moss.keyboard.down('KeyW');
   await expect
     .poll(async () => Math.abs((await seenBy(fern)) - before), PATIENT)
-    .toBeGreaterThan(40);
+    .toBeGreaterThan(20);
   await moss.keyboard.up('KeyW');
 
   await fern.close();
@@ -90,13 +95,13 @@ test('when the server crashes and comes back, everyone goes on where they were',
   await expect(moss.getByRole('alert')).toHaveCount(0, { timeout: 15_000 });
   await expect.poll(() => whereIs(moss, 'friend'), { timeout: 15_000 }).toBeDefined();
   const after = await whereIs(moss, 'friend');
-  expect(Math.abs((after?.x ?? 0) - (before?.x ?? 0))).toBeLessThan(5);
-  expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(5);
+  expect(Math.abs((after?.x ?? 0) - (before?.x ?? 0))).toBeLessThan(2.5);
+  expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(2.5);
 
   await fern.keyboard.down('KeyW');
   await expect
     .poll(async () => (await whereIs(moss, 'friend'))?.x)
-    .toBeGreaterThan((after?.x ?? 0) + 20);
+    .toBeGreaterThan((after?.x ?? 0) + 10);
 });
 
 test('going on on another device ends the game on the first, which can take it back', async ({
@@ -114,7 +119,7 @@ test('going on on another device ends the game on the first, which can take it b
 
 test('on a phone, one thumb walks while a finger looks around', async ({ browser }, running) => {
   const context = await browser.newContext({
-    viewport: { width: 600, height: 300 },
+    viewport: { width: 300, height: 200 },
     hasTouch: true,
     isMobile: true,
   });
@@ -125,10 +130,10 @@ test('on a phone, one thumb walks while a finger looks around', async ({ browser
   const session = await context.newCDPSession(fern);
   const touch = (type: 'touchStart' | 'touchMove', ...touchPoints: object[]) =>
     session.send('Input.dispatchTouchEvent', { type, touchPoints } as never);
-  const thumb = { id: 1, x: 150, y: 200 };
-  const finger = { id: 2, x: 400, y: 150 };
+  const thumb = { id: 1, x: 75, y: 130 };
+  const finger = { id: 2, x: 160, y: 100 };
   await touch('touchStart', thumb);
   await touch('touchStart', thumb, finger);
-  await touch('touchMove', { ...thumb, y: 160 }, { ...finger, x: 580 });
-  await expect.poll(async () => (await whereIs(moss, 'friend'))?.x, PATIENT).toBeGreaterThan(340);
+  await touch('touchMove', { ...thumb, y: 90 }, { ...finger, x: 290 });
+  await expect.poll(async () => (await whereIs(moss, 'friend'))?.x, PATIENT).toBeGreaterThan(170);
 });

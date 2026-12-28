@@ -5,11 +5,18 @@ import { type RealServer, realServer } from '../server/testing/real-server.ts';
 import { openWithLink } from '../server/testing/sign-in-page.ts';
 import { linkFor } from '../server/testing/visit.ts';
 
+// Drawing without a graphics card costs time for every point of the screen.
+const SMALL = { viewport: { width: 300, height: 200 } };
+
 let server: RealServer;
-test.afterEach(() => server.close());
+// A page left open goes on drawing, and slows down every test after it.
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => context.close()));
+  await server.close();
+});
 
 async function child(browser: Browser, running: TestInfo, nickname: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
+  const page = await (await browser.newContext(SMALL)).newPage();
   await openWithLink(page, await linkFor(server.data, nickname), running);
   await drawn(page);
   return page;
@@ -20,7 +27,7 @@ test('a child who is paused is asked to talk to the grown-up, at once', async ({
 }, running) => {
   server = await realServer();
   const fern = await child(browser, running, 'Fern');
-  const administrator = await (await browser.newContext()).newPage();
+  const administrator = await (await browser.newContext(SMALL)).newPage();
   const answer = await askForAdministratorLink(server.data);
   await administrator.goto('link' in answer ? answer.link : '');
   await administrator.getByRole('button', { name: 'Pause' }).click();
@@ -42,7 +49,7 @@ test('a connection that goes quiet without closing is noticed and replaced', asy
   browser,
 }, running) => {
   server = await realServer();
-  const page = await (await browser.newContext()).newPage();
+  const page = await (await browser.newContext(SMALL)).newPage();
   let connections = 0;
   await page.routeWebSocket('**/world', (device) => {
     const isFirst = ++connections === 1;
@@ -62,7 +69,7 @@ test('a question to the server that is never answered does not stop a device fro
   browser,
 }, running) => {
   server = await realServer();
-  const page = await (await browser.newContext()).newPage();
+  const page = await (await browser.newContext(SMALL)).newPage();
   let connections = 0;
   await page.routeWebSocket('**/world', (device) => {
     connections++;
