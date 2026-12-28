@@ -141,6 +141,11 @@ describe('running', () => {
     expect(after.runSpeed).toBeLessThan(before.runSpeed);
   });
 
+  test('a harder body runs slower', () => {
+    const { before, after } = compare(strider, harder);
+    expect(after.runSpeed).toBeLessThan(before.runSpeed);
+  });
+
   test('a body with no legs still moves, but slower than one with legs', () => {
     expect(traits(ribbon).runSpeed).toBeGreaterThan(0);
     expect(traits(ribbon).runSpeed).toBeLessThan(traits(trundler).runSpeed);
@@ -375,6 +380,7 @@ describe('a plain body worked out by hand', () => {
       slitherSpeed: 0.5,
       goodLegShare: 0.5,
       clawDrag: 0.5,
+      stiffRunLoss: 0.5,
       swimSpeed: 1,
       finPush: 2,
       bodyPush: 0.2,
@@ -384,6 +390,7 @@ describe('a plain body worked out by hand', () => {
       digSpeed: 1,
       clawGrip: 1,
       teethDig: 1,
+      bluntGrip: 0.25,
       strength: 10,
       leglessStrength: 0.5,
       bluntStrike: 0.2,
@@ -436,6 +443,14 @@ describe('a plain body worked out by hand', () => {
   test('runs at 2 times the square root of 9.8, and slides at half that root without legs', () => {
     expect(at(plain).runSpeed).toBeCloseTo(6.261, 3);
     expect(at(legless).runSpeed).toBeCloseTo(1.565, 3);
+  });
+
+  test('the hardest body runs at half speed, however strong its legs', () => {
+    const stiff = change(plain, (d) => {
+      for (const s of d.spine) s.hardness = 100;
+      for (const leg of partsOf(d, 'leg')) leg.hardness = 100;
+    });
+    expect(at(stiff).runSpeed / at(plain).runSpeed).toBeCloseTo(0.5, 5);
   });
 
   test('with two pairs of legs, runs on their average length', () => {
@@ -516,6 +531,15 @@ describe('a plain body worked out by hand', () => {
     expect(at(armed).climbSpeed / at(plain).climbSpeed).toBeCloseTo(2, 5);
     expect(at(armed).digSpeed / at(plain).digSpeed).toBeCloseTo(3, 5);
     expect(at(armed).runSpeed / at(plain).runSpeed).toBeCloseTo(0.5, 5);
+  });
+
+  test('the longest claws, completely blunt, add a quarter to climbing', () => {
+    const claw = { ...partsOf(strider, 'claws')[0], on: 'spine', width: 0, sharpness: 0 } as Part;
+    const blunt = {
+      ...plain,
+      parts: [...plain.parts, { ...claw, length: PARTS.claws.length.max }],
+    };
+    expect(at(blunt).climbSpeed / at(plain).climbSpeed).toBeCloseTo(1.25, 5);
   });
 
   test.each(['claws', 'teeth', 'horn'] as const)(
