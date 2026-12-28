@@ -48,26 +48,29 @@ export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): 
   const body = measure(design, at, tuning.body);
   const breath = breathing(design, at, body, tuning.breath);
   const force = strength(body, tuning.bodyMovement);
+  const footing = footingOf(body, tuning.bodyMovement);
   const grip = tuning.bodyMovement.bluntGrip;
   const claws = toolSize(design, 'claws', grip);
   return {
     weightKg: body.weight,
-    runSpeed: running(body, longest(design, 'claws'), tuning.bodyMovement) * breath.breathOnLand,
+    runSpeed:
+      running(body, longest(design, 'claws'), tuning.bodyMovement) *
+      breath.breathOnLand *
+      (1 - at.roughness * (1 - footing)),
     swimSpeed: swimming(design, body, tuning) * Math.max(breath.breathOnLand, breath.breathInWater),
     climbSpeed:
       ((tuning.bodyMovement.climbSpeed * force) / body.weight) *
-      (1 + tuning.bodyMovement.clawGrip * claws),
+      (1 + tuning.bodyMovement.clawGrip * claws) *
+      (1 + tuning.bodyMovement.climbFooting * footing),
     digSpeed:
       tuning.bodyMovement.digSpeed *
       Math.sqrt(force / tuning.bodyMovement.strength) *
       (1 +
         tuning.bodyMovement.clawGrip * claws +
         tuning.bodyMovement.teethDig * toolSize(design, 'teeth', grip)),
-    turnSpeed:
-      (tuning.bodyMovement.turnSpeed * (1 - tuning.bodyMovement.stiffTurnLoss * body.hardness)) /
-      Math.sqrt(body.length),
-    footing: 0,
-    braceKg: 0,
+    turnSpeed: turning(body, tuning.bodyMovement),
+    footing,
+    braceKg: tuning.bodyMovement.brace * footing * body.weight,
     strengthKg: force,
     strikeKg: force * bestStrike(design, tuning.bodyMovement.bluntStrike),
     ...breath,
@@ -81,7 +84,7 @@ interface Body {
   front: number;
   hardness: number;
   weight: number;
-  legs: { length: number; shareOfWeight: number } | undefined;
+  legs: { count: number; length: number; shareOfWeight: number } | undefined;
 }
 
 const TAPERED: PartType[] = ['tail', 'leg', 'horn', 'teeth', 'claws'];
@@ -122,6 +125,7 @@ function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['bo
     weight,
     legs: legs.length
       ? {
+          count: sum(legs.map((leg) => copies(leg, byId))),
           length: sum(legs.map((leg) => leg.length)) / legs.length / 1000,
           shareOfWeight: sum(legs.map(partWeight)) / weight,
         }
@@ -141,6 +145,17 @@ function running(body: Body, clawLength: number, tuning: BodyTuning['bodyMovemen
   const stride = tuning.strideSpeed * Math.sqrt(GRAVITY * body.legs.length);
   const stiffness = 1 - tuning.stiffRunLoss * body.hardness;
   return stride * legPower(body.legs, tuning) * stiffness * (1 - tuning.clawDrag * clawLength);
+}
+
+/** Each leg more adds less than the one before. */
+const footingOf = ({ legs }: Body, tuning: BodyTuning['bodyMovement']) =>
+  legs ? legs.count / (legs.count + tuning.steadyLegs) : tuning.leglessFooting;
+
+/** Long and stiff bodies turn slowly. Two legs pivot easily, and more legs get in each other's way. */
+function turning(body: Body, tuning: BodyTuning['bodyMovement']): number {
+  const supple = 1 - tuning.stiffTurnLoss * body.hardness;
+  const pivot = body.legs ? 1 + (tuning.fewLegsTurn * 2) / body.legs.count : 1;
+  return (tuning.turnSpeed * supple * pivot) / Math.sqrt(body.length);
 }
 
 /** Speed settles where what pushes the water balances what the water holds back. */
