@@ -247,6 +247,104 @@
       "min": 0.01,
       "max": 1,
       "about": "How much the stiffest body still wriggles in water, compared with a soft one."
+    },
+    "slowestPace": {
+      "value": 0.35,
+      "min": 0.1,
+      "max": 2,
+      "about": "Metres a second that even the oddest body manages on land and in water."
+    },
+    "hoofSpeed": {
+      "value": 0.15,
+      "min": 0,
+      "max": 1,
+      "about": "Share of running speed that hooves add on firm level ground."
+    },
+    "pawGrip": {
+      "value": 0.35,
+      "min": 0,
+      "max": 1,
+      "about": "Share of the gap to perfect footing that paws close."
+    },
+    "toeClimb": {
+      "value": 0.35,
+      "min": 0,
+      "max": 2,
+      "about": "Share of climbing speed that toes add."
+    },
+    "kneeJump": {
+      "value": 0.4,
+      "min": 0,
+      "max": 0.9,
+      "about": "Share of jump height the highest knees add, and the lowest take away."
+    },
+    "kneeSteady": {
+      "value": 0.25,
+      "min": 0,
+      "max": 0.9,
+      "about": "Share of the gap to perfect footing the lowest knees close, and of footing the highest give up."
+    },
+    "jump": {
+      "value": 0.6,
+      "min": 0.1,
+      "max": 3,
+      "about": "Jump height of a well-muscled body with legs one metre long and knees half way."
+    },
+    "stepReach": {
+      "value": 4,
+      "min": 0.5,
+      "max": 40,
+      "about": "Metres that the steps of a one kilogram creature can be heard."
+    },
+    "pawHush": {
+      "value": 0.5,
+      "min": 0,
+      "max": 1,
+      "about": "Share of step noise that paws take away."
+    }
+  },
+  "senses": {
+    "leastSight": {
+      "value": 8,
+      "min": 1,
+      "max": 50,
+      "about": "Metres of sight before anything the eyes add."
+    },
+    "eyeSight": {
+      "value": 90,
+      "min": 10,
+      "max": 400,
+      "about": "Extra metres of sight for the biggest eyes, many of them."
+    },
+    "leastNight": {
+      "value": 0.2,
+      "min": 0.05,
+      "max": 1,
+      "about": "Share of day sight the smallest eyes keep at night."
+    },
+    "leastHearing": {
+      "value": 6,
+      "min": 1,
+      "max": 50,
+      "about": "Metres that a creature with no ears hears."
+    },
+    "earHearing": {
+      "value": 70,
+      "min": 10,
+      "max": 300,
+      "about": "Extra metres of hearing for the biggest ears, many of them."
+    },
+    "leastScent": {
+      "value": 4,
+      "min": 0,
+      "max": 50,
+      "about": "Metres of scent before anything the snout adds."
+    },
+    "snoutScent": {
+      "value": 50,
+      "min": 5,
+      "max": 200,
+      "about": "Extra metres of scent for the longest snout."
     }
   },
   "breath": {
