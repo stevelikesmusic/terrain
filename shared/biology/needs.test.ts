@@ -355,6 +355,11 @@ describe('what a body costs to keep', () => {
       for (const part of d.parts) if (part.type === 'eye') part.length = 150;
     });
     expect(upkeep(bigEyes)).toBeGreaterThan(upkeep(bare));
+    const eared = change(bare, (d) => {
+      // biome-ignore format: one part per line reads as a table
+      d.parts.push({ id: 90, type: 'ear', style: 'round', on: 1, along: 30, around: 45, mirrored: true, length: 250, width: 60, hardness: 0 });
+    });
+    expect(upkeep(eared)).toBeGreaterThan(upkeep(bare));
   });
 
   test('a crowded chest leaves the stomach less room', () => {

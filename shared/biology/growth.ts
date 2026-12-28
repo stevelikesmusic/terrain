@@ -1,15 +1,13 @@
 import type { Design } from '../design/format.ts';
-import { copies } from '../design/rules.ts';
 import type { Tuning } from '../tuning/tuning.ts';
 import type { BodyTraits } from './body.ts';
 import { partSizes } from './senses.ts';
 
 export type GrowthTuning = Pick<Tuning, 'growth'>;
 
-export const legCount = ({ parts }: Design): number => {
-  const byId = new Map(parts.map((part) => [part.id, part]));
-  return parts.reduce((n, part) => n + (part.type === 'leg' ? copies(part, byId) : 0), 0);
-};
+/** Legs only sit on the spine, so a mirrored one is two and nothing multiplies it further. */
+export const legCount = ({ parts }: Design): number =>
+  parts.reduce((n, part) => n + (part.type === 'leg' ? (part.mirrored ? 2 : 1) : 0), 0);
 
 /** How much of the growth budget a body takes: its size, its legs, its eyes and ears, and its organs. */
 export function growthOf(

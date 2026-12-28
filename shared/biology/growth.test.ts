@@ -9,7 +9,7 @@ const simple: GrowthTuning = {
   growth: { budget: 100, perKilo: 0.5, perLeg: 6, perSense: 10, perOrgan: 20 },
 };
 const bare = change(withoutParts(strider, 'ear'), (d) => {
-  Object.assign(d.organs, { heart: 50, lungs: 50, gills: 0, brain: 50, stomach: 50 });
+  Object.assign(d.organs, { heart: 50, lungs: 30, gills: 20, brain: 50, stomach: 50 });
   for (const eye of partsOf(d, 'eye')) eye.length = 75;
 });
 const growth = (design: Design, dryWeightKg = 10) => growthOf(design, { dryWeightKg }, simple);
@@ -19,6 +19,14 @@ describe('the growth budget', () => {
     // 5 for 10 kg, 12 for two legs, 10 for two half-sized eyes, 40 for two whole organs' worth.
     expect(growth(bare)).toBeCloseTo(67, 5);
     expect(growth(bare, 30)).toBeCloseTo(77, 5);
+  });
+
+  test('ears count like eyes', () => {
+    const eared = change(bare, (d) => {
+      // biome-ignore format: one part per line reads as a table
+      d.parts.push({ id: 90, type: 'ear', style: 'round', on: 1, along: 30, around: 45, mirrored: true, length: 250, width: 60, hardness: 0 });
+    });
+    expect(growth(eared) - growth(bare)).toBeCloseTo(10, 5);
   });
 
   test('a mirrored leg is two', () => {
