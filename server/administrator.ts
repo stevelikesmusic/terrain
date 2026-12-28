@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { encode } from 'uqr';
+import { timeLimits } from './app.ts';
 import { newComplaints } from './complaints.ts';
 import { SavesProblem } from './database.ts';
 import { deletePlayer } from './deletion.ts';
@@ -28,6 +29,7 @@ const MINUTE = 60_000;
 const LINK_LASTS = 10 * MINUTE;
 const MOST_IDLE = 15 * MINUTE;
 const LONGEST_VISIT = 4 * 60 * MINUTE;
+const SLOWEST_REQUEST = 10_000;
 const MOST_REQUEST_BYTES = 1024;
 const MOST_LABEL_LETTERS = 40;
 
@@ -85,7 +87,7 @@ export function createAdministrator(options: AdministratorOptions): Administrato
     },
   };
 
-  const server = createServer(async (request, response) => {
+  const server = createServer(timeLimits(SLOWEST_REQUEST), async (request, response) => {
     setUsualHeaders(response, page.rules);
     if (request.method !== 'POST') {
       response.setHeader('content-type', 'text/html; charset=utf-8');

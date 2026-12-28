@@ -8,7 +8,8 @@ interface GateOptions {
   overHttps: boolean;
   /** Milliseconds, such as Date.now. */
   now: () => number;
-  connections?: Connections;
+  /** Told which connections belong to signed-in devices. */
+  connections: Connections;
   /** This computer's address on the home network, when the game is open to it. */
   home?: string | undefined;
 }
@@ -28,16 +29,24 @@ export class Gate {
 
   /** The signed-in device that sent this, or undefined for a stranger. */
   deviceOf(request: IncomingMessage): Device | undefined {
-    return this.#find(request)?.device;
+    const device = this.#find(request)?.device;
+    if (device) this.#options.connections.know(request.socket, device.id);
+    return device;
+  }
+
+  /** Whether this asks for the game by a name of its own, and not by one that some website pointed here. */
+  isForUs({ headers }: IncomingMessage): boolean {
+    return isOurName(headers.host, this.#options.home);
   }
 
   /**
    * Whether this was sent by our own page. Cookies come along with requests from other programs on this computer
    * too, so a cookie alone is not enough for anything that changes something or stays open.
    */
-  isFromOurPage({ headers }: IncomingMessage): boolean {
+  isFromOurPage(request: IncomingMessage): boolean {
+    const { headers } = request;
     const scheme = this.#options.overHttps ? 'https' : 'http';
-    return isOurName(headers.host) && headers.origin === `${scheme}://${headers.host}`;
+    return this.isForUs(request) && headers.origin === `${scheme}://${headers.host}`;
   }
 
   /** Signs in the device that sent this. Returns the cookie to give it, or undefined if the link is no good. */

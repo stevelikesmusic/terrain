@@ -7,6 +7,8 @@ import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messa
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
 import { openSaves, type Saves } from './saves.ts';
+import { Connections } from './connections.ts';
+import { NO_LIMITS } from './testing/no-limits.ts';
 import { Gate } from './gate.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
 import { openWorld, PLAYING_ELSEWHERE, SIGNED_OUT, WORLD_FULL } from './sockets.ts';
@@ -40,7 +42,11 @@ beforeEach(async () => {
     saveEverySeconds: 0.05,
     saves,
     signIn,
-    gate: new Gate(signIn, { overHttps: false, now: Date.now }),
+    gate: new Gate(signIn, {
+      overHttps: false,
+      now: Date.now,
+      connections: new Connections(NO_LIMITS),
+    }),
   });
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
   host = `127.0.0.1:${(server.address() as AddressInfo).port}`;

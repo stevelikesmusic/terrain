@@ -8,6 +8,7 @@ import { Connections } from '../connections.ts';
 import { Gate } from '../gate.ts';
 import { openSaves } from '../saves.ts';
 import { openSignIn } from '../sign-in.ts';
+import { NO_LIMITS } from './no-limits.ts';
 
 const GAME = {
   'index.html': '<title>Terrain</title>',
@@ -39,14 +40,7 @@ export async function startGame({
   });
   const signIn = openSignIn(folder, saves);
   const now = () => clock.now;
-  const allLimits = {
-    mostVisitors: 1000,
-    mostConnectionsEach: 1000,
-    slowestRequestSeconds: 60,
-    wrongLinksEach: 1000,
-    wrongLinksInAll: 1000,
-    ...limits,
-  };
+  const allLimits = { ...NO_LIMITS, ...limits };
   const connections = new Connections(allLimits);
   const gate = new Gate(signIn, { overHttps, now, connections, home });
   const lengths = { dayLightSeconds: 100, nightSeconds: 50 };

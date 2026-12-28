@@ -129,7 +129,14 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       connection.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
+    const { player } = device;
+    const isPlaying = [...connections.values()].some((playing) => playing.device.player === player);
     sockets.handleUpgrade(request, connection, head, (socket) => {
+      if (!isPlaying && connections.size >= options.mostPlayers) {
+        socket.on('error', () => socket.terminate());
+        sendAway(socket, WORLD_FULL);
+        return;
+      }
       send(socket, letIn(socket, device, place));
       socket.on('message', (data) => {
         const playing = connections.get(socket);
