@@ -101,6 +101,19 @@ describe('walking', () => {
     expect(longest).toBe(60);
   });
 
+  test('the server hears from a walking player once a tick, not once a frame', () => {
+    const walker = new Walker({
+      start: { x: 0, z: 0, heading: 0 },
+      pace: settings.pace,
+      tickSeconds: 0.1,
+    });
+    let messages = 0;
+    for (let i = 0; i < 95; i++) if (walker.pass(0.02, forward)) messages++;
+    // 95 frames of 20 ms are 1.9 seconds. Rounding may put the last tick just after the end.
+    expect(messages).toBeGreaterThanOrEqual(18);
+    expect(messages).toBeLessThanOrEqual(19);
+  });
+
   test('a player standing still with nothing unconfirmed sends nothing', () => {
     const { walker, play } = game(goodLink);
     play(1, forward);
@@ -114,17 +127,19 @@ describe('when the server disagrees', () => {
     const { walker, play } = game(goodLink);
     play(1, still);
     const before = walker.shown();
-    walker.correct({ ...before, x: before.x + 0.5 }, 0);
+    walker.correct({ ...before, x: before.x + 0.5, z: before.z - 0.5 }, 0);
     expect(apart(before, walker.shown())).toBeLessThan(0.001);
     let last = walker.shown();
     for (let i = 0; i < 60; i++) {
       walker.pass(FRAME, still);
       const next = walker.shown();
       expect(next.x).toBeGreaterThanOrEqual(last.x);
-      expect(next.x - last.x).toBeLessThan(0.1);
+      expect(next.z).toBeLessThanOrEqual(last.z);
+      expect(apart(next, last)).toBeLessThan(0.1);
       last = next;
     }
     expect(last.x).toBeCloseTo(before.x + 0.5, 2);
+    expect(last.z).toBeCloseTo(before.z - 0.5, 2);
   });
 
   test('a large difference, such as being moved to the nest, is shown at once', () => {
