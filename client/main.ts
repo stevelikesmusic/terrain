@@ -9,3 +9,5 @@ button?.addEventListener('click', async () => {
   const sky: Sky = await response.json();
   if (status) status.textContent = skyWords(sky);
 });
+
+throw new Error('broken on purpose');
