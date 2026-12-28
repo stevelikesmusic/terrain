@@ -121,6 +121,20 @@ five minutes, and `reviewer` agrees.
      backups, so restoring a backup can't let a removed device back in.
    - Administrator pages work only on this Mac, through a one-time link from a command, with a sign-in separate
      from playing. Being on localhost alone is never proof.
+   - Administrator pages have their own port, which is never forwarded, so a proxy or tunnel on this Mac can't
+     make a visitor look local.
+   - A request that changes something, or opens the socket, must come from exactly our own page. Cookie rules
+     alone don't stop pages from other programs on localhost.
+   - Moving to https signs out every device that signed in over http, so a copied cookie stops working. Until
+     then, test devices are removed after each http session.
+   - Pauses and deletions are kept outside the backups, so a restore can't undo them. Player ids are never reused.
+   - Deleting a player closes their connection without saving them. It leaves no readable trace in the save
+     file, reaches backups in older formats and device labels, and finishes after a crash.
+   - It can't reach copies made outside the game: a save moved aside, a copied data folder or Mac disk snapshots.
+     The delete page and the README say so.
+   - One stranger can't use up the connections that approved players need. Slow requests are really cut off
+     at the limit, not at Node's 30-second check.
+   - A link shows the child's nickname only after it has been used.
    - Three pull requests: (a) gate, devices and takeover; (b) administrator command and page, links and QR
      codes; (c) limits and the home network setting. The server listens beyond this Mac only after (c).
 6. **Input:** keyboard and touch drive the same actions. Losing the screen or turning the phone lets go of
