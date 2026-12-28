@@ -1,4 +1,4 @@
-import type { Design } from '../design/format.ts';
+import type { Design, Organs } from '../design/format.ts';
 import type { Tuning } from '../tuning/tuning.ts';
 
 export type Food = 'plants' | 'meat' | 'insects' | 'litter' | 'fish';
@@ -37,20 +37,103 @@ export interface Needs {
 export type NeedsTuning = Pick<Tuning, 'heat' | 'needs' | 'food'>;
 
 export function needsOf(
-  _design: Design,
-  _weightKg: number,
-  _weather: Weather,
-  _tuning: NeedsTuning,
+  design: Design,
+  weightKg: number,
+  weather: Weather,
+  tuning: NeedsTuning,
 ): Needs {
+  const { organs } = design;
+  const comfort = comfortOf(design, weather.wetness, tuning.heat);
+  const feels =
+    weather.temperature +
+    tuning.heat.sunWarmth * weather.sunshine -
+    tuning.heat.wetCooling * weather.wetness;
+  const tooCold = Math.max(0, comfort.low - feels);
+  const tooHot = Math.max(0, feels - comfort.high);
+
+  const energyPerMinute = energyUse(design, weightKg, tooCold, tuning.needs);
+  const waterPerMinute = waterUse(design, weightKg, tooHot, tuning.needs);
+  const energyFrom = mealsOf(design, weightKg, tuning.food);
   return {
-    comfort: { low: 0, high: 0 },
-    feels: 0,
-    pace: 0,
-    energyPerMinute: 0,
-    energyFrom: { plants: 0, meat: 0, insects: 0, litter: 0, fish: 0 },
-    digestSeconds: 0,
-    mealMinutes: 0,
-    waterPerMinute: 0,
-    drinkMinutes: 0,
+    comfort,
+    feels,
+    pace: paceOf(design, tooCold + tooHot, tuning),
+    energyPerMinute,
+    energyFrom,
+    digestSeconds:
+      tuning.food.digestSeconds * (organs.diet === 'herbivore' ? tuning.food.herbivoreDigest : 1),
+    mealMinutes: Math.max(...Object.values(energyFrom)) / energyPerMinute,
+    waterPerMinute,
+    drinkMinutes: (tuning.needs.waterHeld * weightKg) / waterPerMinute,
+  };
+}
+
+function comfortOf({ blood, covering }: Design, wetness: number, tuning: NeedsTuning['heat']) {
+  const thickness = covering.thickness / 100;
+  const fur = covering.type === 'fur' ? thickness * (1 - tuning.soakedFurLoss * wetness) : 0;
+  const scales = covering.type === 'scales' ? thickness : 0;
+  const [low, high] =
+    blood === 'warm' ? [tuning.warmLow, tuning.warmHigh] : [tuning.coldLow, tuning.coldHigh];
+  return {
+    low: low - tuning.furWarmth * fur,
+    high: high - tuning.furOverheat * fur + tuning.scaleShade * scales,
+  };
+}
+
+function paceOf({ blood, organs }: Design, degreesOff: number, { heat, food }: NeedsTuning) {
+  const loss = blood === 'warm' ? heat.warmPaceLoss : heat.coldPaceLoss;
+  const pace = Math.max(heat.slowest, 1 - loss * degreesOff);
+  return organs.diet === 'detritivore' ? pace * food.detritivorePace : pace;
+}
+
+/** Big bodies need more in all, but less for each kilogram. */
+const bodyNeed = (weightKg: number) => weightKg ** 0.75;
+
+function energyUse(
+  { blood, organs }: Design,
+  weightKg: number,
+  tooCold: number,
+  tuning: NeedsTuning['needs'],
+): number {
+  const forOrgans =
+    1 + (tuning.brainBurn * organs.brain) / 100 + (tuning.heartBurn * organs.heart) / 100;
+  // Only warm blood shivers. Cold blood just slows down.
+  const forBlood = blood === 'warm' ? tuning.warmBurn * (1 + tuning.shiver * tooCold) : 1;
+  return tuning.burn * bodyNeed(weightKg) * forOrgans * forBlood;
+}
+
+function waterUse(
+  { blood, organs, covering }: Design,
+  weightKg: number,
+  tooHot: number,
+  tuning: NeedsTuning['needs'],
+): number {
+  const forLungs = 1 + (tuning.lungWater * organs.lungs) / 100;
+  const forBlood = blood === 'warm' ? tuning.warmWater : 1;
+  const kept = covering.type === 'scales' ? (tuning.scalesSave * covering.thickness) / 100 : 0;
+  const forHeat = 1 + tuning.hotWater * tooHot;
+  return tuning.waterLoss * bodyNeed(weightKg) * forLungs * forBlood * (1 - kept) * forHeat;
+}
+
+const FOOD_OF: Record<Exclude<Organs['diet'], 'omnivore'>, Food> = {
+  herbivore: 'plants',
+  carnivore: 'meat',
+  insectivore: 'insects',
+  detritivore: 'litter',
+  piscivore: 'fish',
+};
+
+function mealsOf({ organs }: Design, weightKg: number, tuning: NeedsTuning['food']) {
+  const full = (tuning.stomachSize * weightKg * organs.stomach) / 100;
+  const energy = (food: Food, richness: number) => {
+    if (organs.diet === 'omnivore') return full * richness * tuning.omnivoreShare;
+    return FOOD_OF[organs.diet] === food ? full * richness : 0;
+  };
+  return {
+    plants: energy('plants', 1),
+    meat: energy('meat', tuning.meat),
+    insects: energy('insects', tuning.insects),
+    litter: energy('litter', tuning.litter),
+    fish: energy('fish', tuning.fish),
   };
 }

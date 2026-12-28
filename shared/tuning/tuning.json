@@ -373,7 +373,7 @@
       "about": "Extra share of water used for each degree too hot."
     },
     "waterHeld": {
-      "value": 0.05,
+      "value": 0.04,
       "min": 0.005,
       "max": 0.5,
       "about": "Litres a creature can drink for each kilogram it weighs."
