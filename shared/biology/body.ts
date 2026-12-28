@@ -1,4 +1,4 @@
-import type { Design, Part, PartType } from '../design/format.ts';
+import type { Design, Part, PartType, Segment } from '../design/format.ts';
 import { PARTS } from '../design/limits.ts';
 import { copies } from '../design/rules.ts';
 import type { Tuning } from '../tuning/tuning.ts';
@@ -84,7 +84,9 @@ interface Body {
   front: number;
   hardness: number;
   weight: number;
-  legs: { count: number; length: number; shareOfWeight: number } | undefined;
+  /** Weight if it were all soft flesh and dry: the muscle that pushes, pulls and calls. */
+  fleshKg: number;
+  legs: { count: number; length: number; hardness: number; muscleShare: number } | undefined;
 }
 
 const TAPERED: PartType[] = ['tail', 'leg', 'horn', 'teeth', 'claws'];
@@ -97,21 +99,20 @@ function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['bo
     litres *
     (tuning.fleshKgPerLitre + ((tuning.hardKgPerLitre - tuning.fleshKgPerLitre) * hardness) / 100);
 
-  const partWeight = (part: Part) => {
+  const partLitres = (part: Part) => {
     const share = TAPERED.includes(part.type)
       ? tuning.taperedShare
       : THIN.includes(part.type)
         ? tuning.thinShare
         : 1;
-    const litres = share * cylinderLitres(part.length, part.width, part.width);
-    return copies(part, byId) * kilos(litres, part.hardness);
+    return copies(part, byId) * share * cylinderLitres(part.length, part.width, part.width);
   };
-  const spineWeight = sum(
-    spine.map((s) =>
-      kilos(cylinderLitres(s.length, s.width, (s.width * s.depth) / 100), s.hardness),
-    ),
-  );
-  const dry = spineWeight + sum(parts.map(partWeight));
+  const segmentLitres = (s: Segment) =>
+    cylinderLitres(s.length, s.width, (s.width * s.depth) / 100);
+  const litres = sum(spine.map(segmentLitres)) + sum(parts.map(partLitres));
+  const dry =
+    sum(spine.map((s) => kilos(segmentLitres(s), s.hardness))) +
+    sum(parts.map((part) => kilos(partLitres(part), part.hardness)));
   const soaked =
     covering.type === 'fur' ? tuning.soakedFurWeight * wetness * (covering.thickness / 100) : 0;
 
@@ -123,11 +124,14 @@ function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['bo
     front: Math.max(...spine.map((s) => (s.width * s.width * s.depth) / 100)) / 1e6,
     hardness: sum(spine.map((s) => s.hardness * s.length)) / length / 100,
     weight,
+    fleshKg: litres * tuning.fleshKgPerLitre,
     legs: legs.length
       ? {
           count: sum(legs.map((leg) => copies(leg, byId))),
           length: sum(legs.map((leg) => leg.length)) / legs.length / 1000,
-          shareOfWeight: sum(legs.map(partWeight)) / weight,
+          hardness: sum(legs.map((leg) => leg.hardness)) / legs.length / 100,
+          // Hard parts add no muscle, and water in the fur is one more thing for it to carry.
+          muscleShare: sum(legs.map(partLitres)) / litres / (1 + soaked),
         }
       : undefined,
   };
@@ -135,16 +139,28 @@ function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['bo
 
 /** How close the legs are to being as strong as the body can use. */
 const legPower = (legs: NonNullable<Body['legs']>, { goodLegShare }: BodyTuning['bodyMovement']) =>
-  Math.sqrt(Math.min(1, legs.shareOfWeight / goodLegShare));
+  Math.sqrt(Math.min(1, legs.muscleShare / goodLegShare));
 
 const GRAVITY = 9.8;
 
 function running(body: Body, clawLength: number, tuning: BodyTuning['bodyMovement']): number {
-  // Legs swing like pendulums, so speed grows with the square root of their length.
-  if (!body.legs) return tuning.slitherSpeed * Math.sqrt(GRAVITY * body.length);
-  const stride = tuning.strideSpeed * Math.sqrt(GRAVITY * body.legs.length);
   const stiffness = 1 - tuning.stiffRunLoss * body.hardness;
-  return stride * legPower(body.legs, tuning) * stiffness * (1 - tuning.clawDrag * clawLength);
+  if (!body.legs) {
+    // A belly slides best when long for its weight.
+    const slimness = body.length / Math.cbrt(body.weight);
+    const slide = tuning.slitherSpeed * Math.sqrt(GRAVITY * body.length);
+    return slide * slimness ** tuning.slitherSlim * stiffness;
+  }
+  // Legs swing like pendulums, so speed grows with the square root of their length.
+  const stride = tuning.strideSpeed * Math.sqrt(GRAVITY * body.legs.length);
+  const suppleLegs = 1 - tuning.hardLegLoss * body.legs.hardness;
+  return (
+    stride *
+    legPower(body.legs, tuning) *
+    stiffness *
+    suppleLegs *
+    (1 - tuning.clawDrag * clawLength)
+  );
 }
 
 /** Each leg more adds less than the one before. */
@@ -167,13 +183,15 @@ function swimming(design: Design, body: Body, tuning: BodyTuning): number {
     return sum(parts.map((part) => copies(part, byId) * part.length * part.width)) / 1e6;
   };
   const side = sum(design.spine.map((s) => s.length * s.width)) / 1e6;
-  const push = area('tail') + finPush * area('fin') + bodyPush * (1 - body.hardness) * side;
+  // Even the stiffest body wriggles a little, so every creature can swim.
+  const bend = Math.max(tuning.bodyMovement.leastBend, 1 - body.hardness);
+  const push = area('tail') + finPush * area('fin') + bodyPush * bend * side;
   return swimSpeed * Math.sqrt(push / body.front);
 }
 
 function strength(body: Body, tuning: BodyTuning['bodyMovement']): number {
   // Muscle pulls by its thickness, so strength grows more slowly than weight.
-  const whole = tuning.strength * body.weight ** (2 / 3);
+  const whole = tuning.strength * body.fleshKg ** (2 / 3);
   const legs = body.legs ? legPower(body.legs, tuning) : 0;
   return whole * (tuning.leglessStrength + (1 - tuning.leglessStrength) * legs);
 }
@@ -191,7 +209,7 @@ function breathing({ organs }: Design, at: Conditions, body: Body, tuning: BodyT
     sprintSecondsOnLand: sprint(air),
     sprintSecondsInWater: sprint(organs.gills),
     diveSeconds: tuning.shortestDive + (tuning.diveFromLungs * organs.lungs) / 100,
-    callReach: ((tuning.callReach * organs.lungs) / 100) * body.weight ** (1 / 3),
+    callReach: ((tuning.callReach * organs.lungs) / 100) * Math.cbrt(body.fleshKg),
   };
 }
 
@@ -223,7 +241,9 @@ const bestStrike = ({ parts }: Design, blunt: number) =>
     0,
     ...parts.map((part) =>
       part.type === 'claws' || part.type === 'teeth' || part.type === 'horn'
-        ? (part.hardness / 100) * sharpnessShare(part.sharpness, blunt)
+        ? (part.length / PARTS[part.type].length.max) *
+          (part.hardness / 100) *
+          sharpnessShare(part.sharpness, blunt)
         : 0,
     ),
   );

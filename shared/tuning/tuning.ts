@@ -28,6 +28,9 @@ export const SETTINGS = {
     'climbFooting',
     'fewLegsTurn',
     'brace',
+    'hardLegLoss',
+    'slitherSlim',
+    'leastBend',
   ],
   breath: [
     'restNeed',

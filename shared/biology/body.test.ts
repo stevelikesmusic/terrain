@@ -191,8 +191,18 @@ describe('hardness, wet fur and sliding', () => {
   });
 
   test.each<[string, (d: Design) => void]>([
-    ['wider', (d) => d.spine.forEach((s) => (s.width *= 1.3))],
-    ['harder', (d) => d.spine.forEach((s) => (s.hardness = 100))],
+    [
+      'wider',
+      (d) => {
+        for (const s of d.spine) s.width *= 1.3;
+      },
+    ],
+    [
+      'harder',
+      (d) => {
+        for (const s of d.spine) s.hardness = 100;
+      },
+    ],
   ])('without legs, a %s body slides more slowly', (_, edit) => {
     const { before, after } = compare(ribbon, edit);
     expect(after.runSpeed).toBeLessThan(before.runSpeed);
@@ -510,6 +520,9 @@ describe('a plain body worked out by hand', () => {
       climbFooting: 2,
       fewLegsTurn: 0.5,
       brace: 3,
+      hardLegLoss: 0.5,
+      slitherSlim: 0,
+      leastBend: 0.25,
     },
     breath: {
       restNeed: 20,
@@ -561,12 +574,27 @@ describe('a plain body worked out by hand', () => {
     expect(at(legless).runSpeed).toBeCloseTo(1.565, 3);
   });
 
-  test('the hardest body runs at half speed, however strong its legs', () => {
+  test('the hardest body and legs run at a quarter of the speed, and push no harder', () => {
     const stiff = change(plain, (d) => {
       for (const s of d.spine) s.hardness = 100;
       for (const leg of partsOf(d, 'leg')) leg.hardness = 100;
     });
-    expect(at(stiff).runSpeed / at(plain).runSpeed).toBeCloseTo(0.5, 5);
+    // Its legs are a sixth of its weight now and still a half of its bulk, so they lose no strength.
+    expect(at(stiff).runSpeed / at(plain).runSpeed).toBeCloseTo(0.25, 5);
+    expect(at(stiff).strengthKg).toBeCloseTo(at(plain).strengthKg, 5);
+  });
+
+  test('sliding, a body gains or loses by its length for the cube root of its weight', () => {
+    const slim = { ...simple, bodyMovement: { ...simple.bodyMovement, slitherSlim: 1 } };
+    const slide = bodyTraits(legless, ordinary, slim).runSpeed;
+    expect(slide).toBeCloseTo(1.565 / Math.cbrt(bodyKg), 3);
+  });
+
+  test('the hardest body swims with a quarter of its wriggle', () => {
+    const stiff = change(legless, (d) => {
+      for (const s of d.spine) s.hardness = 100;
+    });
+    expect(at(stiff).swimSpeed / at(legless).swimSpeed).toBeCloseTo(0.5, 5);
   });
 
   test('with two pairs of legs, runs on their average length', () => {
@@ -649,6 +677,12 @@ describe('a plain body worked out by hand', () => {
     expect(at(legless).strengthKg).toBeCloseTo(5 * bodyKg ** (2 / 3), 2);
   });
 
+  test('its muscle is its bulk as soft flesh: twice as heavy a flesh pushes by twice the weight', () => {
+    const dense = { ...simple, body: { ...simple.body, fleshKgPerLitre: 2 } };
+    const { strengthKg } = bodyTraits(legless, ordinary, dense);
+    expect(strengthKg).toBeCloseTo(5 * (2 * bodyKg) ** (2 / 3), 2);
+  });
+
   test('climbs by strength for its weight, doubled by its footing, and digs by strength', () => {
     const { climbSpeed, digSpeed, strengthKg, weightKg } = at(plain);
     expect(climbSpeed).toBeCloseTo((2 * strengthKg) / weightKg, 5);
@@ -682,10 +716,11 @@ describe('a plain body worked out by hand', () => {
   });
 
   test.each(['claws', 'teeth', 'horn'] as const)(
-    '%s half hard and half sharp strike with 0.3 of its strength',
+    'the longest %s, half hard and half sharp, strike with 0.3 of its strength',
     (type) => {
       const horn = partsOf(trundler, 'horn')[0];
-      const weapon = { ...horn, type, width: 0, hardness: 50, sharpness: 50 } as Part;
+      const size = { width: 0, length: PARTS[type].length.max };
+      const weapon = { ...horn, ...size, type, hardness: 50, sharpness: 50 } as Part;
       const { strikeKg, strengthKg } = at({ ...legless, parts: [weapon] });
       expect(strikeKg / strengthKg).toBeCloseTo(0.3, 5);
     },
