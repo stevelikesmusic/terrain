@@ -5,6 +5,7 @@ import type { Design, PartOf, PartType } from './format.ts';
 import { altered, first, limitCases, segment } from '../testing/limit-cases.ts';
 import { type Change, type Changed, nearestValid } from './nearest.ts';
 import { draggedLegs, randomDesign, wildDraft } from '../testing/random-designs.ts';
+import { randomRuns } from '../testing/random-runs.ts';
 import { loadDesign, saveDesign } from './save.ts';
 
 const without = (design: Design, ...types: PartType[]) =>
@@ -18,7 +19,7 @@ describe('correcting any draft', () => {
       fc.property(randomDesign, (design) => {
         expect(nearestValid(design)).toEqual({ design, changes: [] });
       }),
-      { numRuns: 500 },
+      randomRuns(500),
     );
   });
 
@@ -29,7 +30,7 @@ describe('correcting any draft', () => {
         expect(loadDesign(saveDesign(design))).toEqual({ ok: true, design });
         expect(nearestValid(design)).toEqual({ design, changes: [] });
       }),
-      { numRuns: 500 },
+      randomRuns(500),
     );
   });
 
@@ -39,6 +40,7 @@ describe('correcting any draft', () => {
         const wasValid = loadDesign(saveDesign(draft)).ok;
         expect(nearestValid(draft).changes.length > 0).toBe(!wasValid);
       }),
+      randomRuns(100),
     );
   });
 
@@ -63,7 +65,7 @@ describe('correcting any draft', () => {
           list.toSorted((a, b) => (nameOf(a.what) + a.field < nameOf(b.what) + b.field ? -1 : 1));
         expect(inOrder(told)).toEqual(inOrder(real));
       }),
-      { numRuns: 500 },
+      randomRuns(500),
     );
   });
 

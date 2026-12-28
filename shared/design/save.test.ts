@@ -4,6 +4,7 @@ import { ribbon, strider, trundler } from '../testing/examples.ts';
 import type { Design, PartType } from './format.ts';
 import { altered, first, limitCases, ribbonWithLeg, segment } from '../testing/limit-cases.ts';
 import { randomDesign } from '../testing/random-designs.ts';
+import { randomRuns } from '../testing/random-runs.ts';
 import { loadDesign, saveDesign } from './save.ts';
 
 /** A copy of a design with one thing about it altered, as saved text. */
@@ -27,7 +28,7 @@ describe('saving a design', () => {
       fc.property(randomDesign, (design) => {
         expect(loadDesign(saveDesign(design))).toEqual({ ok: true, design });
       }),
-      { numRuns: 500 },
+      randomRuns(500),
     );
   });
 });
@@ -45,7 +46,10 @@ describe('junk sent as a design', () => {
   }
 
   test('text of any kind never crashes the reader', async () => {
-    await fc.assert(fc.property(fc.oneof(fc.string(), fc.json()), expectRefusedOrValid));
+    await fc.assert(
+      fc.property(fc.oneof(fc.string(), fc.json()), expectRefusedOrValid),
+      randomRuns(100),
+    );
   });
 
   test('a real design with one thing swapped for junk never crashes the reader', async () => {
@@ -64,7 +68,7 @@ describe('junk sent as a design', () => {
         holder[key] = junk;
         expectRefusedOrValid(JSON.stringify(draft));
       }),
-      { numRuns: 1000 },
+      randomRuns(1000),
     );
   });
 
