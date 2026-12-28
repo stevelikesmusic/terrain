@@ -32,7 +32,8 @@ async function start(tuning: string) {
   return { said, code };
 }
 
-const withNight = (nightSeconds: unknown) => JSON.stringify({ sky: { ...file.sky, nightSeconds } });
+const withNight = (nightSeconds: unknown) =>
+  JSON.stringify({ ...file, sky: { ...file.sky, nightSeconds } });
 
 test('a bad number stops the server before anyone can join, and says what to fix', async () => {
   const { said, code } = await start(
@@ -48,7 +49,7 @@ test('a changed number is announced and kept in the history when the server star
   const { said } = await start(
     withNight({ value: 31, min: 30, max: 1800, about: 'Seconds of night.' }),
   );
-  const was = (file.sky.nightSeconds as { value?: number }).value;
+  const was = file.sky.nightSeconds.value;
   expect(said).toContain(`sky.nightSeconds changed from ${was} to 31`);
   expect(await readFile(join(folder, 'data', 'tuning-history.jsonl'), 'utf8')).toContain('"to":31');
 });

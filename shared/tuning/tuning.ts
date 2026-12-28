@@ -3,20 +3,25 @@ export const SETTINGS = {
   sky: ['dayLightSeconds', 'nightSeconds'],
 } as const;
 
-type Settings = typeof SETTINGS;
+type SettingNames = Record<string, readonly string[]>;
+type Numbers<S extends SettingNames> = { [G in keyof S]: { [N in S[G][number]]: number } };
 /** The numbers that affect play, by group and name. */
-export type Tuning = { [G in keyof Settings]: { [N in Settings[G][number]]: number } };
+export type Tuning = Numbers<typeof SETTINGS>;
 
-export type TuningRead = { ok: true; tuning: Tuning } | { ok: false; problems: string[] };
+type TuningRead<S extends SettingNames> =
+  { ok: true; tuning: Numbers<S> } | { ok: false; problems: string[] };
 
-/** Reads the tuning file. Problems are written for the person who edited it. */
-export function readTuning(text: string): TuningRead {
+/** Reads the game's tuning file. Problems are written for the person who edited it. */
+export const readTuning = (text: string) => readSettings(text, SETTINGS);
+
+/** Reads a tuning file that must hold exactly these settings. */
+export function readSettings<S extends SettingNames>(text: string, expected: S): TuningRead<S> {
   const file = parseObject(text);
   if (!file) return { ok: false, problems: [UNREADABLE] };
 
   const problems: string[] = [];
   const tuning: Record<string, Record<string, number>> = {};
-  for (const [group, names] of Object.entries(SETTINGS)) {
+  for (const [group, names] of Object.entries(expected)) {
     const settings = file[group];
     if (!isObject(settings)) {
       problems.push(`${group} is missing.`);
@@ -30,9 +35,11 @@ export function readTuning(text: string): TuningRead {
     tuning[group] = values;
     problems.push(...unknownNames(settings, names, `${group}.`));
   }
-  problems.push(...unknownNames(file, Object.keys(SETTINGS), ''));
+  problems.push(...unknownNames(file, Object.keys(expected), ''));
   // Every group and name was read above, or there is a problem.
-  return problems.length === 0 ? { ok: true, tuning: tuning as Tuning } : { ok: false, problems };
+  return problems.length === 0
+    ? { ok: true, tuning: tuning as Numbers<S> }
+    : { ok: false, problems };
 }
 
 const UNREADABLE = 'The tuning file cannot be read. Look for a missing comma, quote or bracket.';

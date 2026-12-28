@@ -1,7 +1,6 @@
 import { mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { recordTuning } from './tuning-history.ts';
 
@@ -10,7 +9,7 @@ let file: string;
 const monday = new Date('2027-01-04T10:00:00Z');
 const tuesday = new Date('2027-01-05T10:00:00Z');
 
-const sky = (dayLightSeconds: number, nightSeconds: number): Tuning => ({
+const sky = (dayLightSeconds: number, nightSeconds: number) => ({
   sky: { dayLightSeconds, nightSeconds },
 });
 

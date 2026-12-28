@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'vitest';
-import { readTuning } from './tuning.ts';
+import { readSettings, readTuning } from './tuning.ts';
 import file from './tuning.json' with { type: 'json' };
 
+/** The rules are tested on a list of their own, so adding a setting to the game changes no test here. */
+const expected = { sky: ['dayLightSeconds', 'nightSeconds'] };
 const day = { value: 480, min: 60, max: 3600, about: 'Seconds of daylight.' };
 const night = { value: 240, min: 30, max: 1800, about: 'Seconds of night.' };
 
 /** What the person who edited the file is told. */
 function problemsWith(settings: unknown): string[] {
-  const read = readTuning(JSON.stringify(settings));
+  const read = readSettings(JSON.stringify(settings), expected);
   return read.ok ? [] : read.problems;
 }
 
@@ -18,7 +20,7 @@ describe('the tuning file', () => {
 
   test('gives the game each number by group and name', () => {
     const text = JSON.stringify({ sky: { dayLightSeconds: day, nightSeconds: night } });
-    expect(readTuning(text)).toEqual({
+    expect(readSettings(text, expected)).toEqual({
       ok: true,
       tuning: { sky: { dayLightSeconds: 480, nightSeconds: 240 } },
     });
@@ -78,7 +80,7 @@ describe('the tuning file', () => {
   });
 
   test.each(['{ "sky": ', '[]', 'null', '7'])('%s is not a tuning file at all', (text) => {
-    const read = readTuning(text);
+    const read = readSettings(text, expected);
     expect(read.ok ? [] : read.problems).toEqual([
       'The tuning file cannot be read. Look for a missing comma, quote or bracket.',
     ]);

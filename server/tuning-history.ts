@@ -1,6 +1,5 @@
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
 
 export interface TuningChange {
   setting: string;
@@ -15,7 +14,7 @@ export interface TuningChange {
  */
 export async function recordTuning(
   historyFile: string,
-  tuning: Tuning,
+  tuning: Record<string, Record<string, number>>,
   now: Date,
 ): Promise<TuningChange[]> {
   const history = await readHistory(historyFile);
