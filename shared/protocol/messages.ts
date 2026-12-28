@@ -36,6 +36,28 @@ export const MOST_STEPS = 60;
 export const MOST_MESSAGE_BYTES = 8192;
 
 /** Reads a message from a device. Undefined when it is not one a real client would send. */
-export function readDeviceMessage(_text: string): StepsMessage | undefined {
-  throw new Error('not built yet');
+export function readDeviceMessage(text: string): StepsMessage | undefined {
+  let message: unknown;
+  try {
+    message = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!isObject(message) || message.type !== 'steps' || !Array.isArray(message.steps))
+    return undefined;
+  if (message.steps.length > MOST_STEPS) return undefined;
+  const steps = message.steps.map(readStep);
+  return steps.every((step) => step !== undefined) ? { type: 'steps', steps } : undefined;
+}
+
+function readStep(value: unknown): Step | undefined {
+  if (!isObject(value)) return undefined;
+  const { number, x, z, run } = value;
+  if (!Number.isSafeInteger(number) || Number(number) < 1) return undefined;
+  if (!Number.isFinite(x) || !Number.isFinite(z) || typeof run !== 'boolean') return undefined;
+  return { number: Number(number), x: Number(x), z: Number(z), run };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
