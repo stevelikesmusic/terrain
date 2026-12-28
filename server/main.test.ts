@@ -1,5 +1,15 @@
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, stat, readFile, rm, truncate, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  stat,
+  readFile,
+  rm,
+  truncate,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,11 +25,11 @@ beforeEach(async () => {
 afterEach(() => rm(folder, { recursive: true }));
 
 /** Starts the real server with this tuning file, until it stops by itself or the visit to the game is over. */
-async function start(tuning: string, visit = async (_address: string) => {}) {
+async function start(tuning: string, visit = async (_address: string) => {}, data = 'data') {
   const path = join(folder, 'tuning.json');
   await writeFile(path, tuning);
   const server = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url))], {
-    env: { ...process.env, PORT: '0', TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, 'data') },
+    env: { ...process.env, PORT: '0', TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, data) },
   });
   let said = '';
   let visiting: Promise<void> | undefined;
@@ -148,4 +158,29 @@ test('the link for signing in is never in what the server says', async () => {
   expect(said).toContain('Terrain is at');
   expect(said).not.toContain(link);
   expect(said).not.toContain('Fern');
+});
+
+test('a data folder from before, open to everyone, becomes private', async () => {
+  const data = join(folder, 'data');
+  await mkdir(data);
+  await chmod(data, 0o755);
+  await start(JSON.stringify(file));
+  expect((await stat(data)).mode & 0o777).toBe(0o700);
+});
+
+test('a data folder with too long a path is explained', async () => {
+  const { said, code } = await start(JSON.stringify(file), undefined, 'd'.repeat(120));
+  expect(code).toBe(1);
+  expect(said).toMatch(/path .* too long/);
+  expect(said).not.toContain('EINVAL');
+});
+
+test('a history of settings that cannot be written is reported, and the game starts', async () => {
+  await mkdir(join(folder, 'data', 'tuning-history.jsonl'), { recursive: true });
+  let status = 0;
+  const { said } = await start(JSON.stringify(file), async (address) => {
+    status = (await fetch(address)).status;
+  });
+  expect(status).toBe(401);
+  expect(said).toContain('history of settings');
 });

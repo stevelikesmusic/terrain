@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
 import { chmod, mkdtemp, rm, stat } from 'node:fs/promises';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { listenForCommands } from './commands.ts';
 import { type Game, startGame } from './testing/game-server.ts';
 
@@ -103,4 +104,37 @@ test('a file left behind by a crash does not stop the next server', async () => 
   });
   expect((await invite(['Fern', '--new'])).code).toBe(0);
   await again();
+});
+
+/** Sends exactly this to the running server, as another program of this user could. */
+const sendRaw = (text: string) =>
+  new Promise<string>((answered, failed) => {
+    const socketPath = join(game.folder, 'commands.sock');
+    const asking = request({ socketPath, method: 'POST' }, async (response) => {
+      let answer = '';
+      for await (const chunk of response) answer += chunk;
+      answered(answer);
+    });
+    asking.on('error', failed);
+    asking.end(text);
+  });
+
+test.each(['', '{', '{}', 'null', '7', '{"nickname":5,"isNew":true}', '{"nickname":"Fern"}'])(
+  'an unexpected command, %s, is refused and the server goes on',
+  async (text) => {
+    expect(JSON.parse(await sendRaw(text))).toEqual({ problem: expect.any(String) });
+    expect((await invite(['Fern', '--new'])).code).toBe(0);
+  },
+);
+
+test('when the saved game cannot be written, the command says so and the server goes on', async () => {
+  const complaints = vi.spyOn(console, 'error').mockImplementation(() => {});
+  game.loseFiles();
+  for (let i = 0; i < 2; i++) {
+    const { said, code } = await invite(['Fern', '--new']);
+    expect(code).toBe(1);
+    expect(said).toContain('did not work');
+  }
+  expect(complaints).toHaveBeenCalled();
+  complaints.mockRestore();
 });

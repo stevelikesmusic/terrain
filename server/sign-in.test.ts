@@ -1,7 +1,8 @@
 import { copyFile, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { openSaves, type Saves } from './saves.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
 
@@ -42,6 +43,20 @@ function newDevice(player: string, at = now) {
   if (!device) throw new Error('The link did not work');
   return device.secret;
 }
+
+function change(sql: string) {
+  close();
+  const file = new DatabaseSync(join(folder, 'sign-in.db'));
+  file.exec(sql);
+  file.close();
+  open();
+}
+/** Makes these writes to the sign-in file fail in the way that they do on a full disk. */
+const fillDisk = (writes: string) =>
+  change(`CREATE TRIGGER full BEFORE ${writes}
+    BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`);
+const freeDisk = () => change('DROP TRIGGER full');
+
 const playerWith = (secret: string, at = now) => signIn.deviceWith(secret, true, at)?.player;
 
 describe('a link', () => {
@@ -134,6 +149,24 @@ describe('a device', () => {
     expect(signIn.devices()).toEqual([
       { id: expect.any(String), player: fern, label: 'tablet', added: now, lastUsed: days(3) },
     ]);
+  });
+
+  test('that cannot be stored is not signed in, and its link can be used later', () => {
+    const link = signIn.makeLink(fern, 'tablet', now);
+    fillDisk('INSERT ON devices');
+    expect(() => signIn.useLink(link, true, now)).toThrow('full');
+    freeDisk();
+    expect(signIn.useLink(link, true, now)?.player).toBe(fern);
+  });
+
+  test('still lets its player in when the disk is too full to note that it was used', () => {
+    const secret = newDevice(fern);
+    fillDisk('UPDATE ON devices');
+    const complaints = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const day of [3, 4, 5]) expect(playerWith(secret, days(day))).toBe(fern);
+    // Once is enough: it would otherwise fill the disk with complaints about the full disk.
+    expect(complaints.mock.calls).toEqual([[expect.any(String), expect.any(Error)]]);
+    complaints.mockRestore();
   });
 
   test.each(['', 'made up', '%', "' OR 1=1 --", 'x'.repeat(5000)])('is not "%s"', (secret) => {

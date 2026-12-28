@@ -46,3 +46,12 @@ test('a link that was used before says so, and lets nobody in', async ({ page, b
   await other.goto(new URL('/', link).href);
   await expect(other.getByRole('status')).toHaveText(/ask the grown-up/);
 });
+
+test('a link that fails because of trouble on the server can be tried again', async ({ page }) => {
+  await page.goto(await newLink('Reed'));
+  await page.route('/sign-in', (route) => route.fulfill({ status: 500 }), { times: 1 });
+  await page.getByRole('button', { name: 'Yes' }).click();
+  await expect(page.getByRole('status')).toHaveText('That did not work just now. Try again later.');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('status')).toHaveText("You're playing as Reed.");
+});
