@@ -22,13 +22,19 @@ interface Device {
 
 /** After a longer stop than this, such as a laptop asleep, the world carries on from where it was. */
 const MOST_SECONDS_TO_CATCH_UP = 1;
+/** A device that is told to leave and does not is cut off after this long. */
+const MOST_GOODBYE_MS = 1000;
 /** The standard code for closing on a message that breaks the rules. */
 const BROKE_THE_RULES = 1008;
 
 /** Opens the world to devices at /world, and keeps it moving until the server closes. */
 export function openWorld(server: Server, options: SocketOptions) {
   const world = new World(options);
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: MOST_MESSAGE_BYTES });
+  const sockets = new WebSocketServer({
+    noServer: true,
+    maxPayload: MOST_MESSAGE_BYTES,
+    closeTimeout: MOST_GOODBYE_MS,
+  });
   const devices = new Map<WebSocket, Device>();
   const send = (socket: WebSocket, message: ServerMessage) => socket.send(JSON.stringify(message));
 
@@ -44,20 +50,27 @@ export function openWorld(server: Server, options: SocketOptions) {
       const device: Device = { id: welcome.you };
       devices.set(socket, device);
       send(socket, welcome);
+      const takeOut = () => {
+        devices.delete(socket);
+        world.leave(device.id);
+      };
       socket.on('message', (data) => {
+        // A device that was sent away can go on talking until it is cut off. Nobody listens.
+        if (!devices.has(socket)) return;
         const message = readDeviceMessage(String(data));
-        if (message) world.receive(device.id, message);
-        else socket.close(BROKE_THE_RULES);
+        if (message) {
+          world.receive(device.id, message);
+          return;
+        }
+        takeOut();
+        socket.close(BROKE_THE_RULES);
       });
       socket.on('pong', (data) => {
         if (String(data) === device.unanswered) device.unanswered = undefined;
       });
       // A message that is too big arrives as an error. The connection is closed for us right after.
       socket.on('error', () => socket.terminate());
-      socket.on('close', () => {
-        devices.delete(socket);
-        world.leave(device.id);
-      });
+      socket.on('close', takeOut);
     });
   });
 
