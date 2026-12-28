@@ -13,9 +13,13 @@ let server: Server;
 let host: string;
 let folder: string;
 let saves: Saves;
+/** What the server complained about. Any test that expects a complaint must take it out. */
+let complaints: unknown[];
 const devices: WebSocket[] = [];
 
 beforeEach(async () => {
+  complaints = [];
+  vi.spyOn(console, 'error').mockImplementation((complaint) => complaints.push(complaint));
   folder = await mkdtemp(path.join(tmpdir(), 'terrain-'));
   saves = openSaves(folder, {
     backUpEveryMinutes: 60,
@@ -43,6 +47,8 @@ afterEach(async () => {
   await new Promise((closed) => server.close(closed));
   saves.close();
   await rm(folder, { recursive: true });
+  vi.restoreAllMocks();
+  expect(complaints).toEqual([]);
 });
 
 /** Opens a socket the way a browser showing the game would. */
@@ -242,8 +248,8 @@ test('a refused visitor who hangs up abruptly does not stop the game for others'
 });
 
 test('when saving fails, the game goes on and says so once', async () => {
-  const said = vi.spyOn(console, 'error').mockImplementation(() => {});
   const device = await join();
+  const { savePlaces } = saves;
   saves.savePlaces = () => {
     throw new Error('disk full');
   };
@@ -251,8 +257,8 @@ test('when saving fails, the game goes on and says so once', async () => {
   // 50 ticks are half a second, in which about ten saves fail.
   await device.until(() => (device.latest()?.tick ?? 0) > tick + 50);
   expect(device.state()).toBe('open');
-  expect(said).toHaveBeenCalledTimes(1);
-  said.mockRestore();
+  saves.savePlaces = savePlaces;
+  expect(complaints.splice(0)).toEqual([expect.stringContaining('Saving failed')]);
 });
 
 test('the world keeps real time even when the computer is briefly busy', async () => {
