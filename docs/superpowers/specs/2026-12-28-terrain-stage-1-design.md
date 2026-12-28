@@ -1,8 +1,7 @@
 # Terrain: vision and Stage 1 design
 
-Status: revision 2, awaiting approval. Revision 1 was approved on 2026-12-28; this one adds Sky's 23
-notes and the user's decisions on them. "Call" marks a choice `leader` proposed. Calls new in this
-revision are marked "New call". The look tests can still change the art approach.
+Status: approved by the user on 2026-12-28 with changes, which this revision (3) includes. "Call" marks a
+choice `leader` proposed. The look tests can still change the art approach.
 
 ## 1. Vision
 
@@ -80,7 +79,8 @@ before terrain building arrives.
 ## 4. Life cycle
 
 1. Sign in and design a creature. The builder shows it as a baby and as an adult.
-2. Choose once, for the whole lineage, how young arrive: egg, pouch or live young. (1A has eggs only.)
+2. In 1A every creature hatches from an egg. From 1B, the player chooses once, for the whole lineage,
+   how young arrive: egg, pouch or live young.
 3. Choose boy or girl at the start, and again for each new generation. This changes appearance and
    display behavior only, never strength or abilities (new call).
 4. The creature starts as a baby and grows to young, adult and elder.
@@ -129,7 +129,10 @@ be viewed at the nest.
 - "Try it" lets the player run the creature in a small area before hatching.
 - Names: a name builder in 1A; typed names from 1B, checked as described in section 9.
 - Any creature can hatch and move. Odd designs struggle in funny, readable ways, and the game
-  suggests what to try.
+  suggests what to try. Suggestions come from the game's own biology rules, not an AI model: it finds
+  the creature's most pressing problem, tries many small design changes in the rules module, and offers
+  the two or three that help most, in ready-written words. This is instant, free, works offline and is
+  always consistent with how the game really behaves.
 - Call: a growth budget limits total body, and it widens with discoveries, not play time.
 - Call: tablet layout first, then phone and desktop.
 
@@ -254,9 +257,14 @@ propose and the leader's to approve.
 - Creature: one continuous skinned body generated from the design, with detailed parts modeled by
   Blender scripts. **This depends on the look test in `../terrain-spike`. Its verdict may change
   this section before planning starts.**
+- **Tuning values live in one place.** Growth budget, baby stage, lifespan, hunger, healing, damage,
+  spawn rates and similar numbers sit in one validated configuration file, never scattered in code.
+  They can be changed without programming and take effect on a server restart at most. Each change is
+  recorded, saved creatures keep working, and automated balance simulations run on it.
 - Versioned save format with migrations from the first release.
-- Hosting needs a paid or existing server for friends outside the home. The user chooses and
-  approves that before any deployment; development runs locally.
+- **Hosting is deferred by the user.** Early stages run on the user's Mac, and other devices join over
+  the home Wi-Fi. Nothing in the design may depend on a particular host. Friends elsewhere cannot join
+  until hosting is chosen and approved.
 
 **Performance targets (call):** 60 fps on an M-series Mac, 30 fps or better on a mid-range Android
 phone and a four-year-old iPad, first playable download under 30 MB. Quality settings change looks,
