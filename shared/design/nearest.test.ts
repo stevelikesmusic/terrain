@@ -163,6 +163,13 @@ describe('what the player is told', () => {
     expect(changes[0]).toMatchObject({ what: { segment: 2 }, field: 'length', why: 'too-long' });
   });
 
+  test('a body is not shortened further than it has to be', () => {
+    const draft = altered(ribbon, (d) => {
+      d.spine = Array.from({ length: 10 }, () => ({ ...segment(ribbon, 0), length: 430 }));
+    });
+    expect(nearestValid(draft).design.spine.map((s) => s.length)).toEqual(Array(10).fill(400));
+  });
+
   test('a body that is too short is lengthened at its shortest segment', () => {
     const draft = altered(ribbon, (d) => {
       d.spine = [segment(d, 0), { ...segment(d, 1), length: 40 }].map((s) => ({ ...s, width: 60 }));

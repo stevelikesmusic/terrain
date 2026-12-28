@@ -86,6 +86,8 @@ const bodyRows: [string, Design, (d: Design, value: number) => void, number, num
   // 61 x 2.5 is 152.5, and a third of 101 is 33.7: half a millimetre over is still over.
   ['step in width that is not a whole number', ribbon, (d, v) => { evenSpine(d, 5, 200); for (const s of d.spine) s.width = 100; segment(d, 0).width = 61; segment(d, 1).width = v; }, 152, 153, 'spine.1.width: too-wide-for-neighbor'],
   ['leg thickness that is not a whole number', trundler, (d, v) => { first(d, 'leg').length = 101; first(d, 'leg').width = v; }, 33, 34, 'parts.6.width: too-thick-to-fold'],
+  ['widest leg', trundler, (d, v) => { first(d, 'leg').length = 1500; first(d, 'leg').along = 0; first(d, 'leg').width = v; }, 350, 351, 'parts.6.width: too-big'],
+  ['highest part number', trundler, (d, v) => { first(d, 'horn').id = v; }, 9999, 10_000, 'parts.5.id: too-big'],
   ['strongest heart', strider, (d, v) => { d.organs.heart = v; }, 100, 101, 'organs.heart: too-big'],
   ['smallest brain', strider, (d, v) => { d.organs.brain = v; }, 5, 4, 'organs.brain: too-small'],
   ['biggest brain', strider, (d, v) => { d.organs.brain = v; }, 100, 101, 'organs.brain: too-big'],
@@ -152,6 +154,7 @@ const countRows: typeof bodyRows = [
   ['most tails', everything, number('tail'), 1, 2, 'parts: too-many-tail'],
   ['most mouths', everything, number('mouth'), 1, 2, 'parts: too-many-mouth'],
   ['most sets of teeth', everything, number('teeth'), 1, 2, 'parts: too-many-teeth'],
+  ['most eyes one at a time', everything, number('eye'), 6, 7, 'parts: too-many-eye'],
   ['most ears', everything, number('ear'), 4, 5, 'parts: too-many-ear'],
   ['most horns', everything, number('horn'), 12, 13, 'parts: too-many-horn'],
   ['most fins', everything, number('fin'), 8, 9, 'parts: too-many-fin'],

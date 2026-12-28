@@ -47,8 +47,9 @@ export function copies(part: Part, byId: Map<number, Part>): number {
   return (part.mirrored ? 2 : 1) * (parent ? copies(parent, byId) : 1);
 }
 
+/** `parent` is undefined for a part that sits on the spine. */
 export const canSitOn = (part: Part, parent: Part | undefined) =>
-  PARTS[part.type].on.includes(part.on === 'spine' || !parent ? 'spine' : parent.type);
+  PARTS[part.type].on.includes(parent ? parent.type : 'spine');
 
 function spineProblems(spine: Segment[]): Problem[] {
   const problems: Problem[] = [];
