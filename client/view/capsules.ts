@@ -37,6 +37,8 @@ export function capsules(groundAt: (x: number, z: number) => { height: number })
 
   const own = newOne(yours);
   own.visible = false;
+  // Everyone starts in the same place. Drawn last, yours is the one you see there.
+  for (const part of own.children) part.renderOrder = 1;
   const friends = new Map<number, Group>();
   return {
     object,

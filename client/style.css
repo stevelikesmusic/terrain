@@ -17,14 +17,14 @@ html {
   z-index: -1;
 }
 
-/* Where fingers and the mouse steer. It is over the view and under everything else. */
+/* Where fingers and the mouse steer. It is over the view, and under everything that comes after it in the page. */
 .surface {
   position: fixed;
   inset: 0;
-  z-index: -1;
 }
 
 main {
+  position: relative;
   padding: 1rem;
   pointer-events: none;
 }

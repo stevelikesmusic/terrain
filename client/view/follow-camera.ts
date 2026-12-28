@@ -15,7 +15,7 @@ const USUAL_TILT = 0.12;
 const LEAST_TILT = -0.1;
 const MOST_TILT = 1.2;
 /** How eagerly it swings behind a walking creature, for each second. */
-const SWING = 1.2;
+const SWING = 0.8;
 
 /** The camera behind the player's creature. Players turn it, and it slowly swings behind a creature that walks. */
 export class FollowCamera {
