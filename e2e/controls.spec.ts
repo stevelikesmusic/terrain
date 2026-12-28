@@ -40,7 +40,12 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.controls);
 });
 
-const asked = (page: Page): Promise<Asked> => page.evaluate(() => window.controls.read());
+/** Reads the controls as the game does, once in a frame. Browsers hold back finger moves until the next one. */
+const asked = (page: Page): Promise<Asked> =>
+  page.evaluate(async () => {
+    for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+    return window.controls.read();
+  });
 const rounded = ({ right, forward, run }: Asked) => ({
   right: Number(right.toFixed(2)) + 0,
   forward: Number(forward.toFixed(2)) + 0,
@@ -166,7 +171,8 @@ test('one thumb moves while the other looks, and each lets go by itself', async 
   expect(rounded(both)).toEqual({ right: 0, forward: 1, run: false });
   expect(both.look.right).toBeGreaterThan(0);
 
-  await touch('touchEnd', thumb(150, 220));
+  // The finger that is left out has been lifted.
+  await touch('touchMove', thumb(150, 220));
   expect(rounded(await asked(page))).toEqual({ right: 0, forward: 1, run: false });
   await touch('touchEnd');
   expect(rounded(await asked(page))).toEqual(still);
