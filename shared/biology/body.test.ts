@@ -318,6 +318,11 @@ test('horns reach further than teeth, so they strike first', () => {
   expect(traits(withoutParts(trundler, 'horn', 'teeth')).reach).toBe(0);
 });
 
+test('the longest claw reaches furthest when nothing else is longer', () => {
+  const clawed = compare(strider, claws({ length: 140 })).after;
+  expect(clawed.reach).toBeCloseTo(0.14, 5);
+});
+
 test('however odd the body and hard the ground, it still gets somewhere', async () => {
   const worst = { altitude: 1, wetness: 1, roughness: 1 };
   await fc.assert(

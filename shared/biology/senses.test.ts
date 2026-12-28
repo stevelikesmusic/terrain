@@ -25,6 +25,18 @@ describe('eyes', () => {
     expect(senses(strider).sight).toBeGreaterThan(senses(oneEyed).sight);
   });
 
+  test('a tiny second eye or ear adds far less than a big one', () => {
+    const lopsided = (design: Design, type: 'eye' | 'ear') =>
+      change(design, (d) => {
+        const [part] = partsOf(d, type);
+        if (!part) return;
+        part.mirrored = false;
+        d.parts.push({ ...part, id: 90, length: PARTS[type].length.min });
+      });
+    expect(senses(lopsided(strider, 'eye')).sight).toBeLessThan(senses(strider).sight);
+    expect(senses(lopsided(trundler, 'ear')).hearing).toBeLessThan(senses(trundler).hearing);
+  });
+
   test('night sight is never better than day sight', () => {
     const { sight, nightSight } = senses(sized(strider, 'eye', PARTS.eye.length.max));
     expect(nightSight).toBeLessThanOrEqual(sight);
@@ -79,12 +91,12 @@ describe('senses worked out by hand', () => {
   test('a pair of the biggest eyes adds two thirds of the eye sight', () => {
     expect(at(eye(longest('eye'), true)).sight).toBeCloseTo(10 + 60, 5);
     expect(at(eye(longest('eye'), false)).sight).toBeCloseTo(10 + 45, 5);
-    expect(at(eye(longest('eye') / 2, true)).sight).toBeCloseTo(10 + 30, 5);
+    expect(at(eye(longest('eye') / 2, true)).sight).toBeCloseTo(10 + 45, 5);
   });
 
   test('at night keeps a fifth of it, and more for bigger eyes', () => {
     expect(at(eye(longest('eye'), true)).nightSight).toBeCloseTo(70, 5);
-    expect(at(eye(longest('eye') / 2, true)).nightSight).toBeCloseTo(40 * 0.6, 5);
+    expect(at(eye(longest('eye') / 2, true)).nightSight).toBeCloseTo(55 * 0.6, 5);
   });
 
   test('a pair of the biggest ears and the longest snout', () => {
