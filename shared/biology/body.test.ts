@@ -61,6 +61,7 @@ describe('weight', () => {
 
   test('a soft body with nothing attached weighs what its flesh weighs', () => {
     const bare = change(strider, (d) => {
+      d.covering = { type: 'skin', thickness: 0 };
       d.parts = [];
       d.spine = [{ length: 1000, width: 200, depth: 50, bend: 0, hardness: 0 }];
     });
@@ -120,6 +121,22 @@ describe('fur', () => {
     const soaked = traits(furry, { wetness: 1 }).weightKg;
     expect(traits(furry, { wetness: 0.5 }).weightKg).toBeLessThan(soaked);
     expect(traits(thin, { wetness: 1 }).weightKg).toBeLessThan(soaked);
+  });
+
+  test('water in the fur is not counted as its own weight', () => {
+    expect(traits(furry, { wetness: 1 }).dryWeightKg).toBe(traits(furry).weightKg);
+  });
+
+  test.each(['skin', 'scales'] as const)('thicker %s weighs more', (type) => {
+    const covered = (thickness: number) =>
+      traits(change(strider, (d) => Object.assign(d, { covering: { type, thickness } })));
+    expect(covered(100).weightKg).toBeGreaterThan(covered(10).weightKg);
+  });
+
+  test('scales weigh more than skin of the same thickness', () => {
+    const covered = (type: 'skin' | 'scales') =>
+      traits(change(strider, (d) => Object.assign(d, { covering: { type, thickness: 60 } })));
+    expect(covered('scales').weightKg).toBeGreaterThan(covered('skin').weightKg);
   });
 
   test('is the only covering that soaks up water', () => {
@@ -475,6 +492,7 @@ describe('breath', () => {
 describe('a plain body worked out by hand', () => {
   const plain: Design = {
     ...ribbon,
+    covering: { type: 'skin', thickness: 0 },
     spine: [
       { length: 500, width: 200, depth: 100, bend: 0, hardness: 0 },
       { length: 500, width: 200, depth: 100, bend: 0, hardness: 0 },
@@ -495,6 +513,8 @@ describe('a plain body worked out by hand', () => {
       taperedShare: 0.5,
       thinShare: 0.1,
       soakedFurWeight: 0.5,
+      skinWeight: 0.2,
+      scaleWeight: 0.4,
     },
     bodyMovement: {
       strideSpeed: 2,
@@ -562,6 +582,21 @@ describe('a plain body worked out by hand', () => {
     const part = { ...partsOf(plain, 'leg')[0], type, mirrored: false, length: 1000 } as Part;
     const { weightKg } = at({ ...legless, parts: [part] });
     expect(weightKg).toBeCloseTo((1 + share) * bodyKg, 3);
+  });
+
+  test.each([
+    ['skin', 1.1],
+    ['scales', 1.2],
+    ['fur', 1],
+  ] as const)('half-thick %s, dry, multiplies its weight by %d', (type, share) => {
+    const covered: Design = { ...plain, covering: { type, thickness: 50 } };
+    expect(at(covered).weightKg).toBeCloseTo(share * 2 * bodyKg, 3);
+    expect(at(covered).dryWeightKg).toBeCloseTo(share * 2 * bodyKg, 3);
+  });
+
+  test('its legs carry a heavy covering more slowly', () => {
+    const covered: Design = { ...plain, covering: { type: 'skin', thickness: 50 } };
+    expect(at(covered).runSpeed / at(plain).runSpeed).toBeCloseTo(Math.sqrt(1 / 1.1), 5);
   });
 
   test('half-thick fur, soaked, adds a quarter to its weight', () => {

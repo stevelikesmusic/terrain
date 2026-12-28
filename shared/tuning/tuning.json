@@ -77,11 +77,23 @@
       "min": 0,
       "max": 1,
       "about": "Extra share of body weight when the thickest fur is soaked."
+    },
+    "skinWeight": {
+      "value": 0.06,
+      "min": 0,
+      "max": 0.5,
+      "about": "Extra share of body weight from the thickest skin."
+    },
+    "scaleWeight": {
+      "value": 0.1,
+      "min": 0,
+      "max": 0.8,
+      "about": "Extra share of body weight from the thickest scales."
     }
   },
   "bodyMovement": {
     "strideSpeed": {
-      "value": 2.6,
+      "value": 3,
       "min": 0.5,
       "max": 6,
       "about": "Running speed of a well-muscled body, for legs of a given length."
@@ -291,6 +303,432 @@
       "min": 10,
       "max": 400,
       "about": "Metres that the call of a creature with the biggest lungs carries, for a one kilogram body."
+    }
+  },
+  "climate": {
+    "warmestDay": {
+      "value": 24,
+      "min": 10,
+      "max": 45,
+      "about": "Degrees by the river on a day's warmest hour."
+    },
+    "coldestNight": {
+      "value": 14,
+      "min": -10,
+      "max": 30,
+      "about": "Degrees by the river just before sunrise."
+    },
+    "ridgeCooler": {
+      "value": 8,
+      "min": 0,
+      "max": 25,
+      "about": "Degrees colder on top of the ridge than by the river."
+    }
+  },
+  "heat": {
+    "warmLow": {
+      "value": 17,
+      "min": 0,
+      "max": 30,
+      "about": "Coldest a bare warm-blooded creature is comfortable in, in degrees."
+    },
+    "warmHigh": {
+      "value": 30,
+      "min": 15,
+      "max": 45,
+      "about": "Hottest a bare warm-blooded creature is comfortable in."
+    },
+    "coldLow": {
+      "value": 22,
+      "min": 5,
+      "max": 35,
+      "about": "Coldest a cold-blooded creature is comfortable in."
+    },
+    "coldHigh": {
+      "value": 36,
+      "min": 20,
+      "max": 50,
+      "about": "Hottest a cold-blooded creature is comfortable in."
+    },
+    "furWarmth": {
+      "value": 18,
+      "min": 0,
+      "max": 40,
+      "about": "Degrees colder that the thickest fur makes comfortable."
+    },
+    "furOverheat": {
+      "value": 20,
+      "min": 0,
+      "max": 40,
+      "about": "Degrees sooner that the thickest fur overheats."
+    },
+    "soakedFurLoss": {
+      "value": 0.8,
+      "min": 0,
+      "max": 1,
+      "about": "Share of fur's warmth lost when it is soaked."
+    },
+    "scaleShade": {
+      "value": 5,
+      "min": 0,
+      "max": 20,
+      "about": "Degrees hotter that the thickest scales make comfortable."
+    },
+    "scaleChill": {
+      "value": 2,
+      "min": 0,
+      "max": 15,
+      "about": "Degrees of cold comfort lost with the thickest scales, which hold little warmth."
+    },
+    "skinWarmth": {
+      "value": 4,
+      "min": 0,
+      "max": 15,
+      "about": "Degrees colder that the thickest skin stays comfortable in, and sooner that it overheats."
+    },
+    "sunWarmth": {
+      "value": 9,
+      "min": 0,
+      "max": 25,
+      "about": "Degrees warmer it feels when basking in full sun."
+    },
+    "wetCooling": {
+      "value": 5,
+      "min": 0,
+      "max": 20,
+      "about": "Degrees colder it feels when soaked."
+    },
+    "warmPaceLoss": {
+      "value": 0.03,
+      "min": 0,
+      "max": 0.1,
+      "about": "Share of speed a warm-blooded creature loses for each degree outside its comfort."
+    },
+    "coldPaceLoss": {
+      "value": 0.05,
+      "min": 0,
+      "max": 0.2,
+      "about": "The same for a cold-blooded creature."
+    },
+    "slowest": {
+      "value": 0.35,
+      "min": 0.1,
+      "max": 1,
+      "about": "Share of speed that heat and cold never take."
+    }
+  },
+  "needs": {
+    "burn": {
+      "value": 0.8,
+      "min": 0.05,
+      "max": 10,
+      "about": "Energy a cold-blooded one kilogram creature uses in a minute."
+    },
+    "warmBurn": {
+      "value": 2.5,
+      "min": 1,
+      "max": 10,
+      "about": "How many times more energy warm blood uses."
+    },
+    "brainBurn": {
+      "value": 0.8,
+      "min": 0,
+      "max": 3,
+      "about": "Extra share of energy used by the biggest brain."
+    },
+    "heartBurn": {
+      "value": 0.6,
+      "min": 0,
+      "max": 3,
+      "about": "Extra share of energy used by the biggest heart."
+    },
+    "shiver": {
+      "value": 0.04,
+      "min": 0,
+      "max": 0.3,
+      "about": "Extra share of energy warm blood uses for each degree too cold."
+    },
+    "waterLoss": {
+      "value": 0.02,
+      "min": 0.001,
+      "max": 1,
+      "about": "Litres a cold-blooded one kilogram creature loses in a minute."
+    },
+    "warmWater": {
+      "value": 2.5,
+      "min": 1,
+      "max": 10,
+      "about": "How many times more water warm blood uses."
+    },
+    "lungWater": {
+      "value": 0.4,
+      "min": 0,
+      "max": 2,
+      "about": "Extra share of water lost through the biggest lungs."
+    },
+    "scalesSave": {
+      "value": 0.35,
+      "min": 0,
+      "max": 0.9,
+      "about": "Share of water saved by the thickest scales."
+    },
+    "hotWater": {
+      "value": 0.1,
+      "min": 0,
+      "max": 0.5,
+      "about": "Extra share of water used for each degree too hot."
+    },
+    "waterHeld": {
+      "value": 0.04,
+      "min": 0.005,
+      "max": 0.5,
+      "about": "Litres a creature can drink for each kilogram it weighs."
+    },
+    "movingBurn": {
+      "value": 2,
+      "min": 1,
+      "max": 10,
+      "about": "How many times more energy moving uses than resting."
+    }
+  },
+  "food": {
+    "stomachSize": {
+      "value": 5,
+      "min": 0.1,
+      "max": 50,
+      "about": "Energy of plants that the biggest stomach holds for each kilogram of body."
+    },
+    "meat": {
+      "value": 2.2,
+      "min": 0.1,
+      "max": 5,
+      "about": "Energy in meat, compared with the same amount of plants."
+    },
+    "fish": {
+      "value": 1.8,
+      "min": 0.1,
+      "max": 5,
+      "about": "Energy in fish, compared with plants."
+    },
+    "insects": {
+      "value": 0.8,
+      "min": 0.1,
+      "max": 5,
+      "about": "Energy in insects, compared with plants."
+    },
+    "litter": {
+      "value": 0.7,
+      "min": 0.1,
+      "max": 5,
+      "about": "Energy in fallen leaves, fruit and fungi, compared with plants."
+    },
+    "omnivoreShare": {
+      "value": 0.6,
+      "min": 0.1,
+      "max": 1,
+      "about": "Share of the energy an omnivore gets from any food."
+    },
+    "digestSeconds": {
+      "value": 15,
+      "min": 1,
+      "max": 120,
+      "about": "Seconds a meal takes to turn into energy."
+    },
+    "herbivoreDigest": {
+      "value": 4,
+      "min": 1,
+      "max": 10,
+      "about": "How many times longer that takes in a herbivore."
+    },
+    "detritivorePace": {
+      "value": 0.85,
+      "min": 0.3,
+      "max": 1,
+      "about": "Share of its full speed a detritivore reaches."
+    }
+  },
+  "reserves": {
+    "warnBelow": {
+      "value": 0.25,
+      "min": 0,
+      "max": 1,
+      "about": "Share of a full stomach or drink left when the first warning shows."
+    },
+    "starveMinutes": {
+      "value": 6,
+      "min": 1,
+      "max": 30,
+      "about": "Minutes an adult lasts once its stomach is empty."
+    },
+    "parchMinutes": {
+      "value": 4,
+      "min": 1,
+      "max": 30,
+      "about": "Minutes an adult lasts once it has no water left."
+    },
+    "recoverMinutes": {
+      "value": 2,
+      "min": 0.2,
+      "max": 15,
+      "about": "Minutes to recover from the weakest state after eating and drinking."
+    },
+    "slowFrom": {
+      "value": 0.25,
+      "min": 0.01,
+      "max": 1,
+      "about": "How weak it is, from 0 to 1, when it starts to slow down."
+    },
+    "weakFrom": {
+      "value": 0.65,
+      "min": 0.02,
+      "max": 1,
+      "about": "How weak it is when it can barely walk and wants to rest."
+    },
+    "slowPace": {
+      "value": 0.75,
+      "min": 0.1,
+      "max": 1,
+      "about": "Share of its speed a slowed creature keeps."
+    },
+    "weakPace": {
+      "value": 0.45,
+      "min": 0.05,
+      "max": 1,
+      "about": "Share of its speed a weak creature keeps."
+    },
+    "babyWeakest": {
+      "value": 0.9,
+      "min": 0,
+      "max": 0.99,
+      "about": "The weakest that hunger and thirst can make a protected baby. At 1 it would die."
+    }
+  },
+  "foodDistance": {
+    "riverbankWater": {
+      "value": 15,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next drink by the river."
+    },
+    "riverbankPlants": {
+      "value": 25,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next plants by the river."
+    },
+    "riverbankInsects": {
+      "value": 15,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next insects by the river."
+    },
+    "riverbankLitter": {
+      "value": 25,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next litter by the river."
+    },
+    "riverbankFish": {
+      "value": 50,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next fish by the river."
+    },
+    "riverbankMeat": {
+      "value": 110,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next meat by the river."
+    },
+    "deepWaterPlants": {
+      "value": 60,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next plants in deep water."
+    },
+    "deepWaterFish": {
+      "value": 40,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next fish in deep water."
+    },
+    "forestFloorWater": {
+      "value": 45,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next drink on the forest floor."
+    },
+    "forestFloorPlants": {
+      "value": 20,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next plants on the forest floor."
+    },
+    "forestFloorInsects": {
+      "value": 12,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next insects on the forest floor."
+    },
+    "forestFloorLitter": {
+      "value": 7,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next litter on the forest floor."
+    },
+    "forestFloorMeat": {
+      "value": 80,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next meat on the forest floor."
+    },
+    "canopyWater": {
+      "value": 25,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next drink in the canopy."
+    },
+    "canopyPlants": {
+      "value": 6,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next plants in the canopy."
+    },
+    "canopyInsects": {
+      "value": 4,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next insects in the canopy."
+    },
+    "ridgeWater": {
+      "value": 70,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next drink on the ridge."
+    },
+    "ridgePlants": {
+      "value": 35,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next plants on the ridge."
+    },
+    "ridgeInsects": {
+      "value": 25,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next insects on the ridge."
+    },
+    "ridgeLitter": {
+      "value": 40,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next litter on the ridge."
+    },
+    "ridgeMeat": {
+      "value": 100,
+      "min": 1,
+      "max": 1000,
+      "about": "A guess until the valley is built: metres to the next meat on the ridge."
     }
   },
   "saving": {

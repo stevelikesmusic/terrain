@@ -26,6 +26,7 @@
     "size": "node scripts/check-size.ts",
     "smoke": "playwright test",
     "guard": "node scripts/guard/main.ts",
+    "lives": "node scripts/testing/lives/main.ts",
     "mutation": "node scripts/mutation/main.ts",
     "merge": "node scripts/merge/main.ts"
   },
