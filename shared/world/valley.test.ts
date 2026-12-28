@@ -25,10 +25,15 @@ describe('the shape of the valley', () => {
   });
 
   test('has no ground too steep to walk up', () => {
-    for (const [x, z] of places) {
-      const { slope } = groundAt(x, z);
-      expect(Math.sqrt(slope.x ** 2 + slope.z ** 2)).toBeLessThan(1);
-    }
+    let steepest = 0;
+    // Both triangles of every square of the map.
+    for (const x of every(1))
+      for (const z of every(1))
+        for (const inside of [0.25, 0.75]) {
+          const { slope } = groundAt(x + inside, z + inside);
+          steepest = Math.max(steepest, Math.sqrt(slope.x ** 2 + slope.z ** 2));
+        }
+    expect(steepest).toBeLessThan(1);
   });
 
   test('goes on flat beyond its edges', () => {
@@ -41,9 +46,16 @@ describe('the ground between the points of the map', () => {
   /** Across a metre square, the ground is two flat triangles, which is how it is drawn too. */
   test('is flat triangles that meet at the corners', () => {
     const at = (x: number, z: number) => groundAt(x, z).height;
-    for (const [x, z] of [[-101, 33], [12, -7], [200, 118]] as const) {
+    for (const [x, z] of [
+      [-101, 33],
+      [12, -7],
+      [200, 118],
+    ] as const) {
       expect(at(x + 0.5, z + 0.5)).toBeCloseTo((at(x + 1, z) + at(x, z + 1)) / 2, 5);
-      expect(at(x + 0.25, z + 0.25)).toBeCloseTo((2 * at(x, z) + at(x + 1, z) + at(x, z + 1)) / 4, 5);
+      expect(at(x + 0.25, z + 0.25)).toBeCloseTo(
+        (2 * at(x, z) + at(x + 1, z) + at(x, z + 1)) / 4,
+        5,
+      );
     }
   });
 
@@ -112,7 +124,12 @@ describe('water', () => {
       for (const z of every(2)) {
         const water = waterAt(x, z);
         if (!water) continue;
-        for (const [u, w] of [[x - 2, z], [x + 2, z], [x, z - 2], [x, z + 2]] as const)
+        for (const [u, w] of [
+          [x - 2, z],
+          [x + 2, z],
+          [x, z - 2],
+          [x, z + 2],
+        ] as const)
           if (!waterAt(u, w) && Math.abs(u) <= half && Math.abs(w) <= half)
             expect(groundAt(u, w).height).toBeGreaterThan(water.level - 0.6);
       }
@@ -135,5 +152,10 @@ describe('zones', () => {
 test('changing the shape of the valley needs a new map version', () => {
   let sum = 0;
   for (const height of valley.heights) sum = (Math.imul(sum, 31) + Math.round(height * 100)) | 0;
-  expect([valley.version, sum]).toMatchInlineSnapshot();
+  expect([valley.version, sum]).toMatchInlineSnapshot(`
+    [
+      1,
+      -1784561739,
+    ]
+  `);
 });
