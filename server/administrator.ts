@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { encode } from 'uqr';
+import { timeLimits } from './app.ts';
 import { newComplaints } from './complaints.ts';
 import { SavesProblem } from './database.ts';
 import { deletePlayer } from './deletion.ts';
@@ -16,6 +17,7 @@ export interface AdministratorOptions {
   now: () => number;
   /** Where players open the game. */
   gameAddress: string;
+  slowestRequestSeconds: number;
 }
 
 export interface Administrator {
@@ -85,48 +87,51 @@ export function createAdministrator(options: AdministratorOptions): Administrato
     },
   };
 
-  const server = createServer(async (request, response) => {
-    setUsualHeaders(response, page.rules);
-    if (request.method !== 'POST') {
-      response.setHeader('content-type', 'text/html; charset=utf-8');
-      response.end(page.html);
-      return;
-    }
-    const name = request.url?.slice(1) ?? '';
-    const isOurs = isFromOurPage(request, server);
-    if (!isOurs || (name !== 'enter' && !isSignedIn(request))) {
-      refuse(response, 401);
-      return;
-    }
-    const asked = await readJson(request, MOST_REQUEST_BYTES);
-    // The rest of the request may have taken a while, and the administrator may have left since.
-    if (name !== 'enter' && !isSignedIn(request)) {
-      refuse(response, 401);
-      return;
-    }
-    if (name === 'enter') {
-      const secret = enter(asked?.link);
-      if (secret) sendJson(response, { secret });
-      else refuse(response, 401);
-      return;
-    }
-    const action = Object.hasOwn(actions, name) ? actions[name] : undefined;
-    if (!action || !asked || action.needs.some((need) => typeof asked[need] !== 'string')) {
-      refuse(response, 400);
-      return;
-    }
-    // The page asks for the list by itself every few seconds, so that says nothing about anyone being there.
-    if (visit && name !== 'list') visit.lastBusy = now();
-    let answer: unknown;
-    try {
-      answer = action.does(asked as Asked);
-    } catch (error) {
-      const isExplained = error instanceof SavesProblem;
-      if (!isExplained || error.cause) complain(error);
-      answer = { problem: isExplained ? error.message : FAILED };
-    }
-    sendJson(response, answer);
-  });
+  const server = createServer(
+    timeLimits(options.slowestRequestSeconds * 1000),
+    async (request, response) => {
+      setUsualHeaders(response, page.rules);
+      if (request.method !== 'POST') {
+        response.setHeader('content-type', 'text/html; charset=utf-8');
+        response.end(page.html);
+        return;
+      }
+      const name = request.url?.slice(1) ?? '';
+      const isOurs = isFromOurPage(request, server);
+      if (!isOurs || (name !== 'enter' && !isSignedIn(request))) {
+        refuse(response, 401);
+        return;
+      }
+      const asked = await readJson(request, MOST_REQUEST_BYTES);
+      // The rest of the request may have taken a while, and the administrator may have left since.
+      if (name !== 'enter' && !isSignedIn(request)) {
+        refuse(response, 401);
+        return;
+      }
+      if (name === 'enter') {
+        const secret = enter(asked?.link);
+        if (secret) sendJson(response, { secret });
+        else refuse(response, 401);
+        return;
+      }
+      const action = Object.hasOwn(actions, name) ? actions[name] : undefined;
+      if (!action || !asked || action.needs.some((need) => typeof asked[need] !== 'string')) {
+        refuse(response, 400);
+        return;
+      }
+      // The page asks for the list by itself every few seconds, so that says nothing about anyone being there.
+      if (visit && name !== 'list') visit.lastBusy = now();
+      let answer: unknown;
+      try {
+        answer = action.does(asked as Asked);
+      } catch (error) {
+        const isExplained = error instanceof SavesProblem;
+        if (!isExplained || error.cause) complain(error);
+        answer = { problem: isExplained ? error.message : FAILED };
+      }
+      sendJson(response, answer);
+    },
+  );
 
   return {
     server,

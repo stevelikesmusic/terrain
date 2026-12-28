@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
+import type { Duplex } from 'node:stream';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import {
   MOST_MESSAGE_BYTES,
@@ -17,6 +18,7 @@ export interface SocketOptions extends WorldSettings {
   /** A device that has not answered for this long is taken out of the world. */
   silentAfterSeconds: number;
   saveEverySeconds: number;
+  mostPlayers: number;
   saves: Saves;
   signIn: SignIn;
   gate: Gate;
@@ -36,6 +38,8 @@ const MOST_SECONDS_TO_CATCH_UP = 1;
 const MOST_GOODBYE_MS = 1000;
 /** Told to a device whose player went on playing on another. */
 export const PLAYING_ELSEWHERE = 4001;
+/** Told to a device whose player has to wait until someone else leaves. */
+export const WORLD_FULL = 4002;
 /** Told to a device that may no longer play. */
 export const SIGNED_OUT = 4003;
 /** The standard code for closing on a message that breaks the rules. */
@@ -119,14 +123,21 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       if (device) place = saves.placeOf(device.player);
     } catch (error) {
       complain(error);
-      connection.end('HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n');
+      refuse(connection, '500 Internal Server Error');
       return;
     }
     if (!device || request.url !== '/world') {
-      connection.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      refuse(connection, '403 Forbidden');
       return;
     }
+    const { player } = device;
+    const isPlaying = [...connections.values()].some((playing) => playing.device.player === player);
     sockets.handleUpgrade(request, connection, head, (socket) => {
+      if (!isPlaying && connections.size >= options.mostPlayers) {
+        socket.on('error', () => socket.terminate());
+        sendAway(socket, WORLD_FULL);
+        return;
+      }
       send(socket, letIn(socket, device, place));
       socket.on('message', (data) => {
         const playing = connections.get(socket);
@@ -173,6 +184,12 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     clearInterval(listening);
   });
   return saveAll;
+}
+
+/** Answers a visitor who may not join, and cuts them off soon after, since they may never hang up themselves. */
+function refuse(connection: Duplex, status: string) {
+  connection.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
+  setTimeout(() => connection.destroy(), MOST_GOODBYE_MS);
 }
 
 /** Timers run late when the computer is busy, so this counts the ticks that are due instead of trusting them. */
