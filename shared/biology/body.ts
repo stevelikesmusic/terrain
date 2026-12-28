@@ -42,7 +42,8 @@ export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): 
   const body = measure(design, at, tuning.body);
   const breath = breathing(design, at, body, tuning.breath);
   const force = strength(body, tuning.movement);
-  const claws = weaponSize(design, 'claws');
+  const grip = tuning.movement.bluntGrip;
+  const claws = toolSize(design, 'claws', grip);
   return {
     weightKg: body.weight,
     runSpeed: running(body, longest(design, 'claws'), tuning.movement) * breath.breathOnLand,
@@ -54,7 +55,7 @@ export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): 
       Math.sqrt(force / tuning.movement.strength) *
       (1 +
         tuning.movement.clawGrip * claws +
-        tuning.movement.teethDig * weaponSize(design, 'teeth')),
+        tuning.movement.teethDig * toolSize(design, 'teeth', grip)),
     turnSpeed:
       (tuning.movement.turnSpeed * (1 - tuning.movement.stiffTurnLoss * body.hardness)) /
       Math.sqrt(body.length),
@@ -129,7 +130,8 @@ function running(body: Body, clawLength: number, tuning: BodyTuning['movement'])
   // Legs swing like pendulums, so speed grows with the square root of their length.
   if (!body.legs) return tuning.slitherSpeed * Math.sqrt(GRAVITY * body.length);
   const stride = tuning.strideSpeed * Math.sqrt(GRAVITY * body.legs.length);
-  return stride * legPower(body.legs, tuning) * (1 - tuning.clawDrag * clawLength);
+  const stiffness = 1 - tuning.stiffRunLoss * body.hardness;
+  return stride * legPower(body.legs, tuning) * stiffness * (1 - tuning.clawDrag * clawLength);
 }
 
 /** Speed settles where what pushes the water balances what the water holds back. */
@@ -169,7 +171,9 @@ function breathing({ organs }: Design, at: Conditions, body: Body, tuning: BodyT
   };
 }
 
-type Weapon = 'claws' | 'teeth' | 'horn';
+/** From the share a blunt edge manages, up to 1 for the sharpest. */
+const sharpnessShare = (sharpness: number, blunt: number) =>
+  blunt + ((1 - blunt) * sharpness) / 100;
 
 /** The longest part of a type, compared with the longest allowed. */
 const longest = (design: Design, type: PartType) =>
@@ -178,13 +182,13 @@ const longest = (design: Design, type: PartType) =>
 const lengths = ({ parts }: Design, type: PartType) =>
   parts.filter((part) => part.type === type).map(({ length }) => length);
 
-/** How useful claws or teeth are as tools: length counts, and sharpness doubles it. */
-const weaponSize = (design: Design, type: Exclude<Weapon, 'horn'>) =>
+/** How useful claws or teeth are as tools, compared with the longest and sharpest. */
+const toolSize = (design: Design, type: 'claws' | 'teeth', blunt: number) =>
   Math.max(
     0,
     ...design.parts.map((part) =>
       part.type === type
-        ? (part.length / PARTS[type].length.max) * (0.5 + part.sharpness / 200)
+        ? (part.length / PARTS[type].length.max) * sharpnessShare(part.sharpness, blunt)
         : 0,
     ),
   );
@@ -195,7 +199,7 @@ const bestStrike = ({ parts }: Design, blunt: number) =>
     0,
     ...parts.map((part) =>
       part.type === 'claws' || part.type === 'teeth' || part.type === 'horn'
-        ? (part.hardness / 100) * (blunt + ((1 - blunt) * part.sharpness) / 100)
+        ? (part.hardness / 100) * sharpnessShare(part.sharpness, blunt)
         : 0,
     ),
   );
