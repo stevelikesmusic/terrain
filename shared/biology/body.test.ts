@@ -461,7 +461,7 @@ describe('a plain body worked out by hand', () => {
   });
 
   describe('fins', () => {
-    const fin = { ...partsOf(ribbon, 'fin')[0], on: 'spine' } as Part;
+    const fin = { ...partsOf(ribbon, 'fin')[0], on: 'spine', id: 50 } as Part;
     /** How much pushing area parts add to a body that already swims. */
     const push = (...parts: Part[]) =>
       at({ ...plain, parts }).swimSpeed ** 2 - at(legless).swimSpeed ** 2;
