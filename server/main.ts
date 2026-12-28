@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
 import { createApp, listenLocally } from './app.ts';
 import { keepBackingUp } from './backups.ts';
-import { listenForCommands } from './commands.ts';
-import { dataFolder, inRepository } from './folders.ts';
+import { checkFolderForCommands, listenForCommands } from './commands.ts';
+import { dataFolder, inRepository, makePrivate } from './folders.ts';
 import { Gate } from './gate.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
@@ -25,11 +25,15 @@ if (!read.ok) {
 }
 const { tuning } = read;
 
-const history = join(dataFolder, 'tuning-history.jsonl');
-for (const { setting, from, to } of await recordTuning(history, tuning, new Date()))
-  if (from !== null) console.log(`${setting} changed from ${from} to ${to}`);
-
 const { saves, signIn } = openOrStop();
+const history = join(dataFolder, 'tuning-history.jsonl');
+try {
+  for (const { setting, from, to } of await recordTuning(history, tuning, new Date()))
+    if (from !== null) console.log(`${setting} changed from ${from} to ${to}`);
+} catch (error) {
+  console.error('The history of settings could not be written. The game starts anyway:', error);
+}
+
 const gate = new Gate(signIn, { overHttps: false, now: Date.now });
 const app = createApp({
   clientFolder: inRepository('client/dist'),
@@ -63,6 +67,8 @@ console.log(`Terrain is at ${address}`);
 
 function openOrStop(): { saves: Saves; signIn: SignIn } {
   try {
+    checkFolderForCommands(dataFolder);
+    makePrivate(dataFolder);
     const saves = openSaves(dataFolder, tuning.saving);
     return { saves, signIn: openSignIn(dataFolder, saves) };
   } catch (error) {

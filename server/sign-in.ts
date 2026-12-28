@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import { newComplaints } from './complaints.ts';
 import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
 import type { Saves } from './saves.ts';
 
@@ -49,7 +50,7 @@ export interface SignIn {
   /** Makes a link for one device of this player, and returns its secret. */
   makeLink(player: string, label: string, now: Date): string;
   /**
-   * Signs a device in with a link, which then stops working. The device gives up any sign-in it had. Returns the
+   * Signs a device in with a link, which then stops working. If this cannot be stored it throws, and the link still works. The device gives up any sign-in it had. Returns the
    * device's own secret, or undefined if the link is no good.
    */
   useLink(
@@ -87,6 +88,7 @@ export function openSignIn(folder: string, saves: Pick<Saves, 'nicknameOf'>): Si
   // A Mac may otherwise say that something is on the disk when it is not yet.
   database.exec('PRAGMA fullfsync = ON');
 
+  const complain = newComplaints('Could not note that a device was used. Its player goes on:');
   const listeners: (() => void)[] = [];
   const nowRefused = () => {
     for (const listener of listeners) listener();
@@ -138,8 +140,13 @@ export function openSignIn(folder: string, saves: Pick<Saves, 'nicknameOf'>): Si
         .get(hash(secret), Number(overHttps), at - DEVICE_LASTS);
       if (!found || !mayPlay(String(found.player))) return undefined;
       const device = { id: String(found.id), player: String(found.player) };
-      if (at - Number(found.last_used) >= DAY)
-        database.prepare('UPDATE devices SET last_used = ? WHERE id = ?').run(at, device.id);
+      if (at - Number(found.last_used) >= DAY) {
+        try {
+          database.prepare('UPDATE devices SET last_used = ? WHERE id = ?').run(at, device.id);
+        } catch (error) {
+          complain(error);
+        }
+      }
       return device;
     },
     mayStay({ id, player }) {

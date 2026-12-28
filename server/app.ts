@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { type SkyLengths, skyAt } from '@terrain/shared/world/sky.ts';
+import { newComplaints } from './complaints.ts';
 import type { Gate } from './gate.ts';
 import { isOurName } from './our-name.ts';
 import type { Saves } from './saves.ts';
@@ -55,8 +56,18 @@ const GAME_RULES = `default-src 'self'; img-src 'self' data: blob:; ${NOBODY_ELS
 export function createApp({ clientFolder, lengths, now, gate, saves }: AppOptions): Server {
   const root = resolve(clientFolder);
   const startedAt = now();
+  const complain = newComplaints('A request failed. The game goes on:');
 
-  return createServer(async (request, response) => {
+  return createServer((request, response) => {
+    answer(request, response).catch((error) => {
+      // Such as a full disk. One request must never end the game for everyone.
+      complain(error);
+      if (response.headersSent) response.destroy();
+      else send(response, 500, 'That did not work just now. Try again later.');
+    });
+  });
+
+  async function answer(request: IncomingMessage, response: ServerResponse) {
     response.setHeader('content-security-policy', GAME_RULES);
     response.setHeader('cache-control', 'no-store');
     response.setHeader('referrer-policy', 'no-referrer');
@@ -100,7 +111,7 @@ export function createApp({ clientFolder, lengths, now, gate, saves }: AppOption
     if (cookie) response.setHeader('set-cookie', cookie);
     response.setHeader('content-type', file.contentType);
     response.end(file.content);
-  });
+  }
 
   async function useLink(request: IncomingMessage, response: ServerResponse) {
     const link = gate.isFromOurPage(request) && (await readLink(request));

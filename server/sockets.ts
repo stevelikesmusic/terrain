@@ -7,6 +7,7 @@ import {
   type ServerMessage,
 } from '@terrain/shared/protocol/messages.ts';
 import { type WebSocket, WebSocketServer } from 'ws';
+import { newComplaints } from './complaints.ts';
 import type { Gate } from './gate.ts';
 import type { Saves } from './saves.ts';
 import type { Device, SignIn } from './sign-in.ts';
@@ -86,7 +87,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
-  const letIn = (socket: WebSocket, device: Device) => {
+  const letIn = (socket: WebSocket, device: Device, place: Place | undefined) => {
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
       connections.delete(old);
@@ -94,7 +95,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       sendAway(old, PLAYING_ELSEWHERE);
       return world.joinAgain(connection.id);
     }
-    const welcome = world.join(saves.placeOf(device.player));
+    const welcome = world.join(place);
     connections.set(socket, { id: welcome.you, device });
     return welcome;
   };
@@ -107,16 +108,26 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     }
   });
 
+  const complain = newComplaints('Someone could not join. The game goes on:');
   server.on('upgrade', (request, connection, head) => {
     // Without this, one visitor hanging up at the wrong moment would stop the whole server.
     connection.on('error', () => connection.destroy());
-    const device = gate.isFromOurPage(request) ? gate.deviceOf(request) : undefined;
+    let device: Device | undefined;
+    let place: Place | undefined;
+    try {
+      if (gate.isFromOurPage(request)) device = gate.deviceOf(request);
+      if (device) place = saves.placeOf(device.player);
+    } catch (error) {
+      complain(error);
+      connection.end('HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n');
+      return;
+    }
     if (!device || request.url !== '/world') {
       connection.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
     sockets.handleUpgrade(request, connection, head, (socket) => {
-      send(socket, letIn(socket, device));
+      send(socket, letIn(socket, device, place));
       socket.on('message', (data) => {
         const playing = connections.get(socket);
         if (!playing) return;

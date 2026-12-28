@@ -67,7 +67,8 @@
           if (answer.ok) {
             const { nickname } = await answer.json();
             show(`You're playing as ${nickname}.`, 'Start', () => location.replace('/'));
-          } else show('This link no longer works. Ask for a new one.');
+          } else if (answer.status === 401) show('This link no longer works. Ask for a new one.');
+          else show('That did not work just now. Try again later.', 'Try again', () => useLink(link));
         } catch {
           show('Terrain did not answer.', 'Try again', () => useLink(link));
         }
