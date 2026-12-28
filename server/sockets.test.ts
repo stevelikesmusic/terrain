@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, get, type Server } from 'node:http';
 import { type AddressInfo, createConnection, type Socket } from 'node:net';
@@ -271,6 +272,20 @@ test('a refused visitor who hangs up abruptly does not stop the game for others'
   await device.until(() => (device.latest()?.tick ?? 0) > tick + 10);
   process.off('uncaughtException', crash);
   expect(crashes).toEqual([]);
+});
+
+test('a refused visitor who never closes is cut off', async () => {
+  const { port } = server.address() as AddressInfo;
+  const stubborn = createConnection({ port, host: '127.0.0.1', allowHalfOpen: true });
+  stubborn.write(
+    `GET /elsewhere HTTP/1.1\r\nHost: ${host}\r\nOrigin: http://${host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,
+  );
+  const [answer] = await once(stubborn, 'data');
+  expect(String(answer)).toContain('403');
+  const open = () =>
+    new Promise<number>((counted) => server.getConnections((_, count) => counted(count)));
+  await expect.poll(open, { timeout: 3000 }).toBe(0);
+  stubborn.destroy();
 });
 
 test('when saving fails, the game goes on and says so once each time it starts failing', async () => {

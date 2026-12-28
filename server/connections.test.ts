@@ -87,18 +87,25 @@ describe('strangers who hold connections open', () => {
   });
 });
 
-test('strangers at one address do not push out someone at another who has yet to say who they are', async () => {
-  await start({ mostVisitors: 10 });
-  const { cookie } = game.newPlayer('Fern');
-  // A way in through this computer's other address.
-  const other = createServer((socket) => game.server.emit('connection', socket));
-  await new Promise<void>((ready) => other.listen(0, '::1', ready));
-  const player = await connectWith('', (other.address() as AddressInfo).port, '::1');
-  await many(60);
-  player.socket.write(`GET /sky HTTP/1.1\r\nHost: ${host}\r\nCookie: ${cookie}\r\n\r\n`);
-  await expect.poll(player.received).toContain('200 OK');
-  other.close();
-});
+test.each([
+  ['before', 0],
+  ['during', 60],
+])(
+  'a flood from one address does not push out someone who connects from another %s it',
+  async (_, already) => {
+    await start({ mostVisitors: 10 });
+    const { cookie } = game.newPlayer('Fern');
+    // A way in through this computer's other address.
+    const other = createServer((socket) => game.server.emit('connection', socket));
+    await new Promise<void>((ready) => other.listen(0, '::1', ready));
+    await many(already);
+    const player = await connectWith('', (other.address() as AddressInfo).port, '::1');
+    await many(60);
+    player.socket.write(`GET /sky HTTP/1.1\r\nHost: ${host}\r\nCookie: ${cookie}\r\n\r\n`);
+    await expect.poll(player.received).toContain('200 OK');
+    other.close();
+  },
+);
 
 test('a player who is connected stays connected, however many strangers come', async () => {
   await start({ mostConnectionsEach: 5, mostVisitors: 10 });

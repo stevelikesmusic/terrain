@@ -17,6 +17,7 @@ export interface AdministratorOptions {
   now: () => number;
   /** Where players open the game. */
   gameAddress: string;
+  slowestRequestSeconds: number;
 }
 
 export interface Administrator {

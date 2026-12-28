@@ -10,6 +10,8 @@ import {
   truncate,
   writeFile,
 } from 'node:fs/promises';
+import { once } from 'node:events';
+import { request } from 'node:http';
 import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -294,4 +296,40 @@ test('a game port that is taken is explained', async () => {
   expect(code).toBe(1);
   expect(said).toContain(`Port ${taken.port} is in use`);
   expect(said).not.toContain('EADDRINUSE');
+});
+
+const pretendHome = {
+  NODE_OPTIONS: `--import=${new URL('testing/pretend-home.ts', import.meta.url).href}`,
+};
+const listensAt = (said: string) => said.match(/(?<=Asked to listen at )\S+/g);
+
+test('without the home network setting, only this computer can reach anything', async () => {
+  const { said } = await start(JSON.stringify(file), undefined, 'data', pretendHome);
+  expect(listensAt(said)).toEqual(['127.0.0.1', '127.0.0.1']);
+});
+
+test("on the home network, the game is reached there, and the administrator's page is not", async () => {
+  // This is not an address of the computer that runs the tests, so without the pretending it would be refused.
+  const more = { ...pretendHome, TERRAIN_HOME_NETWORK: '192.168.77.20' };
+  const links: string[] = [];
+  const statuses: number[] = [];
+  const visit = async (address: string) => {
+    const data = join(folder, 'data');
+    links.push(address, await linkFor(data, 'Fern'));
+    const answer = await askForAdministratorLink(data);
+    links.push('link' in answer ? answer.link : answer.problem);
+    const { host, port } = new URL(address);
+    for (const name of [host, `192.168.77.21:${port}`]) {
+      const asking = request({ host: '127.0.0.1', port, headers: { host: name } });
+      asking.end();
+      const [response] = await once(asking, 'response');
+      statuses.push(response.resume().statusCode);
+    }
+  };
+  const { said } = await start(JSON.stringify(file), visit, 'data', more);
+  expect(listensAt(said)).toEqual(['192.168.77.20', '127.0.0.1']);
+  const [game, player, administrator] = links.map((link) => new URL(link).hostname);
+  expect([game, player, administrator]).toEqual(['192.168.77.20', '192.168.77.20', '127.0.0.1']);
+  // It knows its new name, and still no other.
+  expect(statuses).toEqual([401, 403]);
 });

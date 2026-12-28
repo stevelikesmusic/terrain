@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { request } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, createConnection } from 'node:net';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Administrator, createAdministrator } from './administrator.ts';
 import { ask, type Game, startGame } from './testing/game-server.ts';
@@ -19,6 +19,7 @@ beforeEach(async () => {
     signIn: game.signIn,
     now: () => game.clock.now,
     gameAddress: 'http://127.0.0.1:3000',
+    slowestRequestSeconds: 0.5,
   });
   await new Promise<void>((ready) => administrator.server.listen(0, '127.0.0.1', ready));
   address = `127.0.0.1:${(administrator.server.address() as AddressInfo).port}`;
@@ -325,4 +326,16 @@ test('nonsense from the page is refused without stopping the server', async () =
   expect((await send('/constructor', '{}')).status).toBe(400);
   expect((await press('pause', secret, { player: 'nobody' })).answer.problem).toMatch(/exist/);
   expect(await list(secret)).toEqual({ players: [] });
+});
+
+test('a request that never ends is cut off', async () => {
+  const { port } = administrator.server.address() as AddressInfo;
+  const slow = createConnection({ port, host: '127.0.0.1' });
+  slow.on('error', () => {});
+  slow.write('POST /list HTTP/1.1\r\nX: ');
+  const sending = setInterval(() => slow.write('x'), 50);
+  const began = performance.now();
+  await once(slow, 'close');
+  clearInterval(sending);
+  expect(performance.now() - began).toBeLessThan(2500);
 });
