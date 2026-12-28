@@ -4,7 +4,7 @@ import { isTestFile } from './test-files.ts';
 const settings = [
   /^\.github\/(workflows|actions)\//,
   /^\.githooks\//,
-  /(^|\/)\.git(leaks|ignore)/,
+  /(^|\/)\.(gitleaks|gitignore|npmrc|pnpmfile)/,
   /(^|\/)(biome|tsconfig|stryker|vite|vitest|playwright)[^/]*\.(jsonc?|[cm]?[jt]s)$/,
   /^pnpm-workspace\.yaml$/,
 ];
@@ -13,7 +13,7 @@ const settings = [
 export function findChangedChecks(files: ChangedFile[]): Change[] {
   return files
     .filter(({ file, before, after }) => {
-      if (/(^|\/)package\.json$/.test(file)) return commands(before) !== commands(after);
+      if (/(^|\/)package\.json$/.test(file)) return settingsIn(before) !== settingsIn(after);
       // A new script is not part of any check until a command or another script changes to use it.
       if (file.startsWith('scripts/')) return before !== undefined && !isTestFile(file);
       return !isTestFile(file) && settings.some((pattern) => pattern.test(file));
@@ -21,4 +21,8 @@ export function findChangedChecks(files: ChangedFile[]): Change[] {
     .map(({ file }) => ({ file, title: file }));
 }
 
-const commands = (packageJson = '{}') => JSON.stringify(JSON.parse(packageJson).scripts ?? {});
+/** Everything in package.json but the packages themselves, which the vulnerability check covers. */
+function settingsIn(packageJson = '{}'): string {
+  const { dependencies, devDependencies, ...rest } = JSON.parse(packageJson);
+  return JSON.stringify(rest);
+}
