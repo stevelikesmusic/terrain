@@ -277,3 +277,40 @@ describe('backups', () => {
     });
   });
 });
+
+describe('players', () => {
+  test('are known by nickname, whatever its capitals, and keep a random id for good', () => {
+    const fern = open().addPlayer('Fern');
+    const saves = reopen();
+    expect(saves.playerNamed('fern')).toBe(fern);
+    expect(saves.nicknameOf(fern)).toBe('Fern');
+    expect(saves.playerNamed('Moss')).toBeUndefined();
+    expect(saves.nicknameOf('nobody')).toBeUndefined();
+    expect(fern).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  test.each([
+    ['taken', 'FERN'],
+    ['empty', '  '],
+    ['too long', 'F'.repeat(21)],
+    ['not plain text', 'Fe\u0000rn'],
+    ['on two lines', 'Fe\nrn'],
+  ])('cannot have a nickname that is %s', (_, nickname) => {
+    const saves = open();
+    saves.addPlayer('Fern');
+    expect(() => saves.addPlayer(nickname)).toThrow(SavesProblem);
+  });
+
+  test('who do not exist are never saved, and do not stop others from being saved', () => {
+    const saves = open();
+    const fern = saves.addPlayer('Fern');
+    saves.savePlaces(
+      new Map([
+        ['gone', elsewhere],
+        [fern, place],
+      ]),
+    );
+    expect(saves.placeOf('gone')).toBeUndefined();
+    expect(saves.placeOf(fern)).toEqual(place);
+  });
+});
