@@ -171,7 +171,13 @@ export const timeLimits = (slowestMs: number) => ({
 
 /** Starts the server for this computer only, unless it is given an address on the home network. Returns its address. */
 export async function listen(app: Server, port: number, at = '127.0.0.1'): Promise<string> {
-  await new Promise<void>((ready) => app.listen(port, at, ready));
+  await new Promise<void>((ready, failed) => {
+    app.once('error', failed);
+    app.listen(port, at, () => {
+      app.off('error', failed);
+      ready();
+    });
+  });
   return `http://${at}:${(app.address() as AddressInfo).port}`;
 }
 

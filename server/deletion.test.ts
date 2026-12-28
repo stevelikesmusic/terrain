@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
-import { readdirSync, statSync } from 'node:fs';
 import { copyFile, cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { deletePlayer, finishDeletions } from './deletion.ts';
@@ -91,7 +91,7 @@ describe('deleting a player', () => {
       expect.arrayContaining(['sign-in.db-wal', 'before-upgrade-2-to-3.db']),
     );
 
-    expect(deletePlayer({ saves, signIn }, fern)).toEqual({ uncleaned: [] });
+    expect(deletePlayer({ saves, signIn }, fern)).toEqual({ damaged: [], unfinished: [] });
 
     expect(await filesNaming('Fernanda')).toEqual([]);
     expect(saves.placeOf(fern)).toBeUndefined();
@@ -121,9 +121,49 @@ describe('deleting a player', () => {
     const [first = '', second = ''] = await backups();
     const damaged = `${(await readFile(join(folder, 'backups', first))).toString('latin1')}`;
     await writeFile(join(folder, 'backups', first), `not a database ${damaged}`, 'latin1');
-    expect(deletePlayer({ saves, signIn }, fern)).toEqual({ uncleaned: [first] });
+    expect(deletePlayer({ saves, signIn }, fern)).toEqual({ damaged: [first], unfinished: [] });
     expect(await filesNaming('Fernanda')).toEqual([first]);
     expect((await inBackup(second)).fern).toBeUndefined();
+  });
+
+  test('names a damaged backup that still opens', async () => {
+    saves.backUpIfDue(hours(0));
+    const [backup = ''] = await backups();
+    const file = join(folder, 'backups', backup);
+    const bytes = await readFile(file);
+    // The count of unused pages, which is wrong now.
+    bytes.writeUInt32BE(1, 36);
+    await writeFile(file, bytes);
+    expect(deletePlayer({ saves, signIn }, fern)).toEqual({ damaged: [backup], unfinished: [] });
+  });
+
+  test('a healthy backup that a full disk keeps from being cleaned is not called damaged', async () => {
+    saves.backUpIfDue(hours(0));
+    saves.backUpIfDue(hours(1));
+    const [first = ''] = await backups();
+    const change = (sql: string) => {
+      const file = new DatabaseSync(join(folder, 'backups', first));
+      file.exec(sql);
+      file.close();
+    };
+    change(`CREATE TRIGGER full BEFORE DELETE ON players
+      BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`);
+    expect(deletePlayer({ saves, signIn }, fern)).toEqual({ damaged: [], unfinished: [first] });
+    // Half a cleaned copy would keep the disk full.
+    expect(await readdir(join(folder, 'backups'))).toHaveLength(2);
+    expect((await inBackup(first)).moss).toEqual(elsewhere);
+
+    change('DROP TRIGGER full');
+    expect(finishDeletions({ saves, signIn })).toEqual({ damaged: [], unfinished: [] });
+    expect(await filesNaming('Fernanda')).toEqual([]);
+  });
+
+  test('erases a paused player too', async () => {
+    signIn.pause(fern);
+    deletePlayer({ saves, signIn }, fern);
+    expect(await filesNaming('Fernanda')).toEqual([]);
+    signIn.resume(fern);
+    expect(signIn.isKnown(fern)).toBe(false);
   });
 });
 
@@ -133,7 +173,7 @@ describe('when the server starts', () => {
     signIn.shutOut(fern);
     close();
     open();
-    expect(finishDeletions({ saves, signIn })).toEqual({ uncleaned: [] });
+    expect(finishDeletions({ saves, signIn })).toEqual({ damaged: [], unfinished: [] });
     expect(await filesNaming('Fernanda')).toEqual([]);
     expect(saves.nicknameOf(moss)).toBe('Moss');
   });
@@ -163,57 +203,48 @@ describe('when the server starts', () => {
   });
 });
 
-test('killed at any moment, a deletion has either not begun or is finished at the next start', async () => {
-  for (let hour = 0; hour < 10; hour++) saves.backUpIfDue(hours(hour));
+test('killed before any step, a deletion has either not begun or is finished at the next start', async () => {
+  for (let hour = 0; hour < 4; hour++) saves.backUpIfDue(hours(hour));
   close();
   const runner = fileURLToPath(new URL('testing/delete-player.ts', import.meta.url));
-  /** Kills the deletion once it has replaced this many backups, or lets it finish. */
-  const deleteIn = async (copy: string, killAfter: number) => {
-    const inside = join(copy, 'backups');
-    const before = new Set(readdirSync(inside).map((file) => statSync(join(inside, file)).ino));
-    const replaced = () =>
-      readdirSync(inside).filter(
-        (file) =>
-          file.endsWith('.db') &&
-          !before.has(statSync(join(inside, file), { throwIfNoEntry: false })?.ino ?? 0),
-      ).length;
-    const child = spawn(process.execPath, [runner, copy, fern]);
-    await new Promise((began) => child.stdout.once('data', began));
-    const watching = setInterval(() => {
-      if (replaced() >= killAfter) child.kill('SIGKILL');
-    }, 1);
-    await new Promise((ended) => child.on('close', ended));
-    clearInterval(watching);
-  };
-  const copyOf = async () => {
+  /** Deletes the player in a copy of the folder, killed before this step. */
+  const deleteUntil = async (step: number) => {
     const copy = await mkdtemp(join(tmpdir(), 'terrain-'));
     await cp(folder, copy, { recursive: true });
-    return copy;
+    const child = spawn(process.execPath, [runner, copy, fern, String(step)]);
+    let said = '';
+    child.stdout.on('data', (chunk) => {
+      said += chunk;
+    });
+    const signal = await new Promise((ended) => child.on('close', (_, by) => ended(by)));
+    return { copy, said, signal };
   };
 
-  const whole = await copyOf();
-  await deleteIn(whole, Number.POSITIVE_INFINITY);
-  expect(await filesNaming('Fernanda', whole)).toEqual([]);
-  await rm(whole, { recursive: true });
+  const whole = await deleteUntil(0);
+  expect(await filesNaming('Fernanda', whole.copy)).toEqual([]);
+  await rm(whole.copy, { recursive: true });
+  const steps = Number(whole.said);
+  expect(steps).toBeGreaterThan(20);
 
-  const unfinished: string[][] = [];
-  for (let kill = 0; kill < 9; kill++) {
-    const copy = await copyOf();
-    await deleteIn(copy, kill);
-    unfinished.push(await filesNaming('Fernanda', copy));
-    open(copy);
-    finishDeletions({ saves, signIn });
-    const began = saves.nicknameOf(fern) === undefined;
-    if (began) expect(await filesNaming('Fernanda', copy)).toEqual([]);
-    else expect(saves.placeOf(fern)).toEqual(place);
-    expect(saves.placeOf(moss)).toEqual(elsewhere);
-    close();
-    expect(await backups(copy)).toHaveLength(10);
-    for (const file of await backups(copy))
-      expect((await inBackup(file, copy)).moss).toEqual(elsewhere);
-    await rm(copy, { recursive: true });
+  let cutShort = 0;
+  for (let from = 1; from <= steps; from += 6) {
+    const some = Array.from({ length: Math.min(6, steps - from + 1) }, (_, i) => from + i);
+    for (const { copy, signal } of await Promise.all(some.map(deleteUntil))) {
+      expect(signal).toBe('SIGKILL');
+      if ((await filesNaming('Fernanda', copy)).length > 0) cutShort++;
+      open(copy);
+      finishDeletions({ saves, signIn });
+      const began = saves.nicknameOf(fern) === undefined;
+      if (began) expect(await filesNaming('Fernanda', copy)).toEqual([]);
+      else expect(saves.placeOf(fern)).toEqual(place);
+      expect(saves.placeOf(moss)).toEqual(elsewhere);
+      close();
+      const left = await backups(copy);
+      expect(left).toHaveLength(4);
+      for (const file of left) expect((await inBackup(file, copy)).moss).toEqual(elsewhere);
+      await rm(copy, { recursive: true });
+    }
   }
-  // Some of them really were cut short.
-  expect(unfinished.filter((files) => files.length > 0).length).toBeGreaterThan(3);
+  expect(cutShort).toBeGreaterThan(steps / 2);
   open();
 }, 60_000);

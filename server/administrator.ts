@@ -101,6 +101,11 @@ export function createAdministrator(options: AdministratorOptions): Administrato
       return;
     }
     const asked = await readJson(request, MOST_REQUEST_BYTES);
+    // The rest of the request may have taken a while, and the administrator may have left since.
+    if (name !== 'enter' && !isSignedIn(request)) {
+      refuse(response, 401);
+      return;
+    }
     if (name === 'enter') {
       const secret = enter(asked?.link);
       if (secret) sendJson(response, { secret });

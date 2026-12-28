@@ -40,10 +40,14 @@ try {
 }
 
 try {
-  const { uncleaned } = finishDeletions({ saves, signIn });
-  if (uncleaned.length > 0)
+  const { damaged, unfinished } = finishDeletions({ saves, signIn });
+  if (unfinished.length > 0)
     console.error(
-      `These backups can't be read, and may still hold a player who was deleted: ${uncleaned.join(', ')}. Remove them if you can do without them.`,
+      `A player who was deleted is still in these backups, because something such as a full disk got in the way: ${unfinished.join(', ')}. Make some room, and the next start tries again.`,
+    );
+  if (damaged.length > 0)
+    console.error(
+      `These backups are damaged, and may still hold a player who was deleted: ${damaged.join(', ')}. Nothing can clean or use them, so remove them.`,
     );
 } catch (error) {
   // They are kept out all the same, so everyone else can play.
@@ -83,15 +87,24 @@ for (const signal of ['SIGINT', 'SIGTERM'])
     process.exit(0);
   });
 
-const address = await listen(app, port, home);
+const address = await listen(app, port, home).catch((error) => {
+  if (error.code !== 'EADDRINUSE') throw error;
+  console.error(
+    `Port ${port} is in use, perhaps by another Terrain server. Stop that one, or set PORT to another number.`,
+  );
+  process.exit(1);
+});
 const administrator = createAdministrator({
   saves,
   signIn,
   now: Date.now,
   gameAddress: address,
 });
-// A port of its own, next to the game's, and always for this computer only.
-const administratorAddress = await listen(administrator.server, port && port + 1);
+// A port of its own, and always for this computer only: the one after the game's, or any other if that one is taken.
+// The link says which.
+const administratorAddress = await listen(administrator.server, port && port + 1).catch(() =>
+  listen(administrator.server, 0),
+);
 await listenForCommands(dataFolder, {
   saves,
   signIn,

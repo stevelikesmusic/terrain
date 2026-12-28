@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Place } from '@terrain/shared/movement/walk.ts';
-import { type BackupSettings, Backups } from './backups.ts';
+import { type BackupSettings, Backups, type Uncleaned } from './backups.ts';
 import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
 import { erase } from './erase.ts';
 
@@ -45,9 +45,9 @@ export interface Saves {
   savePlaces(places: ReadonlyMap<string, Place>): void;
   /**
    * Removes every trace of these players from the saved game and its backups. Returns the names of the backups that
-   * could not be cleaned.
+   * could not be cleaned, and why.
    */
-  erase(players: readonly string[]): string[];
+  erase(players: readonly string[]): Uncleaned;
   backUpIfDue(now: Date): void;
   close(): void;
 }

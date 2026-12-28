@@ -1,4 +1,6 @@
-import { type AddressInfo, connect, type Socket } from 'node:net';
+import { writeFile } from 'node:fs/promises';
+import { type AddressInfo, connect, createServer, type Socket } from 'node:net';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { ask, type Game, startGame } from './testing/game-server.ts';
 
@@ -20,9 +22,12 @@ afterEach(async () => {
 });
 
 /** Connects and sends only this, which may be nothing or half a request. */
-async function connectWith(text = '') {
-  const { port } = game.server.address() as AddressInfo;
-  const socket = connect(port, '127.0.0.1');
+async function connectWith(
+  text = '',
+  port = (game.server.address() as AddressInfo).port,
+  address = '127.0.0.1',
+) {
+  const socket = connect(port, address);
   open.push(socket);
   let received = '';
   let gone = false;
@@ -79,6 +84,19 @@ describe('strangers who hold connections open', () => {
     await wait(50);
     expect(strangers.filter(({ isGone }) => !isGone()).length).toBeLessThanOrEqual(5);
   });
+});
+
+test('strangers at one address do not push out someone at another who has yet to say who they are', async () => {
+  await start({ mostVisitors: 10 });
+  const { cookie } = game.newPlayer('Fern');
+  // A way in through this computer's other address.
+  const other = createServer((socket) => game.server.emit('connection', socket));
+  await new Promise<void>((ready) => other.listen(0, '::1', ready));
+  const player = await connectWith('', (other.address() as AddressInfo).port, '::1');
+  await many(60);
+  player.socket.write(`GET /sky HTTP/1.1\r\nHost: ${host}\r\nCookie: ${cookie}\r\n\r\n`);
+  await expect.poll(player.received).toContain('200 OK');
+  other.close();
 });
 
 test('a player who is connected stays connected, however many strangers come', async () => {
@@ -140,5 +158,17 @@ describe('something too slow is cut off on time', () => {
     trickle(player.socket);
     await player.closed;
     expect(performance.now() - began).toBeLessThan(2500);
+  });
+
+  test('a signed-in device that asks for something big and does not take it in', async () => {
+    const { cookie } = game.newPlayer('Fern');
+    await writeFile(join(game.clientFolder, 'big.js'), Buffer.alloc(30_000_000));
+    const player = await connectWith();
+    player.socket.pause();
+    player.socket.write(`GET /big.js HTTP/1.1\r\nHost: ${host}\r\nCookie: ${cookie}\r\n\r\n`);
+    const connected = () =>
+      new Promise<number>((counted) => game.server.getConnections((_, count) => counted(count)));
+    expect(await connected()).toBe(1);
+    await expect.poll(connected, { timeout: 2500 }).toBe(0);
   });
 });

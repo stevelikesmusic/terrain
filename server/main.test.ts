@@ -10,6 +10,7 @@ import {
   truncate,
   writeFile,
 } from 'node:fs/promises';
+import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -257,4 +258,40 @@ test('a home network setting that would open the game to more than a home stops 
   expect(code).toBe(1);
   expect(said).toContain('TERRAIN_HOME_NETWORK');
   expect(said).not.toContain('Terrain is at');
+});
+
+/** Takes a port, and gives back its number. */
+async function takePort() {
+  const taking = createServer();
+  await new Promise<void>((ready) => taking.listen(0, '127.0.0.1', ready));
+  return { port: (taking.address() as AddressInfo).port, free: () => taking.close() };
+}
+
+test("the administrator's page moves to another port when the one after the game's is taken", async () => {
+  const taken = await takePort();
+  let link = '';
+  await start(
+    JSON.stringify(file),
+    async () => {
+      const answer = await askForAdministratorLink(join(folder, 'data'));
+      link = 'link' in answer ? answer.link : answer.problem;
+      expect((await fetch(link)).status).toBe(200);
+    },
+    'data',
+    { PORT: String(taken.port - 1) },
+  );
+  taken.free();
+  expect(link).toMatch(/^http:/);
+  expect(new URL(link).port).not.toBe(String(taken.port));
+});
+
+test('a game port that is taken is explained', async () => {
+  const taken = await takePort();
+  const { said, code } = await start(JSON.stringify(file), undefined, 'data', {
+    PORT: String(taken.port),
+  });
+  taken.free();
+  expect(code).toBe(1);
+  expect(said).toContain(`Port ${taken.port} is in use`);
+  expect(said).not.toContain('EADDRINUSE');
 });

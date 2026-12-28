@@ -57,7 +57,7 @@ there already. With `pnpm dev`, open the link on port 5173 instead of 3000, at `
 
 Each player has one place in the world. Joining on another device takes over from the first.
 
-`pnpm admin` prints a link to the administrator's page, which opens only on this Mac, on the port after the game's. There
+`pnpm admin` prints a link to the administrator's page, which opens only on this Mac, on a port of its own. There
 you can add players, make links with a QR code, see each device and remove it, pause a player, and delete one. You are
 signed out after 15 minutes of doing nothing, and always after 4 hours.
 

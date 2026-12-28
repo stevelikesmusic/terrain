@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Administrator, createAdministrator } from './administrator.ts';
@@ -115,6 +117,7 @@ test.each([
   ['another website', { origin: 'https://example.com' }],
   ['another port on this Mac', { origin: 'http://127.0.0.1:3000' }],
   ['a page that hides where it is from', { origin: 'null' }],
+  ['a program that asks for another name', { host: 'example.com' }],
   [
     'a website that points its own name here',
     { host: 'example.com', origin: 'http://example.com' },
@@ -165,6 +168,28 @@ describe('the administrator is signed out', () => {
     expect(await statusOf(second)).toBe(401);
     expect(await statusOf(third)).toBe(200);
   });
+});
+
+test('something begun before signing out does nothing when it arrives after', async () => {
+  const secret = await signedIn();
+  const { port } = administrator.server.address() as AddressInfo;
+  const slow = request({
+    port,
+    host: '127.0.0.1',
+    path: '/add',
+    method: 'POST',
+    headers: { origin: `http://${address}`, authorization: `Bearer ${secret}` },
+  });
+  const answered = new Promise<number | undefined>((done) =>
+    slow.on('response', (response) => done(response.resume().statusCode)),
+  );
+  slow.write('{"nickname":');
+  // Until the server has seen the first half.
+  await once(administrator.server, 'request');
+  await press('leave', secret);
+  slow.end('"Fern"}');
+  expect(await answered).toBe(401);
+  expect(game.saves.playerNamed('Fern')).toBeUndefined();
 });
 
 describe('the administrator', () => {
@@ -247,7 +272,8 @@ describe('the administrator', () => {
       });
     expect(game.saves.nicknameOf(player)).toBe('Fern');
     expect((await press('delete', secret, { player, nickname: 'Fern' })).answer).toEqual({
-      uncleaned: [],
+      damaged: [],
+      unfinished: [],
     });
     const { players } = await list(secret);
     expect(players.map((left: { nickname: string }) => left.nickname)).toEqual(['Moss']);

@@ -4,7 +4,6 @@ import type { Socket } from 'node:net';
 export interface ConnectionLimits {
   mostVisitors: number;
   mostConnectionsEach: number;
-  slowestRequestSeconds: number;
 }
 
 /**
@@ -43,10 +42,7 @@ export class Connections {
   #addVisitor(socket: Socket) {
     // Never the address that a request claims to be passed on for, since anyone can write anything there.
     const address = socket.remoteAddress ?? '';
-    // However little it sends at a time, a visitor is done by then.
-    const timer = setTimeout(() => socket.destroy(), this.#limits.slowestRequestSeconds * 1000);
     const endVisit = () => {
-      clearTimeout(timer);
       remove(this.#visitors, address, socket);
       this.#endVisit.delete(socket);
     };
