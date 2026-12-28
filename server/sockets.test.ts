@@ -1,22 +1,43 @@
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, get, type Server } from 'node:http';
 import { type AddressInfo, createConnection, type Socket } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messages.ts';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
+import { openSaves, type Saves } from './saves.ts';
 import { openWorld } from './sockets.ts';
 
 let server: Server;
 let host: string;
+let folder: string;
+let saves: Saves;
+/** What the server complained about. Any test that expects a complaint must take it out. */
+let complaints: unknown[];
 const devices: WebSocket[] = [];
 
 beforeEach(async () => {
-  server = createServer();
-  openWorld(server, {
-    ticksPerSecond: 100,
-    mostTicksToCatchUp: 10,
-    pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
-    silentAfterSeconds: 0.3,
+  complaints = [];
+  vi.spyOn(console, 'error').mockImplementation((complaint) => complaints.push(complaint));
+  folder = await mkdtemp(path.join(tmpdir(), 'terrain-'));
+  saves = openSaves(folder, {
+    backUpEveryMinutes: 60,
+    latestBackupsToKeep: 1,
+    daysOfBackupsToKeep: 1,
   });
+  server = createServer();
+  openWorld(
+    server,
+    {
+      ticksPerSecond: 100,
+      mostTicksToCatchUp: 10,
+      pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
+      silentAfterSeconds: 0.3,
+      saveEverySeconds: 0.05,
+    },
+    saves,
+  );
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
   host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -24,11 +45,15 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const socket of devices.splice(0)) socket.terminate();
   await new Promise((closed) => server.close(closed));
+  saves.close();
+  await rm(folder, { recursive: true });
+  vi.restoreAllMocks();
+  expect(complaints).toEqual([]);
 });
 
 /** Opens a socket the way a browser showing the game would. */
-function connect(options: ClientOptions = {}, path = '/world') {
-  const socket = new WebSocket(`ws://${host}${path}`, { origin: `http://${host}`, ...options });
+function connect(options: ClientOptions = {}, address = '/world') {
+  const socket = new WebSocket(`ws://${host}${address}`, { origin: `http://${host}`, ...options });
   devices.push(socket);
   const messages: ServerMessage[] = [];
   const waiting = new Set<() => void>();
@@ -220,6 +245,31 @@ test('a refused visitor who hangs up abruptly does not stop the game for others'
   await device.until(() => (device.latest()?.tick ?? 0) > tick + 10);
   process.off('uncaughtException', crash);
   expect(crashes).toEqual([]);
+});
+
+test('when saving fails, the game goes on and says so once each time it starts failing', async () => {
+  const device = await join();
+  const { savePlaces } = saves;
+  const disk = { full: true, saves: 0 };
+  saves.savePlaces = (places) => {
+    disk.saves++;
+    if (disk.full) throw new Error('disk full');
+    savePlaces(places);
+  };
+  const severalSaves = async () => {
+    const from = disk.saves;
+    await device.until(() => disk.saves > from + 3);
+  };
+  const failed = expect.stringContaining('Saving failed');
+  await severalSaves();
+  expect(complaints).toEqual([failed]);
+  disk.full = false;
+  await severalSaves();
+  disk.full = true;
+  await severalSaves();
+  expect(complaints.splice(0)).toEqual([failed, failed]);
+  disk.full = false;
+  expect(device.state()).toBe('open');
 });
 
 test('the world keeps real time even when the computer is briefly busy', async () => {
