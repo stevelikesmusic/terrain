@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, type TestInfo, test } from '@playwright/test';
-import { drawn } from '../client/testing/see.ts';
+import { drawn, whereIs } from '../client/testing/see.ts';
 import { askForAdministratorLink } from '../server/commands.ts';
 import { type RealServer, realServer } from '../server/testing/real-server.ts';
 import { openWithLink } from '../server/testing/sign-in-page.ts';
@@ -94,4 +94,36 @@ test('while the game keeps trying, it says so once and not again at every try', 
   await expect.poll(() => tries, { timeout: 15_000 }).toBeGreaterThan(already + 1);
   await fern.waitForTimeout(1500);
   expect(await first?.evaluate((message) => message.isConnected)).toBe(true);
+});
+
+test('a device that was signed out while it was away gets the sign-in page', async ({
+  browser,
+}, running) => {
+  server = await realServer();
+  const fern = await child(browser, running, 'Fern');
+  await server.kill();
+  await expect(fern.getByRole('alert')).toBeVisible();
+  await fern.context().clearCookies();
+  await server.start();
+  await expect(fern.getByRole('status')).toHaveText(/ask the grown-up who runs Terrain/, {
+    timeout: 15_000,
+  });
+});
+
+test('while the connection is lost, your creature stands still', async ({ browser }, running) => {
+  server = await realServer();
+  const fern = await child(browser, running, 'Fern');
+  await fern.keyboard.down('KeyD');
+  await expect(async () => {
+    const before = await fern.screenshot();
+    await fern.waitForTimeout(200);
+    expect(before.equals(await fern.screenshot())).toBe(false);
+  }).toPass();
+  await server.kill();
+  await expect(fern.getByRole('alert')).toBeVisible();
+  await expect.poll(() => whereIs(fern, 'you')).toBeDefined();
+  // Nothing in the picture moves any more, though the key is still down.
+  const before = await fern.screenshot();
+  await fern.waitForTimeout(500);
+  expect(before.equals(await fern.screenshot())).toBe(true);
 });

@@ -42,6 +42,8 @@ main button {
   padding: 1.5rem;
   border-radius: 1rem;
   background: #2f4a33;
+  /* Darkens the whole game behind it, since nobody can play on meanwhile. */
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55);
   color: #fff;
   font-size: 1.25rem;
   text-align: center;
