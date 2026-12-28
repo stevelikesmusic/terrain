@@ -247,18 +247,29 @@ test('a refused visitor who hangs up abruptly does not stop the game for others'
   expect(crashes).toEqual([]);
 });
 
-test('when saving fails, the game goes on and says so once', async () => {
+test('when saving fails, the game goes on and says so once each time it starts failing', async () => {
   const device = await join();
   const { savePlaces } = saves;
-  saves.savePlaces = () => {
-    throw new Error('disk full');
+  const disk = { full: true, saves: 0 };
+  saves.savePlaces = (places) => {
+    disk.saves++;
+    if (disk.full) throw new Error('disk full');
+    savePlaces(places);
   };
-  const tick = device.latest()?.tick ?? 0;
-  // 50 ticks are half a second, in which about ten saves fail.
-  await device.until(() => (device.latest()?.tick ?? 0) > tick + 50);
+  const severalSaves = async () => {
+    const from = disk.saves;
+    await device.until(() => disk.saves > from + 3);
+  };
+  const failed = expect.stringContaining('Saving failed');
+  await severalSaves();
+  expect(complaints).toEqual([failed]);
+  disk.full = false;
+  await severalSaves();
+  disk.full = true;
+  await severalSaves();
+  expect(complaints.splice(0)).toEqual([failed, failed]);
+  disk.full = false;
   expect(device.state()).toBe('open');
-  saves.savePlaces = savePlaces;
-  expect(complaints.splice(0)).toEqual([expect.stringContaining('Saving failed')]);
 });
 
 test('the world keeps real time even when the computer is briefly busy', async () => {

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,4 +83,14 @@ test('changed numbers reach the running game', async () => {
     socket.terminate();
     expect(welcome).toMatchObject({ pace: { walkMetresPerSecond: 7, runMetresPerSecond: 9 } });
   });
+});
+
+test('a damaged saved game stops the server, and says what is wrong and where to look', async () => {
+  await mkdir(join(folder, 'data'));
+  await writeFile(join(folder, 'data', 'terrain.db'), 'This was a saved game once. '.repeat(100));
+  const { said, code } = await start(JSON.stringify(file));
+  expect(code).toBe(1);
+  expect(said).toContain('terrain.db cannot be used: it is damaged.');
+  expect(said).toContain('README');
+  expect(said).not.toContain('Terrain is at');
 });
