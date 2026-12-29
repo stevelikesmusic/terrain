@@ -30,6 +30,8 @@ While F1 is under way, `builder-2` starts B1, whose rules need only the creature
 writes that format first and shares it early.
 `builder` owns A pieces, `builder-2` owns B pieces, and each J piece names an owner for each part.
 
+**Changed on December 29, 2026:** a first version of A2 comes before the rest of A1, right after the stand-in creature.
+
 **The biggest risk goes first.** A1 decides how free the creature builder can be. If it fails its checks
 after two review rounds, stop and report. The fallback is limits on allowed shapes, and the user chooses.
 
@@ -211,12 +213,27 @@ How it is built (approved December 29, 2026):
   setting up a body takes 0.1 to 0.7 seconds, which is too slow. It is finished in this order: turning on the spot,
   set-up time, close-set legs in turns. This must be done before other children play (J4). Until then, bumping legs
   don't hold up the next steps, and the 1,000-body check reports them without failing.
-- **A stand-in creature comes first.** The four-legged creature from the look tests walks in the real valley, with two
-  legs as a choice, so the user can judge how the game feels. It is thrown away when the real skin arrives.
-- **Then whole bodies move, before any skin:** alternating legs, bob, sway, a bending spine, a real slither, and life
-  while standing still. See [how bodies move](https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/specs/2026-12-29-body-movement.md).
+- **A stand-in creature comes first.** The four-legged creature from the look tests walks in the real valley, or one with
+  no legs, so the user can judge how the game feels. It is thrown away when players' own creatures arrive. Its second
+  version, with two legs and for other players, is dropped.
+- **Then a first creature builder** (decided by the user, December 29, 2026), so that feedback comes from playing with
+  creatures of one's own. See A2. Natural movement and the finished skin follow it.
+- **Then whole bodies move:** alternating legs, bob, sway, a bending spine, a real slither, and life while standing still.
+  See [how bodies move](https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/specs/2026-12-29-body-movement.md).
 
 ### A2 Creature builder
+**First version, right after the stand-in creature:**
+1. Change a body and see it at once: stretch and widen it, and add, move, lengthen and remove legs. Undo and redo.
+2. Bodies are simple rounded shapes in a color the player picks, drawn straight from the design. They have no finished
+   skin yet, and legs may bump.
+3. Save it on the server, which checks the growth budget and organ room, and walk into the valley as it, on the walk that is
+   saved on the `a1-walk` branch. Its own pace comes from the biology rules.
+4. Friends see each other's creatures.
+
+It works with mouse and touch from the start. Each number is about one pull request, and the user tries it after 1 and after 3.
+Then come natural movement and the skin, and the rest of this list.
+
+**The whole of it:**
 - Drag to stretch, widen, place and scale parts; mirrored by default; undo and redo; never invalid.
 - Every part has its own width and hardness. Six stomachs, heart, lungs or gills, brain, warm or cold
   blood, skin, fur or scales, colors and patterns.
