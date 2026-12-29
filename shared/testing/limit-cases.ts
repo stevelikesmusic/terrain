@@ -1,5 +1,5 @@
-import type { Design, Part, PartOf, PartType } from '../design/format.ts';
 import { ribbon, strider, trundler } from './examples.ts';
+import type { Design, Part, PartOf, PartType } from '../design/format.ts';
 
 /** For tests: every limit on a body, with a design just inside it and one just outside. */
 export interface LimitCase {
