@@ -236,7 +236,7 @@ function grass(
     painted.z.mul(0.8).add(0.85),
   );
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
-  material.maskNode = outOfTheWay(scene);
+  // Too short to hide anything, so none of it is cleared out of the way.
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   return mesh;
