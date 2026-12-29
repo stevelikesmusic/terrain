@@ -468,7 +468,8 @@ describe('when all 12 places are taken', () => {
     playing[0]?.socket.close();
     await playing[1]?.until(() => playing[1]?.latest()?.players.length === 11);
     await join({ headers: { cookie } });
-    expect(playing[1]?.latest()?.players).toHaveLength(12);
+    // The others hear about it a moment later.
+    await expect.poll(() => playing[1]?.latest()?.players.length).toBe(12);
   });
 
   test('someone who is playing can still go on on another device', async () => {
