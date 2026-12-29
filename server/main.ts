@@ -72,6 +72,7 @@ const saveAll = openWorld(app, {
   ...tuning.connection,
   ...tuning.saving,
   pace: tuning.movement,
+  sky: tuning.sky,
   saves,
   signIn,
   gate,

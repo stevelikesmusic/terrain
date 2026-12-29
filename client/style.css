@@ -29,6 +29,16 @@ main {
   pointer-events: none;
 }
 
+/* Light letters with a dark edge, to be read against a noon sky and a night one. */
+main h1,
+main p {
+  color: #fff;
+  text-shadow:
+    0 0 3px #000,
+    0 0 8px rgb(0 0 0 / 0.7),
+    0 1px 2px #000;
+}
+
 main button {
   pointer-events: auto;
 }

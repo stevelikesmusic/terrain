@@ -55,7 +55,7 @@ export function startWalking(
     camera.lookAt(at.x, at.y, at.z);
     return company.serverSeconds(now);
   };
-  return { beforeFrame, turn: connection.turn };
+  return { beforeFrame, turn: connection.turn, sky: () => company.sky() };
 }
 
 /** Tells the player about the connection when there is something to know. */
