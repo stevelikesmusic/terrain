@@ -131,3 +131,77 @@ export function waterMesh(valley: Valley, patch: Patch): Mesh {
   };
   return meshOf(patch, corner, (column, row) => around(column, row).length > 0);
 }
+
+/** How far beyond the edge each ring of the surrounding hills lies, in metres. */
+const RINGS = [0, 10, 30, 70, 140, 240, 380];
+const HILL_METRES = 55;
+
+/**
+ * Hills all around the valley, from the last corners of its ground outwards, so that nobody sees the world end. No
+ * creature ever gets there, so they are only drawn, and are coarse further out.
+ */
+export function surroundMesh(valley: Valley): Mesh {
+  const { half, spacing, groundAt } = valley;
+  const along = (half * 2) / spacing;
+  /** Every corner along the edge of the ground, once round. */
+  const edge = [
+    [-1, -1, 0, 1],
+    [-1, 1, 1, 0],
+    [1, 1, 0, -1],
+    [1, -1, -1, 0],
+  ].flatMap(([x = 0, z = 0, east = 0, south = 0]) =>
+    Array.from({ length: along }, (_, i) => [
+      x * half + east * i * spacing,
+      z * half + south * i * spacing,
+    ]),
+  );
+  const rows = RINGS.map((beyond) =>
+    edge.map(([atX = 0, atZ = 0]): Triple => {
+      const x = (atX * (half + beyond)) / half;
+      const z = (atZ * (half + beyond)) / half;
+      const up = Math.min(1, beyond / 110);
+      const lumps = 0.45 + 0.8 * mottle(x, z, 170) + 0.3 * mottle(x + 300, z, 55);
+      return [x, groundAt(atX, atZ).height + HILL_METRES * up * up * (3 - 2 * up) * lumps, z];
+    }),
+  );
+  const count = edge.length;
+  const index: number[] = [];
+  for (let ring = 0; ring + 1 < RINGS.length; ring++)
+    for (let i = 0; i < count; i++) {
+      const [a, b] = [ring * count + i, ring * count + ((i + 1) % count)];
+      index.push(a, a + count, b, b, a + count, b + count);
+    }
+  const places = rows.flat();
+  const positions = Float32Array.from(places.flat());
+  // Each corner leans as the triangles that meet there do, by their size.
+  const leans = new Float32Array(positions.length);
+  for (let t = 0; t < index.length; t += 3) {
+    const at = index.slice(t, t + 3);
+    const [a, b, c] = at.map((i) => places[i] ?? UP);
+    const [u, v] = [b, c].map((p) => [0, 1, 2].map((k) => (p?.[k] ?? 0) - (a?.[k] ?? 0)));
+    const [ux = 0, uy = 0, uz = 0] = u ?? [];
+    const [vx = 0, vy = 0, vz = 0] = v ?? [];
+    const face = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    for (const i of at)
+      face.forEach((part, k) => {
+        leans[3 * i + k] = (leans[3 * i + k] ?? 0) + part;
+      });
+  }
+  const normals = leans.map((part, i) => {
+    const first = i - (i % 3);
+    return part / Math.hypot(...leans.subarray(first, first + 3));
+  });
+  const colors = Float32Array.from(
+    places.flatMap(([x, , z], i) => {
+      const [atX = 0, atZ = 0] = edge[i % count] ?? [];
+      // The edge's own color, giving way to forest.
+      const share = Math.min(1, (RINGS[Math.floor(i / count)] ?? 0) / 30);
+      const near = groundColor(valley, atX, atZ);
+      const shade = 0.7 + 0.6 * mottle(x, z, 40);
+      return near.map(
+        (part, k) => part + ((GROUND['forest floor'][k] ?? 0) * shade - part) * share,
+      );
+    }),
+  );
+  return { positions, normals, colors, index };
+}

@@ -27,7 +27,13 @@ import {
   type UniformNode,
 } from 'three/webgpu';
 import type { ScenePart } from '../view/view.ts';
-import { groundMesh, type Patch, type Mesh as Triangles, waterMesh } from './meshes.ts';
+import {
+  groundMesh,
+  type Patch,
+  surroundMesh,
+  type Mesh as Triangles,
+  waterMesh,
+} from './meshes.ts';
 
 /** Squares of the grid along one side of a patch: 100 metres, small enough to leave out most of the valley. */
 const PATCH = 50;
@@ -84,6 +90,7 @@ export function valleyView(valley: ReturnType<typeof theValley>, horizon: Color)
   }));
 
   const object = new Group();
+  object.add(new Mesh(geometryOf(surroundMesh(valley)), ground));
   for (const patch of patches) {
     object.add(new Mesh(geometryOf(groundMesh(valley, patch)), ground));
     const surface = waterMesh(valley, patch);
