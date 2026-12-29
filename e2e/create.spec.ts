@@ -22,13 +22,15 @@ async function middleOf(page: Page, name: string) {
 }
 
 async function open(page: Page) {
+  // Test machines draw without a graphics card, and the shape is the same in both.
+  await page.addInitScript(() => localStorage.setItem('quality', 'low'));
   await page.goto('/create');
   await drawn(page);
   // Two legs of its own on each side, so the last dot is there once the creature is.
   await expect(dot(page, 'Leg length 2')).toBeVisible();
 }
 
-test('a player shapes a body with a mouse, takes it back, and finds it again after reloading', async ({
+test('a player stretches a body with a mouse, takes it back and does it again', async ({
   page,
 }) => {
   await open(page);
@@ -55,19 +57,22 @@ test('a player shapes a body with a mouse, takes it back, and finds it again aft
   expect(await kept(page)).toEqual(start);
   await press(page, 'Redo');
   expect(await kept(page)).toEqual(long);
+});
 
+test('a creature keeps its color and legs when the page is opened again', async ({ page }) => {
+  await open(page);
   await press(page, 'Color');
   await press(page, 'Blue');
   await press(page, 'Remove legs');
   const last = await kept(page);
-  expect(last.color.base).not.toBe(long.color.base);
-  expect(legs(last)).toHaveLength(2);
+  expect(last.color.base).not.toBe(starter.color.base);
+  expect(legs(last)).toHaveLength(1);
 
   await page.reload();
   await drawn(page);
   await press(page, 'Add legs');
   expect((await kept(page)).color).toEqual(last.color);
-  expect(legs(await kept(page))).toHaveLength(3);
+  expect(legs(await kept(page))).toHaveLength(2);
 });
 
 test('the arrow keys do what a mouse does, and what they did can be undone in one go', async ({
