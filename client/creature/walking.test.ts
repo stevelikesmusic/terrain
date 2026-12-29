@@ -3,7 +3,7 @@ import type { Place } from '@terrain/shared/movement/walk.ts';
 import { strideMetres } from '@terrain/shared/movement/stride.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
-import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
+import { crowdedLegs, randomDesign } from '@terrain/shared/testing/random-designs.ts';
 import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
@@ -154,4 +154,13 @@ test('legs keep their length while they walk', () => {
       });
     }
   }
+});
+
+test('a creature with crowded legs has every leg somewhere, however its hips are arranged', async () => {
+  const isSomewhere = (design: Design) => {
+    const { walking } = journey(design, 0.2, 1 / 30, forward(running(design)));
+    const spots = walking.body().legs.flatMap(({ knee, ankle }) => [knee, ankle]);
+    for (const { x, y, z } of spots) expect(Number.isFinite(x + y + z)).toBe(true);
+  };
+  await fc.assert(fc.property(crowdedLegs, isSomewhere), randomRuns(30));
 });
