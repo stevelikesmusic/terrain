@@ -33,7 +33,9 @@ export function zoomed(
   free: Free,
   moved: Spot = { x: 0, y: 0 },
 ): Zoom {
-  const times = clamp(from.times * by, FARTHEST, CLOSEST);
+  const wish = clamp(from.times * by, FARTHEST, CLOSEST);
+  // Rounding must not leave it a hair closer than whole. Even a slow pinch moves it by far more than this.
+  const times = Math.abs(wish - 1) < 1e-9 ? 1 : wish;
   const share = times / from.times;
   const right = at.x - (at.x - from.right) * share + moved.x;
   const down = at.y - (at.y - from.down) * share + moved.y;

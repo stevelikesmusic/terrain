@@ -15,7 +15,8 @@
 .stage {
   position: fixed;
   inset: 0;
-  overflow: hidden;
+  /* Hidden parts could still be scrolled to with the Tab key, which would pull the dots off the creature. */
+  overflow: clip;
   touch-action: none;
   cursor: grab;
 }

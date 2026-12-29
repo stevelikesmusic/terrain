@@ -333,7 +333,7 @@ function showZoom() {
   const { times } = stage.zoom;
   zoomTool('in').disabled = times >= CLOSEST;
   zoomTool('out').disabled = times <= FARTHEST;
-  zoomTool('whole').disabled = Math.abs(times - 1) < 0.001;
+  zoomTool('whole').disabled = times === 1;
 }
 
 const ZOOMS: Record<string, () => void> = {
