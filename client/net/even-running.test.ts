@@ -57,7 +57,8 @@ function run({ delay, uneven }: Link, frames: number[]) {
   const devices = [0, 1].map(() => {
     const company = new Company();
     const [up, down] = [wire(), wire()];
-    const welcome = { ...world.join(), turn: 1, friendsBehindSeconds: 0.1 };
+    const sky = { dayLightSeconds: 100, nightSeconds: 50 };
+    const welcome = { ...world.join(), turn: 1, friendsBehindSeconds: 0.1, sky };
     down.post(() => company.hear(welcome, now));
     return { you: welcome.you, company, up, down };
   });
