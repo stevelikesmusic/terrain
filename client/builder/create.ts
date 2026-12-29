@@ -18,7 +18,7 @@ import { type Grip, gripAt, gripsOf, type Look, pull, type Spot } from './grips.
 import { openedWith, pullWithin } from './growing.ts';
 import { History } from './history.ts';
 import { Poses } from './poses.ts';
-import { settling } from './settle.ts';
+import { settling } from '../creature/settle.ts';
 import { addLegs, paint, reachAgain, removeLegs, type Stopped, standsOn } from './shaping.ts';
 import { Stage } from './stage.ts';
 import { CLOSEST, FARTHEST, type Free } from './zoom.ts';

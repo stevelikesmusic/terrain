@@ -1,3 +1,4 @@
+import type { Design } from '@terrain/shared/design/format.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import {
   CapsuleGeometry,
@@ -19,6 +20,8 @@ export interface Capsules extends ScenePart {
   yours: Object3D;
   /** Says where everyone is now. Anyone who is not mentioned is gone. */
   show(you: Place | undefined, others: ReadonlyMap<number, Place>): void;
+  /** Gives your own creature this body. Returns how long and high it is, in metres. Plain shapes have no body. */
+  become?(design: Design): { long: number; high: number };
 }
 
 export function capsules(groundAt: (x: number, z: number) => { height: number }): Capsules {

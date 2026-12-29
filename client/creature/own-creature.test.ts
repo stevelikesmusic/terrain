@@ -1,7 +1,7 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { strider } from '@terrain/shared/testing/examples.ts';
-import { Mesh, type Object3D, PerspectiveCamera } from 'three/webgpu';
+import { type Mesh, type Object3D, PerspectiveCamera } from 'three/webgpu';
 import { expect, test } from 'vitest';
 import { capsules } from '../view/capsules.ts';
 import type { Frame, Picture } from '../view/view.ts';
@@ -27,7 +27,7 @@ function creature() {
     forget() {},
   }));
   const before = new Set<Object3D>(made.object.children);
-  made.setup?.({ quality: 'low' } as Picture);
+  void made.setup?.({ quality: 'low' } as Picture);
   const body = made.object.children.find((one) => !before.has(one)) as Mesh;
   return { ...made, body, settle: () => found() };
 }

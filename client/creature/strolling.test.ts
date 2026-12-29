@@ -108,8 +108,8 @@ describe.each(legged)('on %s', (_, design) => {
 
 test('after a stop, all four feet are back on the ground within a second', () => {
   const stroll = new Stroll(quickStanding(starter));
-  let z = 0;
-  for (let i = 0; i < 100; i++) stroll.go(FRAME, { x: 0, z: (z += 0.05), heading: 0 }, flat);
+  const z = 5;
+  for (let i = 0; i <= 100; i++) stroll.go(FRAME, { x: 0, z: i * 0.05, heading: 0 }, flat);
   for (let i = 0; i < 60; i++) stroll.go(FRAME, { x: 0, z, heading: 0 }, flat);
   const standing = new Stroll(quickStanding(starter));
   standing.go(FRAME, { x: 0, z, heading: 0 }, flat);
