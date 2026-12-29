@@ -20,11 +20,12 @@ const changeMessages = (page: Page, change: (message: Record<string, unknown>) =
   });
 
 test("the sky follows the server's time and the server's days", async ({ page }) => {
-  // The test server's day lasts an hour. This puts its clock two minutes into the night after.
-  let ticksLater = 0;
+  // The test server's day lasts an hour, and this is midnight after it. The time is set, not added to the
+  // server's, which has run for as long as the tests before took: the night is short, and it would be day again.
+  let tickSeconds = 0;
   await changeMessages(page, (message) => {
-    if (message.type === 'welcome') ticksLater = (3600 + 120) / (message.tickSeconds as number);
-    if (message.type === 'world') message.tick = (message.tick as number) + ticksLater;
+    if (message.type === 'welcome') tickSeconds = message.tickSeconds as number;
+    if (message.type === 'world') message.tick = Math.round((3600 + 120) / tickSeconds);
     return message;
   });
   // Not held still, unlike in the other tests.
