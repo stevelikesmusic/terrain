@@ -47,6 +47,18 @@ test('however someone zooms, the creature cannot be lost, and is in the middle w
   await fc.assert(kept, randomRuns(200));
 });
 
+test('at its closest, the view stays where it is', () => {
+  const closest = zoomed(WHOLE, CLOSEST, { x: 130, y: 500 }, free);
+  expect(zoomed(closest, 1.5, { x: 700, y: 100 }, free)).toEqual(closest);
+});
+
+test('going back as far as someone came shows all of the creature again', () => {
+  const [closer, back] = [Math.exp(0.24), Math.exp(-0.24)];
+  const steps = [closer, closer, closer, back, back, back];
+  const at = { x: 130, y: 500 };
+  expect(steps.reduce((zoom, by) => zoomed(zoom, by, at, free), WHOLE)).toEqual(WHOLE);
+});
+
 test('two fingers that move together move the view with them', () => {
   const close = zoomed(WHOLE, 2, middle, free);
   const moved = zoomed(close, 1, middle, free, { x: 30, y: -20 });

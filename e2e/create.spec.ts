@@ -155,6 +155,20 @@ test('buttons and keys look closer and farther away, as far as is useful', async
   expect(await longOnScreen(page)).toBeGreaterThan(long * 0.5);
 });
 
+test('the dots stay on the creature when the Tab key reaches one outside the picture', async ({
+  page,
+}) => {
+  await open(page);
+  const nose = await middleOf(page, 'Stretch the front');
+  await page.mouse.move(nose.x, nose.y);
+  await page.mouse.wheel(0, -600);
+  await expect.poll(async () => (await middleOf(page, 'Stretch the back')).x).toBeGreaterThan(1280);
+  await dot(page, 'Stretch the back').focus();
+  for (let i = 0; i < 16; i++) await page.keyboard.press('Tab');
+  const { x, y } = await middleOf(page, 'Stretch the front');
+  expect(Math.hypot(x - nose.x, y - nose.y)).toBeLessThan(6);
+});
+
 test('the game leads to shaping a creature, and back', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'Shape a creature' }).click();
