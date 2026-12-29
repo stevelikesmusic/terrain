@@ -5,6 +5,8 @@ import { groundMesh, type Mesh, waterMesh } from './meshes.ts';
 const valley = theValley();
 /** Ten squares each way, across the river. */
 const patch = { column: 135, row: 100, squares: 10 };
+/** Half in the water and half on the bank. */
+const bank = { column: 80, row: 100, squares: 10 };
 /** The same, high and dry on the ridge. */
 const dry = { column: 10, row: 120, squares: 10 };
 
@@ -55,6 +57,30 @@ describe('the ground that is drawn', () => {
   });
 });
 
+describe('the slopes of the ground that is drawn', () => {
+  test('are lit from the side they face: each normal leans downhill', () => {
+    const { positions, normals } = groundMesh(valley, dry);
+    const height = (x: number, z: number) => valley.groundAt(x, z).height;
+    let steep = 0;
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x = 0, , z = 0] = positions.slice(i, i + 3);
+      const rises = [
+        height(x + 2, z) - height(x - 2, z),
+        height(x, z + 2) - height(x, z - 2),
+      ] as const;
+      for (const [rise, lean] of [
+        [rises[0], normals[i] as number],
+        [rises[1], normals[i + 2] as number],
+      ] as const) {
+        if (Math.abs(rise) < 0.2) continue;
+        steep++;
+        expect(Math.sign(lean)).toBe(-Math.sign(rise));
+      }
+    }
+    expect(steep).toBeGreaterThan(20);
+  });
+});
+
 describe('the water that is drawn', () => {
   test('is at the surface wherever it is deep enough to see', () => {
     const corners = triangles(waterMesh(valley, patch)).flat();
@@ -63,6 +89,21 @@ describe('the water that is drawn', () => {
       const water = valley.waterAt(x, z);
       if (water) expect(y).toBeCloseTo(water.level, 4);
     }
+  });
+
+  test('runs level into the bank: a dry corner is as high as the water beside it', () => {
+    let dryCorners = 0;
+    for (const [x, y, z] of triangles(waterMesh(valley, bank)).flat()) {
+      if (valley.waterAt(x, z)) continue;
+      const beside = [-2, 0, 2]
+        .flatMap((u) => [-2, 0, 2].map((w) => valley.waterAt(x + u, z + w)?.level))
+        .filter((level) => level !== undefined);
+      if (beside.length === 0) continue;
+      dryCorners++;
+      expect(y).toBeGreaterThan(Math.min(...beside) - 0.01);
+      expect(y).toBeLessThan(Math.max(...beside) + 0.01);
+    }
+    expect(dryCorners).toBeGreaterThan(10);
   });
 
   test('covers every corner of the ground that is under water', () => {

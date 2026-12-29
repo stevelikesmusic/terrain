@@ -64,13 +64,6 @@ test('the sky moves on as real time passes', async () => {
   expect(await (await fetch(`${address}/sky`)).json()).toEqual({ phase: 'night', progress: 0.5 });
 });
 
-test('the game is told how long this server makes its days, to light them by', async () => {
-  expect(await (await fetch(`${address}/sky/lengths`)).json()).toEqual({
-    dayLightSeconds: 100,
-    nightSeconds: 50,
-  });
-});
-
 test('a visitor receives the game page as a web page', async () => {
   const response = await fetch(address);
   expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');

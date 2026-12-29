@@ -30,4 +30,8 @@ test('the address can hold the sky still, to look at any time of day', () => {
   expect(viewSettings({ ...mac, address: '?sky=600' }).skyHeldAt).toBe(600);
   expect(viewSettings({ ...mac, address: '?sky=noon' }).skyHeldAt).toBeUndefined();
   expect(viewSettings({ ...mac, address: '?sky=' }).skyHeldAt).toBeUndefined();
+  expect(viewSettings({ ...mac, address: '?sky=600s' }).skyHeldAt).toBeUndefined();
+  expect(viewSettings({ ...mac, address: '?sky=1e999' }).skyHeldAt).toBeUndefined();
+  expect(viewSettings({ ...mac, address: '?sky=-5' }).skyHeldAt).toBeUndefined();
+  expect(viewSettings({ ...mac, address: '?sky=0' }).skyHeldAt).toBe(0);
 });

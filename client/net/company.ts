@@ -67,6 +67,11 @@ export class Company {
     return places;
   }
 
+  /** How long the server's days are. Undefined until its time is known too. */
+  sky(): WelcomeMessage['sky'] | undefined {
+    return this.#clock.knows ? this.#welcome?.sky : undefined;
+  }
+
   /** The time on the server, which is the same for everyone. */
   serverSeconds(now: number): number {
     return this.#clock.at(now);

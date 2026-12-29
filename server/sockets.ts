@@ -8,6 +8,7 @@ import {
   readDeviceMessage,
   type ServerMessage,
 } from '@terrain/shared/protocol/messages.ts';
+import type { SkyLengths } from '@terrain/shared/world/sky.ts';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { newComplaints } from './complaints.ts';
 import type { Gate } from './gate.ts';
@@ -22,6 +23,7 @@ export interface SocketOptions extends WorldSettings {
   saveEverySeconds: number;
   mostPlayers: number;
   friendsBehindSeconds: number;
+  sky: SkyLengths;
   saves: Saves;
   signIn: SignIn;
   gate: Gate;
@@ -151,8 +153,8 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
         sendAway(socket, WORLD_FULL, String(turn));
         return;
       }
-      const { friendsBehindSeconds } = options;
-      send(socket, { ...letIn(socket, device, place), turn, friendsBehindSeconds });
+      const { friendsBehindSeconds, sky } = options;
+      send(socket, { ...letIn(socket, device, place), turn, friendsBehindSeconds, sky });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
         if (!playing) return;
