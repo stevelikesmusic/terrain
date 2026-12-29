@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { overlap } from './overlap.ts';
-import type { Volume } from './standing.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
 
 /** A flat foot 400 mm long, 200 mm wide and 100 mm high, pointing forward from here. */
 const foot = (x: number, y: number, z: number): Volume => ({

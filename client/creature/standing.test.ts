@@ -7,8 +7,9 @@ import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { touching } from './overlap.ts';
-import type { Point } from './point.ts';
-import { type StandingBody, standing, type Volume } from './standing.ts';
+import type { Point } from '@terrain/shared/movement/point.ts';
+import { type StandingBody, standing } from './standing.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const lowest = ({ from, to, fromRadius, toRadius, tall }: Volume) =>

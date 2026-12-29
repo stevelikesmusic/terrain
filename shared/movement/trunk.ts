@@ -1,7 +1,19 @@
-import type { Design, PartOf } from '@terrain/shared/design/format.ts';
-import { spineLength } from '@terrain/shared/design/rules.ts';
+import type { Design, PartOf } from '../design/format.ts';
+import { spineLength } from '../design/rules.ts';
 import { add, clamp, type Point } from './point.ts';
-import type { Volume } from './standing.ts';
+
+/** A rounded piece of a body that narrows evenly from one end to the other. Sizes are metres. */
+export interface Volume {
+  of: 'trunk' | 'head' | 'tail' | 'thigh' | 'shin' | 'foot';
+  /** Which leg it belongs to, such as `4 left`. */
+  limb?: string;
+  from: Point;
+  to: Point;
+  fromRadius: number;
+  toRadius: number;
+  /** Height as a share of width. */
+  tall: number;
+}
 
 /** The body without its legs, tilted and lifted. Everything lies in the plane x = 0. */
 export interface Trunk {
