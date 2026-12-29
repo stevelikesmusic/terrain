@@ -9,6 +9,7 @@ import {
   conditionOf,
   lifeMinutes,
   livedAfter,
+  speedAtAge,
 } from './age.ts';
 import { unhurt, type Wound } from './health.ts';
 import type { Needs } from './needs.ts';
@@ -147,6 +148,20 @@ describe('a life worked out by hand', () => {
     expect(at(5, 0).size).toBeCloseTo(0.7, 5);
     expect(at(10, 0).size).toBe(1);
     expect(at(39, 0).size).toBe(1);
+  });
+
+  test('runs more slowly while small, by the square root of its size', () => {
+    expect([at(0, 0).pace, at(5, 0).pace, at(10, 0).pace]).toEqual([
+      expect.closeTo(Math.sqrt(0.4), 5),
+      expect.closeTo(Math.sqrt(0.7), 5),
+      1,
+    ]);
+  });
+
+  test('is never made slower than the slowest useful pace', () => {
+    const slowest = tuning.bodyMovement.slowestPace;
+    expect(speedAtAge(2, { pace: 0.5 }, tuning)).toBe(1);
+    expect(speedAtAge(slowest * 1.2, { pace: 0.5 }, tuning)).toBe(slowest);
   });
 
   test('slows gently through old age', () => {
