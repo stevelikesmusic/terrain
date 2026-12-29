@@ -35,8 +35,10 @@ suggestions on [45](https://github.com/stevelikesmusic/terrain/pull/45).
   version of the creature builder (A2 in the plan), one pull request per numbered step. Then
   [how bodies move](../superpowers/specs/2026-12-29-body-movement.md), then skin. The walk is saved on `a1-walk`, in
   `client/creature/WALKING.md`.
-- `builder-2`: working on plants that don't visibly change with distance, and denser grass on High. Then tree trunks that stop creatures, the look pass (glowing sun and moon,
-  soft shining stars, stream edges, stars behind clouds, far hills, real shadows on High), the legs' balance now that 38 is in, rain.
+- `builder-2`: working on plants that don't visibly change with distance, and denser grass on High. Then the demo's
+  look on High, since the user misses it (textured ground, real shadows, rocks, moss, flowers, mushrooms, vines, warm light;
+  `~/dev/terrain-spike-biped` is the target), then tree trunks that stop creatures, the rest of the look pass (glowing sun and moon,
+  soft shining stars, stream edges, stars behind clouds, far hills), the legs' balance now that 38 is in, rain.
 - Measuring the real game on the Pixel 6: held. The user may try an open-weight model on it, from a GitHub issue. See
   [the phone results](../look-tests/pixel-6-forest.md).
 
