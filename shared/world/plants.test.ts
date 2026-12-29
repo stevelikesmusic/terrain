@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { type PlantKind, plantsOf } from './plants.ts';
+import { buildValley, theValley, type Zone } from './valley.ts';
+import map from './valley.json' with { type: 'json' };
+
+const valley = theValley();
+const trees = plantsOf(valley, 'tree');
+const shrubs = plantsOf(valley, 'shrub');
+const KINDS: [PlantKind, typeof trees][] = [
+  ['tree', trees],
+  ['shrub', shrubs],
+];
+
+/** Plants for each hectare of each zone, counted over the whole valley. */
+function thickness(plants: typeof trees) {
+  const ground: Record<Zone, number> = {
+    'deep water': 0,
+    riverbank: 0,
+    'forest floor': 0,
+    ridge: 0,
+  };
+  const grown = { ...ground };
+  for (let x = -249; x < 250; x += 4)
+    for (let z = -249; z < 250; z += 4) ground[valley.zoneAt(x, z)] += 16 / 10_000;
+  for (const { x, z } of plants) grown[valley.zoneAt(x, z)] += 1;
+  return (zone: Zone) => grown[zone] / ground[zone];
+}
+
+describe.each(KINDS)('where the %ss stand', (kind, plants) => {
+  const { fromWater, gap } = map.plants[kind];
+
+  it('is the same for everyone', () => {
+    expect(plantsOf(buildValley(), kind)).toEqual(plants);
+  });
+
+  it('is never in water, or close beside it', () => {
+    const wet = plants.filter(({ x, z }) =>
+      [
+        [0, 0],
+        [fromWater, 0],
+        [-fromWater, 0],
+        [0, fromWater],
+        [0, -fromWater],
+      ].some(([east = 0, south = 0]) => valley.waterAt(x + east, z + south) !== undefined),
+    );
+    expect(wet).toEqual([]);
+  });
+
+  it('leaves the clearing where players start', () => {
+    const { x, z, radius } = map.plants.clearing;
+    const nearest = Math.min(...plants.map((p) => Math.hypot(p.x - x, p.z - z)));
+    expect(nearest).toBeGreaterThanOrEqual(radius);
+    // Not much more than the clearing: the forest starts at its edge.
+    expect(nearest).toBeLessThan(radius + 8);
+  });
+
+  it('keeps each clear of the others', () => {
+    let closest = Number.POSITIVE_INFINITY;
+    for (const [i, a] of plants.entries())
+      for (const b of plants.slice(i + 1))
+        closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z));
+    expect(closest).toBeGreaterThanOrEqual(gap);
+  });
+
+  it('is thick on the forest floor, open by the river and sparse on the ridge', () => {
+    const perHectare = thickness(plants);
+    expect(perHectare('forest floor')).toBeGreaterThan(3 * perHectare('riverbank'));
+    expect(perHectare('forest floor')).toBeGreaterThan(3 * perHectare('ridge'));
+    expect(perHectare('riverbank')).toBeGreaterThan(0);
+    expect(perHectare('ridge')).toBeGreaterThan(0);
+    expect(perHectare('deep water')).toBe(0);
+  });
+
+  it('stays inside the valley', () => {
+    expect(
+      plants.every((p) => Math.abs(p.x) < valley.half && Math.abs(p.z) < valley.half),
+    ).toBe(true);
+  });
+
+  it('gives each its own size, turn and one of two shapes', () => {
+    const { smallest, largest } = map.plants[kind];
+    const sizes = plants.map((p) => p.size);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(smallest);
+    expect(Math.min(...sizes)).toBeLessThan(smallest + 0.05);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(largest);
+    expect(Math.max(...sizes)).toBeGreaterThan(largest - 0.05);
+    const turns = plants.map((p) => p.turn);
+    expect(Math.min(...turns)).toBeLessThan(0.05);
+    expect(Math.max(...turns)).toBeGreaterThan(0.95);
+    const second = plants.filter((p) => p.shape === 1).length / plants.length;
+    expect(second).toBeGreaterThan(0.4);
+    expect(second).toBeLessThan(0.6);
+    expect(plants.every((p) => p.shape === 0 || p.shape === 1)).toBe(true);
+  });
+});
+
+describe('trunks', () => {
+  it('are as thick as the tree is large', () => {
+    expect(trees.every((t) => t.radius === map.plants.tree.trunk * t.size)).toBe(true);
+  });
+
+  it('leave room between them for a creature, and never reach the water', () => {
+    const { gap, trunk, largest, fromWater } = map.plants.tree;
+    expect(gap - 2 * trunk * largest).toBeGreaterThan(1.5);
+    expect(trunk * largest).toBeLessThan(fromWater);
+  });
+
+  it('stand where they stood before, until the map is meant to change', () => {
+    expect(trees.length).toMatchSnapshot();
+    expect(trees.filter((_, i) => i % 97 === 0)).toMatchSnapshot();
+  });
+});
