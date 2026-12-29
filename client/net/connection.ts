@@ -25,18 +25,22 @@ const LAST_RETRY_MS = 5000;
 /** The server speaks many times a second, so a longer silence means that the connection is gone. */
 const MOST_SILENT_MS = 4000;
 
-/** Joins the world, and joins it again whenever the connection is lost. Returns how to send a message. */
-export function joinWorld({ onMessage, onState }: ConnectionEvents) {
+/**
+ * Joins the world, and joins it again whenever the connection is lost. `turn` is only for a page that opened itself
+ * again: the turn it had before. Without one, the player goes on here instead of on any other device.
+ */
+export function joinWorld({ onMessage, onState }: ConnectionEvents, turn: string | null) {
   let socket: WebSocket | undefined;
   let retryMs = FIRST_RETRY_MS;
 
   const join = () => {
-    const current = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/world`);
+    const address = `${location.origin.replace(/^http/, 'ws')}/world`;
+    const current = new WebSocket(turn === null ? address : `${address}?turn=${turn}`);
     socket = current;
     let silence = setTimeout(() => end(), MOST_SILENT_MS);
     let ended = false;
     /** The browser may take minutes to notice by itself, so this doesn't wait for it. */
-    const end = (code?: number) => {
+    const end = (code?: number, reason = '') => {
       if (ended) return;
       ended = true;
       clearTimeout(silence);
@@ -45,6 +49,7 @@ export function joinWorld({ onMessage, onState }: ConnectionEvents) {
       if (code === CLOSED_BECAUSE.playingElsewhere) onState('elsewhere');
       else if (code === CLOSED_BECAUSE.signedOut) onState('signed out');
       else {
+        if (code === CLOSED_BECAUSE.worldFull) turn = reason;
         onState(code === CLOSED_BECAUSE.worldFull ? 'full' : 'lost');
         setTimeout(again, retryMs);
         retryMs = Math.min(LAST_RETRY_MS, retryMs * 2);
@@ -58,10 +63,11 @@ export function joinWorld({ onMessage, onState }: ConnectionEvents) {
       onMessage(message);
       if (message.type !== 'welcome') return;
       log('joined the world');
+      turn = String(message.turn);
       retryMs = FIRST_RETRY_MS;
       onState('playing');
     });
-    current.addEventListener('close', ({ code }) => end(code));
+    current.addEventListener('close', ({ code, reason }) => end(code, reason));
   };
   /** A browser does not say why a connection was refused, so this asks first. */
   const again = async () => {
@@ -74,7 +80,10 @@ export function joinWorld({ onMessage, onState }: ConnectionEvents) {
   };
   join();
 
-  return (message: StepsMessage) => {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  return {
+    send(message: StepsMessage) {
+      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+    },
+    turn: () => turn,
   };
 }

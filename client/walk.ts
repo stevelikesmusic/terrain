@@ -12,10 +12,11 @@ const START = { x: 0, z: 0, heading: 0 };
 /** Shorter troubles than this pass before anyone could read about them. */
 const TELL_AFTER_MS = 1000;
 
-/** Lets the player walk among the others. Returns what to do before each frame, which gives the server's time. */
+/** Lets the player walk among the others. `turn` is only for a page that opened itself again: the one it had before. */
 export function startWalking(
   creatures: Capsules,
   groundAt: (x: number, z: number) => { height: number },
+  turn: string | null,
 ) {
   const surface = document.createElement('div');
   surface.className = 'surface';
@@ -26,20 +27,24 @@ export function startWalking(
   const seconds = () => performance.now() / 1000;
   const news = connectionNews();
   let playing = false;
-  const send = joinWorld({
-    onMessage: (message) => company.hear(message, seconds()),
-    onState(state) {
-      playing = state === 'playing';
-      news(state);
+  const connection = joinWorld(
+    {
+      onMessage: (message) => company.hear(message, seconds()),
+      onState(state) {
+        playing = state === 'playing';
+        news(state);
+      },
     },
-  });
+    turn,
+  );
 
-  return (passed: number, camera: Camera): number => {
+  /** Returns the time on the server. */
+  const beforeFrame = (passed: number, camera: Camera): number => {
     const now = seconds();
     const asked = controls.read();
     const push = playing ? pushFrom(asked, follow.looking) : STILL;
     const steps = company.pass(passed, push);
-    if (steps) send(steps);
+    if (steps) connection.send(steps);
 
     const you = company.you();
     const walks = push.x !== 0 || push.z !== 0;
@@ -50,6 +55,7 @@ export function startWalking(
     camera.lookAt(at.x, at.y, at.z);
     return company.serverSeconds(now);
   };
+  return { beforeFrame, turn: connection.turn };
 }
 
 /** Tells the player about the connection when there is something to know. */

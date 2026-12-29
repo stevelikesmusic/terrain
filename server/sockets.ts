@@ -13,6 +13,7 @@ import { newComplaints } from './complaints.ts';
 import type { Gate } from './gate.ts';
 import type { Saves } from './saves.ts';
 import type { Device, SignIn } from './sign-in.ts';
+import { Turns } from './turns.ts';
 import { World, type WorldSettings } from './world.ts';
 
 export interface SocketOptions extends WorldSettings {
@@ -53,6 +54,7 @@ const BROKE_THE_RULES = 1008;
 export function openWorld(server: Server, options: SocketOptions): () => void {
   const { saves, signIn, gate } = options;
   const world = new World(options);
+  const turns = new Turns(Date.now);
   const sockets = new WebSocketServer({
     noServer: true,
     maxPayload: MOST_MESSAGE_BYTES,
@@ -87,8 +89,8 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     if (saving) save([connection]);
     world.leave(connection.id);
   };
-  const sendAway = (socket: WebSocket, code: number) => {
-    socket.close(code);
+  const sendAway = (socket: WebSocket, code: number, reason?: string) => {
+    socket.close(code, reason);
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
@@ -127,20 +129,29 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       refuse(connection, '500 Internal Server Error');
       return;
     }
-    if (!device || request.url?.split('?')[0] !== '/world') {
+    const { pathname, searchParams } = new URL(request.url ?? '', 'http://terrain');
+    if (!device || pathname !== '/world') {
       refuse(connection, '403 Forbidden');
       return;
     }
     const { player } = device;
     const isPlaying = [...connections.values()].some((playing) => playing.device.player === player);
+    const shown = searchParams.get('turn');
+    const turn = shown === null ? turns.open(player) : Number(shown);
+    const isOld = shown !== null && !turns.mayComeBack(player, turn);
     sockets.handleUpgrade(request, connection, head, (socket) => {
+      if (isOld) {
+        socket.on('error', () => socket.terminate());
+        sendAway(socket, PLAYING_ELSEWHERE);
+        return;
+      }
       if (!isPlaying && connections.size >= options.mostPlayers) {
         socket.on('error', () => socket.terminate());
-        sendAway(socket, WORLD_FULL);
+        sendAway(socket, WORLD_FULL, String(turn));
         return;
       }
       const { friendsBehindSeconds } = options;
-      send(socket, { ...letIn(socket, device, place), turn: 0, friendsBehindSeconds });
+      send(socket, { ...letIn(socket, device, place), turn, friendsBehindSeconds });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
         if (!playing) return;

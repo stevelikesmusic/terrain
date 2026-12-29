@@ -289,6 +289,23 @@ test('a refused visitor who never closes is cut off', async () => {
   stubborn.destroy();
 });
 
+test.each(['//', '/world?turn=%', 'http://', '*'])(
+  'asking to join at %s does not stop the server',
+  async (address) => {
+    const device = await join();
+    const { port } = server.address() as AddressInfo;
+    const visitor = createConnection({ port, host: '127.0.0.1' });
+    visitor.on('error', () => {});
+    visitor.write(
+      `GET ${address} HTTP/1.1\r\nHost: ${host}\r\nOrigin: http://${host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,
+    );
+    await new Promise((closed) => visitor.on('close', closed));
+    const tick = device.latest()?.tick ?? 0;
+    await device.until(() => (device.latest()?.tick ?? 0) > tick);
+    expect(device.state()).toBe('open');
+  },
+);
+
 test('when saving fails, the game goes on and says so once each time it starts failing', async () => {
   const device = await join();
   const { savePlaces } = saves;

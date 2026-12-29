@@ -1,6 +1,6 @@
 import type { Sky } from '@terrain/shared/world/sky.ts';
 import { log } from './log.ts';
-import { recall, remember } from './memory.ts';
+import { recall, recallOnce, remember } from './memory.ts';
 import { skyWords } from './sky-words.ts';
 import { openAgainButton, tell } from './ui/message.ts';
 import { capsules } from './view/capsules.ts';
@@ -13,6 +13,7 @@ import { startWalking } from './walk.ts';
 
 const QUALITY = 'quality';
 const LOST = 'graphics lost';
+const TURN = 'turn';
 
 try {
   await openGame();
@@ -35,12 +36,13 @@ async function openGame() {
   };
   let showFrame = (_now: number) => {};
   const creatures = capsules(groundAt);
+  const walking = startWalking(creatures, groundAt, recallOnce('sessionStorage', TURN));
   const { drawnWith } = await openView(settings, [plainHill(), creatures], {
-    beforeFrame: startWalking(creatures, groundAt),
+    beforeFrame: walking.beforeFrame,
     onFrame: (now) => showFrame(now),
     onLost() {
       log('graphics lost');
-      void openAgain();
+      void openAgain(walking.turn);
     },
     onError(error) {
       console.error(error);
@@ -55,12 +57,14 @@ async function openGame() {
 }
 
 /** Phones take the graphics away from pages in the background, and nothing drawn before survives that. */
-async function openAgain() {
+async function openAgain(turn: () => string | null) {
   while (document.visibilityState === 'hidden')
     await new Promise((change) =>
       document.addEventListener('visibilitychange', change, { once: true }),
     );
   const { allowed, remember: times } = reopening(recall('sessionStorage', LOST), Date.now());
+  // Nobody chose to play here just now, so this must not take the game from another device.
+  remember('sessionStorage', TURN, turn() ?? '');
   // Without a memory, it could not tell when it is going round in circles.
   if (allowed && remember('sessionStorage', LOST, times)) location.reload();
   else askToOpenAgain();

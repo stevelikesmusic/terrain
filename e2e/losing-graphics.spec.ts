@@ -80,3 +80,22 @@ test('a browser that refuses to remember anything still plays', async ({ page })
   await loseGraphics(page);
   await expect(page.getByRole('button', { name: 'Open the game again' })).toBeVisible();
 });
+
+test('losing the graphics before the game has joined does not leave it waiting for a choice', async ({
+  page,
+}) => {
+  let connections = 0;
+  await page.routeWebSocket('**/world*', (device) => {
+    // The first one never gets an answer.
+    if (++connections > 1) device.connectToServer();
+  });
+  await page.goto('/');
+  await drawn(page);
+  const opened = page.waitForEvent('load');
+  await loseGraphics(page);
+  await opened;
+  await drawn(page);
+  await expect.poll(() => connections).toBe(2);
+  await page.waitForTimeout(1000);
+  expect(await page.getByRole('alert').count()).toBe(0);
+});
