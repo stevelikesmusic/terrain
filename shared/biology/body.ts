@@ -111,6 +111,10 @@ export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): 
   };
 }
 
+/** How heavy a design is without water in its fur, in kilograms. */
+export const dryWeightOf = (design: Design, { body }: Pick<Tuning, 'body'>): number =>
+  measure(design, { altitude: 0, wetness: 0, roughness: 0 }, body).dryWeight;
+
 /** Sizes in metres, weight in kilograms, everything else a share from 0 to 1. */
 interface Body {
   length: number;
