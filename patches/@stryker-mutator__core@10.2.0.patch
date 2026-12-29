@@ -1,0 +1,26 @@
+diff --git a/dist/src/logging/logging-client.js b/dist/src/logging/logging-client.js
+index ef6d931c14c039a9de331b3609de5c3949211e9a..9fb7b7c66eebba7af35624a9c59af6d00750da95 100644
+--- a/dist/src/logging/logging-client.js
++++ b/dist/src/logging/logging-client.js
+@@ -17,7 +17,7 @@ export class LoggingClient {
+     }
+     openConnection() {
+         return new Promise((res, rej) => {
+-            this.#socket = net.createConnection(this.loggingServerAddress.port, 'localhost', res);
++            this.#socket = net.createConnection(this.loggingServerAddress.port, '127.0.0.1', res);
+             this.#socket.on('error', (error) => {
+                 console.error('Error occurred in logging client', error);
+                 rej(error);
+diff --git a/dist/src/logging/logging-server.js b/dist/src/logging/logging-server.js
+index 67b5108aec1b69bd3878bb021d7614e26491ea7a..54147a17230de7a9f4f879debc069f316e9ef6e1 100644
+--- a/dist/src/logging/logging-server.js
++++ b/dist/src/logging/logging-server.js
+@@ -31,7 +31,7 @@ export class LoggingServer {
+     }
+     listen() {
+         return new Promise((res) => {
+-            this.#server.listen(() => {
++            this.#server.listen(0, '127.0.0.1', () => {
+                 res({ port: this.#server.address().port });
+             });
+         });
