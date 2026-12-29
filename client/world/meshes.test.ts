@@ -1,6 +1,6 @@
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
-import { groundMesh, type Mesh, waterMesh } from './meshes.ts';
+import { groundMesh, type Mesh, surroundMesh, waterMesh } from './meshes.ts';
 
 const valley = theValley();
 /** Ten squares each way, across the river. */
@@ -156,5 +156,39 @@ describe('the colors of the ground', () => {
     const east = { ...patch, column: patch.column + patch.squares };
     const seam = (mesh: Mesh) => colorsOf(mesh).filter(({ x }) => x === 40);
     expect(seam(groundMesh(valley, east))).toEqual(seam(groundMesh(valley, patch)));
+  });
+});
+
+describe('the hills drawn around the valley', () => {
+  const around = surroundMesh(valley);
+  const corners = triangles(around).flat();
+  const outward = ([x, , z]: Corner) => Math.max(Math.abs(x), Math.abs(z));
+
+  test('begin exactly where the ground ends, so no gap shows between them', () => {
+    const inner = corners.filter((c) => Math.abs(outward(c) - valley.half) < 1e-3);
+    // Every corner of the grid along all four edges.
+    expect(new Set(inner.map(([x, , z]) => `${x} ${z}`)).size).toBe(
+      (4 * valley.half * 2) / valley.spacing,
+    );
+    for (const [x, y, z] of inner) expect(y).toBeCloseTo(valley.groundAt(x, z).height, 4);
+    expect(Math.min(...corners.map(outward))).toBeCloseTo(valley.half, 3);
+  });
+
+  test('reach far beyond it on every side, and stand high enough to hide the end of the world', () => {
+    const far = corners.filter((c) => outward(c) > valley.half + 200);
+    expect(far.length).toBeGreaterThan(0);
+    const highestInside = 8;
+    for (const side of [0, 2])
+      for (const sign of [-1, 1]) {
+        const there = far.filter((c) => (c[side] as number) * sign > valley.half + 200);
+        expect(Math.max(...there.map(([, y]) => y))).toBeGreaterThan(highestInside + 20);
+      }
+  });
+
+  test('are all seen from above, and cost few triangles', () => {
+    for (const triangle of triangles(around)) expect(facesUp(triangle)).toBeGreaterThan(0);
+    expect(triangles(around).length).toBeLessThan(20_000);
+    expect(around.colors).toHaveLength(around.positions.length);
+    expect(around.normals).toHaveLength(around.positions.length);
   });
 });
