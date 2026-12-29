@@ -8,7 +8,9 @@ const port = Number(process.env.SMOKE_PORT) + 10;
 let client: ChildProcess;
 
 test.beforeAll(async () => {
-  client = spawn('pnpm', ['exec', 'vite', '--port', String(port), '--strictPort'], {
+  // Someone may have `pnpm dev` open at the same time.
+  const options = ['--port', String(port), '--strictPort', '--bypass-lock'];
+  client = spawn('pnpm', ['exec', 'vite', ...options], {
     cwd: 'client',
     env: { ...process.env, PORT: process.env.SMOKE_PORT },
     // In a group of its own, so that everything it starts ends with it.
