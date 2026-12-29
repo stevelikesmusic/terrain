@@ -211,6 +211,8 @@ How it is built (approved December 29, 2026):
 - Every part has its own width and hardness. Six stomachs, heart, lungs or gills, brain, warm or cold
   blood, skin, fur or scales, colors and patterns.
 - X-ray view with glowing pathways. Live pulse, breathing, posture and gait.
+- Legs may hang without reaching the ground, but not by accident. A new or moved leg starts at a length that
+  reaches. A leg that hangs is marked, with one tap to make it reach. A leg the player set on purpose is left alone.
 - Growth budget bar. Hunger and thirst shown live. Simple and deep views. Up to three design tips.
 - The server checks the growth budget and organ room whenever a design is made or changed, and refuses one that
   is over, whatever the browser says. A saved creature is never refused or altered because the numbers changed

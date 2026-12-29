@@ -70,3 +70,24 @@ export async function whereIs(page: Page, who: 'you' | 'friend') {
     { png: picture.toString('base64'), friend: who === 'friend' },
   );
 }
+
+/** The share of the points of the screen that differ between two screenshots, from 0 to 1. */
+export function changed(page: Page, before: Buffer, after: Buffer): Promise<number> {
+  return page.evaluate(
+    async (pictures) => {
+      const [a, b] = await Promise.all(
+        pictures.map(async (png) => {
+          const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes]));
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+          context?.drawImage(bitmap, 0, 0);
+          const { data } = context?.getImageData(0, 0, bitmap.width, bitmap.height) ?? {};
+          return new Uint32Array(data?.buffer ?? new ArrayBuffer(0));
+        }),
+      );
+      if (!a?.length || a.length !== b?.length) throw new Error('Two pictures of one size needed');
+      return a.filter((point, i) => point !== b[i]).length / a.length;
+    },
+    [before.toString('base64'), after.toString('base64')],
+  );
+}

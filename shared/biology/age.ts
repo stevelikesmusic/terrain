@@ -13,7 +13,7 @@ export interface Age {
   isProtected: boolean;
   /** Share of its adult length. */
   size: number;
-  /** Share of its full speed that age leaves it. */
+  /** Share of its full speed that its age gives it: less while it is small, and again when it is old. */
   pace: number;
   /** All of its life is used up. */
   isOver: boolean;
@@ -90,11 +90,20 @@ export function ageAt(minutes: number, lived: number, { age }: AgeTuning): Age {
           : 'elder';
   const grown = Math.min(1, minutes / grownAt);
   const old = Math.min(1, Math.max(0, (lived - age.elderFrom) / (1 - age.elderFrom)));
+  const size = age.hatchSize + (1 - age.hatchSize) * grown;
   return {
     stage,
     isProtected: stage === 'baby',
     isOver: lived >= 1,
-    size: age.hatchSize + (1 - age.hatchSize) * grown,
-    pace: 1 - (1 - age.elderPace) * old,
+    size,
+    // A leg's swing takes longer the longer it is, so speed goes with the square root of size.
+    pace: Math.sqrt(size) * (1 - (1 - age.elderPace) * old),
   };
 }
+
+/** Metres a second a creature of this age manages, given what its body would do fully grown. */
+export const speedAtAge = (
+  grownSpeed: number,
+  { pace }: Pick<Age, 'pace'>,
+  { bodyMovement }: Pick<Tuning, 'bodyMovement'>,
+): number => Math.max(bodyMovement.slowestPace, grownSpeed * pace);
