@@ -62,6 +62,15 @@ jobs:
       - run: pnpm run build
       - name: Browser smoke test
         run: pnpm run smoke
+      # Only the game's own record, which holds no secrets or names. A trace beside it could.
+      - name: Keep what happened in the game
+        if: ${{ !success() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: what-happened
+          path: test-results/*/what-happened-*.txt
+          retention-days: 7
+          if-no-files-found: ignore
 
   mutation:
     name: Mutation
