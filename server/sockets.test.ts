@@ -40,6 +40,8 @@ beforeEach(async () => {
     sky: { dayLightSeconds: 100, nightSeconds: 50 },
     ticksPerSecond: 100,
     mostTicksToCatchUp: 10,
+    stepsKeptWaiting: 4,
+    waitsLessAfterSeconds: 2,
     pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
     silentAfterSeconds: 0.3,
     saveEverySeconds: 0.05,

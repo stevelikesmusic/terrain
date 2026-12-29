@@ -15,13 +15,13 @@
   },
   "movement": {
     "walkMetresPerSecond": {
-      "value": 1.5,
+      "value": 3,
       "min": 0.2,
       "max": 10,
       "about": "How fast a plain shape walks. Creatures will work out their own pace from their bodies."
     },
     "runMetresPerSecond": {
-      "value": 4,
+      "value": 8,
       "min": 0.5,
       "max": 20,
       "about": "How fast a plain shape runs."
@@ -45,6 +45,18 @@
       "min": 1,
       "max": 60,
       "about": "How many ticks of movement a player may catch up on after a network hiccup."
+    },
+    "stepsKeptWaiting": {
+      "value": 4,
+      "min": 0,
+      "max": 10,
+      "about": "How many steps of a player may wait on the server. They only do when messages arrive unevenly, so that friends still see an even run. Each step that waits shows them one tick later to friends."
+    },
+    "waitsLessAfterSeconds": {
+      "value": 8,
+      "min": 1,
+      "max": 30,
+      "about": "Once a player's steps have arrived evenly for this long, one step fewer waits on the server. Shorter shows friends the player on time sooner after a hiccup, but on an uneven network they jerk more often."
     },
     "silentAfterSeconds": {
       "value": 10,
