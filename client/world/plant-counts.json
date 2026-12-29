@@ -1,0 +1,16 @@
+{
+  "high": {
+    "trees": { "near": 32, "far": 170 },
+    "shrubs": { "near": 24, "far": 100 },
+    "ferns": { "metres": 30, "share": 1 },
+    "grass": { "tufts": 4500, "tile": 28 },
+    "farGrass": { "tufts": 5000, "tile": 70 }
+  },
+  "low": {
+    "trees": { "near": 12, "far": 80 },
+    "shrubs": { "near": 0, "far": 35 },
+    "ferns": { "metres": 10, "share": 0.25 },
+    "grass": { "tufts": 350, "tile": 14 },
+    "farGrass": { "tufts": 350, "tile": 32 }
+  }
+}

@@ -55,6 +55,39 @@
     { "x": 205, "z": -145, "radius": 7 },
     { "x": 205, "z": 140, "radius": 9 }
   ],
+  "plants": {
+    "clearing": 14,
+    "tree": {
+      "salt": 0,
+      "cell": 9,
+      "gap": 3.5,
+      "fromWater": 3,
+      "smallest": 0.8,
+      "largest": 1.35,
+      "trunk": 0.45,
+      "density": { "forest floor": 0.8, "riverbank": 0.12, "ridge": 0.1, "deep water": 0 }
+    },
+    "fern": {
+      "salt": 16,
+      "cell": 4,
+      "gap": 0.8,
+      "fromWater": 1,
+      "smallest": 0.6,
+      "largest": 1.5,
+      "trunk": 0,
+      "density": { "forest floor": 0.4, "riverbank": 0.1, "ridge": 0.08, "deep water": 0 }
+    },
+    "shrub": {
+      "salt": 8,
+      "cell": 8,
+      "gap": 2,
+      "fromWater": 1.5,
+      "smallest": 0.6,
+      "largest": 1.4,
+      "trunk": 0,
+      "density": { "forest floor": 0.6, "riverbank": 0.15, "ridge": 0.12, "deep water": 0 }
+    }
+  },
   "deepFrom": 1.2,
   "riverbankWithin": 25,
   "ridgeFrom": 45
