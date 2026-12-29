@@ -31,6 +31,7 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
+  type Node,
   type Object3D,
   Quaternion,
   RepeatWrapping,
@@ -52,9 +53,11 @@ import {
   type View,
   worthDrawing,
 } from './plant-choice.ts';
+import { theCover } from './cover-texture.ts';
 import counts from './plant-counts.json' with { type: 'json' };
 import { leafMaterial, linear, many, type Scene, swayed, woodMaterial } from './plant-materials.ts';
 import { SHADOWS_ONLY } from './shadow-place.ts';
+import { shining } from './shine.ts';
 import { chance } from './sky-light.ts';
 
 type Valley = ReturnType<typeof theValley>;
@@ -149,6 +152,8 @@ function grass(
   count: number,
   { tile, inside, tall, cells, edge: thins }: Field,
   ground: { texture: Texture; side: number; half: number; spacing: number },
+  translucent: boolean,
+  dirtAt?: (place: Node<'vec2'>) => Node<'float'>,
 ): Grass {
   const each = Math.round(count / (cells * cells));
   /**
@@ -191,7 +196,9 @@ function grass(
   const edge = smoothstep(end, end.sub(tile * thins.over), away).mul(
     inside > 0 ? smoothstep(inside * bare, inside * grown, away) : 1,
   );
-  const grows = smoothstep(0, 0.2, here.g.sub(tuft.w.mul(0.9)));
+  // None grows on a path.
+  const share = dirtAt ? here.g.mul(dirtAt(at).mul(2).oneMinus().max(0)) : here.g;
+  const grows = smoothstep(0, 0.2, share.sub(tuft.w.mul(0.9)));
   const size = grows.mul(edge).mul(tuft.w.mul(0.5).add(0.8)).mul(tall);
   const turn = tuft.z.mul(6.283);
   const [cos, sine] = [turn.cos(), turn.sin()];
@@ -213,6 +220,8 @@ function grass(
     painted.z.mul(0.8).add(0.85),
   );
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
+  // The sun comes through the blades, most at their thin tips.
+  if (translucent) material.emissiveNode = shining(tip).mul(painted.x);
   // Too short to hide anything, so none of it is cleared out of the way.
   const meshes = Array.from({ length: cells * cells }, (_, block) => {
     const mesh = new Mesh(blockGeometry(block), material);
@@ -275,19 +284,24 @@ async function grow(
   const amounts = counts[quality];
 
   const wood = woodMaterial(scene, bark);
+  const thin = quality === 'high';
   const leaves = [
-    leafMaterial(scene, 0x35661a, 0x8aa838, 0.05, spray),
-    leafMaterial(scene, 0x215c34, 0x57984a, 0.05, spray),
+    leafMaterial(scene, 0x35661a, 0x8aa838, 0.05, spray, thin),
+    leafMaterial(scene, 0x215c34, 0x57984a, 0.05, spray, thin),
   ] as const;
-  const bush = leafMaterial(scene, 0x2c5a1c, 0x6c9438, 0.04, spray);
-  const frond = leafMaterial(scene, 0x2f6a1c, 0x7fae35, 0.05);
+  const bush = leafMaterial(scene, 0x2c5a1c, 0x6c9438, 0.04, spray, thin);
+  const frond = leafMaterial(scene, 0x2f6a1c, 0x7fae35, 0.05, undefined, thin);
 
+  const offPaths = ({ x, z }: { x: number; z: number }) =>
+    quality !== 'high' || theCover(valley).at(x, z).dirt === 0;
   const trees = placed(valley, plantsOf(valley, 'tree'), 2.8);
-  const shrubs = placed(valley, plantsOf(valley, 'shrub'), 1);
+  const shrubs = placed(valley, plantsOf(valley, 'shrub').filter(offPaths), 1);
   const share = 'share' in amounts.ferns ? amounts.ferns.share : 1;
   const ferns = placed(
     valley,
-    plantsOf(valley, 'fern').filter((_, i) => (i * 0.618) % 1 < share),
+    plantsOf(valley, 'fern')
+      .filter((_, i) => (i * 0.618) % 1 < share)
+      .filter(offPaths),
     0.6,
   );
 
@@ -332,15 +346,35 @@ async function grow(
   const { cells } = amounts.grass;
   const far = amounts.farGrass;
   const fine = { tile, inside: 0, cells, edge: amounts.grassEdge };
+  const cover = thin ? theCover(valley) : undefined;
+  const dirtAt = cover && ((place: Node<'vec2'>) => cover.sampled(place).x);
   const fields = [
-    grass(scene, model('grassA'), Math.round(tufts * 0.7), { ...fine, tall: 1.1 }, ground),
-    grass(scene, model('grassB'), Math.round(tufts * 0.3), { ...fine, tall: 1 }, ground),
+    grass(
+      scene,
+      model('grassA'),
+      Math.round(tufts * 0.7),
+      { ...fine, tall: 1.1 },
+      ground,
+      thin,
+      dirtAt,
+    ),
+    grass(
+      scene,
+      model('grassB'),
+      Math.round(tufts * 0.3),
+      { ...fine, tall: 1 },
+      ground,
+      thin,
+      dirtAt,
+    ),
     grass(
       scene,
       model('grassFar'),
       far.tufts,
       { tile: far.tile, inside: tile, tall: 1.5, cells: far.cells, edge: amounts.grassEdge },
       ground,
+      thin,
+      dirtAt,
     ),
   ];
 
@@ -440,7 +474,8 @@ async function grow(
         ...entry,
         plant: entry.plant + trees.length,
       }));
-      fill(patches, both, [...patched(tree), ...after], 'shadow');
+      // High shades the ground itself, so only shrubs keep their patch.
+      fill(patches, both, thin ? after : [...patched(tree), ...after], 'shadow');
     },
   };
 }

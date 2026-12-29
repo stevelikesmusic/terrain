@@ -21,8 +21,11 @@ import {
 } from 'three/webgpu';
 import type { ScenePart } from '../view/view.ts';
 import counts from './plant-counts.json' with { type: 'json' };
+import { makeHaze } from './haze.ts';
 import { SHADOWS_ONLY, shadowCentre } from './shadow-place.ts';
+import { shine } from './shine.ts';
 import { chance, lightAt, starAt, type Triple } from './sky-light.ts';
+import { vividly } from './vivid-light.ts';
 
 /** Metres from the camera to the sun, moon and stars: beyond the whole valley, and short of what is cut off. */
 const FAR = 850;
@@ -126,12 +129,16 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
     lamp.position.copy(toLight).multiplyScalar(SHADOW_FROM).add(lamp.target.position);
   };
 
+  /** High's own air, which Low does without. */
+  let air: ReturnType<typeof makeHaze> | undefined;
+
   /** What stays the same distance away wherever the camera goes. */
   const faraway = new Group().add(sun, moon, stars);
   const object = new Group().add(lamp, lamp.target, fill, faraway, clouds);
 
   const show = (seconds: number, lengths: SkyLengths) => {
-    const light = lightAt(seconds, lengths);
+    const plain = lightAt(seconds, lengths);
+    const light = air ? vividly(plain) : plain;
     paint(background, light.sky);
     haze.color.copy(background);
     paint(cloudColor.color, light.cloud);
@@ -141,6 +148,14 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
     fill.intensity = light.fillStrength;
     toLight.set(...light.lamp).normalize();
     lamp.position.set(...light.lamp);
+    if (air) {
+      // The glow toward the sun goes with its strength, and is gone at night.
+      air.show(background, lamp.color, toLight, (lamp.intensity / 3) * (1 - light.stars));
+      shine.toLight.value.copy(toLight);
+      shine.through.value
+        .copy(lamp.color)
+        .multiplyScalar(counts.high.light.throughLeaves * lamp.intensity * (1 - light.stars));
+    }
     sun.position.set(...light.sun).multiplyScalar(FAR);
     moon.position.set(...light.moon).multiplyScalar(FAR);
     starLight.opacity = light.stars;
@@ -171,10 +186,16 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
         lamp.shadow.radius = softness;
         shadowed = metres;
       }
-      haze.near = counts[quality].haze.from;
-      haze.far = counts[quality].haze.to;
-      scene.fog = haze;
       scene.background = background;
+      if (quality === 'high') {
+        air = makeHaze();
+        scene.fogNode = air.fogNode;
+        scene.backgroundNode = air.background;
+      } else {
+        haze.near = counts.low.haze.from;
+        haze.far = counts.low.haze.to;
+        scene.fog = haze;
+      }
     },
     update({ serverSeconds, camera }) {
       const lengths = told();

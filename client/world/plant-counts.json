@@ -6,7 +6,6 @@
     "grass": { "tufts": 24000, "tile": 24, "cells": 4 },
     "farGrass": { "tufts": 40000, "tile": 90, "cells": 6 },
     "grassEdge": { "scatter": 0.24, "over": 0.12, "inside": [0.22, 0.46] },
-    "haze": { "from": 20, "to": 260 },
     "shadows": { "metres": 30, "pixels": 3072, "trees": 55, "softness": 2.5 },
     "light": {
       "sun": 1.35,

@@ -32,6 +32,7 @@ import {
   type Texture,
   type Vector3,
 } from 'three/webgpu';
+import { shining } from './shine.ts';
 
 /** How far round the line from the eye to your creature leaves and bark are cleared away, in metres. */
 const CLEAR_METRES = 1.7;
@@ -88,6 +89,8 @@ export function leafMaterial(
   to: number,
   wind: number,
   spray?: Texture,
+  /** Whether the sun shines through the leaves, as on High. */
+  translucent = false,
 ): MeshLambertNodeMaterial {
   const material = new MeshLambertNodeMaterial({ side: DoubleSide });
   const painted = varying(attribute('color', 'vec3'));
@@ -105,6 +108,7 @@ export function leafMaterial(
     color = mix(color, linear(to), card.g.mul(0.4)).mul(card.r.mul(1.7).max(0.25));
   }
   material.colorNode = color.mul(painted.y.mul(0.75).add(0.3));
+  if (translucent) material.emissiveNode = shining(color);
   // Light comes from the shape of the crown, the same from either side of a leaf.
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
   // The position as already placed in the world, so that each plant stays where it is.
