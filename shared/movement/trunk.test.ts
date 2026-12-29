@@ -5,7 +5,6 @@ import { change, partsOf, withoutParts } from '../testing/bodies.ts';
 import { strider, trundler } from '../testing/examples.ts';
 import { randomDesign } from '../testing/random-designs.ts';
 import { randomRuns } from '../testing/random-runs.ts';
-import { minus, size } from './point.ts';
 import { trunkAt } from './trunk.ts';
 
 /** A straight round body without a tail: three segments, each 400 mm long and 200 mm wide, and a small head. */
@@ -96,7 +95,10 @@ describe('the head and the tail', () => {
     const isTail = (design: Design) => {
       const { volumes, lowest } = trunkAt(design, 0.3, 0);
       const tail = volumes.filter(({ of }) => of === 'tail');
-      const long = tail.reduce((sum, { from, to }) => sum + size(minus(to, from)), 0);
+      const long = tail.reduce(
+        (sum, { from, to }) => sum + Math.hypot(to.y - from.y, to.z - from.z),
+        0,
+      );
       expect(long).toBeCloseTo((partsOf(design, 'tail')[0]?.length ?? 0) / 1000, 6);
       expect(tail[0]?.from).toEqual(volumes[0]?.from);
       for (const { from, to, fromRadius, toRadius } of tail) {

@@ -1,10 +1,10 @@
 import type { Design } from '@terrain/shared/design/format.ts';
-import { add, clamp, dot, minus, type Point, size, unit } from '@terrain/shared/movement/point.ts';
+import { add, clamp, type Point } from '@terrain/shared/movement/point.ts';
 import {
+  besideHip,
+  canReach,
   CLEAR_BY,
   COMFORTABLE,
-  type Foot,
-  footPlace,
   type Hip,
   hipOf,
   LEAST,
@@ -20,6 +20,7 @@ import {
 } from '@terrain/shared/movement/stance.ts';
 import { type Trunk, trunkAt, type Volume } from '@terrain/shared/movement/trunk.ts';
 import { legOverlap } from './overlap.ts';
+import { dot, minus, size, unit } from './point.ts';
 
 export interface StandingLeg {
   id: number;
@@ -182,6 +183,21 @@ function reachesInto({ volumes }: Pair, others: Volume[], most: number): number 
   return sum;
 }
 
+interface Foot {
+  ankle: Point;
+  onGround: boolean;
+}
+
+/** Where a foot stands, or where it hangs if it can't reach the ground. */
+function footPlace(limb: Limb, hip: Hip, carriedBy: StandingBody['carriedBy']): Foot {
+  const place = besideHip(limb, hip);
+  if (canReach(limb, hip, place)) return { ankle: place, onGround: true };
+  const way = unit({ x: place.x - hip.x, y: Math.min(0, place.y - hip.y), z: 0 });
+  const share = carriedBy === 'legs' ? COMFORTABLE : LEAST;
+  const ankle = add(hip, way, share * limb.length);
+  return { ankle: { ...ankle, y: Math.max(ankle.y, place.y) }, onGround: false };
+}
+
 /** Moves feet forward or back together, as little as needed to have the weight between them. */
 function holdWeight(limbs: Limb[], hips: Hip[], feet: Foot[], weightAt: number) {
   const standing = feet.flatMap((foot, i) => {
@@ -235,9 +251,10 @@ function kneeOf(limb: Limb, hip: Point, ankle: Point, { forward, out }: Hold): P
   const line = minus(ankle, hip);
   const far = size(line);
   const way = unit(line);
-  const shin = limb.length - limb.thigh;
-  const along = (limb.thigh ** 2 - shin ** 2 + far ** 2) / (2 * far);
-  const off = Math.sqrt(Math.max(0, limb.thigh ** 2 - along ** 2));
+  const thigh = (limb.length * limb.knee) / 100;
+  const shin = limb.length - thigh;
+  const along = (thigh ** 2 - shin ** 2 + far ** 2) / (2 * far);
+  const off = Math.sqrt(Math.max(0, thigh ** 2 - along ** 2));
   // The further a leg is folded, the more its knee goes up and out, away from the body.
   const folded = clamp((COMFORTABLE - far / limb.length) / (COMFORTABLE - LEAST), 0, 1);
   const wish = { x: out + folded, y: folded, z: forward * (1 - 0.7 * folded) };

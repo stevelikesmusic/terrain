@@ -1,6 +1,6 @@
 import type { Design } from '../design/format.ts';
 import { footOf, legsFromRumpToHead } from '../design/rules.ts';
-import { add, clamp, type Point, unit } from './point.ts';
+import { add, clamp, type Point } from './point.ts';
 import { type Trunk, trunkAt } from './trunk.ts';
 
 /**
@@ -33,7 +33,8 @@ export interface Limb {
   /** Radians from the top of the body. */
   around: number;
   length: number;
-  thigh: number;
+  /** Where the knee is, as a percentage of the way down. */
+  knee: number;
   radius: number;
   /** The radius is that of its rounded edge. */
   foot: { length: number; width: number; radius: number; tall: number };
@@ -103,8 +104,8 @@ function tryPose(limbs: Limb[], hips: Hip[], height: number, weightAt: number, t
   const reach = limbs.map((limb, i) => {
     const low = hips[i] as Hip;
     const hip = { ...low, y: low.y + height };
-    const { ankle, onGround } = footPlace(limb, hip, 'legs');
-    if (!onGround) {
+    const ankle = besideHip(limb, hip);
+    if (!canReach(limb, hip, ankle)) {
       cost += HANGING;
       return 0;
     }
@@ -137,7 +138,7 @@ export function limbsOf(design: Design): Limb[] {
       along: leg.along / 100,
       around: (leg.around * Math.PI) / 180,
       length: leg.length / 1000,
-      thigh: (leg.length * leg.knee) / 100_000,
+      knee: leg.knee,
       radius,
       foot: {
         length: footLength,
@@ -177,27 +178,19 @@ export const leastHeight = (trunk: Trunk, limbs: Limb[], hips: Hip[]) =>
 export const reachBeside = (limb: Limb, down: number) =>
   Math.sqrt(Math.max(0, (FURTHEST * limb.length) ** 2 - down ** 2));
 
-export interface Foot {
-  ankle: Point;
-  onGround: boolean;
-}
-
 /** Where a foot would like to be: below its hip, out of the way of the body. On the left, which is towards +x. */
-export function footPlace(limb: Limb, hip: Hip, carriedBy: Stance['carriedBy']): Foot {
+export function besideHip(limb: Limb, hip: Hip): Point {
   const y = ankleHeight(limb);
-  const down = hip.y - y;
   const beside = Math.max(
     hip.x + limb.length * 0.04,
     hip.bulge + Math.max(limb.radius, limb.foot.width / 2),
     limb.foot.width / 2 + CLEAR_BY,
   );
   // A leg too long to stand straight goes out to the side.
-  const sideways = Math.sqrt(Math.max(0, (LEAST * limb.length) ** 2 - down ** 2));
-  const x = Math.max(beside, hip.x + sideways);
-  if (Math.hypot(x - hip.x, down) <= FURTHEST * limb.length)
-    return { ankle: { x, y, z: hip.z }, onGround: true };
-  const way = unit({ x: x - hip.x, y: -Math.max(0, down), z: 0 });
-  const share = carriedBy === 'legs' ? COMFORTABLE : LEAST;
-  const ankle = add(hip, way, share * limb.length);
-  return { ankle: { ...ankle, y: Math.max(ankle.y, y) }, onGround: false };
+  const sideways = Math.sqrt(Math.max(0, (LEAST * limb.length) ** 2 - (hip.y - y) ** 2));
+  return { x: Math.max(beside, hip.x + sideways), y, z: hip.z };
 }
+
+/** Whether a leg is long enough to stand here. */
+export const canReach = (limb: Limb, hip: Point, ankle: Point) =>
+  Math.hypot(ankle.x - hip.x, ankle.y - hip.y) <= FURTHEST * limb.length;
