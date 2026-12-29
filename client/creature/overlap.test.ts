@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { overlap } from './overlap.ts';
-import type { Volume } from './standing.ts';
+import { overlap, touching } from './overlap.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
 
 /** A flat foot 400 mm long, 200 mm wide and 100 mm high, pointing forward from here. */
 const foot = (x: number, y: number, z: number): Volume => ({
@@ -61,4 +61,20 @@ test('a thin leg through the middle of a body, far from both ends, is noticed', 
     tall: 1,
   };
   expect(overlap(leg, body)).toBeGreaterThan(0.2);
+});
+
+test.each([
+  ['10 mm into each other are close enough to look right', 0.09, 0],
+  ['30 mm into each other are touching', 0.07, 2],
+])('two legs %s', (_, apart, found) => {
+  const shin = (limb: string, x: number): Volume => ({
+    of: 'shin',
+    limb,
+    from: { x, y: 0.5, z: 0 },
+    to: { x, y: 0, z: 0 },
+    fromRadius: 0.05,
+    toRadius: 0.05,
+    tall: 1,
+  });
+  expect(touching([shin('1 left', 0), shin('2 left', apart)])).toHaveLength(found);
 });
