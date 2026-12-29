@@ -171,10 +171,16 @@
       "about": "Swimming speed when what pushes is as large as what the water holds back."
     },
     "finPush": {
-      "value": 2,
+      "value": 2.5,
       "min": 0.5,
       "max": 6,
       "about": "How much better a fin pushes than a tail of the same size."
+    },
+    "furDrag": {
+      "value": 0.3,
+      "min": 0,
+      "max": 0.9,
+      "about": "Share of swimming speed the thickest fur takes."
     },
     "bodyPush": {
       "value": 0.3,
@@ -243,7 +249,7 @@
       "about": "Share of strength behind a blunt tooth, claw or horn, compared with the sharpest."
     },
     "steadyLegs": {
-      "value": 2,
+      "value": 2.8,
       "min": 0.5,
       "max": 8,
       "about": "Legs that give half of perfect footing. More legs are steadier."
@@ -595,7 +601,7 @@
       "about": "How well gills work out of water, compared with lungs."
     },
     "thinAirLoss": {
-      "value": 0.4,
+      "value": 0.44,
       "min": 0,
       "max": 0.9,
       "about": "Share of oxygen missing on top of the ridge."
@@ -651,7 +657,7 @@
       "about": "Degrees by the river just before sunrise."
     },
     "ridgeCooler": {
-      "value": 8,
+      "value": 11,
       "min": 0,
       "max": 25,
       "about": "Degrees colder on top of the ridge than by the river."
@@ -683,7 +689,7 @@
       "about": "Hottest a cold-blooded creature is comfortable in."
     },
     "furWarmth": {
-      "value": 18,
+      "value": 22,
       "min": 0,
       "max": 40,
       "about": "Degrees colder that the thickest fur makes comfortable."
@@ -823,13 +829,13 @@
       "about": "How many times more energy moving uses than resting."
     },
     "legBurn": {
-      "value": 0.11,
+      "value": 0.13,
       "min": 0,
       "max": 1,
       "about": "Extra share of food and water for each leg beyond two."
     },
     "lungBurn": {
-      "value": 0.7,
+      "value": 0.5,
       "min": 0,
       "max": 3,
       "about": "Extra share of food for the biggest lungs."
@@ -1129,10 +1135,16 @@
       "about": "Growth points for each kilogram."
     },
     "perLeg": {
-      "value": 6,
+      "value": 3,
       "min": 0,
       "max": 50,
       "about": "Growth points for each leg."
+    },
+    "perLegMetre": {
+      "value": 4,
+      "min": 0,
+      "max": 50,
+      "about": "Growth points for each metre of leg."
     },
     "perSense": {
       "value": 8,
@@ -1145,6 +1157,46 @@
       "min": 0,
       "max": 100,
       "about": "Growth points for one organ of the biggest size."
+    }
+  },
+  "legs": {
+    "tallFrom": {
+      "value": 0.9,
+      "min": 0.3,
+      "max": 3,
+      "about": "Leg length, as a share of the body's length, above which legs are too tall for it."
+    },
+    "tallBurn": {
+      "value": 0.75,
+      "min": 0,
+      "max": 5,
+      "about": "Extra share of food and water for each body length the legs are too tall by."
+    }
+  },
+  "stride": {
+    "sweep": {
+      "value": 0.8,
+      "min": 0.2,
+      "max": 1.5,
+      "about": "How far a foot sweeps over the ground in one step at a full run, as a share of the length of its leg."
+    },
+    "onGround": {
+      "value": 0.4,
+      "min": 0.2,
+      "max": 0.8,
+      "about": "Share of the time that a foot is on the ground at a full run. Lower means longer leaps."
+    },
+    "crowdedSweep": {
+      "value": 2,
+      "min": 0.5,
+      "max": 5,
+      "about": "The furthest a foot sweeps when legs are close together, as a share of the distance between them."
+    },
+    "leastReach": {
+      "value": 0.5,
+      "min": 0.1,
+      "max": 1,
+      "about": "A leg that reaches less far down than this share of the longest one hangs while the others walk."
     }
   }
 }

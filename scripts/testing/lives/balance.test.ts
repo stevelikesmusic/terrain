@@ -122,3 +122,38 @@ describe('a creature in the wrong place', () => {
     expect(zones.filter((away) => !isSaved(away))).toEqual([]);
   });
 });
+
+/** The same mountaineer on the two legs it was born with. */
+const onTwoLegs = change(mountaineer, (d) => {
+  d.parts = d.parts.filter((part) => part.id !== 201 && part.id !== 202);
+});
+
+describe('how many legs to have, and how long', () => {
+  test('six are better than two on the steep, rough ridge', () => {
+    expect(lifeIn(mountaineer, 'ridge').searching).toBeLessThan(
+      lifeIn(onTwoLegs, 'ridge').searching,
+    );
+  });
+
+  test('and two are better than six by the river, where the others only have to be fed', () => {
+    const sixLegged = change(strider, (d) => {
+      const [leg] = partsOf(strider, 'leg');
+      if (leg) d.parts.push({ ...leg, id: 201, along: 40 }, { ...leg, id: 202, along: 70 });
+    });
+    expect(lifeIn(strider, 'riverbank').searching).toBeLessThan(
+      lifeIn(sixLegged, 'riverbank').searching,
+    );
+  });
+
+  test('longer legs find food sooner, until they are too tall for the body', () => {
+    const legged = (length: number) =>
+      lifeIn(
+        change(strider, (d) => {
+          for (const leg of partsOf(d, 'leg')) leg.length = length;
+        }),
+        'riverbank',
+      ).searching;
+    expect(legged(1000)).toBeLessThan(legged(600));
+    expect(legged(1500)).toBeGreaterThan(legged(1000));
+  });
+});
