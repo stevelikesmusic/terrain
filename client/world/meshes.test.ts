@@ -192,3 +192,18 @@ describe('the hills drawn around the valley', () => {
     expect(around.normals).toHaveLength(around.positions.length);
   });
 });
+
+describe('how deep the water that is drawn is', () => {
+  test('is known at every corner, so that it can fade out into the bank', () => {
+    const { positions, depths = [] } = waterMesh(valley, bank);
+    expect(depths.length).toBe(positions.length / 3);
+    let shallow = 0;
+    depths.forEach((depth, i) => {
+      const [x = 0, y = 0, z = 0] = positions.slice(3 * i, 3 * i + 3);
+      expect(depth).toBeCloseTo(y - valley.groundAt(x, z).height, 4);
+      if (depth <= 0) shallow++;
+    });
+    // Some corners are on dry land, where nothing of it is to be seen.
+    expect(shallow).toBeGreaterThan(5);
+  });
+});
