@@ -299,8 +299,33 @@ function spreadLegs(design: Design, log: ChangeLog) {
   const gapBefore = (i: number) =>
     i === 0 ? 0 : leastLegGap(legs[i - 1] as Part, legs[i] as Part, design);
   const roomNeeded = () => legs.reduce((sum, _, i) => sum + gapBefore(i), 0);
+  const feet = legs.flatMap((leg) => footOf(leg, design.parts) ?? []);
+  // Lengths come first, since they decide how thick a leg may be.
+  const wished = [
+    ...[...legs, ...feet].map((part) => ({ part, field: 'length' as const, size: part.length })),
+    ...legs.map((part) => ({ part, field: 'width' as const, size: part.width })),
+  ];
   for (let widest = PARTS.leg.width.max; roomNeeded() > PERCENT.max; widest--)
     shrinkLegs(legs, design.parts, widest, log);
+
+  // That shrinks more than what is in the way, so give back whatever still fits. Equal ones stay equal.
+  const fits = () =>
+    roomNeeded() <= PERCENT.max && legs.every((leg) => leg.width <= mostLegWidth(leg.length));
+  for (const { part, field, size } of wished) {
+    const alike = wished.filter(
+      (one) => one.part.type === part.type && one.field === field && one.size === size,
+    );
+    const now = alike.map((one) => one.part[field]);
+    const resize = (sizes: number[]) =>
+      alike.forEach((one, i) => {
+        log.set(one.part, named(one.part), field, sizes[i] as number, 'legs-too-close');
+      });
+    for (let to = size; to > part[field]; to--) {
+      resize(now.map(() => to));
+      if (fits()) break;
+      resize(now);
+    }
+  }
 
   const move = (leg: PartOf<'leg'>, along: number) =>
     log.set(leg, named(leg), 'along', along, 'legs-too-close');
