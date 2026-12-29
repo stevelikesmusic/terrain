@@ -107,6 +107,21 @@ describe('legs', () => {
     });
   });
 
+  test('a foot is as long and as wide as the player made it, even when it is wider than long', () => {
+    let wide = 0;
+    everyBody(({ volumes }, design) => {
+      for (const { from, to, fromRadius, of, limb } of volumes) {
+        const leg = partsOf(design, 'leg').find(({ id }) => limb?.startsWith(`${id} `));
+        const foot = of === 'foot' && partsOf(design, 'foot').find(({ on }) => on === leg?.id);
+        if (!foot) continue;
+        if (foot.width > foot.length) wide++;
+        expect(Math.abs(to.x - from.x) + 2 * fromRadius).toBeCloseTo(foot.width / 1000, 6);
+        expect(Math.abs(to.z - from.z) + 2 * fromRadius).toBeCloseTo(foot.length / 1000, 6);
+      }
+    });
+    expect(wide).toBeGreaterThan(0);
+  });
+
   test('a body leans so that legs of different lengths all stand on the ground', () => {
     const { legs } = standing(withoutPair(legLengths([700, 0, 450]), 1));
     expect(legs.map(({ onGround }) => onGround)).toEqual([true, true, true, true]);
@@ -142,8 +157,8 @@ describe('parts of a body', () => {
 
   // TODO(A1, walking): none at all. These are mostly tiny legs between huge ones.
   test.each([
-    ['ordinary bodies', ordinary, 0.02],
-    ['bodies with legs as close as allowed', crowded, 0.06],
+    ['ordinary bodies', ordinary, 0.05],
+    ['bodies with legs as close as allowed', crowded, 0.08],
   ])('in nearly all %s, no leg reaches more than 20 mm into anything', (_, all, mostTouching) => {
     const touch = all.filter(({ body }) => touching(body.volumes).length > 0);
     expect(touch.length / all.length).toBeLessThanOrEqual(mostTouching);

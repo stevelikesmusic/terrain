@@ -116,8 +116,10 @@ function extent(
   const radius = mix(fromRadius, toRadius, share);
   if (tall === 1) return radius;
   if (size === 0) return radius * Math.min(1, tall);
-  const [ly, lz] = [to.y - from.y, to.z - from.z];
+  // One that goes from side to side, such as a wide foot, has its height straight up.
+  const sideways = to.y === from.y && to.z === from.z;
+  const [ly, lz] = sideways ? [0, 1] : [to.y - from.y, to.z - from.z];
   // How much of the direction is along the height of the volume, which is at right angles to its length.
-  const height = (way.y * lz - way.z * ly) / (size * (Math.hypot(ly, lz) || 1));
+  const height = (way.y * lz - way.z * ly) / (size * Math.hypot(ly, lz));
   return radius * Math.sqrt(1 + height * height * (tall * tall - 1));
 }

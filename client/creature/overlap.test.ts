@@ -24,6 +24,24 @@ test.each([
   expect(overlap(other, foot(0, 0, 0))).toBeCloseTo(metres, 6);
 });
 
+/** A flat foot 200 mm long, 400 mm wide and 100 mm high, with its middle here. */
+const wideFoot = (x: number, y: number, z: number): Volume => ({
+  ...foot(0, 0, 0),
+  from: { x: x - 0.1, y, z },
+  to: { x: x + 0.1, y, z },
+});
+
+test.each([
+  ['side by side, 50 mm apart', wideFoot(0.45, 0, 0), -0.05],
+  ['side by side, 50 mm into each other', wideFoot(0.35, 0, 0), 0.05],
+  ['one behind the other, 50 mm apart', wideFoot(0, 0, 0.25), -0.05],
+  ['one above the other, 50 mm apart', wideFoot(0, 0.15, 0), -0.05],
+  ['one above the other, 50 mm into each other', wideFoot(0, 0.05, 0), 0.05],
+])('two feet wider than long, %s', (_, other, metres) => {
+  expect(overlap(wideFoot(0, 0, 0), other)).toBeCloseTo(metres, 6);
+  expect(overlap(other, wideFoot(0, 0, 0))).toBeCloseTo(metres, 6);
+});
+
 test('a thin leg through the middle of a body, far from both ends, is noticed', () => {
   const body: Volume = {
     of: 'trunk',

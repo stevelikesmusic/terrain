@@ -35,7 +35,8 @@ export interface Limb {
   length: number;
   thigh: number;
   radius: number;
-  foot: { length: number; radius: number; tall: number };
+  /** The radius is that of its rounded edge. */
+  foot: { length: number; width: number; radius: number; tall: number };
 }
 
 // How a body likes to stand. These are looks, not play: the server knows nothing of them.
@@ -130,7 +131,7 @@ export function limbsOf(design: Design): Limb[] {
     const radius = leg.width / 2000;
     const foot = footOf(leg, design.parts);
     const footLength = foot ? foot.length / 1000 : radius * 2 * LEG_ENDS.ankle;
-    const footRadius = foot ? Math.min(foot.width, foot.length) / 2000 : radius * LEG_ENDS.ankle;
+    const footWidth = foot ? foot.width / 1000 : footLength;
     return {
       id: leg.id,
       along: leg.along / 100,
@@ -138,7 +139,12 @@ export function limbsOf(design: Design): Limb[] {
       length: leg.length / 1000,
       thigh: (leg.length * leg.knee) / 100_000,
       radius,
-      foot: { length: footLength, radius: footRadius, tall: foot ? 0.5 : 1 },
+      foot: {
+        length: footLength,
+        width: footWidth,
+        radius: Math.min(footWidth, footLength) / 2,
+        tall: foot ? 0.5 : 1,
+      },
     };
   });
 }
@@ -182,8 +188,8 @@ export function footPlace(limb: Limb, hip: Hip, carriedBy: Stance['carriedBy']):
   const down = hip.y - y;
   const beside = Math.max(
     hip.x + limb.length * 0.04,
-    hip.bulge + Math.max(limb.radius, limb.foot.radius),
-    limb.foot.radius + CLEAR_BY,
+    hip.bulge + Math.max(limb.radius, limb.foot.width / 2),
+    limb.foot.width / 2 + CLEAR_BY,
   );
   // A leg too long to stand straight goes out to the side.
   const sideways = Math.sqrt(Math.max(0, (LEAST * limb.length) ** 2 - down ** 2));

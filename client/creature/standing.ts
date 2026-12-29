@@ -250,8 +250,9 @@ function legVolumes({ id, side, hip, knee, ankle }: StandingLeg, { radius, foot 
   const atKnee = radius * LEG_ENDS.knee;
   const atAnkle = Math.min(radius * LEG_ENDS.ankle, foot.radius * foot.tall);
   const flat = foot.length - 2 * foot.radius;
-  const heel = add(ankle, { x: 0, y: 0, z: -Math.min(flat, foot.length * 0.2) });
-  const toe = add(heel, { x: 0, y: 0, z: flat });
+  const beside = foot.width / 2 - foot.radius;
+  const heel = add(ankle, { x: -beside, y: 0, z: -Math.min(flat, foot.length * 0.2) });
+  const toe = add(heel, { x: 2 * beside, y: 0, z: flat });
   return [
     { ...same, of: 'thigh', from: hip, to: knee, fromRadius: radius, toRadius: atKnee },
     { ...same, of: 'shin', from: knee, to: ankle, fromRadius: atKnee, toRadius: atAnkle },
