@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from '@playwright/test';
 import { colorsAt, drawn, picture, type Spot, wholePicture } from '../client/testing/see.ts';
-import { signIn } from '../server/testing/sign-in-page.ts';
+import { letPlantsArrive, signIn } from '../server/testing/sign-in-page.ts';
 
 // In the lighter quality, which is much quicker to draw without a graphics card.
 test.use({ viewport: { width: 800, height: 400 } });
@@ -44,7 +44,8 @@ test('trees and grass grow in the valley', async ({ page }, running) => {
   await page.waitForTimeout(1000);
   const bareForest = await colors(page, HIGH_SPOTS);
 
-  await signIn(page, running, { plants: true });
+  // The same player again. Signing in as another would make this page load itself anew, at any moment.
+  await letPlantsArrive(page);
   await page.goto('/');
   await planted(page);
   await expect
