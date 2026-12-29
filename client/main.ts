@@ -1,5 +1,6 @@
 import type { Sky } from '@terrain/shared/world/sky.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
+import { Color } from 'three/webgpu';
 import { log } from './log.ts';
 import { recall, recallOnce, remember } from './memory.ts';
 import { skyWords } from './sky-words.ts';
@@ -38,11 +39,17 @@ async function openGame() {
   };
   let showFrame = (_now: number) => {};
   const valley = theValley();
+  /** The sky's color at the horizon, which the water reflects. */
+  const horizon = new Color();
   const creatures = capsules(valley.groundAt);
   const walking = startWalking(creatures, valley.groundAt, recallOnce('sessionStorage', TURN));
   const { drawnWith } = await openView(
     settings,
-    [skyView(settings.skyHeldAt, await skyLengths()), valleyView(valley), creatures],
+    [
+      skyView(settings.skyHeldAt, await skyLengths(), horizon),
+      valleyView(valley, horizon),
+      creatures,
+    ],
     {
       beforeFrame: walking.beforeFrame,
       onFrame: (now) => showFrame(now),

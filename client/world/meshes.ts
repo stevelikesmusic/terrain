@@ -36,6 +36,36 @@ interface Corner {
   color: Triple;
 }
 
+/** A number from 0 to 1 for a whole-numbered place, the same every time. */
+function speckle(x: number, z: number): number {
+  let n = Math.imul((x * 374761393 + z * 668265263) | 0, 1274126177);
+  n ^= n >>> 15;
+  return ((Math.imul(n, 2246822519) >>> 0) % 4096) / 4095;
+}
+
+/** Smoothly changing from 0 to 1 and back over about this many metres. */
+function mottle(x: number, z: number, metres: number): number {
+  const [u, w] = [x / metres, z / metres];
+  const [i, j] = [Math.floor(u), Math.floor(w)];
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const [s, t] = [ease(u - i), ease(w - j)];
+  const north = speckle(i, j) * (1 - s) + speckle(i + 1, j) * s;
+  const south = speckle(i, j + 1) * (1 - s) + speckle(i + 1, j + 1) * s;
+  return north * (1 - t) + south * t;
+}
+
+/** Metres to each side that are looked at, so that one kind of ground fades into the next. */
+const AROUND = [-4, 0, 4];
+
+function groundColor({ zoneAt }: Valley, x: number, z: number): Triple {
+  const near = AROUND.flatMap((east) => AROUND.map((south) => GROUND[zoneAt(x + east, z + south)]));
+  // Broad patches and small ones over them, some lighter and some a little yellower.
+  const shade = 0.64 + 0.5 * mottle(x, z, 23) + 0.26 * mottle(x + 500, z, 7);
+  const dry = 0.36 * (mottle(x, z + 500, 41) - 0.5);
+  const part = (i: 0 | 1 | 2) => near.reduce((sum, color) => sum + color[i], 0) / near.length;
+  return [part(0) * (shade + dry), part(1) * shade, part(2) * (shade - dry)];
+}
+
 /**
  * The corners of a patch, row by row, and two triangles for each square that is wanted. Each square is split from
  * its north-east corner to its south-west one, as the ground that creatures stand on is.
@@ -66,7 +96,7 @@ const placeOf = ({ half, spacing }: Valley, patch: Patch, column: number, row: n
   [(patch.column + column) * spacing - half, (patch.row + row) * spacing - half] as const;
 
 export function groundMesh(valley: Valley, patch: Patch): Mesh {
-  const { spacing, groundAt, zoneAt } = valley;
+  const { spacing, groundAt } = valley;
   const heightAt = (x: number, z: number) => groundAt(x, z).height;
   const corner = (column: number, row: number): Corner => {
     const [x, z] = placeOf(valley, patch, column, row);
@@ -77,7 +107,7 @@ export function groundMesh(valley: Valley, patch: Patch): Mesh {
     return {
       position: [x, heightAt(x, z), z],
       normal: [-east / length, 1 / length, -south / length],
-      color: GROUND[zoneAt(x, z)],
+      color: groundColor(valley, x, z),
     };
   };
   return meshOf(patch, corner, () => true);
