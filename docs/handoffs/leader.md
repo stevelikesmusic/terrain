@@ -45,4 +45,8 @@ suggestions on [45](https://github.com/stevelikesmusic/terrain/pull/45).
 ## With the user
 
 - They like the sky. A glowing sun and moon and real-looking stars join the look pass; better clouds come before J4. Later: walking in the valley on the Pixel 6, once creature and plants are in.
+- They like how the look-test creature moves, and want the world lusher, closer to the demo. High must hold 60 fps on their Mac.
+- The head glows when the sun is behind it: most likely light through the skin (`thickness…` in
+  `client/look-creature/skin.ts`), which should only happen in thin parts. Look again once there are real shadows, and don't
+  carry it into the real skin.
 - Bumping legs are paused, to be fixed before J4. Seeing that you're underwater waits for J1.
