@@ -100,4 +100,50 @@ test.describe('while shaping', () => {
     await press(page, PLAY);
     await page.waitForURL((url) => url.pathname === '/');
   });
+
+  test('on the smallest phone held sideways, the button to play covers no other button', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    const boxes = await page.locator('.tools button, .zoom button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { left, right, top, bottom } = button.getBoundingClientRect();
+        return { left, right, top, bottom };
+      }),
+    );
+    const play = await page.getByRole('button', { name: PLAY }).boundingBox();
+    if (!play) throw new Error('There is no button to play');
+    const covered = boxes.filter(
+      ({ left, right, top, bottom }) =>
+        left < play.x + play.width &&
+        right > play.x &&
+        top < play.y + play.height &&
+        bottom > play.y,
+    );
+    expect(boxes).toHaveLength(9);
+    expect(covered).toEqual([]);
+    expect(play.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test('a change made after coming back to the page as it was left is kept', async ({ page }) => {
+    await press(page, 'Color');
+    await press(page, 'Purple');
+    // Some browsers bring a page back as it was when Back is pressed. Chrome loads it anew here, so the page is kept
+    // from being left, and told that it came back.
+    await page.route('/', (route) => route.fulfill({ status: 204 }));
+    const saved = page.waitForResponse((answer) => answer.request().method() === 'PUT');
+    await press(page, PLAY);
+    expect((await saved).status()).toBe(200);
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    await press(page, 'Blue');
+    await page.goto('/create');
+    await drawn(page);
+    await press(page, 'Color');
+    await expect(page.getByRole('button', { name: 'Blue', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
 });
