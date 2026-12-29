@@ -23,6 +23,7 @@ test('High draws the valley with its plants and a body, and nothing goes wrong',
   await page.goto('/?body=four&fps');
   await expect(page.getByLabel('Frame rate')).toHaveText(/High/, patient);
   await page.locator('canvas[data-planted]').waitFor(patient);
+  await page.locator('canvas[data-textured]').waitFor(patient);
   await expect.poll(() => isPlainShape(page), patient).toBe(false);
   // A part that cannot be drawn shows up with the first frame that has it.
   await page.waitForTimeout(2000);

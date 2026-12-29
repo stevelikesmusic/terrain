@@ -6,7 +6,29 @@
     "grass": { "tufts": 24000, "tile": 24, "cells": 4 },
     "farGrass": { "tufts": 40000, "tile": 90, "cells": 6 },
     "grassEdge": { "scatter": 0.24, "over": 0.12, "inside": [0.22, 0.46] },
-    "haze": { "from": 20, "to": 260 }
+    "shadows": { "metres": 30, "pixels": 3072, "trees": 55, "softness": 2.5 },
+    "light": {
+      "sun": 1.35,
+      "sky": 0.96,
+      "tinted": 0.6,
+      "sunTint": [1, 0.84, 0.56],
+      "shadeTint": [0.55, 0.72, 1],
+      "haze": 0.0075,
+      "thinsAbove": 0.035,
+      "glow": 0.75,
+      "throughLeaves": 0.55
+    },
+    "ground": {
+      "leavesPerMetre": 0.42,
+      "dirtPerMetre": 0.36,
+      "broadPerMetre": 0.063,
+      "leavesBrightness": 0.246,
+      "leavesTint": [0.45, 0.62, 0.3],
+      "litter": 0.4,
+      "dirtTint": [1.15, 0.95, 0.72],
+      "shade": 0.8,
+      "bumps": 0.9
+    }
   },
   "low": {
     "trees": { "near": 12, "far": 80 },

@@ -82,6 +82,7 @@ export async function loadModel(name: BodyName, quality: Quality): Promise<Model
     const mesh = new SkinnedMesh(geometry, material);
     // Its bones carry it far from where it was made, so its size there says nothing about where it can be seen.
     mesh.frustumCulled = false;
+    mesh.castShadow = mesh.receiveShadow = true;
     mesh.bind(skeleton, new Matrix4());
     object.add(mesh);
   };
@@ -93,6 +94,7 @@ export async function loadModel(name: BodyName, quality: Quality): Promise<Model
   const eyes = body.eyes.map((eye) => {
     const ball = new Mesh(files.eye, eyeball);
     ball.matrixAutoUpdate = false;
+    ball.receiveShadow = true;
     object.add(ball);
     return { ...inHead(eye), ball, size: new Vector3().setScalar(eye.radius) };
   });

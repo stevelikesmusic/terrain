@@ -31,6 +31,7 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
+  type Node,
   type Object3D,
   Quaternion,
   RepeatWrapping,
@@ -52,8 +53,11 @@ import {
   type View,
   worthDrawing,
 } from './plant-choice.ts';
+import { theCover } from './cover-texture.ts';
 import counts from './plant-counts.json' with { type: 'json' };
 import { leafMaterial, linear, many, type Scene, swayed, woodMaterial } from './plant-materials.ts';
+import { SHADOWS_ONLY } from './shadow-place.ts';
+import { shining } from './shine.ts';
 import { chance } from './sky-light.ts';
 
 type Valley = ReturnType<typeof theValley>;
@@ -148,6 +152,8 @@ function grass(
   count: number,
   { tile, inside, tall, cells, edge: thins }: Field,
   ground: { texture: Texture; side: number; half: number; spacing: number },
+  translucent: boolean,
+  dirtAt?: (place: Node<'vec2'>) => Node<'float'>,
 ): Grass {
   const each = Math.round(count / (cells * cells));
   /**
@@ -190,7 +196,9 @@ function grass(
   const edge = smoothstep(end, end.sub(tile * thins.over), away).mul(
     inside > 0 ? smoothstep(inside * bare, inside * grown, away) : 1,
   );
-  const grows = smoothstep(0, 0.2, here.g.sub(tuft.w.mul(0.9)));
+  // None grows on a path.
+  const share = dirtAt ? here.g.mul(dirtAt(at).mul(2).oneMinus().max(0)) : here.g;
+  const grows = smoothstep(0, 0.2, share.sub(tuft.w.mul(0.9)));
   const size = grows.mul(edge).mul(tuft.w.mul(0.5).add(0.8)).mul(tall);
   const turn = tuft.z.mul(6.283);
   const [cos, sine] = [turn.cos(), turn.sin()];
@@ -212,6 +220,8 @@ function grass(
     painted.z.mul(0.8).add(0.85),
   );
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
+  // The sun comes through the blades, most at their thin tips.
+  if (translucent) material.emissiveNode = shining(tip).mul(painted.x);
   // Too short to hide anything, so none of it is cleared out of the way.
   const meshes = Array.from({ length: cells * cells }, (_, block) => {
     const mesh = new Mesh(blockGeometry(block), material);
@@ -244,6 +254,8 @@ interface Grown {
   draw(eye: { x: number; z: number }): void;
   /** How far each kind of plant is drawn, and how it blends. */
   reaches: readonly Reach[];
+  /** Gathers what casts shadows round here. */
+  shade(around: { x: number; z: number }): void;
   /** Leaves out the grass out of sight, which is gathered about your creature. */
   grass(around: { x: number; z: number }, view: View): void;
 }
@@ -272,19 +284,24 @@ async function grow(
   const amounts = counts[quality];
 
   const wood = woodMaterial(scene, bark);
+  const thin = quality === 'high';
   const leaves = [
-    leafMaterial(scene, 0x35661a, 0x8aa838, 0.05, spray),
-    leafMaterial(scene, 0x215c34, 0x57984a, 0.05, spray),
+    leafMaterial(scene, 0x35661a, 0x8aa838, 0.05, spray, thin),
+    leafMaterial(scene, 0x215c34, 0x57984a, 0.05, spray, thin),
   ] as const;
-  const bush = leafMaterial(scene, 0x2c5a1c, 0x6c9438, 0.04, spray);
-  const frond = leafMaterial(scene, 0x2f6a1c, 0x7fae35, 0.05);
+  const bush = leafMaterial(scene, 0x2c5a1c, 0x6c9438, 0.04, spray, thin);
+  const frond = leafMaterial(scene, 0x2f6a1c, 0x7fae35, 0.05, undefined, thin);
 
+  const offPaths = ({ x, z }: { x: number; z: number }) =>
+    quality !== 'high' || theCover(valley).at(x, z).dirt === 0;
   const trees = placed(valley, plantsOf(valley, 'tree'), 2.8);
-  const shrubs = placed(valley, plantsOf(valley, 'shrub'), 1);
+  const shrubs = placed(valley, plantsOf(valley, 'shrub').filter(offPaths), 1);
   const share = 'share' in amounts.ferns ? amounts.ferns.share : 1;
   const ferns = placed(
     valley,
-    plantsOf(valley, 'fern').filter((_, i) => (i * 0.618) % 1 < share),
+    plantsOf(valley, 'fern')
+      .filter((_, i) => (i * 0.618) % 1 < share)
+      .filter(offPaths),
     0.6,
   );
 
@@ -329,19 +346,82 @@ async function grow(
   const { cells } = amounts.grass;
   const far = amounts.farGrass;
   const fine = { tile, inside: 0, cells, edge: amounts.grassEdge };
+  const cover = thin ? theCover(valley) : undefined;
+  const dirtAt = cover && ((place: Node<'vec2'>) => cover.sampled(place).x);
   const fields = [
-    grass(scene, model('grassA'), Math.round(tufts * 0.7), { ...fine, tall: 1.1 }, ground),
-    grass(scene, model('grassB'), Math.round(tufts * 0.3), { ...fine, tall: 1 }, ground),
+    grass(
+      scene,
+      model('grassA'),
+      Math.round(tufts * 0.7),
+      { ...fine, tall: 1.1 },
+      ground,
+      thin,
+      dirtAt,
+    ),
+    grass(
+      scene,
+      model('grassB'),
+      Math.round(tufts * 0.3),
+      { ...fine, tall: 1 },
+      ground,
+      thin,
+      dirtAt,
+    ),
     grass(
       scene,
       model('grassFar'),
       far.tufts,
       { tile: far.tile, inside: tile, tall: 1.5, cells: far.cells, edge: amounts.grassEdge },
       ground,
+      thin,
+      dirtAt,
     ),
   ];
 
+  /** Trees and shrubs round the focus that only cast shadows, so that those behind the eye cast them too. */
+  const shadowCasters = () => {
+    const only = (name: string, material: Parameters<typeof many>[1], most: number) => {
+      const mesh = many(model(name), material, most);
+      mesh.layers.set(SHADOWS_ONLY);
+      mesh.castShadow = true;
+      return mesh;
+    };
+    const kinds = [
+      ...([0, 1] as const).map((shape) => ({
+        plants: trees.filter((tree) => tree.shape === shape),
+        meshes: [
+          only(`trunkFar${shape}`, wood, trees.length),
+          only(`canopyFar${shape}`, leaves[shape], trees.length),
+        ],
+      })),
+      { plants: shrubs, meshes: [only('shrubFar', bush, shrubs.length)] },
+    ];
+    let filledAt: { x: number; z: number } | undefined;
+    return {
+      meshes: kinds.flatMap(({ meshes }) => meshes),
+      about({ x, z }: { x: number; z: number }) {
+        if (filledAt && Math.hypot(x - filledAt.x, z - filledAt.z) < AGAIN_METRES) return;
+        filledAt = { x, z };
+        const reach = counts.high.shadows.trees;
+        for (const { plants, meshes } of kinds) {
+          const near = plants.flatMap((plant, i): Entry[] =>
+            Math.hypot(plant.x - x, plant.z - z) < reach ? [{ plant: i, window: [0, 1] }] : [],
+          );
+          for (const mesh of meshes) fill(mesh, plants, near);
+        }
+      },
+    };
+  };
+  const casters = quality === 'high' ? shadowCasters() : undefined;
+  for (const field of fields)
+    for (const mesh of field.meshes) mesh.receiveShadow = casters !== undefined;
+  // Trunks, shrubs and ferns lie in shade like the ground round them. Crowns don't: their leaves would streak.
+  for (const set of sets)
+    for (const mesh of [...set.near.slice(0, 1), ...set.far.slice(0, 1)]) mesh.receiveShadow = true;
+  for (const mesh of [nearShrubs, farShrubs, fronds]) mesh.receiveShadow = true;
+
   object.add(
+    ...(casters?.meshes ?? []),
     patches,
     ...sets.flatMap((set) => [...set.near, ...set.far]),
     nearShrubs,
@@ -365,6 +445,9 @@ async function grow(
 
   return {
     reaches: Object.values(reach),
+    shade(around) {
+      casters?.about(around);
+    },
     grass(around, view) {
       for (const field of fields) field.look(around, view);
     },
@@ -393,7 +476,8 @@ async function grow(
         ...entry,
         plant: entry.plant + trees.length,
       }));
-      fill(patches, both, [...patched(tree), ...after], 'shadow');
+      // High shades the ground itself, so only shrubs keep their patch.
+      fill(patches, both, thin ? after : [...patched(tree), ...after], 'shadow');
     },
   };
 }
@@ -443,6 +527,7 @@ export function plantsView(
       };
       const around = { x: scene.focus.value.x, z: scene.focus.value.z };
       // Worked out every frame, so it needs far less to spare than what is chosen now and then.
+      grown.shade(around);
       grown.grass(around, { ...view, widest: widestOf(camera, GRASS_SPARE_ANGLE) });
       const same =
         last &&
