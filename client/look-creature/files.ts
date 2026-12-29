@@ -8,7 +8,7 @@ import {
 } from 'three/webgpu';
 import type { Quality } from '../view/settings.ts';
 import { BODIES, type BodyName, type Piece } from './body.ts';
-import { one } from './numbers.ts';
+import { one } from '../creature/numbers.ts';
 
 const url = {
   four: {

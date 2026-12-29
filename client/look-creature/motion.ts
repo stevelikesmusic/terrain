@@ -1,7 +1,7 @@
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { type Body, BONE, JAW_OPEN } from './body.ts';
-import { Going } from './going.ts';
+import { Going } from '../creature/going.ts';
 import { Legged } from './legged.ts';
 import {
   clamp,
@@ -17,7 +17,7 @@ import {
   turnAbout,
   UP,
   vector,
-} from './numbers.ts';
+} from '../creature/numbers.ts';
 import { type Bone, Rig } from './rig.ts';
 import { Slither } from './slither.ts';
 
