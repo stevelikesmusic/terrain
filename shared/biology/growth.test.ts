@@ -3,10 +3,11 @@ import type { Design } from '../design/format.ts';
 import { change, partsOf, tuning, withoutParts } from '../testing/bodies.ts';
 import { ribbon, strider, trundler } from '../testing/examples.ts';
 import { bodyTraits } from './body.ts';
-import { type GrowthTuning, growthOf, legCount } from './growth.ts';
+import { type GrowthTuning, growthOf } from './growth.ts';
+import { legCount } from './legs.ts';
 
 const simple: GrowthTuning = {
-  growth: { budget: 100, perKilo: 0.5, perLeg: 6, perSense: 10, perOrgan: 20 },
+  growth: { budget: 100, perKilo: 0.5, perLeg: 6, perLegMetre: 0, perSense: 10, perOrgan: 20 },
 };
 const bare = change(withoutParts(strider, 'ear'), (d) => {
   Object.assign(d.organs, { heart: 50, lungs: 30, gills: 20, brain: 50, stomach: 50 });
@@ -19,6 +20,30 @@ describe('the growth budget', () => {
     // 5 for 10 kg, 12 for two legs, 10 for two half-sized eyes, 40 for two whole organs' worth.
     expect(growth(bare)).toBeCloseTo(67, 5);
     expect(growth(bare, 30)).toBeCloseTo(77, 5);
+  });
+
+  test('longer legs take more of it', () => {
+    const legged = (length: number) => {
+      const design = change(bare, (d) => {
+        for (const leg of partsOf(d, 'leg')) leg.length = length;
+      });
+      const rated = { growth: { ...simple.growth, perLegMetre: 10 } };
+      return growthOf(design, { dryWeightKg: 10 }, rated);
+    };
+    // Two legs: 10 more for each half metre longer that both become.
+    expect(legged(1000) - legged(500)).toBeCloseTo(10, 5);
+  });
+
+  test('a longer tail takes none of the points for leg length', () => {
+    const rated = { growth: { ...simple.growth, perLegMetre: 10 } };
+    const tailed = (length: number) => {
+      const design = change(bare, (d) => {
+        for (const tail of partsOf(d, 'tail')) tail.length = length;
+      });
+      expect(partsOf(design, 'tail')).not.toEqual([]);
+      return growthOf(design, { dryWeightKg: 10 }, rated);
+    };
+    expect(tailed(1000)).toBe(tailed(200));
   });
 
   test('ears count like eyes', () => {
