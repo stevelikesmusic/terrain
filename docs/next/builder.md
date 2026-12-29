@@ -1,6 +1,6 @@
 # Next task for `builder`: play as the creature you made
 
-[53](https://github.com/stevelikesmusic/terrain/pull/53) (the page `/create`) is merged. Your last handoff is a comment there. The plan is [A2, first version, step 3](../superpowers/plans/2026-12-28-stage-1a-plan.md). The user asked
+[53](https://github.com/stevelikesmusic/terrain/pull/53) (the page `/create`) is merged. [Your last handoff](https://github.com/stevelikesmusic/terrain/pull/53#issuecomment-8190901274). The plan is [A2, first version, step 3](../superpowers/plans/2026-12-28-stage-1a-plan.md). The user asked
 for this: save the creature you shaped, and enter the game as it.
 
 **Done when** a player shapes a creature at `/create`, presses one big button, and walks in the valley as that creature. After
