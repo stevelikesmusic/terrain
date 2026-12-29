@@ -39,6 +39,10 @@ suggestions on [45](https://github.com/stevelikesmusic/terrain/pull/45).
   look on High, since the user misses it (textured ground, real shadows, rocks, moss, flowers, mushrooms, vines, warm light;
   `~/dev/terrain-spike-biped` is the target), then tree trunks that stop creatures, the rest of the look pass (glowing sun and moon,
   soft shining stars, stream edges, stars behind clouds, far hills), the legs' balance now that 38 is in, rain.
+- **First in the brief for the demo's look:** CI has no graphics card and draws some browser tests on High, which nearly
+  hit the 10-minute limit and cost [50](https://github.com/stevelikesmusic/terrain/pull/50) its ground grain. High's looks must not depend on that. Draw browser tests on Low unless they
+  test High, split the Browser job into parts, then bring textured ground back. The target is the opening view of
+  `demos/bodies` ([51](https://github.com/stevelikesmusic/terrain/pull/51)), shown side by side: paths, flowers, mushrooms, big leaves, spreading trees, haze, shadows.
 - Measuring the real game on the Pixel 6: held. The user may try an open-weight model on it, from a GitHub issue. See
   [the phone results](../look-tests/pixel-6-forest.md).
 
