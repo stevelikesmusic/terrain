@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
-import type { Place } from '@terrain/shared/movement/walk.ts';
+import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import {
   CLOSED_BECAUSE,
   MOST_MESSAGE_BYTES,
@@ -19,7 +19,9 @@ import type { Device, SignIn } from './sign-in.ts';
 import { Turns } from './turns.ts';
 import { World, type WorldSettings } from './world.ts';
 
-export interface SocketOptions extends WorldSettings {
+export interface SocketOptions extends Omit<WorldSettings, 'pace'> {
+  /** How fast a body is. */
+  paceOf: (design: Design) => Pace;
   /** A device that has not answered for this long is taken out of the world. */
   silentAfterSeconds: number;
   saveEverySeconds: number;
@@ -56,8 +58,8 @@ const BROKE_THE_RULES = 1008;
  * Returns a function that saves everyone now.
  */
 export function openWorld(server: Server, options: SocketOptions): () => void {
-  const { saves, signIn, gate } = options;
-  const world = new World(options);
+  const { saves, signIn, gate, paceOf } = options;
+  const world = new World({ ...options, pace: paceOf(starter) });
   const turns = new Turns(Date.now);
   const sockets = new WebSocketServer({
     noServer: true,
@@ -98,15 +100,15 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
-  const letIn = (socket: WebSocket, device: Device, place: Place | undefined) => {
+  const letIn = (socket: WebSocket, device: Device, pace: Pace, place: Place | undefined) => {
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
       connections.delete(old);
       connections.set(socket, { id: connection.id, device });
       sendAway(old, PLAYING_ELSEWHERE);
-      return world.joinAgain(connection.id);
+      return world.joinAgain(connection.id, pace);
     }
-    const welcome = world.join(place);
+    const welcome = world.join(place, pace);
     connections.set(socket, { id: welcome.you, device });
     return welcome;
   };
@@ -160,7 +162,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
         return;
       }
       const { friendsBehindSeconds, sky } = options;
-      const welcome = letIn(socket, device, place);
+      const welcome = letIn(socket, device, paceOf(creature), place);
       send(socket, { ...welcome, turn, friendsBehindSeconds, sky, creature });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
