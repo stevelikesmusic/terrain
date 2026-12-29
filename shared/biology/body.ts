@@ -74,7 +74,12 @@ export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): 
         (1 - at.roughness * (1 - footing)),
     ),
     swimSpeed: atLeast(
-      swimming(design, body, tuning) * Math.max(breath.breathOnLand, breath.breathInWater),
+      swimming(design, body, tuning) *
+        // Wet fur catches the water.
+        (design.covering.type === 'fur'
+          ? 1 - (move.furDrag * design.covering.thickness) / 100
+          : 1) *
+        Math.max(breath.breathOnLand, breath.breathInWater),
     ),
     climbSpeed:
       ((tuning.bodyMovement.climbSpeed * force) / body.weight) *

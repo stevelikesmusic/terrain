@@ -37,6 +37,21 @@ test('food further away takes more of its life', () => {
   expect(life(strider, rich).searching).toBeGreaterThan(0);
 });
 
+/** A life counted in whole seconds a trip would hide small differences between bodies, and double others. */
+test('a slightly slower body searches only slightly longer, at any speed', () => {
+  // The same body in 2% steps of slower stride, from its own speed down to about two thirds of it.
+  const searching = Array.from({ length: 20 }, (_, i) => {
+    const slower = tuning.bodyMovement.strideSpeed * 0.98 ** i;
+    const rules = { ...tuning, bodyMovement: { ...tuning.bodyMovement, strideSpeed: slower } };
+    return live(strider, [{ zone: floor, minutes: MINUTES }], rules).searching;
+  });
+  for (let i = 1; i < searching.length; i++) {
+    const growth = (searching[i] as number) / (searching[i - 1] as number);
+    expect(growth).toBeGreaterThan(0.97);
+    expect(growth).toBeLessThan(1.08);
+  }
+});
+
 test('an omnivore eats everything it passes, so a second food makes life easier', () => {
   const omnivore = eating(strider, 'omnivore');
   const plants: Zone = { ...floor, metresToFood: { plants: 20 } };
