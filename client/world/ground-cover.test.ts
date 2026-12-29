@@ -10,6 +10,7 @@ const tree = (x: number, z: number, size = 1): Plant => ({
   size,
   turn: 0,
   shape: 0,
+  crown: 0,
   radius: 0.45 * size,
 });
 const path = [Array.from({ length: 41 }, (_, i) => ({ x: -100 + i, z: 60 }))];
@@ -44,5 +45,11 @@ describe('what covers the ground', () => {
   it('is darker where crowns overlap, but never black', () => {
     expect(shade(-39, -60)).toBeGreaterThan(shade(-59, -60));
     expect(shade(-39, -60)).toBeLessThan(0.8);
+  });
+
+  it('is shaded further out under a tree with a wide crown', () => {
+    const wide = groundCover(valley, [], [{ ...tree(-60, -60), crown: 2 }]);
+    expect(shade(-55, -60)).toBe(0);
+    expect(wide.at(-55, -60).shade).toBeGreaterThan(0);
   });
 });

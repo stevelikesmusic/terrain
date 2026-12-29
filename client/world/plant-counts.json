@@ -5,7 +5,31 @@
     "ferns": { "metres": 40, "fade": 15, "share": 1 },
     "grass": { "tufts": 24000, "tile": 24, "cells": 4 },
     "farGrass": { "tufts": 40000, "tile": 90, "cells": 6 },
+    "thickGrass": { "tufts": 26000, "tile": 16, "cells": 4 },
     "grassEdge": { "scatter": 0.24, "over": 0.12, "inside": [0.22, 0.46] },
+    "open": 2.5,
+    "undergrowth": {
+      "flowers": {
+        "salt": 1, "cell": 9, "radius": 1.6, "count": [4, 9], "size": [0.7, 1.2], "far": 55, "fade": 12,
+        "density": { "forest floor": 0.55, "riverbank": 0.4, "ridge": 0.12, "deep water": 0 }
+      },
+      "bigleaves": {
+        "salt": 2, "cell": 11, "radius": 1.8, "count": [2, 4], "size": [0.7, 1.7], "far": 75, "fade": 15,
+        "density": { "forest floor": 0.55, "riverbank": 0.3, "ridge": 0.05, "deep water": 0 }
+      },
+      "mushrooms": {
+        "salt": 3, "cell": 10, "radius": 1.1, "count": [3, 6], "size": [0.7, 1.5], "far": 35, "fade": 10,
+        "density": { "forest floor": 0.45, "riverbank": 0.1, "ridge": 0.05, "deep water": 0 }
+      },
+      "clover": {
+        "salt": 4, "cell": 6, "radius": 1.3, "count": [4, 9], "size": [0.8, 1.6], "far": 30, "fade": 8,
+        "density": { "forest floor": 0.4, "riverbank": 0.45, "ridge": 0.12, "deep water": 0 }
+      },
+      "rocks": {
+        "salt": 5, "cell": 13, "radius": 1.8, "count": [1, 4], "size": [0.15, 0.6], "far": 85, "fade": 15,
+        "density": { "forest floor": 0.35, "riverbank": 0.35, "ridge": 0.45, "deep water": 0 }
+      }
+    },
     "shadows": { "metres": 30, "pixels": 3072, "trees": 55, "softness": 2.5 },
     "light": {
       "sun": 1.35,
