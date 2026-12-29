@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { type IncomingMessage, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
@@ -100,6 +102,24 @@ describe('a design is refused, and the creature stays as it was,', () => {
 
   test('when a stranger sent it', async () => {
     expect((await save(starter, { headers: { cookie: '' } })).status).toBe(401);
+  });
+
+  test('when its device was paused while the message was still on its way', async () => {
+    const body = JSON.stringify(starter);
+    const sent = request(`${ourPage()}/creature`, {
+      method: 'PUT',
+      headers: { cookie: fern.cookie, origin: ourPage(), 'content-length': body.length },
+    });
+    const answered = once(sent, 'response');
+    const arrived = once(game.server, 'request');
+    sent.write(body.slice(0, 100));
+    await arrived;
+    game.signIn.pause(fern.player);
+    sent.end(body.slice(100));
+    const [answer] = (await answered) as [IncomingMessage];
+    answer.resume();
+    expect(answer.statusCode).toBe(401);
+    game.signIn.resume(fern.player);
   });
 
   test('when it is sent any other way', async () => {
