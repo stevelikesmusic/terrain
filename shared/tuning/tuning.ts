@@ -6,6 +6,7 @@ export const SETTINGS = {
     'ticksPerSecond',
     'mostTicksToCatchUp',
     'stepsKeptWaiting',
+    'waitsLessAfterSeconds',
     'silentAfterSeconds',
     'mostPlayers',
     'mostVisitors',

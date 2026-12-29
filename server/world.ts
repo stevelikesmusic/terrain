@@ -15,6 +15,8 @@ export interface WorldSettings {
    * stop and jump for everyone else.
    */
   stepsKeptWaiting: number;
+  /** After this long in which a step always waited, the network is even again, and one step fewer waits. */
+  waitsLessAfterSeconds: number;
   pace: Pace;
 }
 
@@ -26,9 +28,14 @@ interface Player {
   confirmed: number;
   /** How many steps this player may take now. Time earns them, so sending faster never moves faster. */
   allowance: number;
+  /** For how many ticks on end a step was left waiting. */
+  ticksWithSpare: number;
+  /** Friends see the player this far from the real place, less and less over these ticks. */
+  easing: { x: number; z: number; ticks: number };
 }
 
 const START: Place = { x: 0, z: 0, heading: 0 };
+const AT_EASE = { x: 0, z: 0, ticks: 0 };
 
 /** Everyone in one terrain. It alone decides where they are; devices only ask to move. */
 export class World {
@@ -46,7 +53,14 @@ export class World {
     const you = ++this.#lastId;
     // A creature saved outside, perhaps when the valley had no edge, comes back.
     const within = inside(place, this.#settings.pace);
-    this.#players.set(you, { place: within, waiting: [], confirmed: 0, allowance: 0 });
+    this.#players.set(you, {
+      place: within,
+      waiting: [],
+      confirmed: 0,
+      allowance: 0,
+      ticksWithSpare: 0,
+      easing: AT_EASE,
+    });
     return this.#welcome(you);
   }
 
@@ -84,16 +98,40 @@ export class World {
   /** Moves everyone on by one tick. */
   tick() {
     this.#tick++;
-    const { mostTicksToCatchUp, stepsKeptWaiting, pace } = this.#settings;
+    const { mostTicksToCatchUp, stepsKeptWaiting } = this.#settings;
     for (const player of this.#players.values()) {
       player.allowance = Math.min(player.allowance + 1, mostTicksToCatchUp);
       const due = Math.max(1, player.waiting.length - stepsKeptWaiting);
-      for (const step of player.waiting.splice(0, Math.min(due, player.allowance))) {
-        player.place = walk(player.place, step, pace, this.#tickSeconds);
-        player.confirmed = step.number;
-        player.allowance--;
-      }
+      this.#take(player, Math.min(due, player.allowance));
+      this.#waitLess(player);
     }
+  }
+
+  #take(player: Player, steps: number) {
+    for (const step of player.waiting.splice(0, steps)) {
+      player.place = walk(player.place, step, this.#settings.pace, this.#tickSeconds);
+      player.confirmed = step.number;
+      player.allowance--;
+    }
+  }
+
+  /**
+   * Steps that wait after a hiccup would go on waiting for as long as the player keeps moving, and friends would see
+   * them late. So one more is taken now and then, and friends see the way it led spread over the time until the next.
+   */
+  #waitLess(player: Player) {
+    if (player.easing.ticks > 0)
+      player.easing = { ...player.easing, ticks: player.easing.ticks - 1 };
+    player.ticksWithSpare = player.waiting.length > 0 ? player.ticksWithSpare + 1 : 0;
+    if (player.ticksWithSpare < this.#ticksToWaitLess || player.allowance < 1) return;
+    const { x, z } = player.place;
+    this.#take(player, 1);
+    player.ticksWithSpare = 0;
+    player.easing = {
+      x: x - player.place.x,
+      z: z - player.place.z,
+      ticks: this.#ticksToWaitLess,
+    };
   }
 
   /** The world as sent to one player. */
@@ -102,12 +140,28 @@ export class World {
       type: 'world',
       tick: this.#tick,
       confirmed: this.#players.get(id)?.confirmed ?? 0,
-      players: [...this.#players].map(([playerId, { place }]) => ({ id: playerId, ...place })),
+      players: [...this.#players].map(([playerId, player]) => ({
+        id: playerId,
+        // Their own device compares the place with its own steps, so it has to be exact.
+        ...(playerId === id ? player.place : this.#eased(player)),
+      })),
     };
+  }
+
+  #eased({ place, easing }: Player): Place {
+    const left = easing.ticks / this.#ticksToWaitLess;
+    return { ...place, x: place.x + easing.x * left, z: place.z + easing.z * left };
   }
 
   #welcome(you: number): PlaceInWorld {
     return { type: 'welcome', you, tickSeconds: this.#tickSeconds, pace: this.#settings.pace };
+  }
+
+  get #ticksToWaitLess() {
+    return Math.max(
+      1,
+      Math.round(this.#settings.waitsLessAfterSeconds * this.#settings.ticksPerSecond),
+    );
   }
 
   get #tickSeconds() {

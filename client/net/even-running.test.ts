@@ -10,6 +10,7 @@ const settings = {
   ticksPerSecond: 30,
   mostTicksToCatchUp: 15,
   stepsKeptWaiting: tuning.connection.stepsKeptWaiting.value,
+  waitsLessAfterSeconds: tuning.connection.waitsLessAfterSeconds.value,
   pace: { walkMetresPerSecond: 3, runMetresPerSecond: RUN },
 };
 /**

@@ -9,6 +9,7 @@ const settings = {
   ticksPerSecond: 30,
   mostTicksToCatchUp: 15,
   stepsKeptWaiting: 4,
+  waitsLessAfterSeconds: 2,
   pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
 };
 const FRAME = 1 / 60;

@@ -52,6 +52,12 @@
       "max": 10,
       "about": "How many steps of a player may wait on the server. They only do when messages arrive unevenly, so that friends still see an even run. Each step that waits shows them one tick later to friends."
     },
+    "waitsLessAfterSeconds": {
+      "value": 8,
+      "min": 1,
+      "max": 30,
+      "about": "Once a player's steps have arrived evenly for this long, one step fewer waits on the server. Shorter shows friends the player on time sooner after a hiccup, but on an uneven network they jerk more often."
+    },
     "silentAfterSeconds": {
       "value": 10,
       "min": 2,
