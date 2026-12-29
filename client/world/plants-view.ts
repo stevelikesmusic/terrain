@@ -3,32 +3,21 @@ import type { theValley } from '@terrain/shared/world/valley.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   attribute,
-  cameraPosition,
-  dot,
-  float,
   fract,
   length,
   mix,
   positionGeometry,
-  positionLocal,
-  positionWorld,
-  saturate,
-  screenCoordinate,
-  sin,
   smoothstep,
   texture,
   transformNormalToView,
   uniform,
-  uv,
   varying,
-  vec2,
   vec3,
 } from 'three/tsl';
 import {
   type BufferAttribute,
-  BufferGeometry,
+  type BufferGeometry,
   CircleGeometry,
-  Color,
   DataTexture,
   DataUtils,
   DoubleSide,
@@ -36,13 +25,12 @@ import {
   HalfFloatType,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
-  InstancedMesh,
+  type InstancedMesh,
   LinearFilter,
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
-  type Node,
   type Object3D,
   Quaternion,
   RepeatWrapping,
@@ -64,13 +52,12 @@ import {
   worthDrawing,
 } from './plant-choice.ts';
 import counts from './plant-counts.json' with { type: 'json' };
+import { leafMaterial, linear, many, type Scene, swayed, woodMaterial } from './plant-materials.ts';
 import { chance } from './sky-light.ts';
 
 type Valley = ReturnType<typeof theValley>;
 type Models = Map<string, BufferGeometry>;
 
-/** How far round the line from the eye to your creature leaves and bark are cleared away, in metres. */
-const CLEAR_METRES = 1.7;
 /** What is in sight is also chosen again after the eye has turned this much. */
 const AGAIN_TURN = Math.cos(0.15);
 /** How far the eye moves before each plant's share of each model is worked out again. */
@@ -78,95 +65,6 @@ const STEP_METRES = 0.05;
 const GRASS_SPARE_ANGLE = 0.2;
 /** How much wider than the screen the plants are chosen, so that none appear at its edges while turning. */
 const SPARE_ANGLE = 0.5;
-
-const linear = (hex: number) => {
-  const { r, g, b } = new Color(hex);
-  return vec3(r, g, b);
-};
-
-/** A made-up number from 0 to 1 that differs from one point of the screen to the next. */
-const speckle = () => fract(sin(dot(screenCoordinate.xy.floor(), vec2(12.99, 78.23))).mul(43758.5));
-
-/**
- * True where this plant's share of this model covers the screen. The pattern differs from the one that clears the
- * way to your creature, so that the two do not thin the same points.
- */
-function covered() {
-  const share = varying(attribute('window', 'vec2'));
-  const at = fract(sin(dot(screenCoordinate.xy.floor(), vec2(39.35, 11.14))).mul(24634.6));
-  return at.greaterThanEqual(share.x).and(at.lessThan(share.y));
-}
-
-interface Scene {
-  /** Where your creature's middle is, or far below the ground while you have none. */
-  focus: ReturnType<typeof uniform<'vec3', Vector3>>;
-  /** Seconds, for the wind. */
-  time: ReturnType<typeof uniform<'float', number>>;
-}
-
-/** False where a point stands between the eye and your creature, so that nothing hides it. */
-function outOfTheWay({ focus }: Scene) {
-  const toPoint = positionWorld.sub(cameraPosition);
-  const toFocus = focus.sub(cameraPosition);
-  const share = dot(toPoint, toFocus).div(dot(toFocus, toFocus));
-  const beside = length(toPoint.sub(toFocus.mul(saturate(share))));
-  const thinned = beside.div(CLEAR_METRES).greaterThan(speckle().mul(0.4).add(0.6));
-  // Behind the creature it hides nothing. Right in front of the eye it would fill the screen.
-  return share
-    .greaterThan(1)
-    .or(thinned)
-    .and(length(toPoint).greaterThan(speckle().add(0.8)));
-}
-
-/** Moves the tops of plants in the wind, by their vertex colour's first part. */
-function swayed({ time }: Scene, at: Node<'vec3'>, amount: number) {
-  const bend = attribute('color', 'vec3').x.mul(amount);
-  const east = sin(time.mul(1.7).add(at.x.mul(0.35)).add(at.z.mul(0.2)));
-  const south = sin(time.mul(1.3).add(at.z.mul(0.4)));
-  return vec3(east.mul(bend), float(0), south.mul(bend).mul(0.6));
-}
-
-function leafMaterial(
-  scene: Scene,
-  from: number,
-  to: number,
-  wind: number,
-  spray?: Texture,
-): MeshLambertNodeMaterial {
-  const material = new MeshLambertNodeMaterial({ side: DoubleSide });
-  const painted = varying(attribute('color', 'vec3'));
-  const part = saturate(painted.z.mul(2.2).add(painted.x.mul(0.3)));
-  let color = mix(linear(from), linear(to), part);
-  const stem = smoothstep(0.3, 0.45, painted.z);
-  color = mix(color, linear(0x5a4a30), stem);
-  material.maskNode = outOfTheWay(scene).and(covered());
-  if (spray) {
-    const card = texture(spray, uv());
-    material.maskNode = outOfTheWay(scene).and(covered()).and(card.a.greaterThan(0.35));
-    color = mix(color, linear(to), card.g.mul(0.4)).mul(card.r.mul(1.7).max(0.25));
-  }
-  material.colorNode = color.mul(painted.y.mul(0.75).add(0.3));
-  // Light comes from the shape of the crown, the same from either side of a leaf.
-  material.normalNode = transformNormalToView(vec3(0, 1, 0));
-  // The position as already placed in the world, so that each plant stays where it is.
-  material.positionNode = positionLocal.add(swayed(scene, positionLocal, wind));
-  return material;
-}
-
-/** One model drawn in many places, each with its own share of the screen. */
-function many(model: BufferGeometry, material: MeshLambertNodeMaterial, most: number) {
-  // The model's own points, shared, with room beside them for the shares, which each mesh has to itself.
-  const geometry = new BufferGeometry();
-  geometry.index = model.index;
-  for (const [name, attribute] of Object.entries(model.attributes))
-    geometry.setAttribute(name, attribute);
-  geometry.setAttribute('window', new InstancedBufferAttribute(new Float32Array(most * 2), 2));
-  const mesh = new InstancedMesh(geometry, material, most);
-  mesh.count = 0;
-  // What is in view is chosen here, and the box round them all would be the whole valley.
-  mesh.frustumCulled = false;
-  return mesh;
-}
 
 interface Placed {
   x: number;
@@ -356,11 +254,7 @@ async function grow(
   };
   const amounts = counts[quality];
 
-  const wood = new MeshLambertNodeMaterial();
-  wood.colorNode = texture(bark, uv().mul(vec2(1.5, 0.55))).rgb.mul(
-    varying(attribute('color', 'vec3')).y,
-  );
-  wood.maskNode = outOfTheWay(scene);
+  const wood = woodMaterial(scene, bark);
   const leaves = [
     leafMaterial(scene, 0x35661a, 0x8aa838, 0.05, spray),
     leafMaterial(scene, 0x215c34, 0x57984a, 0.05, spray),
