@@ -132,26 +132,54 @@ describe.each(legged)('a body on %s', (_, design) => {
   });
 });
 
+test('a tail swings a little by itself while its body stands', () => {
+  const seen = creature(strider).go(8);
+  const swings = seen.map(({ back, tail }) =>
+    wrap(endsToward(tail) + Math.PI - endsToward(back.slice(0, 2))),
+  );
+  expect(spread(swings)).toBeGreaterThan(0.1);
+});
+
 describe('in a turn', () => {
-  /** Runs ahead, then to its left, and gives what is seen while it turns. */
-  const turning = (design: Design) => {
+  /**
+   * Goes ahead, then to its left or its right, and gives what is seen while it turns. Both ways count, since it may
+   * happen to glance toward one of them.
+   */
+  const turning = (design: Design, way: number) => {
     const { go } = creature(design);
     go(2, { heading: 0 });
-    return go(1, { heading: Math.PI / 2 });
+    return go(1, { heading: (way * Math.PI) / 2 });
   };
+  const LEFT = 1;
+  const RIGHT = -1;
 
   test.each(legged)(
-    'a body on %s bends: its head goes first, and the tip of its tail comes last',
+    'a body on %s turns its head first, and the tip of its tail last, to either side',
     (_, design) => {
-      const early = turning(design)[12] as Seen;
-      const back = wrap(endsToward(early.back.slice(0, 2)));
-      expect(early.head.faces).toBeGreaterThan(back + 0.15);
-      if (early.tail.length === 0) return;
-      // A tail points backward, so it is turned round to compare it.
-      const tip = wrap(endsToward(early.tail) + Math.PI);
-      expect(tip).toBeLessThan(back - 0.1);
+      for (const way of [LEFT, RIGHT]) {
+        const early = turning(design, way)[12] as Seen;
+        const back = wrap(endsToward(early.back.slice(0, 2)));
+        expect(way * wrap(early.head.faces - back)).toBeGreaterThan(0.15);
+        if (early.tail.length === 0) continue;
+        // A tail points backward, so it is turned round to compare it.
+        const tip = wrap(endsToward(early.tail) + Math.PI);
+        expect(way * wrap(tip - back)).toBeLessThan(-0.1);
+      }
     },
   );
+
+  test.each(legged)('a body on %s bends its back into it', (_, design) => {
+    /** How far the second piece of its back is turned from the first. Further on, the neck turns too, to look. */
+    const bent = (way: number) => {
+      const seen = turning(design, way).slice(6, 24);
+      const bends = seen.map(({ back }) =>
+        wrap(endsToward(back.slice(0, 3)) - endsToward(back.slice(0, 2))),
+      );
+      return bends.reduce((sum, bend) => sum + bend, 0) / bends.length;
+    };
+    // Its steps twist it the same in both turns, so what is left between them is the bend.
+    expect((bent(LEFT) - bent(RIGHT)) / 2).toBeGreaterThan(0.08);
+  });
 
   test('a tail goes on moving after its body has stopped', () => {
     const { go } = creature(strider);
@@ -243,6 +271,17 @@ describe('with reduced motion', () => {
 
   test.each(legged)('a body on %s walks without any sway', (_, design) => {
     expect(sideways(design, true)).toBeLessThan(0.002);
+  });
+
+  test('a standing body still looks around, but less far', () => {
+    const looks = (calm: boolean) =>
+      spread(
+        creature(starter, { calm })
+          .go(8)
+          .map(({ head }) => head.faces),
+      );
+    expect(looks(true)).toBeGreaterThan(0.1);
+    expect(looks(true)).toBeLessThan(looks(false) * 0.7);
   });
 
   test('a body without legs still winds, but less', () => {
