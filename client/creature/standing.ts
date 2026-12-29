@@ -1,7 +1,7 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { footOf, legsFromRumpToHead } from '@terrain/shared/design/rules.ts';
 import { add, clamp, minus, type Point, dot, size, unit } from './point.ts';
-import { overlap } from './overlap.ts';
+import { legOverlap } from './overlap.ts';
 import { type Trunk, trunkAt } from './trunk.ts';
 
 /** A rounded piece of a body that narrows evenly from one end to the other. Sizes are metres. */
@@ -62,7 +62,7 @@ const EASY_FOLD = 0.35;
 const HANGING = 3;
 const HEIGHTS = 8;
 /** Poses to try before settling for legs that touch. */
-const MOST_POSES = 12;
+const MOST_POSES = 24;
 const LEAST_CLEARANCE = 0.01;
 /** Legs keep at least this far from each other and the body. */
 const CLEAR_BY = 0.005;
@@ -71,7 +71,10 @@ const LEG_ENDS = { knee: 0.75, ankle: 0.5 };
 
 export function standing(design: Design): StandingBody {
   const limbs = limbsOf(design);
-  return onLegs(design, limbs) ?? onBelly(design, limbs);
+  const up = onLegs(design, limbs);
+  if (up?.touching === 0) return up.body;
+  const lying = onBelly(design, limbs);
+  return up && up.touching <= lying.touching ? up.body : lying.body;
 }
 
 function limbsOf(design: Design): Limb[] {
@@ -113,7 +116,7 @@ function hipOf(trunk: Trunk, limb: Limb): Hip {
 const ankleHeight = ({ foot }: Limb) => foot.radius * foot.tall;
 
 /** The pose with the most comfortable legs that carries the weight, if there is one. */
-function onLegs(design: Design, limbs: Limb[]): StandingBody | undefined {
+function onLegs(design: Design, limbs: Limb[]): Arranged | undefined {
   const poses: { cost: number; tilt: number; height: number }[] = [];
   for (const tilt of limbs.length > 0 ? TILTS : []) {
     const low = trunkAt(design, tilt, 0);
@@ -131,13 +134,20 @@ function onLegs(design: Design, limbs: Limb[]): StandingBody | undefined {
     }
   }
   // The first pose in which no leg touches anything, or else the one in which they touch least.
+  const longest = Math.max(...limbs.map(({ length }) => length));
   let best: Arranged | undefined;
-  for (const { tilt, height } of poses.sort((a, b) => a.cost - b.cost).slice(0, MOST_POSES)) {
+  const tried: { tilt: number; height: number }[] = [];
+  for (const { tilt, height } of poses.sort((a, b) => a.cost - b.cost)) {
+    // A pose much like one that failed would fail too.
+    const isLike = (one: { tilt: number; height: number }) =>
+      Math.abs(one.tilt - tilt) < 0.1 && Math.abs(one.height - height) < longest * 0.08;
+    if (tried.some(isLike)) continue;
+    if (tried.push({ tilt, height }) > MOST_POSES) break;
     const arranged = arrange(trunkAt(design, tilt, height), limbs, 'legs');
     if (arranged && (!best || arranged.touching < best.touching)) best = arranged;
     if (best?.touching === 0) break;
   }
-  return best?.body;
+  return best;
 }
 
 /** How far to lift the body for nothing to be in the ground. */
@@ -174,7 +184,7 @@ const reachBeside = (limb: Limb, down: number) =>
   Math.sqrt(Math.max(0, (FURTHEST * limb.length) ** 2 - down ** 2));
 
 /** Lying as it would settle: with its weight as low as it goes. */
-function onBelly(design: Design, limbs: Limb[]): StandingBody {
+function onBelly(design: Design, limbs: Limb[]): Arranged {
   const lying = TILTS.map((tilt) => {
     const trunk = trunkAt(design, tilt, 0);
     const height = leastHeight(
@@ -184,8 +194,7 @@ function onBelly(design: Design, limbs: Limb[]): StandingBody {
     );
     return { tilt, height, weight: trunk.weightAt.y + height + 0.02 * tilt ** 2 };
   }).reduce((a, b) => (b.weight < a.weight ? b : a));
-  const { body } = arrange(trunkAt(design, lying.tilt, lying.height), limbs, 'belly') as Arranged;
-  return body;
+  return arrange(trunkAt(design, lying.tilt, lying.height), limbs, 'belly') as Arranged;
 }
 
 interface Arranged {
@@ -276,9 +285,7 @@ function reachesInto({ volumes }: Pair, others: Volume[], most: number): number 
   let sum = 0;
   for (const own of left)
     for (const other of [...others, ...right]) {
-      // A thigh is meant to be one with the body.
-      if (own.of === 'thigh' && other.limb === undefined) continue;
-      sum += Math.max(0, overlap(own, other) + CLEAR_BY);
+      sum += Math.max(0, legOverlap(own, other) + CLEAR_BY);
       if (sum >= most) return sum;
     }
   for (const { from, to, fromRadius, toRadius, tall } of left)
