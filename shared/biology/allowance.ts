@@ -20,18 +20,17 @@ export function isAllowed(design: Design, tuning: AllowanceTuning): boolean {
   return growth <= tuning.growth.budget && inChest(design) <= chestRoom(design, tuning);
 }
 
-/** Halving the difference this often gets closer than a millimetre. */
-const HALVINGS = 12;
+/** Sizes are tried in steps of this share of the whole, which is finer than a millimetre. */
+const STEPS = 4096;
 
 /** The largest design of the same build that is allowed. One that is allowed already comes back as it was. */
 export function toAllowed(design: Design, tuning: AllowanceTuning): Design {
   if (isAllowed(design, tuning)) return design;
-  const sized = (share: number) => withRoomForOrgans(resized(design, share), tuning);
-  const whole = sized(1);
-  if (isAllowed(whole, tuning)) return whole;
-  let [fits, tooBig] = [0, 1];
-  for (let i = 0; i < HALVINGS; i++) {
-    const middle = (fits + tooBig) / 2;
+  const sized = (steps: number) => withRoomForOrgans(resized(design, steps / STEPS), tuning);
+  // One step less than the whole is rounded to the whole, for when just the organs were too big.
+  let [fits, tooBig] = [0, STEPS];
+  while (tooBig - fits > 1) {
+    const middle = Math.floor((fits + tooBig) / 2);
     if (isAllowed(sized(middle), tuning)) fits = middle;
     else tooBig = middle;
   }
@@ -48,13 +47,16 @@ function resized(design: Design, share: number): Design {
   return nearestValid(draft).design;
 }
 
-/** Makes the biggest organ smaller until they fit, since the smallest may be as small as they get. */
+/**
+ * Makes the biggest organ smaller until they fit, since the smallest may be as small as they get. Of organs of the same
+ * size, the stomach goes first.
+ */
 function withRoomForOrgans(design: Design, tuning: AllowanceTuning): Design {
   const organs = { ...design.organs };
   const smaller = { ...design, organs };
   const room = chestRoom(design, tuning);
   while (inChest(smaller) > room) {
-    const biggest = IN_CHEST.reduce((a, b) => (organs[b] > organs[a] ? b : a));
+    const biggest = IN_CHEST.reduce((a, b) => (organs[b] >= organs[a] ? b : a));
     organs[biggest]--;
   }
   return smaller;

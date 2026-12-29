@@ -54,7 +54,7 @@ export interface BodyTraits {
 export type BodyTuning = Pick<Tuning, 'body' | 'bodyMovement' | 'breath' | 'organs'>;
 
 export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): BodyTraits {
-  const body = measure(design, at, tuning.body);
+  const body = measure(design, at.wetness, tuning.body);
   const breath = breathing(workingOrgans(design, tuning), at, body, tuning.breath);
   const force = strength(body, tuning.bodyMovement);
   const footing = footingOf(design, body, tuning.bodyMovement);
@@ -113,7 +113,7 @@ export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): 
 
 /** How heavy a design is without water in its fur, in kilograms. */
 export const dryWeightOf = (design: Design, { body }: Pick<Tuning, 'body'>): number =>
-  measure(design, { altitude: 0, wetness: 0, roughness: 0 }, body).dryWeight;
+  measure(design, 0, body).dryWeight;
 
 /** Sizes in metres, weight in kilograms, everything else a share from 0 to 1. */
 interface Body {
@@ -140,7 +140,7 @@ interface Body {
 const TAPERED: PartType[] = ['tail', 'leg', 'horn', 'teeth', 'claws'];
 const THIN: PartType[] = ['fin', 'ear'];
 
-function measure(design: Design, { wetness }: Conditions, tuning: BodyTuning['body']): Body {
+function measure(design: Design, wetness: number, tuning: BodyTuning['body']): Body {
   const { spine, parts, covering } = design;
   const byId = new Map(parts.map((part) => [part.id, part]));
   const kilos = (litres: number, hardness: number) =>
