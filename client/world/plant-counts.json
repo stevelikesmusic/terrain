@@ -9,7 +9,7 @@
     "shadows": { "metres": 30, "pixels": 3072, "trees": 55, "softness": 2.5 },
     "light": {
       "sun": 1.35,
-      "sky": 0.82,
+      "sky": 0.96,
       "tinted": 0.6,
       "sunTint": [1, 0.84, 0.56],
       "shadeTint": [0.55, 0.72, 1],
