@@ -6,8 +6,10 @@ import { change, partsOf, tuning } from '../testing/bodies.ts';
 import { ribbon, strider, trundler } from '../testing/examples.ts';
 import { crowdedLegs, randomDesign } from '../testing/random-designs.ts';
 import { randomRuns } from '../testing/random-runs.ts';
-import { stanceOf } from './stance.ts';
+import { minus, size } from './point.ts';
+import { footPlace, hipOf, limbsOf, stanceOf } from './stance.ts';
 import { strideMetres } from './stride.ts';
+import { trunkAt } from './trunk.ts';
 
 /** Trundler, 700 mm long, with only these pairs of legs. */
 const withLegs = (...legs: { along: number; length: number }[]) =>
@@ -45,6 +47,44 @@ describe('which legs carry a body', () => {
   test('a body that cannot balance on its legs has no stride, and slides', () => {
     expect(strideMetres(withLegs({ along: 0, length: 200 }), tuning)).toBe(0);
     expect(strideMetres(withLegs({ along: 50, length: 700 }), tuning)).toBeGreaterThan(0);
+  });
+});
+
+describe('the ways to stand', () => {
+  test('level, with nearly straight legs, when all legs are alike', () => {
+    const even = withLegs({ along: 0, length: 600 }, { along: 100, length: 600 });
+    const level = change(even, (d) => {
+      for (const segment of d.spine) Object.assign(segment, { width: 200, depth: 100, bend: 0 });
+    });
+    const stance = stanceOf(level);
+    const [pose] = stance.carriedBy === 'legs' ? stance.poses : [];
+    expect(pose?.tilt).toBeCloseTo(0, 1);
+    expect(pose?.height).toBeGreaterThan(0.5);
+    expect(pose?.height).toBeLessThan(0.6);
+  });
+
+  test('in every one the body is off the ground, its legs reach it, and its weight is between them', async () => {
+    const stands = (design: Design) => {
+      const stance = stanceOf(design);
+      if (stance.carriedBy === 'belly') return;
+      for (const { tilt, height } of stance.poses) {
+        const trunk = trunkAt(design, tilt, height);
+        expect(trunk.lowest).toBeGreaterThan(0);
+        const carrying = limbsOf(design).filter(({ id }) => stance.legs.includes(id));
+        const feet = carrying.map((limb) => {
+          const hip = hipOf(trunk, limb);
+          const foot = footPlace(limb, hip, 'legs');
+          expect(foot.onGround).toBe(true);
+          expect(foot.ankle.y).toBeLessThan(limb.foot.radius + 1e-9);
+          expect(size(minus(foot.ankle, hip))).toBeLessThan(limb.length);
+          const room = Math.sqrt(limb.length ** 2 - size(minus(foot.ankle, hip)) ** 2);
+          return { back: hip.z - room, front: hip.z + room };
+        });
+        expect(Math.min(...feet.map(({ back }) => back))).toBeLessThan(trunk.weightAt.z);
+        expect(Math.max(...feet.map(({ front }) => front))).toBeGreaterThan(trunk.weightAt.z);
+      }
+    };
+    await fc.assert(fc.property(fc.oneof(randomDesign, crowdedLegs), stands), randomRuns(50));
   });
 });
 
