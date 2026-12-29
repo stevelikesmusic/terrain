@@ -1,14 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const workflow = readFileSync(
-  new URL('../../.github/workflows/checks.yml', import.meta.url),
-  'utf8',
-);
+const folder = new URL('../../.github/workflows/', import.meta.url);
+const workflows = readdirSync(folder).map((name) => readFileSync(new URL(name, folder), 'utf8'));
 
-/** Each step that keeps files from a run, with what it is told. */
-const uploads = workflow
-  .split(/\n {6}- /)
+/** Each step of any workflow that keeps files from a run, with what it is told. */
+const uploads = workflows
+  .flatMap((workflow) => workflow.split(/\n {6}- /))
   .filter((step) => step.includes('actions/upload-artifact@'));
 
 describe('what CI keeps from a run', () => {
