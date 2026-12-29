@@ -51,19 +51,24 @@ test('without its files, the plain shape stays and the game goes on', async ({ p
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-for (const quality of ['high', 'low']) {
-  test(`a device that draws in ${quality} quality downloads only that version`, async ({
-    page,
-  }) => {
-    await page.addInitScript((chosen) => localStorage.setItem('quality', chosen), quality);
-    const asked: string[] = [];
-    // The names are enough. Nothing has to be drawn.
-    await page.route(FILES, (route) => {
-      asked.push(new URL(route.request().url()).pathname);
-      return route.abort();
-    });
-    await page.goto('/?body=four');
-    await expect.poll(() => asked.length, PATIENT).toBe(2);
-    for (const file of asked) expect(file).toContain(`-${quality}-`);
+/** The names of the creature's files that a device asks for when it draws in this quality. */
+async function askedFor(page: Page, quality: 'high' | 'low'): Promise<string[]> {
+  await page.addInitScript((chosen) => localStorage.setItem('quality', chosen), quality);
+  const asked: string[] = [];
+  // The names are enough. Nothing has to be drawn.
+  await page.route(FILES, (route) => {
+    asked.push(new URL(route.request().url()).pathname);
+    return route.abort();
   });
+  await page.goto('/?body=four');
+  await expect.poll(() => asked.length, PATIENT).toBe(2);
+  return asked;
 }
+
+test('a device that draws in high quality downloads only that version', async ({ page }) => {
+  for (const file of await askedFor(page, 'high')) expect(file).toContain('-high-');
+});
+
+test('a device that draws in low quality downloads only that version', async ({ page }) => {
+  for (const file of await askedFor(page, 'low')) expect(file).toContain('-low-');
+});
