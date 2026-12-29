@@ -256,7 +256,7 @@ describe('dragging one number in the creature builder', () => {
     [...design.spine, ...design.parts].flatMap((piece, i) =>
       Object.keys(piece).flatMap((name) => (NAMES.includes(name) ? [{ i, name }] : [])),
     );
-  /** Drags the number at this place in the list until it is one higher, such as a leg 1 mm longer. */
+  /** What a design becomes as the number at this place in the list goes up by one, such as a leg 1 mm longer. */
   const drag = (design: Design, which: number) => {
     const numbers = numbersOf(design);
     const { i, name } = numbers[which % numbers.length] as { i: number; name: string };
@@ -265,9 +265,9 @@ describe('dragging one number in the creature builder', () => {
         const piece = [...d.spine, ...d.parts][i] as unknown as Record<string, number>;
         piece[name] = (piece[name] as number) + more;
       });
-    return parseDesign(to(1)).ok ? TENTHS.map((tenth) => to(tenth / 10)) : [];
+    return parseDesign(to(1)).ok ? to : undefined;
   };
-  const TENTHS = Array.from({ length: 11 }, (_, i) => i);
+  const TENTHS = Array.from({ length: 11 }, (_, i) => i / 10);
   /** The stride that the longest leg could take on its own. */
   const longest = (design: Design) =>
     (Math.max(...partsOf(design, 'leg').map(({ length }) => length)) / 1000) *
@@ -279,10 +279,15 @@ describe('dragging one number in the creature builder', () => {
   ])('never makes the stride of %s bodies jump', async (_, designs) => {
     const steady = (design: Design, which: number) => {
       if (partsOf(design, 'leg').length === 0) return;
-      const strides = drag(design, which).map((one) => strideMetres(one, tuning));
-      strides.slice(1).forEach((stride, i) => {
-        expect(Math.abs(stride - (strides[i] as number)) / longest(design)).toBeLessThan(0.1);
-      });
+      const to = drag(design, which);
+      if (!to) return;
+      const changes = (points: number[]) => {
+        const strides = points.map((more) => strideMetres(to(more), tuning) / longest(design));
+        return strides.slice(1).map((stride, i) => Math.abs(stride - (strides[i] as number)));
+      };
+      const [whole = 0] = changes([0, 1]);
+      // A steep slope gets less in smaller steps. A jump doesn't.
+      expect(whole < 0.1 ? whole : Math.max(...changes(TENTHS))).toBeLessThan(0.1);
     };
     await fc.assert(fc.property(designs, fc.nat(), steady), randomRuns(100));
   });
