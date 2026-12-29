@@ -45,7 +45,11 @@ async function openGame() {
   const walking = startWalking(creatures, valley.groundAt, recallOnce('sessionStorage', TURN));
   const { drawnWith } = await openView(
     settings,
-    [skyView(settings.skyHeldAt, walking.sky, horizon), valleyView(valley, horizon), creatures],
+    [
+      skyView(settings.skyHeldAt, walking.sky, horizon),
+      valleyView(valley, horizon, matchMedia('(prefers-reduced-motion: reduce)').matches),
+      creatures,
+    ],
     {
       beforeFrame: walking.beforeFrame,
       onFrame: (now) => showFrame(now),

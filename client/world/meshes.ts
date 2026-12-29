@@ -134,7 +134,7 @@ export function waterMesh(valley: Valley, patch: Patch): Mesh {
 
 /** How far beyond the edge each ring of the surrounding hills lies, in metres. */
 const RINGS = [0, 10, 30, 70, 140, 240, 380];
-const HILL_METRES = 55;
+const HILL_METRES = 34;
 
 /**
  * Hills all around the valley, from the last corners of its ground outwards, so that nobody sees the world end. No
@@ -159,7 +159,7 @@ export function surroundMesh(valley: Valley): Mesh {
     edge.map(([atX = 0, atZ = 0]): Triple => {
       const x = (atX * (half + beyond)) / half;
       const z = (atZ * (half + beyond)) / half;
-      const up = Math.min(1, beyond / 110);
+      const up = Math.min(1, beyond / 200);
       const lumps = 0.45 + 0.8 * mottle(x, z, 170) + 0.3 * mottle(x + 300, z, 55);
       return [x, groundAt(atX, atZ).height + HILL_METRES * up * up * (3 - 2 * up) * lumps, z];
     }),
