@@ -7,7 +7,7 @@ export interface ViewSettings {
   /** Draws with WebGL2 even where WebGPU works. */
   forceWebGL: boolean;
   /** Seconds since the first sunrise to hold the sky at, instead of following the server. */
-  skyHeldAt: number | undefined;
+  skyHeldAt?: number | undefined;
 }
 
 interface Device {
