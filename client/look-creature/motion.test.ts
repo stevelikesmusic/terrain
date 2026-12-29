@@ -234,13 +234,17 @@ describe('the body without legs', () => {
     });
   });
 
-  /** How far its neck faces from where its head does, at most, while it does this for 2 seconds. */
-  const mostTwist = ({ motion, go }: ReturnType<typeof creature>, going: Going) => {
+  /** How far its neck faces from where its head does. */
+  const twist = (motion: Motion) => {
     const faces = (which: number) =>
       FORWARD.clone().applyQuaternion(one(motion.bones, which).turn).setY(0);
+    return faces(BONE.neck).angleTo(faces(BONE.head));
+  };
+  /** The most of it while it does this for 2 seconds. */
+  const mostTwist = ({ motion, go }: ReturnType<typeof creature>, going: Going) => {
     let most = 0;
     go(2, going, () => {
-      most = Math.max(most, faces(BONE.neck).angleTo(faces(BONE.head)));
+      most = Math.max(most, twist(motion));
     });
     return most;
   };
@@ -260,5 +264,51 @@ describe('the body without legs', () => {
     const snake = creature('none');
     mostTwist(snake, { heading: 0.4, run: true });
     expect(mostTwist(snake, { heading: 0.4 + turn })).toBeLessThan(Math.PI / 2);
+  });
+
+  test.each([2 / 60, 4 / 60, 6 / 60, 12 / 60])(
+    'stays stretched out after a tap of %s s the other way',
+    (tap) => {
+      for (let lead = 1.5; lead < 2.5; lead += 0.05) {
+        const { go, bone } = creature('none', [FAST], flat);
+        go(lead, { heading: 0.4, run: true });
+        const joints = [BONE.neck, BONE.chest, BONE.hips, BONE.tail + 10];
+        let before = joints.map(bone);
+        const look = () => {
+          const now = joints.map(bone);
+          now.forEach((spot, i) => {
+            expect(apart(spot, one(before, i))).toBeLessThan(0.5);
+          });
+          before = now;
+        };
+        go(tap, { heading: 0.4 + Math.PI, run: true }, look);
+        go(2, {}, look);
+        expect(apart(bone(BONE.neck), bone(BONE.tail + 10))).toBeGreaterThan(1.5);
+      }
+    },
+  );
+
+  // After a stop on an uneven network, the last of a correction is still melting away.
+  test.each([
+    ['forward', 0.4],
+    ['backward', 0.4 + Math.PI],
+    ['aside', 0.4 + Math.PI / 2],
+  ])('holds its neck straight when its place still drifts %s after a stop', (_, way) => {
+    for (let lead = 1.5; lead < 2.5; lead += 0.1) {
+      const snake = creature('none', [FAST], flat);
+      const walking = mostTwist(snake, { heading: 0.4 });
+      snake.go(lead, { heading: 0.4, run: true });
+      const stopped = snake.place();
+      let most = 0;
+      for (let t = FAST; t < 2; t += FAST) {
+        const drift = 0.2 * (1 - Math.exp(-4 * t));
+        const place = { ...stopped };
+        place.x += Math.sin(way) * drift;
+        place.z += Math.cos(way) * drift;
+        snake.motion.follow(FAST, place);
+        most = Math.max(most, twist(snake.motion));
+      }
+      expect(most).toBeLessThan(walking + 0.15);
+    }
   });
 });
