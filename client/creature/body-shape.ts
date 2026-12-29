@@ -301,13 +301,12 @@ function throughKnots(knots: Knot[]): Knot[] {
     for (let s = 0; s < steps; s++) {
       const t = s / steps;
       const curve = (value: (knot: Knot) => number) => through([a, b, c, d].map(value), t);
-      const [low, high] = [Math.min(b.radius, c.radius), Math.max(b.radius, c.radius)];
       smoothed.push({
         at: { x: 0, y: curve((k) => k.at.y), z: curve((k) => k.at.z) },
-        radius: clamp(
+        // Where it gets thinner quickly, the curve would dip too far.
+        radius: Math.max(
           curve((k) => k.radius),
-          low * 0.95,
-          high * 1.05,
+          Math.min(b.radius, c.radius) * 0.95,
         ),
         tall: b.tall + (c.tall - b.tall) * smooth(t),
         steps,
