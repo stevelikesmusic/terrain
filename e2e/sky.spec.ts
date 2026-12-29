@@ -42,5 +42,6 @@ test('a server that says nothing does not keep the game from opening, by dayligh
   await changeMessages(page, () => undefined);
   await page.goto('/?sky=server');
   await drawn(page);
+  await expect(page.getByRole('alert')).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => skyBlue(page), PATIENT).toBeGreaterThan(180);
 });
