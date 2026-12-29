@@ -1134,6 +1134,12 @@
       "max": 50,
       "about": "Growth points for each leg."
     },
+    "perLegMetre": {
+      "value": 0,
+      "min": 0,
+      "max": 50,
+      "about": "Growth points for each metre of leg."
+    },
     "perSense": {
       "value": 8,
       "min": 0,
@@ -1145,6 +1151,20 @@
       "min": 0,
       "max": 100,
       "about": "Growth points for one organ of the biggest size."
+    }
+  },
+  "legs": {
+    "tallFrom": {
+      "value": 0.9,
+      "min": 0.3,
+      "max": 3,
+      "about": "Leg length, as a share of the body's length, above which legs are too tall for it."
+    },
+    "tallBurn": {
+      "value": 0,
+      "min": 0,
+      "max": 5,
+      "about": "Extra share of food and water for each body length the legs are too tall by."
     }
   }
 }

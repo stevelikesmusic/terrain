@@ -149,7 +149,8 @@ export const SETTINGS = {
     'senseBurn',
   ],
   organs: ['chestRoom'],
-  growth: ['budget', 'perKilo', 'perLeg', 'perSense', 'perOrgan'],
+  legs: ['tallFrom', 'tallBurn'],
+  growth: ['budget', 'perKilo', 'perLeg', 'perLegMetre', 'perSense', 'perOrgan'],
   food: [
     'stomachSize',
     'meat',
