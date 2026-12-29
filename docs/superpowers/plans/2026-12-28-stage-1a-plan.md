@@ -178,6 +178,16 @@ Requirements come from the look tests:
 How it is built (approved December 29, 2026):
 - **Clear limbs:** each leg gets its own area of ground, worked out once per design. It holds only the places where
   the whole leg stays clear of the belly and its neighbors. This is tried on 1,000 stick bodies before any skin.
+- **Room to step:** the least space between pairs of legs depends on leg length and foot size, not only on leg
+  width. The fixed areas are for standing, spins and reversals. In a steady walk, neighbors may share ground at
+  different moments, in a rhythm that is checked.
+- **No buzzing legs:** an adult takes at most about 5 steps a second with each leg at a full run (a tuning number),
+  and longer steps or a lower speed come before more steps. The 1,000 test bodies include pairs as close as allowed,
+  and the check fails if legs step faster than this.
+- **Legs too short to reach the ground:** the body rests and slides on its belly while the legs paddle. It looks
+  funny and still gets somewhere, since no design is a failure.
+- **Babies** run more slowly than adults, by the square root of their size, so their steps look natural. The slowest
+  useful pace still holds.
 - **No holes:** nothing is carved out of the skin. Eyes, mouth lining, teeth, claws, horns, ears and fins are
   separate pieces set into it. The holes in the look test came from carved eye sockets.
 - **Turning:** a creature may turn more slowly than the player pushes, and heavy ones feel heavy. It still starts
