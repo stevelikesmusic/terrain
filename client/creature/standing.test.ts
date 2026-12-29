@@ -22,15 +22,16 @@ const legLengths = (lengths: number[]) =>
     });
   });
 
-/** New random designs in every run, and how they stand. All tests look at the same ones, since standing takes time. */
-async function some(designs: fc.Arbitrary<Design>) {
+/** Random designs, and how they stand. */
+async function some(designs: fc.Arbitrary<Design>, runs: fc.Parameters<[Design]>) {
   const all: { design: Design; body: StandingBody }[] = [];
   const keep = (design: Design) => void all.push({ design, body: standing(design) });
-  await fc.assert(fc.property(designs, keep), randomRuns(500));
+  await fc.assert(fc.property(designs, keep), runs);
   return all;
 }
-const ordinary = await some(randomDesign);
-const crowded = await some(crowdedLegs);
+/** New ones in every run. The tests share them, since standing takes time. */
+const ordinary = await some(randomDesign, randomRuns(500));
+const crowded = await some(crowdedLegs, randomRuns(500));
 
 function everyBody(check: (body: StandingBody, design: Design) => void) {
   for (const { design, body } of [...ordinary, ...crowded]) {
@@ -156,12 +157,15 @@ describe('parts of a body', () => {
   });
 
   // TODO(A1, walking): none at all. These are mostly tiny legs between huge ones.
+  // Always the same bodies: a share of new ones would go over the limit by luck. Of 100,000 crowded bodies 6.0%
+  // touch, and of 20,000 ordinary ones 2.7%.
   test.each([
-    ['ordinary bodies', ordinary, 0.05],
-    ['bodies with legs as close as allowed', crowded, 0.08],
-  ])('in nearly all %s, no leg reaches more than 20 mm into anything', (_, all, mostTouching) => {
+    ['ordinary bodies', randomDesign, 0.05],
+    ['bodies with legs as close as allowed', crowdedLegs, 0.08],
+  ])('in nearly all %s, no leg reaches more than 20 mm into anything', async (_, designs, most) => {
+    const all = await some(designs, { ...randomRuns(500), seed: 1 });
     const touch = all.filter(({ body }) => touching(body.volumes).length > 0);
-    expect(touch.length / all.length).toBeLessThanOrEqual(mostTouching);
+    expect(touch.length / all.length).toBeLessThanOrEqual(most);
   });
 
   test('the back keeps the bends that the player gave it', () => {
