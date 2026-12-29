@@ -1,21 +1,26 @@
 import type { Design } from '@terrain/shared/design/format.ts';
-import { footOf, legsFromRumpToHead } from '@terrain/shared/design/rules.ts';
+import { add, clamp, type Point } from '@terrain/shared/movement/point.ts';
+import {
+  besideHip,
+  canReach,
+  CLEAR_BY,
+  COMFORTABLE,
+  type Hip,
+  hipOf,
+  LEAST,
+  LEG_ENDS,
+  type Limb,
+  leastHeight,
+  limbsOf,
+  type Pose,
+  reachBeside,
+  roomAhead,
+  stanceOf,
+  TILTS,
+} from '@terrain/shared/movement/stance.ts';
+import { type Trunk, trunkAt, type Volume } from '@terrain/shared/movement/trunk.ts';
 import { legOverlap } from './overlap.ts';
-import { add, clamp, dot, minus, type Point, size, unit } from './point.ts';
-import { type Trunk, trunkAt } from './trunk.ts';
-
-/** A rounded piece of a body that narrows evenly from one end to the other. Sizes are metres. */
-export interface Volume {
-  of: 'trunk' | 'head' | 'tail' | 'thigh' | 'shin' | 'foot';
-  /** Which leg it belongs to, such as `4 left`. */
-  limb?: string;
-  from: Point;
-  to: Point;
-  fromRadius: number;
-  toRadius: number;
-  /** Height as a share of width. */
-  tall: number;
-}
+import { dot, minus, size, unit } from './point.ts';
 
 export interface StandingLeg {
   id: number;
@@ -35,159 +40,33 @@ export interface StandingBody {
   weightAt: Point;
 }
 
-/** Sizes of a pair of legs, in metres. */
-interface Limb {
-  id: number;
-  along: number;
-  /** Radians from the top of the body. */
-  around: number;
-  length: number;
-  thigh: number;
-  radius: number;
-  /** The radius is that of its rounded edge. */
-  foot: { length: number; width: number; radius: number; tall: number };
-}
-
-// How a body likes to stand. These are looks, not play: the server knows nothing of them.
-/** Distance from hip to ankle, as a share of the leg's length. */
-const COMFORTABLE = 0.88;
-const FURTHEST = 0.96;
-const LEAST = 0.5;
-/** How far a foot may stand ahead of or behind its hip, as a share of the leg's length. */
-const MOST_SHIFT = 0.45;
-const TILTS = Array.from({ length: 61 }, (_, i) => ((i - 25) * 2 * Math.PI) / 180);
-/** Radians of tilt, and share of folding, that feel as bad as each other. */
-const EASY_TILT = 0.5;
-const EASY_FOLD = 0.35;
-/** How bad it is to leave a leg hanging, on the same scale. */
-const HANGING = 3;
-const HEIGHTS = 8;
 /** Poses to try before settling for legs that touch. */
 const MOST_POSES = 24;
-const LEAST_CLEARANCE = 0.01;
-/** Legs keep at least this far from each other and the body. */
-const CLEAR_BY = 0.005;
-
-const LEG_ENDS = { knee: 0.75, ankle: 0.5 };
-
 export function standing(design: Design): StandingBody {
   const limbs = limbsOf(design);
-  const up = onLegs(design, limbs);
-  if (up?.touching === 0) return up.body;
-  const lying = onBelly(design, limbs);
-  return up && up.touching <= lying.touching ? up.body : lying.body;
+  const stance = stanceOf(design);
+  return stance.carriedBy === 'legs'
+    ? onLegs(design, limbs, stance.poses)
+    : onBelly(design, limbs).body;
 }
 
-function limbsOf(design: Design): Limb[] {
-  return legsFromRumpToHead(design.parts).map((leg) => {
-    const radius = leg.width / 2000;
-    const foot = footOf(leg, design.parts);
-    const footLength = foot ? foot.length / 1000 : radius * 2 * LEG_ENDS.ankle;
-    const footWidth = foot ? foot.width / 1000 : footLength;
-    return {
-      id: leg.id,
-      along: leg.along / 100,
-      around: (leg.around * Math.PI) / 180,
-      length: leg.length / 1000,
-      thigh: (leg.length * leg.knee) / 100_000,
-      radius,
-      foot: {
-        length: footLength,
-        width: footWidth,
-        radius: Math.min(footWidth, footLength) / 2,
-        tall: foot ? 0.5 : 1,
-      },
-    };
-  });
-}
-
-interface Hip extends Point {
-  /** How far the body bulges out where the leg passes it. */
-  bulge: number;
-}
-
-function hipOf(trunk: Trunk, limb: Limb): Hip {
-  const { at, up, radius, tall } = trunk.along(limb.along);
-  // The leg starts a little inside the body, so that the two are one.
-  const inside = 0.8;
-  const hip = add(at, up, Math.cos(limb.around) * radius * tall * inside);
-  const near = limb.length * 0.45;
-  return {
-    ...hip,
-    x: Math.sin(limb.around) * radius * inside,
-    bulge: trunk.widest(hip.z - near, hip.z + near),
-  };
-}
-
-const ankleHeight = ({ foot }: Limb) => foot.radius * foot.tall;
-
-/** The pose with the most comfortable legs that carries the weight, if there is one. */
-function onLegs(design: Design, limbs: Limb[]): Arranged | undefined {
-  const poses: { cost: number; tilt: number; height: number }[] = [];
-  for (const tilt of limbs.length > 0 ? TILTS : []) {
-    const low = trunkAt(design, tilt, 0);
-    const hips = limbs.map((limb) => hipOf(low, limb));
-    const least = leastHeight(low, limbs, hips) + LEAST_CLEARANCE;
-    const wished = limbs.map(
-      (limb, i) => limb.length * COMFORTABLE + ankleHeight(limb) - (hips[i] as Hip).y,
-    );
-    const between = (Math.max(...wished) - least) / HEIGHTS;
-    const heights = [...wished, ...Array.from({ length: HEIGHTS }, (_, i) => least + between * i)];
-    for (const height of heights) {
-      if (height < least) continue;
-      const cost = discomfort(limbs, hips, height, low.weightAt.z, tilt);
-      if (cost !== undefined) poses.push({ cost, tilt, height });
-    }
-  }
-  // The first pose in which no leg touches anything, or else the one in which they touch least.
+/** The first pose in which no leg touches anything, or else the one in which they touch least. */
+function onLegs(design: Design, limbs: Limb[], poses: Pose[]): StandingBody {
   const longest = Math.max(...limbs.map(({ length }) => length));
   let best: Arranged | undefined;
-  const tried: { tilt: number; height: number }[] = [];
-  for (const { tilt, height } of poses.sort((a, b) => a.cost - b.cost)) {
+  const tried: Pose[] = [];
+  for (const { tilt, height } of poses) {
     // A pose much like one that failed would fail too.
-    const isLike = (one: { tilt: number; height: number }) =>
+    const isLike = (one: Pose) =>
       Math.abs(one.tilt - tilt) < 0.1 && Math.abs(one.height - height) < longest * 0.08;
     if (tried.some(isLike)) continue;
     if (tried.push({ tilt, height }) > MOST_POSES) break;
     const arranged = arrange(trunkAt(design, tilt, height), limbs, 'legs');
-    if (arranged && (!best || arranged.touching < best.touching)) best = arranged;
-    if (best?.touching === 0) break;
+    if (!best || arranged.touching < best.touching) best = arranged;
+    if (best.touching === 0) break;
   }
-  return best;
+  return (best as Arranged).body;
 }
-
-/** How far to lift the body for nothing to be in the ground. */
-const leastHeight = (trunk: Trunk, limbs: Limb[], hips: Hip[]) =>
-  Math.max(-trunk.lowest, ...hips.map((hip, i) => (limbs[i] as Limb).radius - hip.y));
-
-/** How far this is from standing at ease. Undefined when it would fall over. */
-function discomfort(
-  limbs: Limb[],
-  hips: Hip[],
-  height: number,
-  weightAt: number,
-  tilt: number,
-): number | undefined {
-  let cost = (tilt / EASY_TILT) ** 2;
-  let [back, front] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
-  limbs.forEach((limb, i) => {
-    const hip = hips[i] as Hip;
-    const down = height + hip.y - ankleHeight(limb);
-    if (down > FURTHEST * limb.length) {
-      cost += HANGING;
-      return;
-    }
-    cost += ((down / limb.length - COMFORTABLE) / EASY_FOLD) ** 2;
-    const room = Math.min(MOST_SHIFT * limb.length, reachBeside(limb, down));
-    back = Math.min(back, hip.z - room);
-    front = Math.max(front, hip.z + room);
-  });
-  return weightAt < back || weightAt > front ? undefined : cost;
-}
-
-/** How far from straight below its hip an ankle can be, this far down. */
-const reachBeside = (limb: Limb, down: number) =>
-  Math.sqrt(Math.max(0, (FURTHEST * limb.length) ** 2 - down ** 2));
 
 /** Lying as it would settle: with its weight as low as it goes. */
 function onBelly(design: Design, limbs: Limb[]): Arranged {
@@ -200,7 +79,7 @@ function onBelly(design: Design, limbs: Limb[]): Arranged {
     );
     return { tilt, height, weight: trunk.weightAt.y + height + 0.02 * tilt ** 2 };
   }).reduce((a, b) => (b.weight < a.weight ? b : a));
-  return arrange(trunkAt(design, lying.tilt, lying.height), limbs, 'belly') as Arranged;
+  return arrange(trunkAt(design, lying.tilt, lying.height), limbs, 'belly');
 }
 
 interface Arranged {
@@ -234,6 +113,8 @@ const HOLDS: Hold[] = [0, 0.1, 0.2, 0.35, 0.5]
 function oddness({ out, aside, ahead }: Hold) {
   return out * 0.005 + aside * 0.1 + Math.abs(ahead) * 0.1;
 }
+/** The ones that leave a foot where it is. */
+const STEADY = HOLDS.filter(({ aside, ahead }) => aside === 0 && ahead === 0);
 /** How odd it is for a knee to point the other way than its place on the body suggests. */
 const WRONG_WAY = 0.02;
 
@@ -242,10 +123,11 @@ function arrange(
   trunk: Trunk,
   limbs: Limb[],
   carriedBy: StandingBody['carriedBy'],
-): Arranged | undefined {
+  holds = HOLDS,
+): Arranged {
   const hips = limbs.map((limb) => hipOf(trunk, limb));
   const feet = limbs.map((limb, i) => footPlace(limb, hips[i] as Hip, carriedBy));
-  if (carriedBy === 'legs' && !holdsWeight(limbs, hips, feet, trunk.weightAt.z)) return undefined;
+  if (carriedBy === 'legs') holdWeight(limbs, hips, feet, trunk.weightAt.z);
 
   const pairs: Pair[] = [];
   let touching = 0;
@@ -258,7 +140,7 @@ function arrange(
       const others = pairs.filter((_, n) => n !== i).flatMap(({ volumes }) => volumes);
       const obstacles = [...trunk.volumes, ...others];
       let best: { cost: number; touches: number; pair: Pair } | undefined;
-      for (const hold of HOLDS) {
+      for (const hold of holds) {
         if (best && oddness(hold) >= best.cost) break;
         const odd = oddness(hold) + (hold.forward === natural ? 0 : WRONG_WAY);
         const pair = pairOf(limb, hip, feet[i] as Foot, hold);
@@ -273,7 +155,9 @@ function arrange(
   }
   const legs = pairs.flatMap((pair) => pair.legs);
   const { z } = trunk.weightAt;
-  if (carriedBy === 'legs' && !isBetweenFeet(z, legs)) return undefined;
+  // Feet moved out of the way may no longer have the weight between them.
+  if (carriedBy === 'legs' && !isBetweenFeet(z, legs) && holds !== STEADY)
+    return arrange(trunk, limbs, carriedBy, STEADY);
   const volumes = [...trunk.volumes, ...pairs.flatMap((pair) => pair.volumes)];
   return { body: { volumes, legs, carriedBy, weightAt: trunk.weightAt }, touching };
 }
@@ -304,39 +188,29 @@ interface Foot {
   onGround: boolean;
 }
 
-/** Where a foot would like to be: below its hip, out of the way of the body. On the left, which is towards +x. */
+/** Where a foot stands, or where it hangs if it can't reach the ground. */
 function footPlace(limb: Limb, hip: Hip, carriedBy: StandingBody['carriedBy']): Foot {
-  const y = ankleHeight(limb);
-  const down = hip.y - y;
-  const beside = Math.max(
-    hip.x + limb.length * 0.04,
-    hip.bulge + Math.max(limb.radius, limb.foot.width / 2),
-    limb.foot.width / 2 + CLEAR_BY,
-  );
-  // A leg too long to stand straight goes out to the side.
-  const sideways = Math.sqrt(Math.max(0, (LEAST * limb.length) ** 2 - down ** 2));
-  const x = Math.max(beside, hip.x + sideways);
-  if (Math.hypot(x - hip.x, down) <= FURTHEST * limb.length)
-    return { ankle: { x, y, z: hip.z }, onGround: true };
-  const way = unit({ x: x - hip.x, y: -Math.max(0, down), z: 0 });
+  const place = besideHip(limb, hip);
+  if (canReach(limb, hip, place)) return { ankle: place, onGround: true };
+  const way = unit({ x: place.x - hip.x, y: Math.min(0, place.y - hip.y), z: 0 });
   const share = carriedBy === 'legs' ? COMFORTABLE : LEAST;
   const ankle = add(hip, way, share * limb.length);
-  return { ankle: { ...ankle, y: Math.max(ankle.y, y) }, onGround: false };
+  return { ankle: { ...ankle, y: Math.max(ankle.y, place.y) }, onGround: false };
 }
 
-/** Moves feet forward or back as little as needed to have the weight between them. False if no foot can stand. */
-function holdsWeight(limbs: Limb[], hips: Hip[], feet: Foot[], weightAt: number): boolean {
-  const places = () => feet.filter(({ onGround }) => onGround).map(({ ankle }) => ankle.z);
-  if (places().length === 0) return false;
-  const shift = clamp(weightAt, Math.min(...places()), Math.max(...places()));
-  feet.forEach((foot, i) => {
-    if (!foot.onGround) return;
-    const [limb, hip] = [limbs[i] as Limb, hips[i] as Hip];
-    const room = reachBeside(limb, Math.hypot(foot.ankle.x - hip.x, hip.y - foot.ankle.y));
-    const z = clamp(foot.ankle.z + weightAt - shift, hip.z - room, hip.z + room);
-    foot.ankle = { ...foot.ankle, z };
+/** Moves feet forward or back together, as little as needed to have the weight between them. */
+function holdWeight(limbs: Limb[], hips: Hip[], feet: Foot[], weightAt: number) {
+  const standing = feet.flatMap((foot, i) => {
+    const room = roomAhead(limbs[i] as Limb, hips[i] as Hip, foot.ankle);
+    return foot.onGround ? [{ foot, room, z: foot.ankle.z }] : [];
   });
-  return true;
+  const places = standing.map(({ z }) => z);
+  if (weightAt >= Math.min(...places) && weightAt <= Math.max(...places)) return;
+  const enough = standing.filter(({ z, room }) => Math.abs(weightAt - z) <= room);
+  const least = Math.min(...enough.map(({ z }) => Math.abs(weightAt - z)));
+  const shift = least * Math.sign(weightAt - (places[0] as number));
+  for (const { foot, room, z } of standing)
+    foot.ankle = { ...foot.ankle, z: z + clamp(shift, -room, room) };
 }
 
 const isBetweenFeet = (weightAt: number, legs: StandingLeg[]) => {
@@ -377,9 +251,10 @@ function kneeOf(limb: Limb, hip: Point, ankle: Point, { forward, out }: Hold): P
   const line = minus(ankle, hip);
   const far = size(line);
   const way = unit(line);
-  const shin = limb.length - limb.thigh;
-  const along = (limb.thigh ** 2 - shin ** 2 + far ** 2) / (2 * far);
-  const off = Math.sqrt(Math.max(0, limb.thigh ** 2 - along ** 2));
+  const thigh = (limb.length * limb.knee) / 100;
+  const shin = limb.length - thigh;
+  const along = (thigh ** 2 - shin ** 2 + far ** 2) / (2 * far);
+  const off = Math.sqrt(Math.max(0, thigh ** 2 - along ** 2));
   // The further a leg is folded, the more its knee goes up and out, away from the body.
   const folded = clamp((COMFORTABLE - far / limb.length) / (COMFORTABLE - LEAST), 0, 1);
   const wish = { x: out + folded, y: folded, z: forward * (1 - 0.7 * folded) };

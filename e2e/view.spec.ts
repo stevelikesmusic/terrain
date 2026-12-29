@@ -8,7 +8,7 @@ import {
   seenAt,
   wholePicture,
 } from '../client/testing/see.ts';
-import { signIn } from '../server/testing/sign-in-page.ts';
+import { AFTERNOON, MIDDAY, signIn } from '../server/testing/sign-in-page.ts';
 
 test.use({ viewport: { width: 800, height: 400 } });
 test.beforeEach(({ page }, running) => signIn(page, running));
@@ -37,7 +37,8 @@ test('from the start, the river is to the left and the forest to the right', asy
 });
 
 test('the sun lights one side of a creature more than the other', async ({ page }) => {
-  await page.goto('/');
+  // The sun is then in the west.
+  await page.goto(`/?sky=${AFTERNOON}`);
   await drawn(page);
   await expect.poll(() => picture(page)).toEqual(wholePicture);
   const [away, towards] = await colorsAt(page, [383, 250], [417, 250]);
@@ -119,4 +120,12 @@ test('a device that cannot draw the game says so, instead of showing nothing', a
   });
   await page.goto('/');
   await expect(page.getByRole('alert')).toHaveText(/cannot draw/);
+});
+
+test('at night the sky is dark', async ({ page }) => {
+  // Early in the night that follows the server's long day.
+  await page.goto(`/?sky=${MIDDAY * 2 + 120}`);
+  await drawn(page);
+  const sky = async () => (await colorsAt(page, [440, 80]))[0];
+  await expect.poll(async () => (await sky())?.blue ?? 255).toBeLessThan(90);
 });

@@ -12,6 +12,11 @@ export class ServerClock {
   #ahead: number | undefined;
   #askedAt = 0;
 
+  /** Whether it has been told the time at all. */
+  get knows() {
+    return this.#heard.length > 0;
+  }
+
   /** A message says that it was `serverSeconds` when it was sent. */
   hear(serverSeconds: number, now: number) {
     this.#heard.push(serverSeconds - now);
