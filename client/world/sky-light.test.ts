@@ -105,3 +105,25 @@ describe('the stars', () => {
     expect(places.some(({ size }) => size > 3.4)).toBe(true);
   });
 });
+
+describe('the colors of the sky from the horizon up', () => {
+  test('grow deeper blue towards the top at noon', () => {
+    expect(brightness(noon.zenith)).toBeLessThan(brightness(noon.sky) - 0.2);
+    expect(noon.zenith[2]).toBeGreaterThan(noon.zenith[0] + 0.35);
+  });
+
+  test('are warm low down and still blue overhead at sunrise and sunset', () => {
+    for (const low of [sunrise, sunset]) {
+      expect(low.sky[0]).toBeGreaterThan(low.sky[2] + 0.2);
+      expect(low.zenith[2]).toBeGreaterThan(low.zenith[0]);
+    }
+  });
+
+  test('glow around the sun most while it is low, and not at all at night', () => {
+    expect(sunrise.glow).toBeGreaterThan(0.6);
+    expect(sunset.glow).toBeGreaterThan(0.6);
+    expect(noon.glow).toBeLessThan(0.3);
+    expect(noon.glow).toBeGreaterThan(0);
+    expect(midnight.glow).toBe(0);
+  });
+});

@@ -79,3 +79,41 @@ describe('the water that is drawn', () => {
     expect(waterMesh(valley, dry).index).toHaveLength(0);
   });
 });
+
+describe('the colors of the ground', () => {
+  const colorsOf = ({ positions, colors }: Mesh) =>
+    Array.from({ length: positions.length / 3 }, (_, i) => ({
+      x: positions[3 * i] as number,
+      z: positions[3 * i + 2] as number,
+      color: [...colors.slice(3 * i, 3 * i + 3)] as Corner,
+    }));
+  const different = (colors: Corner[]) => new Set(colors.map((c) => c.join(' '))).size;
+  const green = (color: Corner) => color[1];
+
+  test('vary gently where the ground is of one kind', () => {
+    const colors = colorsOf(groundMesh(valley, dry)).map(({ color }) => color);
+    expect(different(colors)).toBeGreaterThan(colors.length / 2);
+    const [least, most] = [Math.min(...colors.map(green)), Math.max(...colors.map(green))];
+    expect(most / least).toBeGreaterThan(1.1);
+    expect(most / least).toBeLessThan(1.7);
+  });
+
+  test('change over several metres from one kind of ground to the next', () => {
+    const corners = colorsOf(groundMesh(valley, patch));
+    const steps = corners.flatMap((a) =>
+      corners
+        .filter((b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z) === valley.spacing)
+        .map((b) => Math.abs(green(a.color) - green(b.color))),
+    );
+    // Between the bank and the forest, green differs by 0.11: no two neighbors make that step at once.
+    expect(Math.max(...corners.map(({ color }) => green(color)))).toBeGreaterThan(0.2);
+    expect(Math.max(...steps)).toBeLessThan(0.08);
+  });
+
+  test('are the same each time, and match where two patches meet', () => {
+    expect(groundMesh(valley, patch).colors).toEqual(groundMesh(valley, patch).colors);
+    const east = { ...patch, column: patch.column + patch.squares };
+    const seam = (mesh: Mesh) => colorsOf(mesh).filter(({ x }) => x === 40);
+    expect(seam(groundMesh(valley, east))).toEqual(seam(groundMesh(valley, patch)));
+  });
+});
