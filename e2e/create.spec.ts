@@ -1,10 +1,10 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from '@playwright/test';
-import type { Design } from '../shared/design/format.ts';
-import { spineLength } from '../shared/design/rules.ts';
 import { starter } from '../client/builder/starter.ts';
 import { drawn } from '../client/testing/see.ts';
 import { signIn } from '../server/testing/sign-in-page.ts';
+import type { Design } from '../shared/design/format.ts';
+import { spineLength } from '../shared/design/rules.ts';
 
 test.beforeEach(({ page }, running) => signIn(page, running));
 
@@ -88,17 +88,70 @@ test('the arrow keys do what a mouse does, and starting again by mistake can be 
   await expect.poll(async () => legs(await kept(page))[0]?.length).toBeGreaterThan(450);
 });
 
-for (const [name, width, height] of [
-  ['a large window', 1920, 970],
-  ['a low window', 900, 480],
-] as const)
-  test(`the creature fills ${name}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await open(page);
-    const long = async () =>
-      (await middleOf(page, 'Stretch the back')).x - (await middleOf(page, 'Stretch the front')).x;
-    await expect.poll(long).toBeGreaterThan(width / 3);
-  });
+async function expectToFill(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await open(page);
+  const long = async () =>
+    (await middleOf(page, 'Stretch the back')).x - (await middleOf(page, 'Stretch the front')).x;
+  await expect.poll(long).toBeGreaterThan(width / 3);
+}
+test('the creature fills a large window', ({ page }) => expectToFill(page, 1920, 970));
+test('the creature fills a low window', ({ page }) => expectToFill(page, 900, 480));
+
+/** How far it is on the screen from the creature's nose to its rump. */
+async function longOnScreen(page: Page) {
+  const [nose, rump] = [
+    await middleOf(page, 'Stretch the front'),
+    await middleOf(page, 'Stretch the back'),
+  ];
+  return Math.hypot(nose.x - rump.x, nose.y - rump.y);
+}
+/** How much larger the web page itself has been made by pinching. */
+const pageScale = (page: Page) => page.evaluate(() => [visualViewport?.scale, devicePixelRatio]);
+
+test('a mouse wheel looks closer at what is under the pointer, where a pull still follows', async ({
+  page,
+}) => {
+  await open(page);
+  const before = await kept(page);
+  const long = await longOnScreen(page);
+  const scale = await pageScale(page);
+  const foot = await middleOf(page, 'Leg length 2');
+  await page.mouse.move(foot.x, foot.y);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(() => longOnScreen(page)).toBeGreaterThan(long * 1.5);
+  const near = await middleOf(page, 'Leg length 2');
+  expect(Math.hypot(near.x - foot.x, near.y - foot.y)).toBeLessThan(6);
+  expect((await dot(page, 'Leg length 2').boundingBox())?.width).toBe(48);
+  expect(await pageScale(page)).toEqual(scale);
+  // Looking closer is no change to the creature.
+  expect(await kept(page)).toEqual(before);
+  await expect(dot(page, 'Undo')).toBeDisabled();
+
+  const back = await middleOf(page, 'Fatten the middle');
+  await page.mouse.move(back.x, back.y);
+  await page.mouse.down();
+  await page.mouse.move(back.x, back.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect(dot(page, 'Undo')).toBeEnabled();
+  await press(page, 'See all of it');
+  await expect.poll(() => longOnScreen(page)).toBeLessThan(long * 1.1);
+});
+
+test('buttons and keys look closer and farther away, as far as is useful', async ({ page }) => {
+  await open(page);
+  const long = await longOnScreen(page);
+  await press(page, 'Closer');
+  await expect.poll(() => longOnScreen(page)).toBeGreaterThan(long * 1.2);
+  await page.keyboard.press('-');
+  await expect.poll(() => longOnScreen(page)).toBeLessThan(long * 1.05);
+  await page.keyboard.press('+');
+  await expect.poll(() => longOnScreen(page)).toBeGreaterThan(long * 1.2);
+  for (let i = 0; i < 9; i++) await page.keyboard.press('-');
+  await expect(dot(page, 'Farther away')).toBeDisabled();
+  await expect.poll(() => longOnScreen(page)).toBeLessThan(long * 0.9);
+  expect(await longOnScreen(page)).toBeGreaterThan(long * 0.5);
+});
 
 test('the game leads to shaping a creature, and back', async ({ page }) => {
   await page.goto('/');
@@ -133,5 +186,34 @@ test.describe('on a phone', () => {
     }
     // Nothing is cut off, and the page can't be dragged away.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(412);
+  });
+
+  test('a second finger ends a pull, and two fingers look closer without changing the page', async ({
+    page,
+  }) => {
+    await open(page);
+    const before = await kept(page);
+    const long = await longOnScreen(page);
+    const session = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: object[]) =>
+      session.send('Input.dispatchTouchEvent', { type, touchPoints } as never);
+    const { x, y } = await middleOf(page, 'Fatten the middle');
+    const [one, two] = [
+      { id: 1, x, y },
+      { id: 2, x: x + 40, y: y + 40 },
+    ];
+    await touch('touchStart', one);
+    await touch('touchStart', one, two);
+    for (const by of [20, 40, 60])
+      await touch(
+        'touchMove',
+        { id: 1, x: x - by, y: y - by },
+        { id: 2, x: two.x + by, y: two.y + by },
+      );
+    await touch('touchEnd');
+    await expect.poll(() => longOnScreen(page)).toBeGreaterThan(long * 1.5);
+    expect(await kept(page)).toEqual(before);
+    await expect(dot(page, 'Undo')).toBeDisabled();
+    expect((await pageScale(page))[0]).toBe(1);
   });
 });
