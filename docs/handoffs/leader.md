@@ -35,12 +35,12 @@ December 29, 2026, late morning. Read `CLAUDE.md`, this, and section 5 or 6 of t
   (`?body=`), your own creature only, 1.4 times the size, camera at about 5 m, skins as files, few draw calls on Low.
   Then two legs and other players. Then [how bodies move](../superpowers/specs/2026-12-29-body-movement.md), rhythm, bob,
   sway and slither first. Its leg work is saved on `a1-walk`, in `client/creature/WALKING.md`.
-- `builder-2`: tree trunks that stop creatures (after the running fix), the look pass (stream edges, stars behind
-  clouds, far hills, real shadows on High), the legs' balance now that 38 is in, rain.
+- `builder-2`: tree trunks that stop creatures (after the running fix), the look pass (glowing sun and moon,
+  soft shining stars, stream edges, stars behind clouds, far hills, real shadows on High), the legs' balance now that 38 is in, rain.
 - Measuring the real game on the Pixel 6: held. The user may try an open-weight model on it, from a GitHub issue. See
   [the phone results](../look-tests/pixel-6-forest.md).
 
 ## With the user
 
-- In the hub: do they like the sky? Later: walking in the valley on the Pixel 6, once creature and plants are in.
+- They like the sky. A glowing sun and moon and real-looking stars join the look pass; better clouds come before J4. Later: walking in the valley on the Pixel 6, once creature and plants are in.
 - Bumping legs are paused, to be fixed before J4. Seeing that you're underwater waits for J1.
