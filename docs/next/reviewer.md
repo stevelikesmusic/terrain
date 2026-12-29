@@ -1,13 +1,14 @@
 # Next task for `reviewer`
 
-You review and test Terrain. Your last handoff: https://github.com/stevelikesmusic/terrain/pull/53#issuecomment-8190889271
+You review and test Terrain. [Your last handoff](https://github.com/stevelikesmusic/terrain/pull/56#issuecomment-8192399999).
 
-Nothing is open right now. Wait for either of these, and review them in the order they come:
-- **`builder-2`: ground, light and air on High**, pull request 2 of [its brief](builder-2.md). High keeps at least 60 frames a
-  second on the user's Mac, and Low gets no heavier. Look at both, and compare with `demos/bodies` side by side.
-- **`builder`: save your creature and enter the valley as it**, pull request 1 of [its brief](builder.md). Look hardest at what
-  the server accepts: only a valid design within budget, and only for the player who is signed in. Then at the migration and
-  old saves, deleting a player, and whether a child can get stuck.
+55 is merged. 56 is approved and waits only for GitHub's billing. Nothing else is open right now. Wait for these, and review them
+in the order they come:
+- **`builder-2`: the demo's plants on High**, from [its brief](builder-2.md). High keeps at least 60 frames a second on the user's
+  Mac, with the graphics card's time per frame measured, and Low gets no heavier. Look at both, beside `demos/bodies`.
+- **`builder`: every body walks its own way**, part 2 of [its brief](builder.md). What the server allows and what the screen shows
+  must agree on the pace. Watch it move, in films too: bodies with 0 to 4 pairs of legs, on slopes, starting, stopping, turning.
 
-Check that the description has steps with which the user can try it. Message `leader` once per pull request, when it is
-approved, or if you're blocked. You needn't be cleared between these, unless your context gets long.
+GitHub's minutes are limited: test on your own copy, and don't start checks again without a reason. Check that the description has
+steps with which the user can try it. Message `leader` once per pull request, when it is approved, or if you're blocked. You
+needn't be cleared between these, unless your context gets long.
