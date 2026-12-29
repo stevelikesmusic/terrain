@@ -73,8 +73,15 @@ function waterMaterial(horizon: Color, seconds: UniformNode<'float', number>) {
   return material;
 }
 
-/** The ground and water of the valley. The water reflects `horizon`, the color of the sky there. */
-export function valleyView(valley: ReturnType<typeof theValley>, horizon: Color): ScenePart {
+/**
+ * The ground and water of the valley. The water reflects `horizon`, the color of the sky there. It holds still for
+ * someone who has asked their device for less motion.
+ */
+export function valleyView(
+  valley: ReturnType<typeof theValley>,
+  horizon: Color,
+  calm: boolean,
+): ScenePart {
   const ground = new MeshStandardNodeMaterial({ roughness: 1 });
   // Finer than the grid can hold: tufts and pebbles, fading out before they would shimmer.
   const near = float(1).sub(distance(cameraPosition, positionWorld).div(90)).max(0);
@@ -99,7 +106,7 @@ export function valleyView(valley: ReturnType<typeof theValley>, horizon: Color)
   return {
     object,
     update({ serverSeconds }) {
-      seconds.value = serverSeconds % 1000;
+      if (!calm) seconds.value = serverSeconds % 1000;
     },
   };
 }
