@@ -1,10 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
-import { colorsAt, drawn, whereIs } from '../client/testing/see.ts';
+import { colorsAt, drawn } from '../client/testing/see.ts';
 import { signIn } from '../server/testing/sign-in-page.ts';
 
 // Goes with the look-test creature, in `client/look-creature`. Whether it looks right is for people to judge.
 
-const FILES = /\.(bin|png)$/;
+// The files of the creature, and not those of the plants.
+const FILES = /\/(four-legs|no-legs|skin)-[^/]*$/;
 // A computer without a graphics card takes long to get such a skin ready.
 const PATIENT = { timeout: 60_000 };
 
@@ -14,8 +15,11 @@ test.beforeEach(({ page }, running) => {
   return signIn(page, running);
 });
 
-/** The plain shape is yellow all over. A body only has yellow spots. */
-const isPlainShape = async (page: Page) => ((await whereIs(page, 'you'))?.size ?? 0) > 5000;
+/** The plain shape is one deep yellow from top to bottom. Sand and the body's own colors are far paler. */
+const isPlainShape = async (page: Page) =>
+  (await colorsAt(page, [400, 190], [400, 240], [400, 285])).every(
+    ({ red, blue }) => red > 3 * blue,
+  );
 
 test('a body takes the place of the plain shape once it has loaded', async ({ page }) => {
   let deliver = () => {};

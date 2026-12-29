@@ -1,4 +1,5 @@
 import type { Place } from '@terrain/shared/movement/walk.ts';
+import { Object3D } from 'three/webgpu';
 import type { Capsules } from '../view/capsules.ts';
 import type { CameraPlace } from '../view/follow-camera.ts';
 import { BODIES, type BodyName } from './body.ts';
@@ -27,7 +28,10 @@ export function lookCreature(
   shapes: Capsules,
   groundAt: (x: number, z: number) => { height: number },
 ): Capsules {
-  const { object, yours } = shapes;
+  const { object } = shapes;
+  // The plain shape hides once the body has loaded, but trees still have to keep clear of the creature.
+  const yours = new Object3D();
+  yours.visible = false;
   const motion = new Motion(BODIES[name], groundAt);
   let model: Model | undefined;
   let own: Place | undefined;
@@ -46,6 +50,8 @@ export function lookCreature(
     },
     show(you, others) {
       own = you;
+      yours.visible = you !== undefined;
+      if (you) yours.position.set(you.x, groundAt(you.x, you.z).height, you.z);
       shapes.show(model ? undefined : you, others);
     },
     update({ seconds }) {

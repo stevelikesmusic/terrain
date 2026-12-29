@@ -27,7 +27,7 @@ test('trees are cleared from in front of the creature after its body has loaded,
     () => ({ height: 2 }),
   );
   const before = creature.object.children.length;
-  creature.setup?.({ quality: 'low' } as Picture);
+  await creature.setup?.({ quality: 'low' } as Picture);
   await vi.waitFor(() => expect(creature.object.children.length).toBeGreaterThan(before));
 
   creature.show({ x: 3, z: -4, heading: 1 }, new Map());
