@@ -26,6 +26,8 @@ export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*', // Every file here is a browser test, whatever it is called.
   forbidOnly: true,
+  // Many tests mostly wait, for example for a lost connection to be noticed, so CI's two processors can run two.
+  ...(process.env.CI ? { workers: 2 } : {}),
   reporter: [
     ['list'],
     ['./scripts/guard/skipped-browser-tests.ts'],
