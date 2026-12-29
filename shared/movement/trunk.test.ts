@@ -63,11 +63,11 @@ describe('the back', () => {
   });
 
   test('is widest where its widest segment is, and nowhere beyond its ends', () => {
-    const { widest } = trunkAt(widened(2), 0, 0);
+    const { widest, along } = trunkAt(widened(2), 0, 0);
     expect(widest(0.1, 0.2)).toBeCloseTo(0.1, 9);
     expect(widest(0.1, 0.9)).toBeCloseTo(0.15, 9);
     expect(widest(-1, 0)).toBeCloseTo(0.1, 9);
-    expect(widest(1.2, 2)).toBeCloseTo(0.15, 9);
+    expect(widest(along(1).at.z, 2)).toBeCloseTo(0.15, 9);
     expect(widest(2, 3)).toBe(0);
     expect(widest(-3, -2)).toBe(0);
   });
