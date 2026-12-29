@@ -1,5 +1,6 @@
 import type { Step } from '@terrain/shared/protocol/messages.ts';
 import { expect, test } from 'vitest';
+import map from '../shared/world/valley.json' with { type: 'json' };
 import { World } from './world.ts';
 
 // At 10 ticks a second and 2 m/s, one step is 0.2 m.
@@ -153,4 +154,11 @@ test('joining again and again does not get a player further than time allows', (
   // 20 ticks of walking is 4 m.
   expect(moved()).toBeLessThanOrEqual(4.001);
   expect(moved()).toBeGreaterThan(0);
+});
+
+test('a creature saved outside the valley comes back inside before anyone sees it', () => {
+  const short = { ...settings, pace: { ...settings.pace, stopShortOfEdgeMetres: 8 } };
+  const world = new World(short);
+  const { you } = world.join({ x: 900, z: -251, heading: 1 });
+  expect(world.placeOf(you)).toEqual({ x: map.half - 8, z: -(map.half - 8), heading: 1 });
 });
