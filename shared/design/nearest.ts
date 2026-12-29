@@ -3,6 +3,7 @@ import {
   AROUND,
   KNEE,
   LEAST_BREATH,
+  LEG_SPACING,
   MOST_PARTS,
   NEEDED,
   ORGANS,
@@ -19,13 +20,13 @@ import {
   aroundLimits,
   canSitOn,
   copies,
+  footOf,
   leastLegGap,
   legsFromRumpToHead,
   mostBend,
   mostLegWidth,
   mostWidthBeside,
   type PartsById,
-  spineLength,
 } from './rules.ts';
 
 /** What a change was made to. Segments are counted from the rump, starting at 0. */
@@ -292,16 +293,14 @@ function correctNumbers(part: Part, log: ChangeLog) {
   }
 }
 
-/** Thins legs only as far as needed for all of them to fit, then moves them apart, forward if there is room. */
-function spreadLegs({ parts, spine }: Design, log: ChangeLog) {
-  const length = spineLength(spine);
-  const legs = legsFromRumpToHead(parts);
+/** Shrinks legs and feet only as far as needed for all to fit, then moves them apart, forward if there is room. */
+function spreadLegs(design: Design, log: ChangeLog) {
+  const legs = legsFromRumpToHead(design.parts);
   const gapBefore = (i: number) =>
-    i === 0 ? 0 : leastLegGap(legs[i - 1] as Part, legs[i] as Part, length);
+    i === 0 ? 0 : leastLegGap(legs[i - 1] as Part, legs[i] as Part, design);
   const roomNeeded = () => legs.reduce((sum, _, i) => sum + gapBefore(i), 0);
   for (let widest = PARTS.leg.width.max; roomNeeded() > PERCENT.max; widest--)
-    for (const leg of legs)
-      log.set(leg, named(leg), 'width', Math.min(leg.width, widest), 'legs-too-close');
+    shrinkLegs(legs, design.parts, widest, log);
 
   const move = (leg: PartOf<'leg'>, along: number) =>
     log.set(leg, named(leg), 'along', along, 'legs-too-close');
@@ -314,6 +313,29 @@ function spreadLegs({ parts, spine }: Design, log: ChangeLog) {
     const leg = legs[i] as PartOf<'leg'>;
     move(leg, Math.min(leg.along, front));
     front = leg.along - gapBefore(i);
+  }
+}
+
+/** Makes every pair of legs fit in the room that two legs of this width would need. */
+function shrinkLegs(legs: Part[], parts: Part[], widest: number, log: ChangeLog) {
+  const shrink = (part: Part, field: 'width' | 'length', most: number) =>
+    log.set(part, named(part), field, Math.min(part[field], most), 'legs-too-close');
+  const room = 2 * widest * LEG_SPACING.widths;
+  const longest = Math.floor(room / LEG_SPACING.shorterLeg);
+  const bothFeet = Math.floor(room / LEG_SPACING.feet);
+  const pairs = legs.slice(1).map((leg, i) => [legs[i] as Part, leg] as const);
+  // Only the shorter leg counts, so a longer one can stay as it is. Equal legs stay equal.
+  const shorter = pairs.flatMap(([a, b]) =>
+    [a, b].filter((leg) => leg.length <= Math.min(a.length, b.length)),
+  );
+  for (const leg of legs) shrink(leg, 'width', widest);
+  for (const leg of shorter) shrink(leg, 'length', longest);
+  for (const pair of pairs) {
+    const feet = pair.map((one) => footOf(one, parts));
+    const [a, b] = pair.map((one, n) => feet[n]?.length ?? one.width) as [number, number];
+    const half = Math.floor(bothFeet / 2);
+    if (feet[0]) shrink(feet[0], 'length', Math.max(half, bothFeet - b));
+    if (feet[1]) shrink(feet[1], 'length', Math.max(half, bothFeet - a));
   }
 }
 

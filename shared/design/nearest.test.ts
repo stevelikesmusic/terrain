@@ -443,6 +443,47 @@ describe('what the player is told', () => {
     expect(legs.map((leg) => leg.along)).toEqual([0, 50, 100]);
   });
 
+  /** Trundler with a shorter spine, and its three pairs of legs or feet, from the rump, in these lengths. */
+  const shortBody = (spine: number, type: 'leg' | 'foot', lengths: number[]) =>
+    altered(trundler, (d) => {
+      d.spine.length = 2;
+      for (const s of d.spine) Object.assign(s, { length: spine / 2, width: 150, bend: 0 });
+      d.parts
+        .filter((p) => p.type === type)
+        .forEach((p, i) => {
+          p.length = lengths[i] ?? 0;
+        });
+    });
+
+  // Both gaps together can be no longer than the spine. What is left alone keeps its size, so nothing else is told.
+  test.each([
+    ['long legs', 'leg', 300, [1500, 1500, 1500], [1000, 1000, 1000]],
+    ['long legs beside a shorter pair', 'leg', 300, [1500, 1200, 1500], [1500, 1000, 1500]],
+    ['long feet', 'foot', 250, [400, 400, 70], [390, 390, 70]],
+    ['long feet beside shorter ones', 'foot', 250, [400, 300, 400], [324, 300, 324]],
+  ] as const)(
+    '%s that find no room are shortened as little as needed, and the player is told',
+    (_, type, spine, before, after) => {
+      const draft = shortBody(spine, type, [...before]);
+      const { design, changes } = nearestValid(draft);
+      expect(design.parts.filter((p) => p.type === type).map((p) => p.length)).toEqual(after);
+      const shortened = before.flatMap((from, i) => {
+        const to = after[i];
+        return from === to ? [] : [{ field: 'length', from, to, why: 'legs-too-close' }];
+      });
+      expect(changes.filter((c) => c.did !== 'changed' || c.field !== 'along')).toMatchObject(
+        shortened,
+      );
+      expect(loadDesign(saveDesign(design))).toEqual({ ok: true, design });
+    },
+  );
+
+  test('long legs without feet are shortened too', () => {
+    const draft = without(shortBody(300, 'leg', [1500, 1500, 1500]), 'foot');
+    const legs = nearestValid(draft).design.parts.filter((part) => part.type === 'leg');
+    expect(legs.map((leg) => leg.length)).toEqual([1000, 1000, 1000]);
+  });
+
   test('a leg too thick to fold is thinned', () => {
     const draft = altered(strider, (d) => {
       first(d, 'leg').width = 300;
