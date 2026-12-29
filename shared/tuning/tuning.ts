@@ -143,7 +143,12 @@ export const SETTINGS = {
     'hotWater',
     'waterHeld',
     'movingBurn',
+    'legBurn',
+    'lungBurn',
+    'senseBurn',
   ],
+  organs: ['chestRoom'],
+  growth: ['budget', 'perKilo', 'perLeg', 'perSense', 'perOrgan'],
   food: [
     'stomachSize',
     'meat',
