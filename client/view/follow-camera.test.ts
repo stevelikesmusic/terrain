@@ -91,3 +91,29 @@ test('it does not turn against a player who is looking around', () => {
   camera.turn(0.1, { right: -0.01, up: 0 }, 2);
   expect(camera.looking).toBeCloseTo(0.01);
 });
+
+describe('it stands where a whole creature can be seen', () => {
+  test.each([
+    ['tiny', 0.5, 0.3],
+    ['ordinary', 1.7, 1],
+    ['long', 5, 0.8],
+    ['tall', 2, 2.4],
+  ])('for a %s one', (_, long, high) => {
+    const camera = new FollowCamera();
+    camera.fit({ long, high });
+    const { from, at } = camera.behind({ x: 0, z: 0, heading: 0 }, flat);
+    const away = Math.hypot(from.x, from.z);
+    // Clear of its rump, and near enough that a small one is no dot.
+    expect(away).toBeGreaterThan(long / 2 + 1.5);
+    expect(away).toBeLessThan(long + high * 1.5 + 3);
+    // Its feet and its back are well inside the 45 degrees that the camera sees.
+    const down = Math.atan2(from.y - at.y, away);
+    const near = away - long / 2;
+    for (const [height, distance] of [
+      [0, near],
+      [high, near],
+      [high, away],
+    ] as const)
+      expect(Math.abs(Math.atan2(from.y - height, distance) - down)).toBeLessThan(0.36);
+  });
+});
