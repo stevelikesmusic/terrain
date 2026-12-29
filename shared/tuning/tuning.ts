@@ -198,6 +198,7 @@ export const SETTINGS = {
     'ridgeMeat',
   ],
   saving: ['saveEverySeconds', 'backUpEveryMinutes', 'latestBackupsToKeep', 'daysOfBackupsToKeep'],
+  stride: ['sweep', 'onGround', 'crowdedSweep', 'leastReach'],
 } as const;
 
 type SettingNames = Record<string, readonly string[]>;
