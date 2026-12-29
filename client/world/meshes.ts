@@ -23,8 +23,8 @@ type Triple = readonly [number, number, number];
 /** Linear color, from red to blue. */
 const GROUND: Record<Zone, Triple> = {
   'deep water': [0.07, 0.09, 0.06],
-  riverbank: [0.35, 0.28, 0.13],
-  'forest floor': [0.14, 0.23, 0.045],
+  riverbank: [0.2, 0.24, 0.075],
+  'forest floor': [0.11, 0.2, 0.04],
   ridge: [0.2, 0.19, 0.15],
 };
 const WATER: Triple = [0.05, 0.2, 0.33];

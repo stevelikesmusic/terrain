@@ -1,12 +1,5 @@
 import type { theValley } from '@terrain/shared/world/valley.ts';
-import {
-  cameraPosition,
-  distance,
-  float,
-  mx_noise_float,
-  positionWorld,
-  vertexColor,
-} from 'three/tsl';
+import { cameraPosition, distance, float, mx_noise_float, positionWorld, vec3 } from 'three/tsl';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -60,7 +53,8 @@ export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
       const speck = mx_noise_float(positionWorld.mul(1.6)).add(
         mx_noise_float(positionWorld.mul(0.45)),
       );
-      ground.colorNode = vertexColor().rgb.mul(speck.mul(near).mul(0.22).add(1));
+      // The material multiplies this by the color of each corner.
+      ground.colorNode = vec3(speck.mul(near).mul(0.22).add(1));
     },
   };
 }
