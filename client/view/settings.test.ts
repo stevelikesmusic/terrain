@@ -24,3 +24,10 @@ test('the address can ask for WebGL2, to check on a computer what a phone draws'
   expect(viewSettings(mac).forceWebGL).toBe(false);
   expect(viewSettings({ ...mac, address: '?fps&webgl' }).forceWebGL).toBe(true);
 });
+
+test('the address can hold the sky still, to look at any time of day', () => {
+  expect(viewSettings(mac).skyHeldAt).toBeUndefined();
+  expect(viewSettings({ ...mac, address: '?sky=600' }).skyHeldAt).toBe(600);
+  expect(viewSettings({ ...mac, address: '?sky=noon' }).skyHeldAt).toBeUndefined();
+  expect(viewSettings({ ...mac, address: '?sky=' }).skyHeldAt).toBeUndefined();
+});
