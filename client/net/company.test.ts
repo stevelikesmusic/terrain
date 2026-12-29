@@ -9,7 +9,8 @@ const settings = {
   stepsKeptWaiting: 4,
   pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
 };
-const opened = { turn: 1, friendsBehindSeconds: 0.1 };
+const sky = { dayLightSeconds: 100, nightSeconds: 50 };
+const opened = { turn: 1, friendsBehindSeconds: 0.1, sky };
 const FRAME = 1 / 60;
 const forward = { x: 0, z: 1, run: false };
 const still = { x: 0, z: 0, run: false };
@@ -144,4 +145,15 @@ test('while joining again, everyone stays in the picture, and nothing is sent th
   expect(company.you()?.z).toBe(3);
   expect(company.others(1).get(9)?.x).toBe(5);
   expect(company.pass(0.1, forward)).toBeUndefined();
+});
+
+test("says how long the server's days are only once it knows the server's time", () => {
+  const company = new Company();
+  expect(company.sky()).toBeUndefined();
+  const welcome = { ...new World(settings).join(), ...opened };
+  company.hear(welcome, 100);
+  // The time is in the word about the world that follows.
+  expect(company.sky()).toBeUndefined();
+  company.hear({ type: 'world', tick: 9, confirmed: 0, players: [] }, 100.1);
+  expect(company.sky()).toEqual(sky);
 });

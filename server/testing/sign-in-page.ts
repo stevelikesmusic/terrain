@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { keepDiary } from '../../client/testing/diary.ts';
+import tuning from '../../shared/tuning/tuning.json' with { type: 'json' };
 import { linkFor } from './visit.ts';
 
 let players = 0;
@@ -10,6 +11,7 @@ let players = 0;
  */
 export async function signIn(page: Page, running: TestInfo) {
   await keepDiary(page, running);
+  await atNoon(page);
   const { origin, hash } = new URL(await newLink(`T${process.pid} ${++players}`));
   const answer = await page.request.post(`${origin}/sign-in`, {
     headers: { origin },
@@ -21,10 +23,28 @@ export async function signIn(page: Page, running: TestInfo) {
 /** Opens the game with this link, as a child does. */
 export async function openWithLink(page: Page, link: string, running: TestInfo) {
   await keepDiary(page, running);
+  await atNoon(page);
   await page.goto(link);
   await page.getByRole('button', { name: 'Yes' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await page.waitForURL((url) => url.pathname === '/');
 }
+
+/** The browser tests' server has the longest day allowed, so these are the times of its day. */
+const DAY = tuning.sky.dayLightSeconds.max;
+export const MIDDAY = DAY / 2;
+export const AFTERNOON = DAY * 0.83;
+
+/**
+ * Holds the game's sky at midday, unless the address asks for another time. The tests look at colors, and would
+ * otherwise see whatever time of day the server had reached.
+ */
+const atNoon = (page: Page) =>
+  page.addInitScript((midday) => {
+    const address = new URL(location.href);
+    if (address.pathname !== '/' || address.searchParams.has('sky')) return;
+    address.searchParams.set('sky', midday);
+    history.replaceState(null, '', address);
+  }, String(MIDDAY));
 
 export const newLink = (nickname: string) => linkFor(process.env.SMOKE_DATA ?? '', nickname);
