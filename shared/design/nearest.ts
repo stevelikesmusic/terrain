@@ -293,14 +293,40 @@ function correctNumbers(part: Part, log: ChangeLog) {
   }
 }
 
-/** Shrinks legs and feet only as far as needed for all to fit, then moves them apart, forward if there is room. */
+/** Shrinks legs and feet as little as needed for all to fit, then moves them apart, forward if there is room. */
 function spreadLegs(design: Design, log: ChangeLog) {
   const legs = legsFromRumpToHead(design.parts);
   const gapBefore = (i: number) =>
     i === 0 ? 0 : leastLegGap(legs[i - 1] as Part, legs[i] as Part, design);
-  const roomNeeded = () => legs.reduce((sum, _, i) => sum + gapBefore(i), 0);
-  for (let widest = PARTS.leg.width.max; roomNeeded() > PERCENT.max; widest--)
-    shrinkLegs(legs, design.parts, widest, log);
+  const fits = () => legs.reduce((sum, _, i) => sum + gapBefore(i), 0) <= PERCENT.max;
+
+  const feet = legs.flatMap((leg) => footOf(leg, design.parts) ?? []);
+  const { widths, shorterLeg, feet: bothFeet } = LEG_SPACING;
+  // How long each may be in the room that two legs of a certain width need, as a share of that width.
+  const kinds = [
+    { parts: legs, field: 'length', share: (2 * widths) / shorterLeg },
+    { parts: feet, field: 'length', share: widths / bothFeet },
+    { parts: legs, field: 'width', share: 1 },
+  ] as const;
+  const resize = (part: Part, field: 'length' | 'width', to: number) =>
+    log.set(part, named(part), field, to, 'legs-too-close');
+  const wished = kinds.map(({ parts, field }) => new Map(parts.map((part) => [part, part[field]])));
+  for (let widest = PARTS.leg.width.max; !fits(); widest--)
+    for (const { parts, field, share } of kinds)
+      for (const part of parts) resize(part, field, Math.min(part[field], widest * share));
+
+  // That shrinks more than what is in the way, so give back whatever still fits. Equal ones stay equal.
+  kinds.forEach(({ field }, i) => {
+    const sizes = [...(wished[i] as Map<Part, number>)];
+    for (const [part, size] of sizes) {
+      const alike = sizes.filter(([, other]) => other === size).map(([one]) => one);
+      const grow = (by: number) => {
+        for (const one of alike) resize(one, field, one[field] + by);
+      };
+      while (part[field] < size && fits()) grow(1);
+      if (!fits()) grow(-1);
+    }
+  });
 
   const move = (leg: PartOf<'leg'>, along: number) =>
     log.set(leg, named(leg), 'along', along, 'legs-too-close');
@@ -313,29 +339,6 @@ function spreadLegs(design: Design, log: ChangeLog) {
     const leg = legs[i] as PartOf<'leg'>;
     move(leg, Math.min(leg.along, front));
     front = leg.along - gapBefore(i);
-  }
-}
-
-/** Makes every pair of legs fit in the room that two legs of this width would need. */
-function shrinkLegs(legs: Part[], parts: Part[], widest: number, log: ChangeLog) {
-  const shrink = (part: Part, field: 'width' | 'length', most: number) =>
-    log.set(part, named(part), field, Math.min(part[field], most), 'legs-too-close');
-  const room = 2 * widest * LEG_SPACING.widths;
-  const longest = Math.floor(room / LEG_SPACING.shorterLeg);
-  const bothFeet = Math.floor(room / LEG_SPACING.feet);
-  const pairs = legs.slice(1).map((leg, i) => [legs[i] as Part, leg] as const);
-  // Only the shorter leg counts, so a longer one can stay as it is. Equal legs stay equal.
-  const shorter = pairs.flatMap(([a, b]) =>
-    [a, b].filter((leg) => leg.length <= Math.min(a.length, b.length)),
-  );
-  for (const leg of legs) shrink(leg, 'width', widest);
-  for (const leg of shorter) shrink(leg, 'length', longest);
-  for (const pair of pairs) {
-    const feet = pair.map((one) => footOf(one, parts));
-    const [a, b] = pair.map((one, n) => feet[n]?.length ?? one.width) as [number, number];
-    const half = Math.floor(bothFeet / 2);
-    if (feet[0]) shrink(feet[0], 'length', Math.max(half, bothFeet - b));
-    if (feet[1]) shrink(feet[1], 'length', Math.max(half, bothFeet - a));
   }
 }
 
