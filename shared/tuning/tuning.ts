@@ -2,7 +2,17 @@
 export const SETTINGS = {
   sky: ['dayLightSeconds', 'nightSeconds'],
   movement: ['walkMetresPerSecond', 'runMetresPerSecond'],
-  connection: ['ticksPerSecond', 'mostTicksToCatchUp', 'silentAfterSeconds'],
+  connection: [
+    'ticksPerSecond',
+    'mostTicksToCatchUp',
+    'silentAfterSeconds',
+    'mostPlayers',
+    'mostVisitors',
+    'mostConnectionsEach',
+    'slowestRequestSeconds',
+    'wrongLinksEach',
+    'wrongLinksInAll',
+  ],
   body: [
     'fleshKgPerLitre',
     'hardKgPerLitre',
@@ -133,7 +143,12 @@ export const SETTINGS = {
     'hotWater',
     'waterHeld',
     'movingBurn',
+    'legBurn',
+    'lungBurn',
+    'senseBurn',
   ],
+  organs: ['chestRoom'],
+  growth: ['budget', 'perKilo', 'perLeg', 'perSense', 'perOrgan'],
   food: [
     'stomachSize',
     'meat',

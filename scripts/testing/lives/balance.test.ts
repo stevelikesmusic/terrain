@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { type Design, DIETS } from '../../../shared/design/format.ts';
+import { brokenRules } from '../../../shared/design/rules.ts';
 import { change, partsOf, tuning } from '../../../shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '../../../shared/testing/examples.ts';
 import { live } from './life.ts';
@@ -28,7 +29,7 @@ const mountaineer = change(strider, (d) => {
   d.covering = { type: 'fur', thickness: 60 };
   d.organs.lungs = 90;
   for (const leg of partsOf(strider, 'leg').slice(0, 1))
-    d.parts.push({ ...leg, id: 201, along: 20 }, { ...leg, id: 202, along: 50 });
+    d.parts.push({ ...leg, id: 201, along: 40 }, { ...leg, id: 202, along: 70 });
 });
 
 describe('a creature in a place that suits it', () => {
@@ -54,6 +55,36 @@ describe('a creature in a place that suits it', () => {
       lifeIn(design, zone).searching;
     expect(searching(mountaineer, 'ridge')).toBeLessThan(searching(lowlander, 'ridge'));
     expect(searching(mountaineer, 'riverbank')).toBeGreaterThan(searching(lowlander, 'riverbank'));
+  });
+});
+
+/** Bare-skinned and finned, with gills, small lungs and the two legs it was born with. */
+const wader = change(strider, (d) => {
+  d.covering = { type: 'skin', thickness: 10 };
+  Object.assign(d.organs, { lungs: 40, gills: 25 });
+  // biome-ignore format: one part per line reads as a table
+  d.parts.push({ id: 203, type: 'fin', style: 'smooth', on: 2, along: 90, around: 0, mirrored: false, length: 400, width: 300, hardness: 5 });
+});
+
+describe('what suits one place costs something in another', () => {
+  test('both creatures are ones a player could build', () => {
+    expect(brokenRules(mountaineer)).toEqual([]);
+    expect(brokenRules(wader)).toEqual([]);
+  });
+
+  test.each(['riverbank', 'deep water'] as const)(
+    'by the %s, a creature built for the ridge does clearly worse than one built for the river',
+    (zone) => {
+      expect(lifeIn(mountaineer, zone).searching).toBeGreaterThan(
+        1.25 * lifeIn(wader, zone).searching,
+      );
+    },
+  );
+
+  test('and on the ridge it is the other way round', () => {
+    expect(lifeIn(wader, 'ridge').searching).toBeGreaterThan(
+      1.25 * lifeIn(mountaineer, 'ridge').searching,
+    );
   });
 });
 

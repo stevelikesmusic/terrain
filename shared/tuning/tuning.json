@@ -45,6 +45,42 @@
       "min": 2,
       "max": 120,
       "about": "A device that does not answer for this long is taken out of the world."
+    },
+    "mostPlayers": {
+      "value": 12,
+      "min": 1,
+      "max": 50,
+      "about": "How many players can be in the world at once. Someone who is in it can always go on on another device."
+    },
+    "mostVisitors": {
+      "value": 40,
+      "min": 10,
+      "max": 1000,
+      "about": "How many connections may be open at once from devices that are not signed in, or have yet to say so."
+    },
+    "mostConnectionsEach": {
+      "value": 10,
+      "min": 8,
+      "max": 100,
+      "about": "How many of them may come from one address, and how many one signed-in device may have. Browsers use up to 7."
+    },
+    "slowestRequestSeconds": {
+      "value": 10,
+      "min": 2,
+      "max": 60,
+      "about": "A request or answer that takes longer than this is cut off, unless a signed-in device keeps receiving."
+    },
+    "wrongLinksEach": {
+      "value": 10,
+      "min": 1,
+      "max": 100,
+      "about": "How many sign-in links that do not work one address may try in a minute before it gets no more help."
+    },
+    "wrongLinksInAll": {
+      "value": 60,
+      "min": 1,
+      "max": 1000,
+      "about": "The same for all addresses together. A link that works is always accepted."
     }
   },
   "body": {
@@ -541,7 +577,7 @@
   },
   "breath": {
     "restNeed": {
-      "value": 20,
+      "value": 25,
       "min": 5,
       "max": 60,
       "about": "Size of lungs or gills that is just enough at rest."
@@ -709,7 +745,7 @@
   },
   "needs": {
     "burn": {
-      "value": 0.8,
+      "value": 0.6,
       "min": 0.05,
       "max": 10,
       "about": "Energy a cold-blooded one kilogram creature uses in a minute."
@@ -779,6 +815,24 @@
       "min": 1,
       "max": 10,
       "about": "How many times more energy moving uses than resting."
+    },
+    "legBurn": {
+      "value": 0.11,
+      "min": 0,
+      "max": 1,
+      "about": "Extra share of food and water for each leg beyond two."
+    },
+    "lungBurn": {
+      "value": 0.7,
+      "min": 0,
+      "max": 3,
+      "about": "Extra share of food for the biggest lungs."
+    },
+    "senseBurn": {
+      "value": 0.1,
+      "min": 0,
+      "max": 1,
+      "about": "Extra share of food for each eye or ear of the biggest size."
     }
   },
   "food": {
@@ -1045,6 +1099,46 @@
       "min": 1,
       "max": 365,
       "about": "The last backup of each day is kept for this many days of play."
+    }
+  },
+  "organs": {
+    "chestRoom": {
+      "value": 170,
+      "min": 100,
+      "max": 400,
+      "about": "Organ percent points that a chest of ordinary depth holds."
+    }
+  },
+  "growth": {
+    "budget": {
+      "value": 100,
+      "min": 10,
+      "max": 1000,
+      "about": "Growth points a new creature may use."
+    },
+    "perKilo": {
+      "value": 0.1,
+      "min": 0,
+      "max": 5,
+      "about": "Growth points for each kilogram."
+    },
+    "perLeg": {
+      "value": 6,
+      "min": 0,
+      "max": 50,
+      "about": "Growth points for each leg."
+    },
+    "perSense": {
+      "value": 8,
+      "min": 0,
+      "max": 50,
+      "about": "Growth points for each eye or ear of the biggest size."
+    },
+    "perOrgan": {
+      "value": 15,
+      "min": 0,
+      "max": 100,
+      "about": "Growth points for one organ of the biggest size."
     }
   }
 }

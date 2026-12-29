@@ -135,6 +135,8 @@ five minutes, and `reviewer` agrees.
    - One stranger can't use up the connections that approved players need. Slow requests are really cut off
      at the limit, not at Node's 30-second check.
    - A link shows the child's nickname only after it has been used.
+   - **Before hosting behind a proxy,** recheck the connection limits: everyone behind it shares one address until
+     they sign in, and a very fast flood from a player's own address cut off 5 of 93 new requests in review.
    - Three pull requests: (a) gate, devices and takeover; (b) administrator command and page, links and QR
      codes; (c) limits and the home network setting. The server listens beyond this Mac only after (c).
 6. **Input:** keyboard and touch drive the same actions. Losing the screen or turning the phone lets go of
@@ -172,6 +174,27 @@ Requirements come from the look tests:
   0 sliding feet, and no limb more than 20 mm into another part. A 40-body version runs on each pull request.
   `reviewer` also picks 30 bodies to judge by eye.
 - Measured on the Pixel 6: at least 30 fps on Low, and body rebuild time while dragging.
+
+How it is built (approved December 29, 2026):
+- **Clear limbs:** each leg gets its own area of ground, worked out once per design. It holds only the places where
+  the whole leg stays clear of the belly and its neighbors. This is tried on 1,000 stick bodies before any skin.
+- **No holes:** nothing is carved out of the skin. Eyes, mouth lining, teeth, claws, horns, ears and fins are
+  separate pieces set into it. The holes in the look test came from carved eye sockets.
+- **Turning:** a creature may turn more slowly than the player pushes, and heavy ones feel heavy. It still starts
+  to respond at once, and even the slowest body turns right round in about a second. Server and browsers use the
+  same turning speed, which is a tuning number.
+- **Design limits** may be tightened without a migration only until the first real creature is saved.
+- **Budget:** plan for 24 creatures on screen, 12 players and 12 animals. First targets, settled on the Pixel 6:
+
+  | Distance | High, triangles | Low, triangles | Draw calls |
+  |---|---|---|---|
+  | Your own | 40,000 | 12,000 | 2, plus 1 for its shadow |
+  | Nearest 4 | 12,000 | 5,000 | 2, plus 1 for its shadow |
+  | Next 8 | 3,000 | 1,500 | 1 |
+  | The rest | 600 | 400 | 1 |
+
+- **Order:** 30 random stick bodies standing; the same 30 walking, for the user's first look; rough handling; skin,
+  for the second look; heads and small parts; distance versions; creatures in the world; a natural walk.
 
 ### A2 Creature builder
 - Drag to stretch, widen, place and scale parts; mirrored by default; undo and redo; never invalid.

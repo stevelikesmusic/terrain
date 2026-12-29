@@ -15,6 +15,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation((...complaint) => complaints.push(...complaint));
   game = await startGame();
   openWorld(game.server, {
+    mostPlayers: 12,
     ticksPerSecond: 30,
     mostTicksToCatchUp: 10,
     pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },

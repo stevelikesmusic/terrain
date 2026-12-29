@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, get, type Server } from 'node:http';
 import { type AddressInfo, createConnection, type Socket } from 'node:net';
@@ -7,9 +8,11 @@ import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messa
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
 import { openSaves, type Saves } from './saves.ts';
+import { Connections } from './connections.ts';
+import { NO_LIMITS } from './testing/no-limits.ts';
 import { Gate } from './gate.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
-import { openWorld, PLAYING_ELSEWHERE, SIGNED_OUT } from './sockets.ts';
+import { openWorld, PLAYING_ELSEWHERE, SIGNED_OUT, WORLD_FULL } from './sockets.ts';
 
 let server: Server;
 let host: string;
@@ -32,6 +35,7 @@ beforeEach(async () => {
   signIn = openSignIn(folder, saves);
   server = createServer();
   openWorld(server, {
+    mostPlayers: 12,
     ticksPerSecond: 100,
     mostTicksToCatchUp: 10,
     pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
@@ -39,7 +43,11 @@ beforeEach(async () => {
     saveEverySeconds: 0.05,
     saves,
     signIn,
-    gate: new Gate(signIn, { overHttps: false, now: Date.now }),
+    gate: new Gate(signIn, {
+      overHttps: false,
+      now: Date.now,
+      connections: new Connections(NO_LIMITS),
+    }),
   });
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
   host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -266,6 +274,20 @@ test('a refused visitor who hangs up abruptly does not stop the game for others'
   expect(crashes).toEqual([]);
 });
 
+test('a refused visitor who never closes is cut off', async () => {
+  const { port } = server.address() as AddressInfo;
+  const stubborn = createConnection({ port, host: '127.0.0.1', allowHalfOpen: true });
+  stubborn.write(
+    `GET /elsewhere HTTP/1.1\r\nHost: ${host}\r\nOrigin: http://${host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,
+  );
+  const [answer] = await once(stubborn, 'data');
+  expect(String(answer)).toContain('403');
+  const open = () =>
+    new Promise<number>((counted) => server.getConnections((_, count) => counted(count)));
+  await expect.poll(open, { timeout: 3000 }).toBe(0);
+  stubborn.destroy();
+});
+
 test('when saving fails, the game goes on and says so once each time it starts failing', async () => {
   const device = await join();
   const { savePlaces } = saves;
@@ -411,5 +433,32 @@ describe('a device that may no longer play', () => {
     await device.until(() => device.state() === 'closed');
     await expect.poll(() => saved.length).toBeGreaterThan(3);
     expect(new Set(saved)).toEqual(new Set([other.player]));
+  });
+});
+
+describe('when all 12 places are taken', () => {
+  test('a 13th player is told to wait, and gets in once someone leaves', async () => {
+    const playing = await Promise.all(Array.from({ length: 12 }, () => join()));
+    const { cookie } = newDevice();
+    const waiting = connect({ headers: { cookie } });
+    await waiting.until(() => waiting.state() === 'closed');
+    expect(waiting.closedWith()).toBe(WORLD_FULL);
+    expect(waiting.messages).toEqual([]);
+    expect(playing.every((device) => device.state() === 'open')).toBe(true);
+
+    playing[0]?.socket.close();
+    await playing[1]?.until(() => playing[1]?.latest()?.players.length === 11);
+    await join({ headers: { cookie } });
+    expect(playing[1]?.latest()?.players).toHaveLength(12);
+  });
+
+  test('someone who is playing can still go on on another device', async () => {
+    const { player, cookie } = newDevice();
+    const old = await join({ headers: { cookie } });
+    await Promise.all(Array.from({ length: 11 }, () => join()));
+    const next = await join({ headers: { cookie: newDevice(player).cookie } });
+    await old.until(() => old.state() === 'closed');
+    expect(old.closedWith()).toBe(PLAYING_ELSEWHERE);
+    expect(next.latest()?.players).toHaveLength(12);
   });
 });

@@ -4,10 +4,11 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { type SkyLengths, skyAt } from '@terrain/shared/world/sky.ts';
 import { newComplaints } from './complaints.ts';
+import type { Connections } from './connections.ts';
 import type { Gate } from './gate.ts';
-import { isOurName } from './our-name.ts';
 import { NOBODY_ELSES, readJson, readPage, setUsualHeaders } from './pages.ts';
 import type { Saves } from './saves.ts';
+import { WrongLinks } from './wrong-links.ts';
 
 const contentTypes: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
@@ -24,6 +25,14 @@ interface AppOptions {
   now: () => number;
   gate: Gate;
   saves: Pick<Saves, 'nicknameOf'>;
+  connections: Connections;
+  limits: RequestLimits;
+}
+
+interface RequestLimits {
+  slowestRequestSeconds: number;
+  wrongLinksEach: number;
+  wrongLinksInAll: number;
 }
 
 interface Route {
@@ -46,12 +55,22 @@ const MOST_SIGN_IN_BYTES = 1024;
 const signInPage = readPage('sign-in-page.html');
 const GAME_RULES = `default-src 'self'; img-src 'self' data: blob:; ${NOBODY_ELSES}`;
 
-export function createApp({ clientFolder, lengths, now, gate, saves }: AppOptions): Server {
+export function createApp({
+  clientFolder,
+  lengths,
+  now,
+  gate,
+  saves,
+  connections,
+  limits,
+}: AppOptions): Server {
   const root = resolve(clientFolder);
   const startedAt = now();
+  const wrongLinks = new WrongLinks(limits);
+  const slowest = limits.slowestRequestSeconds * 1000;
   const complain = newComplaints('A request failed. The game goes on:');
 
-  return createServer((request, response) => {
+  const server = createServer(timeLimits(slowest), (request, response) => {
     answer(request, response).catch((error) => {
       // Such as a full disk. One request must never end the game for everyone.
       complain(error);
@@ -59,10 +78,14 @@ export function createApp({ clientFolder, lengths, now, gate, saves }: AppOption
       else send(response, 500, 'That did not work just now. Try again later.');
     });
   });
+  // Someone who takes nothing in for this long is cut off, even in the middle of an answer.
+  server.setTimeout(slowest);
+  connections.watch(server);
+  return server;
 
   async function answer(request: IncomingMessage, response: ServerResponse) {
     setUsualHeaders(response, GAME_RULES);
-    if (!isOurName(request.headers.host)) {
+    if (!gate.isForUs(request)) {
       send(response, 403, 'Forbidden');
       return;
     }
@@ -107,6 +130,12 @@ export function createApp({ clientFolder, lengths, now, gate, saves }: AppOption
     const link = gate.isFromOurPage(request) && (await readJson(request, MOST_SIGN_IN_BYTES))?.link;
     const device = typeof link === 'string' && gate.useLink(request, link);
     if (!device) {
+      // Only links that do not work are limited, so that nobody can use up the tries of someone with a real one.
+      if (link && wrongLinks.isOneTooMany(request.socket.remoteAddress ?? '', now())) {
+        response.setHeader('connection', 'close');
+        send(response, 429, 'Too many links that do not work. Try again later.');
+        return;
+      }
       showSignIn(response, 401);
       return;
     }
@@ -133,16 +162,23 @@ function send(response: ServerResponse, status: number, text: string) {
   response.end(text);
 }
 
-/** Starts the server for this computer only, until it can limit connections. Returns its address. */
-export async function listenLocally(app: Server, port: number): Promise<string> {
+/** Cuts off requests that take longer than this to arrive. By itself, Node looks only twice a minute. */
+export const timeLimits = (slowestMs: number) => ({
+  headersTimeout: slowestMs,
+  requestTimeout: slowestMs,
+  connectionsCheckingInterval: 500,
+});
+
+/** Starts the server for this computer only, unless it is given an address on the home network. Returns its address. */
+export async function listen(app: Server, port: number, at = '127.0.0.1'): Promise<string> {
   await new Promise<void>((ready, failed) => {
     app.once('error', failed);
-    app.listen(port, '127.0.0.1', () => {
+    app.listen(port, at, () => {
       app.off('error', failed);
       ready();
     });
   });
-  return `http://127.0.0.1:${(app.address() as AddressInfo).port}`;
+  return `http://${at}:${(app.address() as AddressInfo).port}`;
 }
 
 /** The decoded path of a request, or undefined when it is malformed. */

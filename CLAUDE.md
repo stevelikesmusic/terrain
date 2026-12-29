@@ -27,5 +27,7 @@ A 3D creature-building survival game for children aged 7 to 13. Design:
 - Numbers that affect play live in the tuning file, never in code. One exception: shape limits that keep a body
   buildable live with the creature design format in `shared/design`, so tuning can never make a saved creature
   invalid. Changing those limits needs a new format version and a migration.
+- In every saved table, the column holding a player's id is called `player`. Deleting a child's account finds their
+  data by that name, so any other name would leave some of it behind.
 - Child safety and the "Never" list in the design apply everywhere, test data and names included.
 - No personal data, secrets or real names in code, tests, logs or commits.

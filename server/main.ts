@@ -1,13 +1,16 @@
 import { readFile } from 'node:fs/promises';
+import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
 import { createAdministrator } from './administrator.ts';
-import { createApp, listenLocally } from './app.ts';
+import { createApp, listen } from './app.ts';
 import { keepBackingUp } from './backups.ts';
 import { checkFolderForCommands, listenForCommands } from './commands.ts';
+import { Connections } from './connections.ts';
 import { finishDeletions } from './deletion.ts';
 import { dataFolder, inRepository, makePrivate } from './folders.ts';
 import { Gate } from './gate.ts';
+import { homeAddress } from './home.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
 import { openWorld } from './sockets.ts';
@@ -27,7 +30,7 @@ if (!read.ok) {
 }
 const { tuning } = read;
 
-const { saves, signIn } = openOrStop();
+const { saves, signIn, home } = openOrStop();
 const history = join(dataFolder, 'tuning-history.jsonl');
 try {
   for (const { setting, from, to } of await recordTuning(history, tuning, new Date()))
@@ -54,13 +57,16 @@ try {
   );
 }
 
-const gate = new Gate(signIn, { overHttps: false, now: Date.now });
+const connections = new Connections(tuning.connection);
+const gate = new Gate(signIn, { overHttps: false, now: Date.now, connections, home });
 const app = createApp({
   clientFolder: inRepository('client/dist'),
   lengths: tuning.sky,
   now: Date.now,
   gate,
   saves,
+  connections,
+  limits: tuning.connection,
 });
 const saveAll = openWorld(app, {
   ...tuning.connection,
@@ -81,7 +87,7 @@ for (const signal of ['SIGINT', 'SIGTERM'])
     process.exit(0);
   });
 
-const address = await listenLocally(app, port).catch((error) => {
+const address = await listen(app, port, home).catch((error) => {
   if (error.code !== 'EADDRINUSE') throw error;
   console.error(
     `Port ${port} is in use, perhaps by another Terrain server. Stop that one, or set PORT to another number.`,
@@ -93,11 +99,12 @@ const administrator = createAdministrator({
   signIn,
   now: Date.now,
   gameAddress: address,
+  slowestRequestSeconds: tuning.connection.slowestRequestSeconds,
 });
 // A port of its own, and always for this computer only: the one after the game's, or any other if that one is taken.
 // The link says which.
-const administratorAddress = await listenLocally(administrator.server, port && port + 1).catch(() =>
-  listenLocally(administrator.server, 0),
+const administratorAddress = await listen(administrator.server, port && port + 1).catch(() =>
+  listen(administrator.server, 0),
 );
 await listenForCommands(dataFolder, {
   saves,
@@ -106,14 +113,19 @@ await listenForCommands(dataFolder, {
   address,
   administratorLink: () => `${administratorAddress}/#${administrator.makeLink()}`,
 });
+if (home)
+  console.log(
+    'Everyone on your home network can reach the game, though only signed-in devices get in. What it sends there is not encrypted, so use this for tests only.',
+  );
 console.log(`Terrain is at ${address}`);
 
-function openOrStop(): { saves: Saves; signIn: SignIn } {
+function openOrStop(): { saves: Saves; signIn: SignIn; home: string | undefined } {
   try {
+    const home = homeAddress(process.env.TERRAIN_HOME_NETWORK, networkInterfaces());
     checkFolderForCommands(dataFolder);
     makePrivate(dataFolder);
     const saves = openSaves(dataFolder, tuning.saving);
-    return { saves, signIn: openSignIn(dataFolder, saves) };
+    return { saves, signIn: openSignIn(dataFolder, saves), home };
   } catch (error) {
     if (!(error instanceof SavesProblem)) throw error;
     console.error(error.message);

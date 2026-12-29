@@ -1,5 +1,6 @@
 import { type BodyTraits, bodyTraits } from '../../../shared/biology/body.ts';
 import { type Food, type Needs, needsOf } from '../../../shared/biology/needs.ts';
+import { workingOrgans } from '../../../shared/biology/organs.ts';
 import {
   drink,
   eat,
@@ -127,7 +128,8 @@ function needsAt(design: Design, body: BodyTraits, zone: Zone, second: number, t
   const [shade, sun] = [0, zone.sunshine * midday].map((sunshine) =>
     needsOf(design, body, { temperature, sunshine, wetness: zone.wetness }, tuning),
   ) as [Needs, Needs];
-  const stomach = (tuning.food.stomachSize * body.dryWeightKg * design.organs.stomach) / 100;
+  const stomach =
+    (tuning.food.stomachSize * body.dryWeightKg * workingOrgans(design, tuning).stomach) / 100;
   return { ...(sun.pace > shade.pace ? sun : shade), stomach };
 }
 

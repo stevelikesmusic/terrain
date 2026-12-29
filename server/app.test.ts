@@ -4,7 +4,9 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { createApp, listenLocally } from './app.ts';
+import { createApp, listen } from './app.ts';
+import { Connections } from './connections.ts';
+import { NO_LIMITS } from './testing/no-limits.ts';
 import { Gate } from './gate.ts';
 import { openSaves, type Saves } from './saves.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
@@ -36,14 +38,17 @@ beforeEach(async () => {
   signIn = openSignIn(join(outside, 'data'), saves);
   const link = signIn.makeLink(saves.addPlayer('Fern'), 'tablet', new Date(now));
   cookie = `terrain=${signIn.useLink(link, false, new Date(now))?.secret}`;
+  const connections = new Connections(NO_LIMITS);
   app = createApp({
     clientFolder,
     lengths: { dayLightSeconds: 100, nightSeconds: 50 },
     now: () => now,
-    gate: new Gate(signIn, { overHttps: false, now: () => now }),
+    gate: new Gate(signIn, { overHttps: false, now: () => now, connections }),
     saves,
+    connections,
+    limits: NO_LIMITS,
   });
-  address = await listenLocally(app, 0);
+  address = await listen(app, 0);
 });
 
 afterEach(async () => {

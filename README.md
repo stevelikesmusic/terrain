@@ -69,6 +69,14 @@ Who is signed in is kept in `data/sign-in.db`, which is **not** in the backups, 
 removed device back in. If that file is lost or damaged, move it away and make new links. No progress is lost, but a
 paused player is no longer paused.
 
+### On the home network
+
+The game is only for this Mac unless you start it with `TERRAIN_HOME_NETWORK=yes`. Then other devices at home can reach it
+at the address it prints, and links lead there. If the Mac is on more than one network, the server lists the addresses to
+choose from. It refuses any address that is not on a home network.
+
+Nothing sent there is encrypted yet, so use this for tests only, and remove the test devices afterwards.
+
 ## The saved game and its backups
 
 The game is saved in `data/terrain.db`, with copies in `data/backups`. How often, and how many are kept, is in the tuning
