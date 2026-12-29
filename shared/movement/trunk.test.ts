@@ -140,7 +140,7 @@ describe('the head and the tail', () => {
     const long = change(strider, (d) => {
       for (const tail of partsOf(d, 'tail')) Object.assign(tail, { length: 1200, width: 40 });
     });
-    const { volumes, lowest } = trunkAt(long, 0.6, 0.3);
+    const { volumes, lowest } = trunkAt(long, 0.6, 0.2);
     const tail = volumes.filter(({ of }) => of === 'tail');
     expect(lowest).toBeGreaterThan(0);
     expect(Math.min(...tail.map(({ to, toRadius }) => to.y - toRadius))).toBeCloseTo(0, 9);
