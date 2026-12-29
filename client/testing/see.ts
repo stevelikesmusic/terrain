@@ -43,6 +43,15 @@ export const wholePicture = ['ground', 'sky', 'sky', 'ground'];
 export const picture = (page: Page) => seenAt(page, HILLSIDE, ...SKY, [600, 380]);
 
 /**
+ * Whether your creature is still the plain shape, seen by a screen of 800 by 400. It is one deep yellow from top to
+ * bottom, and sand and the bodies' own colors are far paler.
+ */
+export const isPlainShape = async (page: Page) =>
+  (await colorsAt(page, [400, 190], [400, 240], [400, 285])).every(
+    ({ red, blue }) => red > 3 * blue,
+  );
+
+/**
  * Where a creature is on the screen, by its color, and how many points of the screen it covers. Undefined when it
  * can't be seen.
  */

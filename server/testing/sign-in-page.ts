@@ -13,6 +13,7 @@ let players = 0;
 export async function signIn(page: Page, running: TestInfo) {
   await keepDiary(page, running);
   await atNoon(page);
+  await drawLow(page);
   await showPlainShapes(page);
   await noPlants(page);
   const { origin, hash } = new URL(await newLink(`T${process.pid} ${++players}`));
@@ -27,6 +28,7 @@ export async function signIn(page: Page, running: TestInfo) {
 export async function openWithLink(page: Page, link: string, running: TestInfo) {
   await keepDiary(page, running);
   await atNoon(page);
+  await drawLow(page);
   await showPlainShapes(page);
   await noPlants(page);
   await page.goto(link);
@@ -34,6 +36,25 @@ export async function openWithLink(page: Page, link: string, running: TestInfo) 
   await page.getByRole('button', { name: 'Start' }).click();
   await page.waitForURL((url) => url.pathname === '/');
 }
+
+/**
+ * Draws in Low, which costs far less without a graphics card, so that how High looks is not decided by what a test
+ * machine can draw. A quality chosen in the game, or by the test, still stands. A test about High uses
+ * `letTheGameChoose`.
+ */
+export const drawLow = (page: Page) =>
+  page.addInitScript(() => {
+    if (!localStorage.getItem('quality')) localStorage.setItem('quality', 'low');
+  });
+
+/** As on a device where nobody has chosen a quality: with a mouse, the game then draws in High. */
+export const letTheGameChoose = (page: Page) =>
+  page.addInitScript(() => {
+    // Only when the page first opens, so that what is chosen in the game afterwards is still there.
+    if (sessionStorage.getItem('forgot quality')) return;
+    sessionStorage.setItem('forgot quality', 'yes');
+    localStorage.removeItem('quality');
+  });
 
 const PLANT_FILES = '**/plants/**';
 

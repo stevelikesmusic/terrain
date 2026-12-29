@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newLink } from '../server/testing/sign-in-page.ts';
+import { drawLow, newLink } from '../server/testing/sign-in-page.ts';
 
 test('a stranger sees only how to get in, whatever they open', async ({ page }) => {
   const received: string[] = [];
@@ -16,6 +16,7 @@ test('a link asks first, says who is playing only afterwards, and stays signed i
   page,
 }) => {
   const link = await newLink('Fern');
+  await drawLow(page);
   await page.goto(link);
   await expect(page.getByRole('status')).toHaveText('Play on this device?');
   expect(await page.content()).not.toContain('Fern');
