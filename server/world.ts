@@ -17,11 +17,14 @@ export interface WorldSettings {
   stepsKeptWaiting: number;
   /** After this long in which a step always waited, the network is even again, and one step fewer waits. */
   waitsLessAfterSeconds: number;
+  /** For whoever joins without a pace of their own. */
   pace: Pace;
 }
 
 interface Player {
   place: Place;
+  /** How fast their creature is. */
+  pace: Pace;
   /** Asked for but not yet taken, oldest first. */
   waiting: Step[];
   /** The last step dealt with, taken or given up. */
@@ -48,30 +51,32 @@ export class World {
     this.#settings = settings;
   }
 
-  /** Adds a player, where they were last time if that is known. */
-  join(place: Place = START): PlaceInWorld {
+  /** Adds a player at the pace of their creature, where they were last time if that is known. */
+  join(place: Place = START, pace: Pace = this.#settings.pace): PlaceInWorld {
     const you = ++this.#lastId;
     // A creature saved outside, perhaps when the valley had no edge, comes back.
-    const within = inside(place, this.#settings.pace);
+    const within = inside(place, pace);
     this.#players.set(you, {
       place: within,
+      pace,
       waiting: [],
       confirmed: 0,
       allowance: 0,
       ticksWithSpare: 0,
       easing: AT_EASE,
     });
-    return this.#welcome(you);
+    return this.#welcome(you, pace);
   }
 
-  /** Welcomes a player who is still here on a new connection, which counts its steps from 1. */
-  joinAgain(id: number): PlaceInWorld {
+  /** Welcomes a player who is still here on a new connection, which counts its steps from 1. Their creature may be another. */
+  joinAgain(id: number, pace?: Pace): PlaceInWorld {
     const player = this.#players.get(id);
     if (!player) throw new Error('Nobody by that number is here');
     // The allowance stays as it was, or joining again and again would be a way to move faster.
     player.waiting = [];
     player.confirmed = 0;
-    return this.#welcome(id);
+    player.pace = pace ?? player.pace;
+    return this.#welcome(id, player.pace);
   }
 
   leave(id: number) {
@@ -109,7 +114,7 @@ export class World {
 
   #take(player: Player, steps: number) {
     for (const step of player.waiting.splice(0, steps)) {
-      player.place = walk(player.place, step, this.#settings.pace, this.#tickSeconds);
+      player.place = walk(player.place, step, player.pace, this.#tickSeconds);
       player.confirmed = step.number;
       player.allowance--;
     }
@@ -153,8 +158,8 @@ export class World {
     return { ...place, x: place.x + easing.x * left, z: place.z + easing.z * left };
   }
 
-  #welcome(you: number): PlaceInWorld {
-    return { type: 'welcome', you, tickSeconds: this.#tickSeconds, pace: this.#settings.pace };
+  #welcome(you: number, pace: Pace): PlaceInWorld {
+    return { type: 'welcome', you, tickSeconds: this.#tickSeconds, pace };
   }
 
   get #ticksToWaitLess() {

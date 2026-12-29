@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
+import { paceOf } from '@terrain/shared/biology/pace.ts';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
 import { createAdministrator } from './administrator.ts';
 import { createApp, listen } from './app.ts';
@@ -72,7 +73,7 @@ const app = createApp({
 const saveAll = openWorld(app, {
   ...tuning.connection,
   ...tuning.saving,
-  pace: tuning.movement,
+  paceOf: (design) => paceOf(design, tuning),
   sky: tuning.sky,
   saves,
   signIn,

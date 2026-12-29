@@ -18,19 +18,39 @@
       "value": 3,
       "min": 0.2,
       "max": 10,
-      "about": "How fast a plain shape walks. Creatures will work out their own pace from their bodies."
+      "about": "How fast the first creature walks. Every other body is faster or slower than this, by what it can do."
     },
     "runMetresPerSecond": {
       "value": 8,
       "min": 0.5,
       "max": 20,
-      "about": "How fast a plain shape runs."
+      "about": "How fast the first creature runs."
     },
     "stopShortOfEdgeMetres": {
       "value": 8,
       "min": 1,
       "max": 40,
       "about": "Creatures stop this many metres short of where the ground ends, so that nobody stands in empty sky."
+    }
+  },
+  "pace": {
+    "spread": {
+      "value": 0.4,
+      "min": 0,
+      "max": 1,
+      "about": "How much of the difference between bodies is seen in their pace. At 0 all are as fast as the first creature, and at 1 they differ as much as in nature."
+    },
+    "slowestShare": {
+      "value": 0.5,
+      "min": 0.1,
+      "max": 1,
+      "about": "The slowest any body goes, as a share of the first creature's pace."
+    },
+    "fastestShare": {
+      "value": 1.6,
+      "min": 1,
+      "max": 3,
+      "about": "The fastest any body goes, as a share of the first creature's pace."
     }
   },
   "connection": {

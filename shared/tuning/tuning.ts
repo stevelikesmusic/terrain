@@ -2,6 +2,7 @@
 export const SETTINGS = {
   sky: ['dayLightSeconds', 'nightSeconds'],
   movement: ['walkMetresPerSecond', 'runMetresPerSecond', 'stopShortOfEdgeMetres'],
+  pace: ['spread', 'slowestShare', 'fastestShare'],
   connection: [
     'ticksPerSecond',
     'mostTicksToCatchUp',
