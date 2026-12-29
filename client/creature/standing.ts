@@ -42,16 +42,17 @@ export interface StandingBody {
 
 /** Poses to try before settling for legs that touch. */
 const MOST_POSES = 24;
-export function standing(design: Design): StandingBody {
+export const standing = (design: Design): StandingBody => settle(design).body;
+
+/** Like `standing`, with what is needed to move on from there. */
+export function settle(design: Design): Arranged {
   const limbs = limbsOf(design);
   const stance = stanceOf(design);
-  return stance.carriedBy === 'legs'
-    ? onLegs(design, limbs, stance.poses)
-    : onBelly(design, limbs).body;
+  return stance.carriedBy === 'legs' ? onLegs(design, limbs, stance.poses) : onBelly(design, limbs);
 }
 
 /** The first pose in which no leg touches anything, or else the one in which they touch least. */
-function onLegs(design: Design, limbs: Limb[], poses: Pose[]): StandingBody {
+function onLegs(design: Design, limbs: Limb[], poses: Pose[]): Arranged {
   const longest = Math.max(...limbs.map(({ length }) => length));
   let best: Arranged | undefined;
   const tried: Pose[] = [];
@@ -65,7 +66,7 @@ function onLegs(design: Design, limbs: Limb[], poses: Pose[]): StandingBody {
     if (!best || arranged.touching < best.touching) best = arranged;
     if (best.touching === 0) break;
   }
-  return (best as Arranged).body;
+  return best as Arranged;
 }
 
 /** Lying as it would settle: with its weight as low as it goes. */
@@ -82,14 +83,18 @@ function onBelly(design: Design, limbs: Limb[]): Arranged {
   return arrange(trunkAt(design, lying.tilt, lying.height), limbs, 'belly');
 }
 
-interface Arranged {
+export interface Arranged {
+  trunk: Trunk;
+  limbs: Limb[];
+  /** How each limb is held. */
+  holds: Hold[];
   body: StandingBody;
   /** Metres that legs reach into something, all added up. */
   touching: number;
 }
 
 /** One way to hold a leg. */
-interface Hold {
+export interface Hold {
   /** Which way the knee points. */
   forward: 1 | -1;
   /** How much the knee points to the side. */
@@ -159,10 +164,17 @@ function arrange(
   if (carriedBy === 'legs' && !isBetweenFeet(z, legs) && holds !== STEADY)
     return arrange(trunk, limbs, carriedBy, STEADY);
   const volumes = [...trunk.volumes, ...pairs.flatMap((pair) => pair.volumes)];
-  return { body: { volumes, legs, carriedBy, weightAt: trunk.weightAt }, touching };
+  return {
+    trunk,
+    limbs,
+    holds: pairs.map(({ hold }) => hold),
+    body: { volumes, legs, carriedBy, weightAt: trunk.weightAt },
+    touching,
+  };
 }
 
 interface Pair {
+  hold: Hold;
   legs: [StandingLeg, StandingLeg];
   volumes: Volume[];
 }
@@ -243,11 +255,15 @@ function pairOf(limb: Limb, hip: Hip, foot: Foot, hold: Hold): Pair {
     knee: mirrored(left.knee),
     ankle: mirrored(ankle),
   };
-  return { legs: [left, right], volumes: [left, right].flatMap((leg) => legVolumes(leg, limb)) };
+  return {
+    hold,
+    legs: [left, right],
+    volumes: [left, right].flatMap((leg) => legVolumes(leg, limb)),
+  };
 }
 
 /** Where the knee is, for a thigh and shin of fixed lengths between these two points. */
-function kneeOf(limb: Limb, hip: Point, ankle: Point, { forward, out }: Hold): Point {
+export function kneeOf(limb: Limb, hip: Point, ankle: Point, { forward, out }: Hold): Point {
   const line = minus(ankle, hip);
   const far = size(line);
   const way = unit(line);
@@ -262,7 +278,10 @@ function kneeOf(limb: Limb, hip: Point, ankle: Point, { forward, out }: Hold): P
   return add(add({ x: hip.x, y: hip.y, z: hip.z }, way, along), bend, off);
 }
 
-function legVolumes({ id, side, hip, knee, ankle }: StandingLeg, { radius, foot }: Limb): Volume[] {
+export function legVolumes(
+  { id, side, hip, knee, ankle }: StandingLeg,
+  { radius, foot }: Limb,
+): Volume[] {
   const same = { limb: `${id} ${side}`, tall: 1 };
   const atKnee = radius * LEG_ENDS.knee;
   const atAnkle = Math.min(radius * LEG_ENDS.ankle, foot.radius * foot.tall);
