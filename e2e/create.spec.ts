@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from '@playwright/test';
-import { starter } from '../client/builder/starter.ts';
+import { starter } from '../shared/design/starter.ts';
 import { drawn } from '../client/testing/see.ts';
 import { signIn } from '../server/testing/sign-in-page.ts';
 import type { Design } from '../shared/design/format.ts';

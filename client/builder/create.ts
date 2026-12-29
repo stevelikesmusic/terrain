@@ -17,7 +17,7 @@ import { Poses } from './poses.ts';
 import { settling } from './settle.ts';
 import { addLegs, paint, reachAgain, removeLegs, type Stopped, standsOn } from './shaping.ts';
 import { Stage } from './stage.ts';
-import { starter } from './starter.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 import { CLOSEST, FARTHEST, type Free } from './zoom.ts';
 
 const DESIGN = 'design';

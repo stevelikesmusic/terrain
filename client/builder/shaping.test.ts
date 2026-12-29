@@ -18,7 +18,7 @@ import {
   slideLegs,
   stretch,
 } from './shaping.ts';
-import { starter } from './starter.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 
 const legs = (design: Design) => partsOf(design, 'leg');
 const leg = (design: Design, id: number) => legs(design).find((one) => one.id === id);
