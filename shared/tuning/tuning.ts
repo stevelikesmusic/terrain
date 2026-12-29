@@ -5,6 +5,7 @@ export const SETTINGS = {
   connection: [
     'ticksPerSecond',
     'mostTicksToCatchUp',
+    'stepsKeptWaiting',
     'silentAfterSeconds',
     'mostPlayers',
     'mostVisitors',
