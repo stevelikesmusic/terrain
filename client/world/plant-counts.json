@@ -7,10 +7,10 @@
     "farGrass": { "tufts": 5000, "tile": 70 }
   },
   "low": {
-    "trees": { "near": 18, "far": 100 },
-    "shrubs": { "near": 0, "far": 55 },
-    "ferns": { "metres": 16, "share": 0.5 },
-    "grass": { "tufts": 900, "tile": 16 },
-    "farGrass": { "tufts": 900, "tile": 40 }
+    "trees": { "near": 12, "far": 80 },
+    "shrubs": { "near": 0, "far": 35 },
+    "ferns": { "metres": 10, "share": 0.25 },
+    "grass": { "tufts": 350, "tile": 14 },
+    "farGrass": { "tufts": 350, "tile": 32 }
   }
 }
