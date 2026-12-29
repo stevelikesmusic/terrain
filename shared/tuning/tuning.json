@@ -1172,5 +1172,31 @@
       "max": 5,
       "about": "Extra share of food and water for each body length the legs are too tall by."
     }
+  },
+  "stride": {
+    "sweep": {
+      "value": 0.8,
+      "min": 0.2,
+      "max": 1.5,
+      "about": "How far a foot sweeps over the ground in one step at a full run, as a share of the length of its leg."
+    },
+    "onGround": {
+      "value": 0.4,
+      "min": 0.2,
+      "max": 0.8,
+      "about": "Share of the time that a foot is on the ground at a full run. Lower means longer leaps."
+    },
+    "crowdedSweep": {
+      "value": 2,
+      "min": 0.5,
+      "max": 5,
+      "about": "The furthest a foot sweeps when legs are close together, as a share of the distance between them."
+    },
+    "leastReach": {
+      "value": 0.5,
+      "min": 0.1,
+      "max": 1,
+      "about": "A leg that reaches less far down than this share of the longest one hangs while the others walk."
+    }
   }
 }
