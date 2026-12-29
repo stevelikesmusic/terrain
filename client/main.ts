@@ -1,6 +1,7 @@
 import type { Sky } from '@terrain/shared/world/sky.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { log } from './log.ts';
+import { chosenBody, LOOK_CAMERAS, lookCreature } from './look-creature/look-creature.ts';
 import { recall, recallOnce, remember } from './memory.ts';
 import { skyWords } from './sky-words.ts';
 import { openAgainButton, tell } from './ui/message.ts';
@@ -16,6 +17,7 @@ import { valleyView } from './world/valley-view.ts';
 const QUALITY = 'quality';
 const LOST = 'graphics lost';
 const TURN = 'turn';
+const BODY = 'body';
 
 try {
   await openGame();
@@ -38,8 +40,15 @@ async function openGame() {
   };
   let showFrame = (_now: number) => {};
   const valley = theValley();
-  const creatures = capsules(valley.groundAt);
-  const walking = startWalking(creatures, valley.groundAt, recallOnce('sessionStorage', TURN));
+  const shapes = capsules(valley.groundAt);
+  const body = chosenBody(location.search, recall('localStorage', BODY));
+  const creatures = body ? lookCreature(body, shapes, valley.groundAt) : shapes;
+  const walking = startWalking(
+    creatures,
+    valley.groundAt,
+    recallOnce('sessionStorage', TURN),
+    body && LOOK_CAMERAS[body],
+  );
   const { drawnWith } = await openView(
     settings,
     [skyView(settings.skyHeldAt, walking.sky), valleyView(valley), creatures],
