@@ -36,6 +36,7 @@ beforeEach(async () => {
   server = createServer();
   openWorld(server, {
     mostPlayers: 12,
+    friendsBehindSeconds: 0.1,
     ticksPerSecond: 100,
     mostTicksToCatchUp: 10,
     pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
@@ -288,6 +289,24 @@ test('a refused visitor who never closes is cut off', async () => {
   stubborn.destroy();
 });
 
+test.each(['//', '/world?turn=%', 'http://', '*'])(
+  'asking to join at %s does not stop the server',
+  async (address) => {
+    const device = await join();
+    const { port } = server.address() as AddressInfo;
+    const visitor = createConnection({ port, host: '127.0.0.1' });
+    visitor.resume();
+    visitor.on('error', () => {});
+    visitor.write(
+      `GET ${address} HTTP/1.1\r\nHost: ${host}\r\nOrigin: http://${host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,
+    );
+    await new Promise((closed) => visitor.on('close', closed));
+    const tick = device.latest()?.tick ?? 0;
+    await device.until(() => (device.latest()?.tick ?? 0) > tick);
+    expect(device.state()).toBe('open');
+  },
+);
+
 test('when saving fails, the game goes on and says so once each time it starts failing', async () => {
   const device = await join();
   const { savePlaces } = saves;
@@ -461,4 +480,95 @@ describe('when all 12 places are taken', () => {
     expect(old.closedWith()).toBe(PLAYING_ELSEWHERE);
     expect(next.latest()?.players).toHaveLength(12);
   });
+});
+
+describe('a page that joins again by itself', () => {
+  /** Someone opens the game on a device of theirs. */
+  const open = async (cookie: string) => {
+    const page = await join({ headers: { cookie } });
+    const [welcome] = page.messages;
+    return { ...page, turn: welcome?.type === 'welcome' ? welcome.turn : Number.NaN };
+  };
+  const again = (cookie: string, turn: unknown) =>
+    connect({ headers: { cookie } }, `/world?turn=${turn}`);
+  const isRefused = async (page: ReturnType<typeof connect>) => {
+    await page.until(() => page.state() === 'closed');
+    expect(page.closedWith()).toBe(PLAYING_ELSEWHERE);
+    expect(page.messages).toEqual([]);
+  };
+  const isIn = (page: ReturnType<typeof connect>) => page.until(() => page.latest());
+
+  test('takes the place of its own old connection, and stays the same page', async () => {
+    const { cookie } = newDevice();
+    const page = await open(cookie);
+    const next = again(cookie, page.turn);
+    await isIn(next);
+    expect(next.messages[0]).toMatchObject({ you: page.you, turn: page.turn });
+    await page.until(() => page.state() === 'closed');
+  });
+
+  test.each([
+    ['still plays there', false],
+    ['has left there', true],
+  ])('is told that its player went on on another device, who %s', async (_, leaves) => {
+    const { player, cookie } = newDevice();
+    const phone = await open(cookie);
+    const tablet = await open(newDevice(player).cookie);
+    if (leaves) {
+      tablet.socket.close();
+      await tablet.until(() => tablet.state() === 'closed');
+    }
+    await isRefused(again(cookie, phone.turn));
+    if (!leaves) expect(tablet.state()).toBe('open');
+    // Opening the game there is a choice, and always works.
+    await open(cookie);
+  });
+
+  test('gives way to a newer page on the same device', async () => {
+    const { cookie } = newDevice();
+    const old = await open(cookie);
+    const newer = await open(cookie);
+    await isRefused(again(cookie, old.turn));
+    expect(newer.state()).toBe('open');
+  });
+
+  test('gives way to the newest page after the server started anew, whichever comes back first', async () => {
+    const { player, cookie } = newDevice();
+    const phone = again(cookie, Date.now() - 2000);
+    await isIn(phone);
+    const tablet = again(newDevice(player).cookie, Date.now() - 1000);
+    await isIn(tablet);
+    await phone.until(() => phone.state() === 'closed');
+    expect(phone.closedWith()).toBe(PLAYING_ELSEWHERE);
+    await isRefused(again(cookie, Date.now() - 2000));
+    expect(tablet.state()).toBe('open');
+  });
+
+  test('keeps its turn from when it was opened while it waits for a full world', async () => {
+    const [someone] = await Promise.all(Array.from({ length: 12 }, () => join()));
+    const { player, cookie } = newDevice();
+    const wait = async (page: ReturnType<typeof connect>) => {
+      const [code, reason] = await once(page.socket, 'close');
+      expect(code).toBe(WORLD_FULL);
+      return String(reason);
+    };
+    const phone = await wait(connect({ headers: { cookie } }));
+    expect(await wait(again(cookie, phone))).toBe(phone);
+    const other = newDevice(player).cookie;
+    const tablet = await wait(connect({ headers: { cookie: other } }));
+    someone?.socket.close();
+    await someone?.until(() => someone.state() === 'closed');
+    await isRefused(again(cookie, phone));
+    await isIn(again(other, tablet));
+  });
+
+  test.each(['', 'junk', '-1', '1e400', Date.now() + 1e9])(
+    'is refused with the made-up turn "%s"',
+    async (turn) => {
+      const { player, cookie } = newDevice();
+      const page = await open(newDevice(player).cookie);
+      await isRefused(again(cookie, turn));
+      expect(page.state()).toBe('open');
+    },
+  );
 });

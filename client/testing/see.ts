@@ -40,3 +40,32 @@ const BESIDE_THE_HILL: Spot[] = [
 ];
 export const wholePicture = ['ground', 'sky', 'sky', 'ground'];
 export const picture = (page: Page) => seenAt(page, HILLTOP, ...BESIDE_THE_HILL, [600, 380]);
+
+/**
+ * Where a creature is on the screen, by its color, and how many points of the screen it covers. Undefined when it
+ * can't be seen.
+ */
+export async function whereIs(page: Page, who: 'you' | 'friend') {
+  const picture = await page.screenshot({ scale: 'css' });
+  return page.evaluate(
+    async ({ png, friend }) => {
+      const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes]));
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      context?.drawImage(bitmap, 0, 0);
+      const { data = [] } = context?.getImageData(0, 0, bitmap.width, bitmap.height) ?? {};
+      let [x, y, size] = [0, 0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        const [red = 0, green = 0, blue = 0] = [data[i], data[i + 1], data[i + 2]];
+        const isPurple = red > green + 40 && blue > green + 40;
+        const isYellow = red > green + 10 && green > blue + 40;
+        if (friend ? !isPurple : !isYellow) continue;
+        size++;
+        x += (i / 4) % bitmap.width;
+        y += Math.floor(i / 4 / bitmap.width);
+      }
+      return size > 10 ? { x: x / size, y: y / size, size } : undefined;
+    },
+    { png: picture.toString('base64'), friend: who === 'friend' },
+  );
+}

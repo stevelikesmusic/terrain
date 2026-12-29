@@ -87,3 +87,31 @@ test('a part that fails while drawing is reported once, and drawing stops', asyn
   expect(errors).toEqual(['Error: broken part']);
   expect(updates).toBe(3);
 });
+
+test('graphics lost while a part is still getting ready are reported, not left as an empty screen', async ({
+  page,
+}) => {
+  await viewAlone(page);
+  const { lost, frames } = await page.evaluate(async () => {
+    const { Object3D, openView } = window.view;
+    let [lost, frames] = [0, 0];
+    const part = {
+      object: new Object3D(),
+      async setup({ renderer }: Picture) {
+        const context = renderer.domElement.getContext('webgl2');
+        context?.getExtension('WEBGL_lose_context')?.loseContext();
+        await new Promise((later) => setTimeout(later, 300));
+      },
+    };
+    const settings = { quality: 'low', showFrameRate: false, forceWebGL: true } as const;
+    await openView(settings, [part], {
+      onFrame: () => frames++,
+      onLost: () => lost++,
+      onError() {},
+    });
+    await new Promise((later) => setTimeout(later, 500));
+    return { lost, frames };
+  });
+  expect(lost).toBe(1);
+  expect(frames).toBe(0);
+});

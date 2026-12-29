@@ -1,14 +1,19 @@
 import type { Sky } from '@terrain/shared/world/sky.ts';
-import { recall, remember } from './memory.ts';
+import { log } from './log.ts';
+import { recall, recallOnce, remember } from './memory.ts';
 import { skyWords } from './sky-words.ts';
+import { openAgainButton, tell } from './ui/message.ts';
+import { capsules } from './view/capsules.ts';
 import { frameRatePanel } from './view/frame-rate-panel.ts';
 import { groundAt, plainHill } from './view/plain-hill.ts';
 import { reopening } from './view/reopening.ts';
 import { type Quality, viewSettings } from './view/settings.ts';
 import { openView } from './view/view.ts';
+import { startWalking } from './walk.ts';
 
 const QUALITY = 'quality';
 const LOST = 'graphics lost';
+const TURN = 'turn';
 
 try {
   await openGame();
@@ -30,16 +35,21 @@ async function openGame() {
     location.reload();
   };
   let showFrame = (_now: number) => {};
-  const { camera, drawnWith } = await openView(settings, [plainHill()], {
+  const creatures = capsules(groundAt);
+  const walking = startWalking(creatures, groundAt, recallOnce('sessionStorage', TURN));
+  const { drawnWith } = await openView(settings, [plainHill(), creatures], {
+    beforeFrame: walking.beforeFrame,
     onFrame: (now) => showFrame(now),
-    onLost: () => void openAgain(),
+    onLost() {
+      log('graphics lost');
+      void openAgain(walking.turn);
+    },
     onError(error) {
       console.error(error);
       askToOpenAgain();
     },
   });
-  camera.position.set(0, groundAt(0, -7).height + 2.5, -7);
-  camera.lookAt(0, groundAt(0, 0).height + 1.5, 0);
+  log('drawn with', drawnWith);
   if (settings.showFrameRate) {
     const show = frameRatePanel(settings.quality, choose);
     showFrame = (now) => show(now, drawnWith);
@@ -47,33 +57,25 @@ async function openGame() {
 }
 
 /** Phones take the graphics away from pages in the background, and nothing drawn before survives that. */
-async function openAgain() {
+async function openAgain(turn: () => string | null) {
   while (document.visibilityState === 'hidden')
     await new Promise((change) =>
       document.addEventListener('visibilitychange', change, { once: true }),
     );
   const { allowed, remember: times } = reopening(recall('sessionStorage', LOST), Date.now());
+  // Nobody chose to play here just now, so this must not take the game from another device.
+  const before = turn();
+  if (before !== null) remember('sessionStorage', TURN, before);
   // Without a memory, it could not tell when it is going round in circles.
   if (allowed && remember('sessionStorage', LOST, times)) location.reload();
   else askToOpenAgain();
 }
 
 function askToOpenAgain() {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = 'Open the game again';
-  button.addEventListener('click', () => location.reload());
-  tell('The picture stopped. Your place in Terrain is safe.', button);
-}
-
-function tell(text: string, ...more: Node[]) {
-  const message = document.createElement('div');
-  message.className = 'message';
-  message.setAttribute('role', 'alert');
-  const words = document.createElement('p');
-  words.textContent = text;
-  message.append(words, ...more);
-  document.body.append(message);
+  tell(
+    'The picture stopped. Your place in Terrain is safe.',
+    openAgainButton('Open the game again'),
+  );
 }
 
 const button = document.querySelector('main button');

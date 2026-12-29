@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { MOST_MESSAGE_BYTES, readDeviceMessage, type Step } from './messages.ts';
+import { CLOSED_BECAUSE, MOST_MESSAGE_BYTES, readDeviceMessage, type Step } from './messages.ts';
 
 const step: Step = { number: 1, x: 0.5, z: -1, run: true };
 const steps = (...list: unknown[]) => JSON.stringify({ type: 'steps', steps: list });
@@ -43,4 +43,11 @@ test('one bad step spoils the whole message, even among good ones', () => {
 
 test('anything extra a device adds is dropped, not passed on', () => {
   expect(readDeviceMessage(steps({ ...step, speed: 99 }))?.steps).toEqual([step]);
+});
+
+test('a device can tell why it was disconnected, and never takes it for a reason of the browser', () => {
+  const { playingElsewhere, worldFull, signedOut } = CLOSED_BECAUSE;
+  // The numbers that are left to games and other programs.
+  const ours = [playingElsewhere, worldFull, signedOut].filter((why) => why >= 4000 && why < 5000);
+  expect(new Set(ours).size).toBe(3);
 });

@@ -16,6 +16,8 @@ export interface Frame {
   /** To look at, not to move. */
   camera: Camera;
   quality: Quality;
+  /** The time on the server, which is the same for everyone. It is 0 without a server. */
+  serverSeconds: number;
 }
 
 /** The whole picture, before anything is drawn. */
@@ -26,6 +28,8 @@ export interface Picture {
 }
 
 export interface ViewEvents {
+  /** Moves the camera and everyone in the picture, before its parts are told. Returns the time on the server. */
+  beforeFrame?(seconds: number, camera: Camera): number;
   onFrame(now: number): void;
   /** The device took the graphics away. Nothing more is drawn. */
   onLost(): void;
@@ -81,10 +85,18 @@ async function startRenderer(forceWebGL: boolean): Promise<WebGPURenderer> {
 export async function openView(
   { quality, forceWebGL }: ViewSettings,
   parts: readonly ScenePart[],
-  { onFrame, onLost, onError }: ViewEvents,
+  { beforeFrame, onFrame, onLost, onError }: ViewEvents,
 ): Promise<View> {
   const renderer = await startRenderer(forceWebGL);
   const canvas = renderer.domElement;
+  const stop = () => void renderer.setAnimationLoop(null);
+  // From here on, since getting the parts ready can take a while.
+  let isLost = false;
+  renderer.onDeviceLost = () => {
+    isLost = true;
+    stop();
+    onLost();
+  };
 
   const scene = new Scene();
   await Promise.all(
@@ -108,15 +120,12 @@ export async function openView(
   canvas.className = 'view';
   document.body.prepend(canvas);
 
-  const stop = () => void renderer.setAnimationLoop(null);
-  renderer.onDeviceLost = () => {
-    stop();
-    onLost();
-  };
   const timer = new FrameTimer();
-  await renderer.setAnimationLoop((now: number) => {
+  const draw = (now: number) => {
     try {
-      const frame: Frame = { seconds: timer.secondsAt(now), camera, quality };
+      const seconds = timer.secondsAt(now);
+      const serverSeconds = beforeFrame?.(seconds, camera) ?? 0;
+      const frame: Frame = { seconds, camera, quality, serverSeconds };
       for (const part of parts) part.update?.(frame);
       renderer.render(scene, camera);
       canvas.dataset.drawn = '';
@@ -125,7 +134,8 @@ export async function openView(
       stop();
       onError(error);
     }
-  });
+  };
+  if (!isLost) await renderer.setAnimationLoop(draw);
   const isWebGL = (renderer.backend as WebGLBackend).isWebGLBackend === true;
   return { camera, drawnWith: isWebGL ? 'WebGL2' : 'WebGPU' };
 }

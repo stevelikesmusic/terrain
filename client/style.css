@@ -17,8 +17,20 @@ html {
   z-index: -1;
 }
 
+/* Where fingers and the mouse steer. It is over the view, and under everything that comes after it in the page. */
+.surface {
+  position: fixed;
+  inset: 0;
+}
+
 main {
+  position: relative;
   padding: 1rem;
+  pointer-events: none;
+}
+
+main button {
+  pointer-events: auto;
 }
 
 .message {
@@ -30,6 +42,8 @@ main {
   padding: 1.5rem;
   border-radius: 1rem;
   background: #2f4a33;
+  /* Darkens the whole game behind it, since nobody can play on meanwhile. */
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55);
   color: #fff;
   font-size: 1.25rem;
   text-align: center;
