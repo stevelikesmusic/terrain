@@ -3,12 +3,8 @@
  * stopping. It is only there in `pnpm dev`, and never part of the built game. `?body=2` shows only the second, and
  * `?calm` is with reduced motion. With `?film`, time stands still until `window.film(seconds)` is called.
  */
-import type { Design } from '@terrain/shared/design/format.ts';
-import { nearestValid } from '@terrain/shared/design/nearest.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
-import { change, partsOf, withoutParts } from '@terrain/shared/testing/bodies.ts';
-import { ribbon } from '@terrain/shared/testing/examples.ts';
 import {
   Color,
   DirectionalLight,
@@ -23,6 +19,7 @@ import { boundsOf } from '../../creature/bounds.ts';
 import { standing } from '../../creature/standing.ts';
 import { Stroll } from '../../creature/strolling.ts';
 import { openView, type ScenePart } from '../../view/view.ts';
+import { different } from './different.ts';
 
 declare global {
   interface Window {
@@ -45,30 +42,9 @@ const COURSE: [number, number | undefined, boolean][] = [
   [1.5, Math.PI, false],
   [4, undefined, false],
 ];
-const painted = (design: Design, base: string) =>
-  nearestValid(change(design, (d) => void Object.assign(d.color, { base }))).design;
-const long = change(starter, (d) => {
-  for (const segment of d.spine) segment.length = 210;
-  for (const tail of partsOf(d, 'tail')) tail.length = 900;
-});
-const round = change(starter, (d) => {
-  for (const segment of d.spine.slice(0, 6)) Object.assign(segment, { width: 640, length: 125 });
-  for (const leg of partsOf(d, 'leg')) leg.length = 330;
-});
-const tall = change(starter, (d) => {
-  for (const segment of d.spine) segment.width = Math.round(segment.width * 0.8);
-  for (const leg of partsOf(d, 'leg')) leg.length = 950;
-});
-const all = [
-  starter,
-  painted(long, '#5fae4b'),
-  painted(round, '#8e5bd0'),
-  painted(tall, '#3f7fd6'),
-  ribbon,
-  painted(withoutParts(starter, 'leg', 'foot'), '#e8604c'),
-];
 const chosen = settings.get('body');
-const designs = chosen === null ? all.slice(0, 5) : [all[Number(chosen) - 1] ?? starter];
+const designs =
+  chosen === null ? different.slice(0, 5) : [different[Number(chosen) - 1] ?? starter];
 const APART = 2.8;
 
 const bodies = designs.map((design, i) => {
