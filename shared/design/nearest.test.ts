@@ -478,6 +478,12 @@ describe('what the player is told', () => {
     },
   );
 
+  test('long legs without feet are shortened too', () => {
+    const draft = without(shortBody(300, 'leg', [1500, 1500, 1500]), 'foot');
+    const legs = nearestValid(draft).design.parts.filter((part) => part.type === 'leg');
+    expect(legs.map((leg) => leg.length)).toEqual([1000, 1000, 1000]);
+  });
+
   test('a leg too thick to fold is thinned', () => {
     const draft = altered(strider, (d) => {
       first(d, 'leg').width = 300;

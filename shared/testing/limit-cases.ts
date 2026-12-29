@@ -82,6 +82,7 @@ const bodyRows: [string, Design, (d: Design, value: number) => void, number, num
   // Feet of 400 and 70 mm are 235 mm on average, and 40% of that is 14% of its length.
   ['closest pairs with long feet', trundler, (d, v) => { first(d, 'foot').length = 400; first(d, 'leg').along = v; }, 36, 37, 'parts.7.along: legs-too-close'],
   ['closest that long feet may stand to a leg without any', trundler, (d, v) => { first(d, 'foot').length = 400; d.parts = d.parts.filter(({ id }) => id !== 8); first(d, 'leg').along = v; }, 36, 37, 'parts.7.along: legs-too-close'],
+  ['closest pairs when a long fin, which is no foot, is on a leg', trundler, (d, v) => { d.parts.unshift({ ...first(ribbon, 'fin'), id: 60, on: first(d, 'leg').id, length: 900 }); first(d, 'leg').along = v; }, 38, 39, 'parts.8.along: legs-too-close'],
   ['bluntest claws', strider, (d, v) => { first(d, 'claws').sharpness = v; }, 0, -1, 'parts.7.sharpness: too-small'],
   ['sharpest claws', strider, (d, v) => { first(d, 'claws').sharpness = v; }, 100, 101, 'parts.7.sharpness: too-big'],
   ['sharpest teeth', strider, (d, v) => { first(d, 'teeth').sharpness = v; }, 100, 101, 'parts.2.sharpness: too-big'],
