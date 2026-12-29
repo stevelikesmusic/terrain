@@ -12,6 +12,41 @@ export interface View {
 export interface Reach {
   near: number;
   far: number;
+  /** Over how many metres, centred on `near`, the full model gives way to the simple one. */
+  blend?: number;
+  /** Over how many metres, ending at `far`, a plant fades away. */
+  fade?: number;
+}
+
+/** The share of the screen's speckle that a model covers: from the first number up to the second. */
+export type Window = [number, number];
+
+/** Which of a plant's two models are drawn, and how much of each. */
+export interface Drawn {
+  near: Window | undefined;
+  far: Window | undefined;
+}
+
+const clamp = (x: number) => Math.min(1, Math.max(0, x));
+
+/** From 1 to 0 over this many metres, ending at `end`. Over no metres, it drops there at once. */
+const fallsTo0 = (away: number, end: number, metres: number) =>
+  metres > 0 ? clamp((end - away) / metres) : away > end ? 0 : 1;
+
+const window = (from: number, to: number): Window | undefined =>
+  to > from ? [from, to] : undefined;
+
+/**
+ * How a plant this far off is drawn. Halfway through the change both models are drawn whole, and only then does
+ * the old one dissolve, so that a crown never looks thinner while it changes.
+ */
+export function drawnAt(away: number, { near, far, blend = 0, fade = 0 }: Reach): Drawn {
+  const full = fallsTo0(away, near + blend / 2, blend);
+  const seen = fallsTo0(away, far, fade);
+  return {
+    near: window(0, Math.min(seen, 2 * full)),
+    far: window(Math.max(0, 2 * full - 1), seen),
+  };
 }
 
 /** A plant this close is drawn whichever way the eye looks, since its leaves reach far from its trunk. */

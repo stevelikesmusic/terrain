@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chosen, type Drawn, drawnAt, type View, type Window } from './plant-choice.ts';
+import { chosen, type Drawn, drawnAt, modelled, type View, worthDrawing, type Window } from './plant-choice.ts';
 
 /** Looking north from the middle. */
 const view: View = { x: 0, z: 0, ahead: { x: 0, z: -1 }, widest: Math.cos(Math.PI / 4) };
@@ -65,5 +65,30 @@ describe('which models draw a plant at each distance', () => {
     expect(drawnAt(19.9, hard)).toEqual({ near: [0, 1], far: undefined });
     expect(drawnAt(20.1, hard)).toEqual({ near: undefined, far: [0, 1] });
     expect(drawnAt(100.1, hard)).toEqual({ near: undefined, far: undefined });
+  });
+});
+
+describe('the plants handed to each model, as the eye moves', () => {
+  const soft = { near: 20, far: 100, blend: 10, fade: 20 };
+  const places = [at(0, -5), at(0, -20), at(0, -60), at(0, -101)];
+  const chosenFrom = worthDrawing(places, view, soft.far);
+  const drawnFrom = (z: number) => modelled(places, chosenFrom, { x: 0, z }, soft);
+  const indices = (list: { plant: number }[]) => list.map((entry) => entry.plant);
+
+  it('gives each model the plants it draws a part of, and how much of each', () => {
+    const { near, far } = drawnFrom(0);
+    expect(indices(near)).toEqual([0, 1]);
+    expect(indices(far)).toEqual([1, 2]);
+    expect(near[1]?.window).toEqual(drawnAt(20, soft).near);
+    expect(far[0]?.window).toEqual(drawnAt(20, soft).far);
+  });
+
+  it('follows every move of the eye, not only each new choice of what is in sight', () => {
+    expect(indices(drawnFrom(-1.9).near)).toEqual([0, 1]);
+    expect(drawnFrom(-1.9).near[1]?.window).toEqual(drawnAt(18.1, soft).near);
+  });
+
+  it('already has the plants that come within reach before the next choice', () => {
+    expect(indices(drawnFrom(-1.9).far)).toContain(3);
   });
 });
