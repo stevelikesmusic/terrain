@@ -42,6 +42,8 @@ test('the game is played without plants when their files never arrive', async ({
   const asked: string[] = [];
   page.on('requestfailed', (request) => asked.push(new URL(request.url()).pathname));
   await signIn(page, running);
+  // Lost on the way, rather than answered with nothing as in the other tests.
+  await page.route('**/plants/**', (route) => route.abort());
   await page.goto('/');
   await drawn(page);
   await expect.poll(() => asked).toContain('/plants/plants_low.glb');

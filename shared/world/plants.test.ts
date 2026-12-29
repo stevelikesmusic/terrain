@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PlantKind, plantsOf } from './plants.ts';
+import { type PlantKind, plantIn, plantsOf } from './plants.ts';
 import map from './valley.json' with { type: 'json' };
 import { buildValley, theValley, type Zone } from './valley.ts';
 
@@ -109,8 +109,15 @@ describe('trunks', () => {
 });
 
 describe('the layout', () => {
-  it.each(KINDS)('keeps each %s where it stood, until the map is meant to change', (_, plants) => {
-    expect(plants.length).toMatchSnapshot();
-    expect(plants.filter((_, i) => i % 97 === 0)).toMatchSnapshot();
+  // Trunks will stop creatures, so they stay put until the map is meant to change.
+  it.each([
+    ['tree', 1449, 10, 18, [-157.76472, -83.47771, 0.98972, 0.26188, 1]],
+    ['shrub', 1476, 27, 20, [-27.8615, -86.10887, 1.27905, 0.15808, 0]],
+    ['fern', 3972, 85, 41, [92.34857, -82.78364, 1.00171, 0.73974, 0]],
+  ] as const)('keeps each %s where it was', (kind, count, column, row, was) => {
+    expect(plantsOf(valley, kind)).toHaveLength(count);
+    const plant = plantIn(valley, kind, column, row);
+    const is = [plant?.x, plant?.z, plant?.size, plant?.turn, plant?.shape];
+    for (const [i, value] of was.entries()) expect(is[i]).toBeCloseTo(value, 4);
   });
 });

@@ -35,10 +35,10 @@ export async function openWithLink(page: Page, link: string, running: TestInfo) 
 const PLANT_FILES = '**/plants/**';
 
 /**
- * Keeps the plants from the game, as if their files never arrived. Drawing them without a graphics card would make
+ * Keeps the plants from the game, by answering for their files with nothing, which logs no error. Drawing them without a graphics card would make
  * every test several times slower, and `e2e/plants.spec.ts` is the one that looks at them.
  */
-const noPlants = (page: Page) => page.route(PLANT_FILES, (route) => route.abort());
+const noPlants = (page: Page) => page.route(PLANT_FILES, (route) => route.fulfill({ body: '' }));
 
 /** The browser tests' server has the longest day allowed, so these are the times of its day. */
 const DAY = tuning.sky.dayLightSeconds.max;
