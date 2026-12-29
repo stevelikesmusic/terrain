@@ -19,7 +19,7 @@ const sizeOf = (page: Page) =>
     return { x, y, width, height };
   });
 
-test('the game opens on a green hill under a blue sky', async ({ page }) => {
+test('the game opens in the valley under a blue sky', async ({ page }) => {
   await page.goto('/');
   await drawn(page);
   // The first frame can take a moment to reach the screen.
@@ -27,12 +27,21 @@ test('the game opens on a green hill under a blue sky', async ({ page }) => {
   expect(await seenAt(page, [600, 20])).toEqual(['sky']);
 });
 
-test('the sun lights one side of the hill more than the other', async ({ page }) => {
+test('from the start, the river is to the left and the forest to the right', async ({ page }) => {
   await page.goto('/');
   await drawn(page);
   await expect.poll(() => picture(page)).toEqual(wholePicture);
-  const [away, towards] = await colorsAt(page, [155, 160], [450, 160]);
-  expect(towards?.green).toBeGreaterThan((away?.green ?? 0) + 10);
+  const [river, forest] = await colorsAt(page, [40, 190], [700, 250]);
+  expect(river?.blue).toBeGreaterThan((river?.red ?? 0) + 20);
+  expect(forest?.green).toBeGreaterThan((forest?.blue ?? 0) + 15);
+});
+
+test('the sun lights one side of a creature more than the other', async ({ page }) => {
+  await page.goto('/');
+  await drawn(page);
+  await expect.poll(() => picture(page)).toEqual(wholePicture);
+  const [away, towards] = await colorsAt(page, [383, 250], [417, 250]);
+  expect(towards?.red).toBeGreaterThan((away?.red ?? 0) + 30);
 });
 
 test('a tall screen sees more of the world, not a thin slice', async ({ page }) => {
@@ -40,9 +49,9 @@ test('a tall screen sees more of the world, not a thin slice', async ({ page }) 
   await page.goto('/');
   await drawn(page);
   const spots: Spot[] = [
-    [98, 325],
-    [300, 325],
-    [300, 500],
+    [360, 330],
+    [300, 200],
+    [300, 600],
   ];
   await expect.poll(() => seenAt(page, ...spots)).toEqual(['ground', 'sky', 'ground']);
   expect(await seenAt(page, [300, 20])).toEqual(['sky']);
