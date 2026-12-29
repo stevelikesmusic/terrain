@@ -286,6 +286,9 @@ How it is built (approved December 29, 2026):
 - Sun, moon with phases, stars and drifting clouds. Light, shadows, fog and color follow the time.
   Rain falls only from rain clouds. One server clock per terrain, saved, and stopped when nobody plays.
 - Low keeps all of the sky in simpler form. Night is always readable.
+- **The user likes the first sky** (December 29, 2026) and wants three things improved later. In the look pass: a sun and
+  moon that glow and light the haze around them convincingly, and stars that shine as soft points of different
+  brightness, since they are plain triangles now. After that, before J4: clouds that look more like clouds.
 - At least 30 fps on the Pixel 6 on Low with a creature in view, and 60 on the Mac on High.
 
 ### B3 Food, water and climate

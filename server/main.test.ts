@@ -1,16 +1,16 @@
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
   chmod,
   mkdir,
   mkdtemp,
   readdir,
-  stat,
   readFile,
   rm,
+  stat,
   truncate,
   writeFile,
 } from 'node:fs/promises';
-import { once } from 'node:events';
 import { request } from 'node:http';
 import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -20,9 +20,9 @@ import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
 import { askForAdministratorLink } from './commands.ts';
-import { linkFor, signInAt } from './testing/visit.ts';
 import { openSaves } from './saves.ts';
 import { openSignIn } from './sign-in.ts';
+import { linkFor, signInAt } from './testing/visit.ts';
 
 let folder: string;
 beforeEach(async () => {
@@ -272,8 +272,26 @@ async function takePort() {
   return { port: (taking.address() as AddressInfo).port, free: () => taking.close() };
 }
 
-test("the administrator's page moves to another port when the one after the game's is taken", async () => {
+/** Takes a port whose neighbor below is free, for the game to run on. */
+async function takePortAboveAFreeOne(): ReturnType<typeof takePort> {
   const taken = await takePort();
+  const below = createServer();
+  const free = await new Promise<boolean>((answer) => {
+    below.once('error', () => answer(false));
+    below.listen(taken.port - 1, '127.0.0.1', () => answer(true));
+  });
+  if (free) {
+    await new Promise((closed) => below.close(closed));
+    return taken;
+  }
+  // Something else holds it, so another pair is needed.
+  const next = await takePortAboveAFreeOne();
+  taken.free();
+  return next;
+}
+
+test("the administrator's page moves to another port when the one after the game's is taken", async () => {
+  const taken = await takePortAboveAFreeOne();
   let link = '';
   await start(
     JSON.stringify(file),

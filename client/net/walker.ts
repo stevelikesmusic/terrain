@@ -51,7 +51,9 @@ export class Walker {
   correct(place: Place, confirmed: number) {
     const drawn = this.shown();
     this.#unconfirmed = this.#unconfirmed.filter((step) => step.number > confirmed);
-    this.#before = place;
+    const { x, z, heading } = this.#before;
+    // With every step confirmed, the last one may still be on its way across the screen. It goes on from there.
+    this.#before = { x: x + place.x - this.#now.x, z: z + place.z - this.#now.z, heading };
     this.#now = place;
     for (const step of this.#unconfirmed) this.#take(step);
 

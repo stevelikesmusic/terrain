@@ -27,12 +27,13 @@ export function lookCreature(
   shapes: Capsules,
   groundAt: (x: number, z: number) => { height: number },
 ): Capsules {
-  const { object } = shapes;
+  const { object, yours } = shapes;
   const motion = new Motion(BODIES[name], groundAt);
   let model: Model | undefined;
   let own: Place | undefined;
   return {
     object,
+    yours,
     setup({ quality }) {
       // Nobody has to wait for this to play.
       loadModel(name, quality).then(

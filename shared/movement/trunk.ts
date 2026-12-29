@@ -1,7 +1,19 @@
-import type { Design, PartOf } from '@terrain/shared/design/format.ts';
-import { spineLength } from '@terrain/shared/design/rules.ts';
+import type { Design, PartOf, Segment } from '../design/format.ts';
+import { spineLength } from '../design/rules.ts';
 import { add, clamp, type Point } from './point.ts';
-import type { Volume } from './standing.ts';
+
+/** A rounded piece of a body that narrows evenly from one end to the other. Sizes are metres. */
+export interface Volume {
+  of: 'trunk' | 'head' | 'tail' | 'thigh' | 'shin' | 'foot';
+  /** Which leg it belongs to, such as `4 left`. */
+  limb?: string;
+  from: Point;
+  to: Point;
+  fromRadius: number;
+  toRadius: number;
+  /** Height as a share of width. */
+  tall: number;
+}
 
 /** The body without its legs, tilted and lifted. Everything lies in the plane x = 0. */
 export interface Trunk {
@@ -70,22 +82,21 @@ export function trunkAt(design: Design, tilt: number, height: number): Trunk {
   const lowest = Math.min(bottom([...backbone, skull]), rump.y - tailRadius);
   const ground = Math.min(0, lowest);
   const tailVolumes = tail
-    ? tailFrom(rump, (angles[0] as number) + Math.PI, tail.length / 1000, tailRadius, ground)
+    ? tailFrom(rump, angles[0] as number, tail.length / 1000, tailRadius, ground)
     : [];
 
   const volumes = [...backbone, skull, ...tailVolumes];
   const total = spineLength(spine);
+  const starts = spine.map((_, i) => spineLength(spine.slice(0, i)));
   return {
     volumes,
     weightAt: weightOf(volumes),
     lowest,
     along(share) {
-      let rest = share * total;
-      let i = 0;
-      while (i < spine.length - 1 && rest > (spine[i]?.length ?? 0))
-        rest -= spine[i++]?.length ?? 0;
+      const far = share * total;
+      const i = starts.findLastIndex((start) => start <= far);
       const { from, to, fromRadius, toRadius, tall } = backbone[i] as Volume;
-      const part = clamp(rest / (spine[i]?.length ?? 1), 0, 1);
+      const part = (far - (starts[i] as number)) / (spine[i] as Segment).length;
       return {
         at: add(from, { x: 0, y: to.y - from.y, z: to.z - from.z }, part),
         up: inPlane((angles[i] as number) + Math.PI / 2),
@@ -111,17 +122,16 @@ function tailFrom(
   ground: number,
 ): Volume[] {
   const volumes: Volume[] = [];
-  const level = Math.PI;
   const step = length / TAIL_PIECES;
   let from = rump;
   for (let i = 0; i < TAIL_PIECES; i++) {
     const blend = (i + 1) / TAIL_PIECES;
-    const way = angle + Math.atan2(Math.sin(level - angle), Math.cos(level - angle)) * blend;
+    const way = angle * (1 - blend);
     const [fromRadius, toRadius] = [1 - i / TAIL_PIECES, 1 - blend].map(
       (share) => radius * Math.max(0.15, share),
     ) as [number, number];
     const least = ground + toRadius - from.y;
-    const y = clamp(Math.max(Math.sin(way) * step, least), -step, step);
+    const y = clamp(Math.max(-Math.sin(way) * step, least), -step, step);
     const back = Math.sqrt(Math.max(0, step ** 2 - y ** 2));
     const to = add(from, { x: 0, y, z: -back });
     volumes.push({ of: 'tail', from, to, fromRadius, toRadius, tall: 1 });
@@ -136,7 +146,7 @@ function weightOf(volumes: Volume[]): Point {
   let sum: Point = { x: 0, y: 0, z: 0 };
   for (const { from, to, fromRadius, toRadius, tall } of volumes) {
     const length = Math.hypot(to.y - from.y, to.z - from.z);
-    const weight = (length + fromRadius) * ((fromRadius + toRadius) / 2) ** 2 * tall;
+    const weight = (length + fromRadius) * (fromRadius + toRadius) ** 2 * tall;
     sum = add(add(sum, from, weight / 2), to, weight / 2);
     total += weight;
   }
