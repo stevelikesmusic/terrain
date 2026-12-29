@@ -160,7 +160,7 @@ describe('in a turn', () => {
     const seen = go(1).slice(20, 45);
     // Seen from its back, so that a tail that is only carried along does not count.
     const swings = seen.map(({ back, tail }) =>
-      wrap(endsToward(tail) - endsToward(back.slice(0, 2))),
+      wrap(endsToward(tail) + Math.PI - endsToward(back.slice(0, 2))),
     );
     expect(spread(swings)).toBeGreaterThan(0.05);
   });
