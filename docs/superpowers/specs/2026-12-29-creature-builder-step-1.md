@@ -1,6 +1,6 @@
 # Creature builder, step 1: change a body and see it at once
 
-Status: proposal, waiting for the user. Nothing is built yet.
+Status: approved by the user on December 29, 2026: a pull changes only the spot, and the dots stay faintly visible (they may be removed later). Saving on the server and entering the valley as this creature follow in the next pull request.
 
 **What you see**
 - A page at `/create`, behind the same sign-in. One creature stands on a small round patch of grass, against a soft plain background.
