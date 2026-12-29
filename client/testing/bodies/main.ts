@@ -12,8 +12,8 @@ import {
   MeshStandardNodeMaterial,
   PlaneGeometry,
 } from 'three/webgpu';
-import { standing } from '../creature/standing.ts';
-import { openView, type ScenePart } from '../view/view.ts';
+import { standing } from '../../creature/standing.ts';
+import { openView, type ScenePart } from '../../view/view.ts';
 import { stickBody } from './stick-body.ts';
 
 const COLUMNS = 6;

@@ -9,8 +9,8 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three/webgpu';
-import { touching } from '../creature/overlap.ts';
-import type { StandingBody, Volume } from '../creature/standing.ts';
+import { touching } from '../../creature/overlap.ts';
+import type { StandingBody, Volume } from '../../creature/standing.ts';
 
 const ball = new SphereGeometry(1, 16, 12);
 const UP = new Vector3(0, 1, 0);
