@@ -137,3 +137,76 @@ test('on a phone, one thumb walks while a finger looks around', async ({ browser
   await touch('touchMove', { ...thumb, y: 90 }, { ...finger, x: 290 });
   await expect.poll(async () => (await whereIs(moss, 'friend'))?.x, PATIENT).toBeGreaterThan(170);
 });
+
+/** A child whose network can go quiet and come back, as on a phone. Nothing says so. */
+async function childOnThePhone(browser: Browser, running: TestInfo) {
+  const page = await (
+    await browser.newContext({ viewport: { width: 300, height: 200 } })
+  ).newPage();
+  const network = { quiet: false };
+  await page.routeWebSocket('**/world*', (device) => {
+    if (network.quiet) return;
+    const world = device.connectToServer();
+    world.onMessage((message) => network.quiet || device.send(message));
+    device.onMessage((message) => network.quiet || world.send(message));
+    world.onClose(
+      (code, reason) => network.quiet || device.close({ code: code ?? 1000, reason: reason ?? '' }),
+    );
+  });
+  await page.route('**/sky', (route) => (network.quiet ? route.abort() : route.continue()));
+  await openWithLink(page, await linkFor(server.data, 'Fern'), running);
+  await drawn(page);
+  return { page, network };
+}
+
+test('a phone that gets its network back does not take the game from the tablet', async ({
+  browser,
+}, running) => {
+  const { page: phone, network } = await childOnThePhone(browser, running);
+  network.quiet = true;
+  await expect(phone.getByRole('alert')).toHaveText(/Looking for Terrain/, { timeout: 15_000 });
+  const tablet = await child(browser, running, 'Fern', false);
+  network.quiet = false;
+  await expect(phone.getByRole('alert')).toHaveText(/playing on another device/, {
+    timeout: 15_000,
+  });
+  expect(await tablet.getByRole('alert').count()).toBe(0);
+  await phone.getByRole('button', { name: 'Play here' }).click();
+  await expect(tablet.getByRole('alert')).toHaveText(/playing on another device/);
+});
+
+test('a phone that gets its own network back goes on by itself', async ({ browser }, running) => {
+  const { page: phone, network } = await childOnThePhone(browser, running);
+  network.quiet = true;
+  await expect(phone.getByRole('alert')).toBeVisible({ timeout: 15_000 });
+  network.quiet = false;
+  await expect(phone.getByRole('alert')).toHaveCount(0, { timeout: 15_000 });
+});
+
+test('a phone that opens the game again by itself, after losing its graphics, does not take it either', async ({
+  browser,
+}, running) => {
+  const phone = await child(browser, running, 'Fern');
+  const show = (state: string) =>
+    phone.evaluate((value) => {
+      Object.defineProperty(document, 'visibilityState', { value, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  await show('hidden');
+  await phone.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  });
+  const tablet = await child(browser, running, 'Fern', false);
+  const opened = phone.waitForEvent('load');
+  await show('visible');
+  await opened;
+  await expect(phone.getByRole('alert')).toHaveText(/playing on another device/, {
+    timeout: 15_000,
+  });
+  expect(await tablet.getByRole('alert').count()).toBe(0);
+  // Reloading the page is a choice again.
+  await phone.reload();
+  await expect(tablet.getByRole('alert')).toHaveText(/playing on another device/, {
+    timeout: 15_000,
+  });
+});

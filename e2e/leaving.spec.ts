@@ -51,7 +51,7 @@ test('a connection that goes quiet without closing is noticed and replaced', asy
   server = await realServer();
   const page = await (await browser.newContext(SMALL)).newPage();
   let connections = 0;
-  await page.routeWebSocket('**/world', (device) => {
+  await page.routeWebSocket('**/world*', (device) => {
     const isFirst = ++connections === 1;
     const world = device.connectToServer();
     let messages = 0;
@@ -71,7 +71,7 @@ test('a question to the server that is never answered does not stop a device fro
   server = await realServer();
   const page = await (await browser.newContext(SMALL)).newPage();
   let connections = 0;
-  await page.routeWebSocket('**/world', (device) => {
+  await page.routeWebSocket('**/world*', (device) => {
     connections++;
     const world = device.connectToServer();
     if (connections === 1) setTimeout(() => device.close({ code: 1012 }), 1000);
@@ -132,4 +132,19 @@ test('while the connection is lost, your creature stands still', async ({ browse
   const before = await fern.screenshot();
   await fern.waitForTimeout(500);
   expect(before.equals(await fern.screenshot())).toBe(true);
+});
+
+test('the longer the server is away, the less often a device tries', async ({
+  browser,
+}, running) => {
+  server = await realServer();
+  const fern = await child(browser, running, 'Fern');
+  const tries: number[] = [];
+  fern.on('requestfailed', (request) => {
+    if (new URL(request.url()).pathname === '/sky') tries.push(performance.now());
+  });
+  await server.kill();
+  await expect.poll(() => tries.length, { timeout: 25_000 }).toBe(4);
+  const [first = 0, second = 0, third = 0, fourth = 0] = tries;
+  expect(fourth - third).toBeGreaterThan(1.5 * (second - first));
 });

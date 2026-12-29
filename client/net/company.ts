@@ -8,9 +8,6 @@ import { Follower } from './follower.ts';
 import { ServerClock } from './server-clock.ts';
 import { Walker } from './walker.ts';
 
-/** Others are drawn as they were this long ago, so that the next word about them has usually arrived. */
-const BEHIND_SECONDS = 0.1;
-
 /** Everyone in the world, as this device sees them. Times are in seconds by this device's clock. */
 export class Company {
   #welcome: WelcomeMessage | undefined;
@@ -62,8 +59,9 @@ export class Company {
   /** Where everyone else is, by their number in the world. */
   others(now: number): Map<number, Place> {
     const places = new Map<number, Place>();
+    const then = this.serverSeconds(now) - (this.#welcome?.friendsBehindSeconds ?? 0);
     for (const [id, follower] of this.#others) {
-      const place = follower.at(this.serverSeconds(now) - BEHIND_SECONDS);
+      const place = follower.at(then);
       if (place) places.set(id, place);
     }
     return places;

@@ -20,6 +20,7 @@ export interface SocketOptions extends WorldSettings {
   silentAfterSeconds: number;
   saveEverySeconds: number;
   mostPlayers: number;
+  friendsBehindSeconds: number;
   saves: Saves;
   signIn: SignIn;
   gate: Gate;
@@ -126,7 +127,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       refuse(connection, '500 Internal Server Error');
       return;
     }
-    if (!device || request.url !== '/world') {
+    if (!device || request.url?.split('?')[0] !== '/world') {
       refuse(connection, '403 Forbidden');
       return;
     }
@@ -138,7 +139,8 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
         sendAway(socket, WORLD_FULL);
         return;
       }
-      send(socket, letIn(socket, device, place));
+      const { friendsBehindSeconds } = options;
+      send(socket, { ...letIn(socket, device, place), turn: 0, friendsBehindSeconds });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
         if (!playing) return;

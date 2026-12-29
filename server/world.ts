@@ -1,8 +1,8 @@
 import { type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
 import type {
+  PlaceInWorld,
   Step,
   StepsMessage,
-  WelcomeMessage,
   WorldMessage,
 } from '@terrain/shared/protocol/messages.ts';
 
@@ -37,14 +37,14 @@ export class World {
   }
 
   /** Adds a player, where they were last time if that is known. */
-  join(place: Place = START): WelcomeMessage {
+  join(place: Place = START): PlaceInWorld {
     const you = ++this.#lastId;
     this.#players.set(you, { place, waiting: [], confirmed: 0, allowance: 0 });
     return this.#welcome(you);
   }
 
   /** Welcomes a player who is still here on a new connection, which counts its steps from 1. */
-  joinAgain(id: number): WelcomeMessage {
+  joinAgain(id: number): PlaceInWorld {
     const player = this.#players.get(id);
     if (!player) throw new Error('Nobody by that number is here');
     // The allowance stays as it was, or joining again and again would be a way to move faster.
@@ -98,7 +98,7 @@ export class World {
     };
   }
 
-  #welcome(you: number): WelcomeMessage {
+  #welcome(you: number): PlaceInWorld {
     return { type: 'welcome', you, tickSeconds: this.#tickSeconds, pace: this.#settings.pace };
   }
 

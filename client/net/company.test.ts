@@ -8,6 +8,7 @@ const settings = {
   mostTicksToCatchUp: 15,
   pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
 };
+const opened = { turn: 1, friendsBehindSeconds: 0.1 };
 const FRAME = 1 / 60;
 const forward = { x: 0, z: 1, run: false };
 const still = { x: 0, z: 0, run: false };
@@ -22,7 +23,7 @@ function together() {
   const post = (arrive: () => void) => underWay.push({ due: now + 0.1, arrive });
   const join = () => {
     const company = new Company();
-    const welcome = world.join();
+    const welcome = { ...world.join(), ...opened };
     const device = { you: welcome.you, company, push: still };
     devices.push(device);
     post(() => company.hear(welcome, now));
@@ -90,7 +91,7 @@ test('a friend who leaves is no longer there', () => {
 
 test('nobody is anywhere before the server has said so', () => {
   const company = new Company();
-  company.hear({ type: 'welcome', you: 1, tickSeconds: 1 / 30, pace: settings.pace }, 1);
+  company.hear({ type: 'welcome', you: 1, tickSeconds: 1 / 30, pace: settings.pace, ...opened }, 1);
   expect(company.pass(0.1, forward)).toBeUndefined();
   expect(company.you()).toBeUndefined();
   expect(company.others(1).size).toBe(0);
@@ -106,7 +107,7 @@ test('after joining again, on a server that started anew, everything goes on fro
     ];
     company.hear({ type: 'world', tick, confirmed: 0, players }, started + tick / 30);
   };
-  const welcome = { type: 'welcome', tickSeconds: 1 / 30, pace: settings.pace } as const;
+  const welcome = { type: 'welcome', tickSeconds: 1 / 30, pace: settings.pace, ...opened } as const;
   company.hear({ ...welcome, you: 7 }, 0);
   for (let tick = 5000; tick < 5010; tick++) hear(tick, 7, 3);
   company.pass(0.5, forward);
@@ -131,7 +132,7 @@ test('after joining again, on a server that started anew, everything goes on fro
 
 test('while joining again, everyone stays in the picture, and nothing is sent that the server would mistake', () => {
   const company = new Company();
-  const welcome = { type: 'welcome', tickSeconds: 1 / 30, pace: settings.pace } as const;
+  const welcome = { type: 'welcome', tickSeconds: 1 / 30, pace: settings.pace, ...opened } as const;
   const players = [
     { id: 7, x: 0, z: 3, heading: 0 },
     { id: 9, x: 5, z: 0, heading: 0 },

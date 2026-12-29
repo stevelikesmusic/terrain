@@ -70,6 +70,12 @@
       "max": 60,
       "about": "A request or answer that takes longer than this is cut off, unless a signed-in device keeps receiving."
     },
+    "friendsBehindSeconds": {
+      "value": 0.1,
+      "min": 0.05,
+      "max": 1,
+      "about": "Friends are drawn as they were this long ago. Higher keeps them moving smoothly when messages arrive late, but further behind."
+    },
     "wrongLinksEach": {
       "value": 10,
       "min": 1,
