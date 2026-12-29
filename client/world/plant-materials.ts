@@ -1,5 +1,6 @@
 import {
   attribute,
+  bool,
   cameraPosition,
   dot,
   float,
@@ -95,9 +96,12 @@ export function leafMaterial(
   const stem = smoothstep(0.3, 0.45, painted.z);
   color = mix(color, linear(0x5a4a30), stem);
   material.maskNode = outOfTheWay(scene).and(covered());
+  // A shadow is of the whole leaf, however much of it is cleared from the eye's view.
+  material.maskShadowNode = bool(true);
   if (spray) {
     const card = texture(spray, uv());
     material.maskNode = outOfTheWay(scene).and(covered()).and(card.a.greaterThan(0.35));
+    material.maskShadowNode = card.a.greaterThan(0.35);
     color = mix(color, linear(to), card.g.mul(0.4)).mul(card.r.mul(1.7).max(0.25));
   }
   material.colorNode = color.mul(painted.y.mul(0.75).add(0.3));
@@ -114,6 +118,7 @@ export function woodMaterial(scene: Scene, bark: Texture): MeshLambertNodeMateri
     varying(attribute('color', 'vec3')).y,
   );
   wood.maskNode = outOfTheWay(scene).and(covered());
+  wood.maskShadowNode = bool(true);
   return wood;
 }
 

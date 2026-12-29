@@ -30,3 +30,6 @@ export function shadowCentre(focus: Point, toLight: Point, texel: number): Point
   const [x = 0, y = 0, z = 0] = centre;
   return { x, y, z };
 }
+
+/** The layer for what casts shadows but is not itself drawn. */
+export const SHADOWS_ONLY = 1;

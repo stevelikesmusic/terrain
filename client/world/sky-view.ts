@@ -2,6 +2,7 @@ import tuning from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import type { SkyLengths } from '@terrain/shared/world/sky.ts';
 import {
   BufferAttribute,
+  type Camera,
   Color,
   DirectionalLight,
   Fog,
@@ -12,6 +13,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
+  PCFShadowMap,
   Quaternion,
   SRGBColorSpace,
   TetrahedronGeometry,
@@ -19,10 +21,13 @@ import {
 } from 'three/webgpu';
 import type { ScenePart } from '../view/view.ts';
 import counts from './plant-counts.json' with { type: 'json' };
+import { SHADOWS_ONLY, shadowCentre } from './shadow-place.ts';
 import { chance, lightAt, starAt, type Triple } from './sky-light.ts';
 
 /** Metres from the camera to the sun, moon and stars: beyond the whole valley, and short of what is cut off. */
 const FAR = 850;
+/** Metres up the light's way that shadows are drawn from, so that the tallest trees on a slope are below it. */
+const SHADOW_FROM = 90;
 const STARS = 400;
 const CLOUDS = 14;
 const PUFFS = 6;
@@ -107,9 +112,23 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
   // Their places change, so the box they were first in says nothing about where they are.
   clouds.frustumCulled = false;
 
+  /** How far from its middle the sharp shadows reach, on High only. */
+  let shadowed: number | undefined;
+  const toLight = new Vector3(0, 1, 0);
+  const ahead = new Vector3();
+  /** The lamp shines the same way wherever it is, so it is kept near what its shadows are drawn of. */
+  const followWith = (camera: Camera, metres: number) => {
+    camera.getWorldDirection(ahead).setY(0).normalize();
+    const focus = ahead.multiplyScalar(metres * 0.6).add(camera.position);
+    const texel = (2 * metres) / counts.high.shadows.pixels;
+    const centre = shadowCentre(focus, toLight, texel);
+    lamp.target.position.set(centre.x, centre.y, centre.z);
+    lamp.position.copy(toLight).multiplyScalar(SHADOW_FROM).add(lamp.target.position);
+  };
+
   /** What stays the same distance away wherever the camera goes. */
   const faraway = new Group().add(sun, moon, stars);
-  const object = new Group().add(lamp, fill, faraway, clouds);
+  const object = new Group().add(lamp, lamp.target, fill, faraway, clouds);
 
   const show = (seconds: number, lengths: SkyLengths) => {
     const light = lightAt(seconds, lengths);
@@ -120,6 +139,7 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
     paint(fill.color, light.fillColor);
     lamp.intensity = light.lampStrength;
     fill.intensity = light.fillStrength;
+    toLight.set(...light.lamp).normalize();
     lamp.position.set(...light.lamp);
     sun.position.set(...light.sun).multiplyScalar(FAR);
     moon.position.set(...light.moon).multiplyScalar(FAR);
@@ -133,7 +153,24 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
 
   return {
     object,
-    setup({ scene, quality }) {
+    setup({ scene, renderer, quality }) {
+      if (quality === 'high') {
+        const { metres, pixels, softness } = counts.high.shadows;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = PCFShadowMap;
+        lamp.castShadow = true;
+        const { camera, mapSize } = lamp.shadow;
+        Object.assign(camera, { left: -metres, right: metres, top: metres, bottom: -metres });
+        Object.assign(camera, { near: 1, far: SHADOW_FROM * 2 });
+        camera.updateProjectionMatrix();
+        // What only casts shadows is on a layer the eye does not see.
+        camera.layers.enable(SHADOWS_ONLY);
+        mapSize.set(pixels, pixels);
+        lamp.shadow.bias = -0.0005;
+        lamp.shadow.normalBias = 0.05;
+        lamp.shadow.radius = softness;
+        shadowed = metres;
+      }
       haze.near = counts[quality].haze.from;
       haze.far = counts[quality].haze.to;
       scene.fog = haze;
@@ -143,6 +180,7 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
       const lengths = told();
       show(heldAt ?? (lengths ? serverSeconds : midday), lengths ?? BUILT_WITH);
       faraway.position.copy(camera.position);
+      if (shadowed) followWith(camera, shadowed);
     },
   };
 }

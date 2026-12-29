@@ -54,6 +54,7 @@ import {
 } from './plant-choice.ts';
 import counts from './plant-counts.json' with { type: 'json' };
 import { leafMaterial, linear, many, type Scene, swayed, woodMaterial } from './plant-materials.ts';
+import { SHADOWS_ONLY } from './shadow-place.ts';
 import { chance } from './sky-light.ts';
 
 type Valley = ReturnType<typeof theValley>;
@@ -244,6 +245,8 @@ interface Grown {
   draw(eye: { x: number; z: number }): void;
   /** How far each kind of plant is drawn, and how it blends. */
   reaches: readonly Reach[];
+  /** Gathers what casts shadows round here. */
+  shade(around: { x: number; z: number }): void;
   /** Leaves out the grass out of sight, which is gathered about your creature. */
   grass(around: { x: number; z: number }, view: View): void;
 }
@@ -341,7 +344,48 @@ async function grow(
     ),
   ];
 
+  /** Trees and shrubs round the focus that only cast shadows, so that those behind the eye cast them too. */
+  const shadowCasters = () => {
+    const only = (name: string, material: Parameters<typeof many>[1], most: number) => {
+      const mesh = many(model(name), material, most);
+      mesh.layers.set(SHADOWS_ONLY);
+      mesh.castShadow = true;
+      return mesh;
+    };
+    const kinds = [
+      ...([0, 1] as const).map((shape) => ({
+        plants: trees.filter((tree) => tree.shape === shape),
+        meshes: [
+          only(`trunkFar${shape}`, wood, trees.length),
+          only(`canopyFar${shape}`, leaves[shape], trees.length),
+        ],
+      })),
+      { plants: shrubs, meshes: [only('shrubFar', bush, shrubs.length)] },
+    ];
+    let filledAt: { x: number; z: number } | undefined;
+    return {
+      meshes: kinds.flatMap(({ meshes }) => meshes),
+      about({ x, z }: { x: number; z: number }) {
+        if (filledAt && Math.hypot(x - filledAt.x, z - filledAt.z) < AGAIN_METRES) return;
+        filledAt = { x, z };
+        const reach = counts.high.shadows.trees;
+        for (const { plants, meshes } of kinds) {
+          const near = plants.flatMap((plant, i): Entry[] =>
+            Math.hypot(plant.x - x, plant.z - z) < reach ? [{ plant: i, window: [0, 1] }] : [],
+          );
+          for (const mesh of meshes) fill(mesh, plants, near);
+        }
+      },
+    };
+  };
+  const casters = quality === 'high' ? shadowCasters() : undefined;
+  for (const field of fields)
+    for (const mesh of field.meshes) mesh.receiveShadow = casters !== undefined;
+  for (const set of sets)
+    for (const mesh of [...set.near.slice(0, 1), ...set.far.slice(0, 1)]) mesh.receiveShadow = true;
+
   object.add(
+    ...(casters?.meshes ?? []),
     patches,
     ...sets.flatMap((set) => [...set.near, ...set.far]),
     nearShrubs,
@@ -365,6 +409,9 @@ async function grow(
 
   return {
     reaches: Object.values(reach),
+    shade(around) {
+      casters?.about(around);
+    },
     grass(around, view) {
       for (const field of fields) field.look(around, view);
     },
@@ -443,6 +490,7 @@ export function plantsView(
       };
       const around = { x: scene.focus.value.x, z: scene.focus.value.z };
       // Worked out every frame, so it needs far less to spare than what is chosen now and then.
+      grown.shade(around);
       grown.grass(around, { ...view, widest: widestOf(camera, GRASS_SPARE_ANGLE) });
       const same =
         last &&
