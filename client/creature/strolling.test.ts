@@ -113,7 +113,9 @@ test('after a stop, all four feet are back on the ground within a second', () =>
   for (let i = 0; i < 60; i++) stroll.go(FRAME, { x: 0, z, heading: 0 }, flat);
   const standing = new Stroll(quickStanding(starter));
   standing.go(FRAME, { x: 0, z, heading: 0 }, flat);
+  // Only the feet: the rest of it breathes and looks around.
   stroll.volumes.forEach((one, i) => {
+    if (one.of !== 'foot') return;
     expect(one.from.y).toBeCloseTo(standing.volumes[i]?.from.y ?? Number.NaN, 2);
     expect(one.from.z).toBeCloseTo(standing.volumes[i]?.from.z ?? Number.NaN, 2);
   });

@@ -10,7 +10,7 @@ import { boundsOf } from './bounds.ts';
 import { easeTo } from './easing.ts';
 import { settling } from './settle.ts';
 import { quickStanding } from './standing.ts';
-import { type GroundAt, Stroll } from './strolling.ts';
+import { type GroundAt, Stroll, type StrollOptions } from './strolling.ts';
 
 /** Metres below the ground, where nobody sees a body. */
 const HIDDEN = -1000;
@@ -22,6 +22,7 @@ const SETTLES_FOR_SECONDS = 0.8;
 export function ownCreature(
   shapes: Capsules,
   groundAt: GroundAt,
+  options: StrollOptions = {},
   settler: typeof settling = settling,
 ): Capsules {
   const { object } = shapes;
@@ -56,7 +57,7 @@ export function ownCreature(
       const standing = quickStanding(design);
       // The same creature comes again with every new connection, and just goes on.
       if (!made || saveDesign(made.design) !== saveDesign(design)) {
-        made = { design, stroll: new Stroll(standing) };
+        made = { design, stroll: new Stroll(standing, options) };
         easing = undefined;
         settle(design);
       }
@@ -76,14 +77,14 @@ export function ownCreature(
         return;
       }
       const { design, stroll } = made;
-      const isChanged = stroll.go(seconds, own, groundAt);
+      stroll.go(seconds, own, groundAt);
       body.object.position.copy(stroll.at);
       body.object.quaternion.copy(stroll.turn);
       if (easing && easing.seconds > 0) {
         const volumes = easeTo(easing.volumes, stroll.volumes, seconds, SETTLES);
         easing = { volumes, seconds: easing.seconds - seconds };
         body.draw(design, volumes);
-      } else if (isChanged || easing) {
+      } else {
         easing = undefined;
         body.draw(design, stroll.volumes);
       }

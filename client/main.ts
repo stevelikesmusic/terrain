@@ -43,9 +43,10 @@ async function openGame() {
   const shapes = capsules(valley.groundAt);
   const body = chosenBody(location.search, recall('localStorage', BODY));
   const isLookTest = body !== undefined && body !== 'own';
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let creatures = shapes;
   if (isLookTest) creatures = lookCreature(body, shapes, valley.groundAt);
-  else if (body) creatures = ownCreature(shapes, valley.groundAt);
+  else if (body) creatures = ownCreature(shapes, valley.groundAt, { calm });
   const walking = startWalking(
     creatures,
     valley.groundAt,
@@ -58,7 +59,7 @@ async function openGame() {
       skyView(settings.skyHeldAt, walking.sky),
       valleyView(valley),
       plantsView(valley, creatures.yours, {
-        calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        calm,
       }),
       creatures,
     ],

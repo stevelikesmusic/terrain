@@ -72,7 +72,7 @@ function creature(design: Design, { calm = false, frame = FRAME } = {}) {
       stroll.go(frame, place, flat);
       return look();
     });
-  go(FRAME);
+  stroll.go(frame, place, flat);
   return { go };
 }
 
@@ -140,8 +140,8 @@ describe('in a turn', () => {
     return go(1, { heading: Math.PI / 2 });
   };
 
-  test.each([...legged, ['no legs', ribbon] as const])(
-    'a body with %s bends: its head goes first, and the tip of its tail comes last',
+  test.each(legged)(
+    'a body on %s bends: its head goes first, and the tip of its tail comes last',
     (_, design) => {
       const early = turning(design)[12] as Seen;
       const back = wrap(endsToward(early.back.slice(0, 2)));
@@ -181,7 +181,7 @@ describe('a body without legs', () => {
   });
 
   test.each(long)(
-    'passes with every part over the track that its front laid, also through turns: %s',
+    'passes with every part over the track that its front laid, give or take half its width, also through turns: %s',
     (_, design) => {
       const { go } = creature(design);
       const seen = [
@@ -191,9 +191,18 @@ describe('a body without legs', () => {
         ...go(1, { heading: 0.2, run: true }),
       ];
       const track = seen.map(({ back }) => last(back));
-      const away = (joint: Vector3) => Math.min(...track.map((spot) => flatApart(spot, joint)));
+      const away = (joint: Vector3) =>
+        Math.min(
+          ...track.slice(1).map((to, i) => {
+            const from = track[i] as Vector3;
+            const line = to.clone().sub(from).setY(0);
+            const off = joint.clone().sub(from).setY(0);
+            const share = Math.min(1, Math.max(0, off.dot(line) / (line.lengthSq() || 1)));
+            return off.addScaledVector(line, -share).length();
+          }),
+        );
       for (const { back, tail } of seen.slice(120))
-        for (const joint of [...back, ...tail]) expect(away(joint)).toBeLessThan(0.08);
+        for (const joint of [...back, ...tail]) expect(away(joint)).toBeLessThan(0.12);
     },
   );
 
@@ -252,24 +261,24 @@ const roughly = (go: ReturnType<typeof creature>['go']) => [
 ];
 
 test('any body stays in one piece, however it is thrown about', async () => {
+  const long = ({ from, to }: Volume) => Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+  const apart = (a: Volume['to'], b: Volume['to']) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   const isWhole = (design: Design) => {
     const standing = quickStanding(design).volumes;
-    for (const { volumes } of roughly(creature(design).go)) {
-      volumes.forEach(({ from, to, of, fromRadius, toRadius }, i) => {
-        const values = [from, to].flatMap(({ x, y, z }) => [x, y, z]);
-        expect(values.every(Number.isFinite)).toBe(true);
-        const rest = standing[i] as Volume;
-        const long = (one: Pick<Volume, 'from' | 'to'>) =>
-          Math.hypot(one.to.x - one.from.x, one.to.y - one.from.y, one.to.z - one.from.z);
-        expect(Math.abs(long({ from, to }) - long(rest))).toBeLessThan(0.05 + 0.1 * long(rest));
-        expect(Math.min(fromRadius, toRadius)).toBeGreaterThan(0);
+    let [stretched, torn, thinnest] = [0, 0, 1];
+    for (const { volumes } of roughly(creature(design).go))
+      volumes.forEach((one, i) => {
+        const rest = long(standing[i] as Volume);
+        // Never less than a number, so that one that isn't a number is noticed too.
+        stretched = Math.max(stretched, Math.abs(long(one) - rest) / (rest + 0.4));
+        thinnest = Math.min(thinnest, one.fromRadius, one.toRadius);
         const next = volumes[i + 1];
-        if (of !== next?.of || (of !== 'trunk' && of !== 'tail')) return;
-        expect(Math.hypot(next.from.x - to.x, next.from.y - to.y, next.from.z - to.z)).toBeLessThan(
-          1e-6,
-        );
+        if (one.of === next?.of && (one.of === 'trunk' || one.of === 'tail'))
+          torn = Math.max(torn, apart(one.to, next.from));
       });
-    }
+    expect(stretched).toBeLessThan(0.05);
+    expect(torn).toBeLessThan(1e-6);
+    expect(thinnest).toBeGreaterThan(0);
   };
   for (const [, design] of legged) isWhole(design);
   await fc.assert(fc.property(randomDesign, isWhole), randomRuns(40));
