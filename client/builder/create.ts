@@ -6,7 +6,6 @@ import { stanceOf } from '@terrain/shared/movement/stance.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { PerspectiveCamera } from 'three/webgpu';
 import { BodyView } from '../creature/body-view.ts';
-import { quickStanding } from '../creature/standing.ts';
 import { recall, remember } from '../memory.ts';
 import { openAgainButton, tell } from '../ui/message.ts';
 import { frameRatePanel } from '../view/frame-rate-panel.ts';
@@ -14,6 +13,7 @@ import { type Quality, viewSettings } from '../view/settings.ts';
 import { openView } from '../view/view.ts';
 import { type Grip, gripAt, gripsOf, type Look, pull } from './grips.ts';
 import { History } from './history.ts';
+import { Poses } from './poses.ts';
 import { settling } from './settle.ts';
 import { addLegs, paint, reachAgain, removeLegs, standsOn, type Stopped } from './shaping.ts';
 import { type Free, Stage } from './stage.ts';
@@ -84,9 +84,11 @@ let shown = history.now;
 let chosen = legsFromRumpToHead(shown.parts).at(-1)?.id;
 let camera: PerspectiveCamera | undefined;
 
-const { settle, forget } = settling((design, { volumes }) =>
-  body.show(design, volumes, pace(SETTLES)),
-);
+const poses = new Poses();
+const { settle, forget } = settling((design, { volumes }) => {
+  poses.settled(design, volumes);
+  body.show(design, volumes, pace(SETTLES));
+});
 
 /** A pull that is going on. It always starts from the design it began with, so that pulling back undoes it. */
 interface Pull {
@@ -106,16 +108,18 @@ function keptDesign(): Design {
   return loaded?.ok ? loaded.design : starter;
 }
 
-function show(design: Design, follow: number) {
+/** Returns whether it already stands at its best. */
+function show(design: Design, follow: number): boolean {
   forget();
   shown = design;
-  body.show(design, quickStanding(design).volumes, pace(follow));
+  const { volumes, isSettled } = poses.of(design);
+  body.show(design, volumes, pace(follow));
+  return isSettled;
 }
 
 /** Something was changed, undone or redone: shows it, keeps it on this device and lets the creature settle. */
 function finish(design: Design) {
-  show(design, SETTLES);
-  settle(design);
+  if (!show(design, SETTLES)) settle(design);
   remember('localStorage', DESIGN, saveDesign(design));
   const legs = legsFromRumpToHead(design.parts);
   if (!legs.some(({ id }) => id === chosen)) choose(legs.at(-1)?.id);
@@ -355,7 +359,8 @@ for (const [name, value] of Object.entries(COLORS)) {
 /** Where the creature can be seen, beside the buttons or above them. */
 function freePart(): Free {
   const buttons = tools.getBoundingClientRect();
-  const isBeside = buttons.height > innerHeight / 2 && buttons.width < innerWidth / 2;
+  // The style sheet puts them there by the same rule.
+  const isBeside = matchMedia('(orientation: landscape)').matches;
   const top = 56;
   return isBeside
     ? { left: 0, top: top / 2, width: buttons.left, height: innerHeight - top / 2 }

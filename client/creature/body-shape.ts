@@ -250,6 +250,8 @@ interface Knot {
   steps: number;
 }
 
+const MANY_PIECES = 9;
+
 /** Rings from the tip of the tail, over the back, to the front of the head. All in the plane x = 0. */
 function backbone(trunk: Volume[], steps: Fineness['trunk']): Ring[] {
   const back = trunk.filter(({ of }) => of === 'trunk');
@@ -258,13 +260,15 @@ function backbone(trunk: Volume[], steps: Fineness['trunk']): Ring[] {
   const knots: Knot[] = tail
     .toReversed()
     .map(({ to, toRadius }) => ({ at: to, radius: toRadius, tall: 1, steps: steps.tail }));
+  // The longest bodies have so many pieces that fewer rings each look as smooth.
+  const each = back.length > MANY_PIECES ? steps.back - 1 : steps.back;
   back.forEach(({ from, fromRadius, tall }, i) => {
     const behind = back[i - 1];
     const last = i === back.length - 1;
     knots.push({
       ...{ at: from, radius: fromRadius, tall: behind ? (behind.tall + tall) / 2 : tall },
       // The last one swells into the head.
-      steps: last ? steps.head : steps.back,
+      steps: last ? steps.head : each,
     });
   });
   const neck = back.at(-1)?.toRadius ?? 0;

@@ -1,5 +1,11 @@
 import type { Design, Part, PartOf } from '@terrain/shared/design/format.ts';
-import { PART_ID, PARTS, PERCENT, SPINE_LENGTH } from '@terrain/shared/design/limits.ts';
+import {
+  LEG_SLIMNESS,
+  PART_ID,
+  PARTS,
+  PERCENT,
+  SPINE_LENGTH,
+} from '@terrain/shared/design/limits.ts';
 import { nearestValid } from '@terrain/shared/design/nearest.ts';
 import { leastLegGap, legsFromRumpToHead, spineLength } from '@terrain/shared/design/rules.ts';
 import {
@@ -35,6 +41,16 @@ const withLeg = (design: Design, id: number, change: Partial<PartOf<'leg'>>): De
   ),
 });
 
+/** Legs get no thicker than this by growing. */
+const USUAL_LEG_WIDTH = 140;
+
+/**
+ * How thick a leg is after growing by this much. Short legs and crowded ones have to be thin, and nobody can make them
+ * thicker by hand, so they fill out again as they get room.
+ */
+const filledOut = (width: number, by: number) =>
+  Math.round(Math.max(width, Math.min(USUAL_LEG_WIDTH, width + by / LEG_SLIMNESS)));
+
 /** Makes the whole body longer or shorter. */
 export function stretch(design: Design, by: number): Shaped {
   const before = spineLength(design.spine);
@@ -44,7 +60,10 @@ export function stretch(design: Design, by: number): Shaped {
     ...segment,
     length: Math.round((segment.length * total) / before),
   }));
-  const after = valid({ ...design, spine });
+  const parts = design.parts.map((part) =>
+    part.type === 'leg' ? { ...part, width: filledOut(part.width, total - before) } : part,
+  );
+  const after = valid({ ...design, spine, parts });
   const got = spineLength(after.spine);
   // Every segment is rounded to a whole millimetre.
   const isShort = Math.abs(got - wish) > spine.length;
@@ -97,7 +116,7 @@ export function lengthenLegs(design: Design, id: number, by: number): Shaped {
   const leg = legOf(design, id);
   if (!leg) return { design };
   const wish = Math.round(leg.length + by);
-  const after = valid(withLeg(design, id, { length: wish }));
+  const after = valid(withLeg(design, id, { length: wish, width: filledOut(leg.width, by) }));
   const got = legOf(after, id)?.length ?? wish;
   const stopped = got === wish ? undefined : got < wish ? 'longest' : 'shortest';
   return { design: after, stopped };

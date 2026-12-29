@@ -9,7 +9,7 @@ import {
   Matrix4,
   Mesh,
   MeshStandardNodeMaterial,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   type PerspectiveCamera,
   Vector3,
 } from 'three/webgpu';
@@ -68,7 +68,7 @@ export class Stage implements ScenePart {
   setup({ renderer, scene, quality }: Parameters<NonNullable<ScenePart['setup']>>[0]) {
     scene.background = new Color(BACKGROUND);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = PCFSoftShadowMap;
+    renderer.shadowMap.type = PCFShadowMap;
     this.#sun.shadow.mapSize.setScalar(quality === 'high' ? 2048 : 1024);
     this.#sun.shadow.normalBias = 0.006;
     this.#sun.shadow.radius = 4;
