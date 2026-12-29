@@ -1,5 +1,5 @@
-import type { Point } from './point.ts';
-import type { Volume } from './standing.ts';
+import type { Point } from '@terrain/shared/movement/point.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
 
 /** A limb may reach this many metres into another part before it looks wrong. */
 const MOST_OVERLAP = 0.02;

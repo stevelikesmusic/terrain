@@ -46,6 +46,18 @@
       "max": 60,
       "about": "How many ticks of movement a player may catch up on after a network hiccup."
     },
+    "stepsKeptWaiting": {
+      "value": 4,
+      "min": 0,
+      "max": 10,
+      "about": "How many steps of a player may wait on the server. They only do when messages arrive unevenly, so that friends still see an even run. Each step that waits shows them one tick later to friends."
+    },
+    "waitsLessAfterSeconds": {
+      "value": 8,
+      "min": 1,
+      "max": 30,
+      "about": "Once a player's steps have arrived evenly for this long, one step fewer waits on the server. Shorter shows friends the player on time sooner after a hiccup, but on an uneven network they jerk more often."
+    },
     "silentAfterSeconds": {
       "value": 10,
       "min": 2,
@@ -1202,7 +1214,7 @@
       "value": 0.5,
       "min": 0.1,
       "max": 1,
-      "about": "A leg that reaches less far down than this share of the longest one hangs while the others walk."
+      "about": "A leg shorter than this share of the longest one takes no part in the walk. Longer ones count more and more."
     }
   }
 }

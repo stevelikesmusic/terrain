@@ -23,6 +23,11 @@ A 3D creature-building survival game for children aged 7 to 13. Design:
 
 - One worktree and branch per piece, from the latest `main`. Changes reach `main` by pull request, only when CI
   passes. `leader` merges. Only `leader` pushes documents directly.
+- **Before a new task: handoff, then clear** (rule set by the user). When a task is finished and approved, push
+  everything and write a handoff: what is done, what is unfinished, what was tried and failed, and how to run it. Put it
+  in a comment on the pull request that starts with "Handoff", or in `HANDOFF.md` on a branch that has none. Send
+  `leader` the link and stop. The user clears the session, and only then does `leader` send the next task.
+- Message `leader` only when blocked, when a pull request is ready or approved, or with a handoff.
 - Never bypass, loosen or make optional a CI check to get a pull request through. Raise it with `leader`.
 - Numbers that affect play live in the tuning file, never in code. One exception: shape limits that keep a body
   buildable live with the creature design format in `shared/design`, so tuning can never make a saved creature

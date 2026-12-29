@@ -213,6 +213,8 @@ How it is built (approved December 29, 2026):
   don't hold up the next steps, and the 1,000-body check reports them without failing.
 - **A stand-in creature comes first.** The four-legged creature from the look tests walks in the real valley, with two
   legs as a choice, so the user can judge how the game feels. It is thrown away when the real skin arrives.
+- **Then whole bodies move, before any skin:** alternating legs, bob, sway, a bending spine, a real slither, and life
+  while standing still. See [how bodies move](https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/specs/2026-12-29-body-movement.md).
 
 ### A2 Creature builder
 - Drag to stretch, widen, place and scale parts; mirrored by default; undo and redo; never invalid.
@@ -269,6 +271,9 @@ How it is built (approved December 29, 2026):
 ### B2 Valley and sky
 - **First, a throwaway forest scene on the real Pixel 6** measures how much it can draw at 30 fps, and again
   when warm. The user runs it. Over plain http a phone gets WebGL2, so that is the main result.
+  Done December 29, 2026: 35 frames a second without plants, and 12 to 13 warm with all of them. Fewer pixels didn't
+  help. So Low aims for at most 0.25 M triangles and 60 drawings for everything on screen, as a first guess. See
+  [the results](https://github.com/stevelikesmusic/terrain/blob/main/docs/look-tests/pixel-6-forest.md).
 - A 500 m river valley: riverbank, deep water, forest floor, canopy and ridge. West to east: a ridge about 70 m
   high, forest sloping down, a 40 m river with a deep pool in the south, then more forest. A ridge spring
   feeds a stream, and the forest has pools, so water is never too far.
@@ -281,6 +286,9 @@ How it is built (approved December 29, 2026):
 - Sun, moon with phases, stars and drifting clouds. Light, shadows, fog and color follow the time.
   Rain falls only from rain clouds. One server clock per terrain, saved, and stopped when nobody plays.
 - Low keeps all of the sky in simpler form. Night is always readable.
+- **The user likes the first sky** (December 29, 2026) and wants three things improved later. In the look pass: a sun and
+  moon that glow and light the haze around them convincingly, and stars that shine as soft points of different
+  brightness, since they are plain triangles now. After that, before J4: clouds that look more like clouds.
 - At least 30 fps on the Pixel 6 on Low with a creature in view, and 60 on the Mac on High.
 
 ### B3 Food, water and climate

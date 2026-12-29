@@ -1,5 +1,5 @@
 import type { Step } from '@terrain/shared/protocol/messages.ts';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import map from '../shared/world/valley.json' with { type: 'json' };
 import { World } from './world.ts';
 
@@ -7,6 +7,8 @@ import { World } from './world.ts';
 const settings = {
   ticksPerSecond: 10,
   mostTicksToCatchUp: 5,
+  stepsKeptWaiting: 0,
+  waitsLessAfterSeconds: 1,
   pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
 };
 
@@ -18,8 +20,8 @@ const forward = (first: number, last: number): Step[] =>
     run: false,
   }));
 
-function joined() {
-  const world = new World(settings);
+function joined(how = settings) {
+  const world = new World(how);
   const { you } = world.join();
   const send = (steps: Step[]) => world.receive(you, { type: 'steps', steps });
   const me = () => {
@@ -161,4 +163,76 @@ test('a creature saved outside the valley comes back inside before anyone sees i
   const world = new World(short);
   const { you } = world.join({ x: 900, z: -251, heading: 1 });
   expect(world.placeOf(you)).toEqual({ x: map.half - 8, z: -(map.half - 8), heading: 1 });
+});
+
+describe('when steps may wait for the next ticks', () => {
+  const waiting = () => joined({ ...settings, stepsKeptWaiting: 2 });
+
+  test('a player whose steps arrive two at a time moves one step in every tick', () => {
+    const { world, send, moved } = waiting();
+    const places: number[] = [];
+    for (let tick = 0; tick < 10; tick++) {
+      if (tick % 2 === 0) send(forward(tick + 1, tick + 2));
+      world.tick();
+      places.push(moved());
+    }
+    places.forEach((place, tick) => {
+      expect(place).toBeCloseTo(0.2 * (tick + 1));
+    });
+  });
+
+  test('no more of them wait than may, however many arrive at once', () => {
+    const { world, send, confirmed } = waiting();
+    for (let tick = 0; tick < 5; tick++) world.tick();
+    send(forward(1, 5));
+    world.tick();
+    expect(confirmed()).toBe(3);
+  });
+
+  test('a player who stops still takes all the steps that were asked for', () => {
+    const { world, send, moved } = waiting();
+    for (let tick = 0; tick < 5; tick++) world.tick();
+    send(forward(1, 5));
+    for (let tick = 0; tick < 3; tick++) world.tick();
+    expect(moved()).toBeCloseTo(1);
+  });
+
+  describe('after one hiccup in an even run', () => {
+    // What the player's own device and a friend's are told in every tick.
+    const { world, you, send, confirmed } = waiting();
+    const { you: friend } = world.join();
+    const seenBy = (id: number) =>
+      world.seenBy(id).players.find((player) => player.id === you)?.z ?? 0;
+    const ticks: { asked: number; confirmed: number; own: number; friend: number }[] = [];
+    let [asked, late] = [0, 0];
+    for (let tick = 1; tick <= 60; tick++) {
+      late++;
+      if (tick < 10 || tick > 12) {
+        send(forward(asked + 1, asked + late));
+        asked += late;
+        late = 0;
+      }
+      world.tick();
+      ticks.push({ asked, confirmed: confirmed(), own: seenBy(you), friend: seenBy(friend) });
+    }
+    const caughtUp = ticks.slice(13);
+
+    test('steps wait at first, and after some even seconds no more', () => {
+      expect(caughtUp[0]?.confirmed).toBe((caughtUp[0]?.asked ?? 0) - 2);
+      const last = ticks.at(-1);
+      expect(last?.confirmed).toBe(last?.asked);
+      expect(last?.friend).toBeCloseTo(0.2 * (last?.asked ?? 0));
+    });
+
+    test('friends see no jump while the wait gets shorter', () => {
+      const moves = caughtUp.slice(1).map(({ friend }, i) => friend - (caughtUp[i]?.friend ?? 0));
+      // A tenth faster is too little to see.
+      expect(Math.max(...moves)).toBeLessThan(0.2 * 1.11);
+      expect(Math.min(...moves)).toBeGreaterThan(0.2 * 0.99);
+    });
+
+    test('the player is always told exactly where the last confirmed step led', () => {
+      for (const { own, confirmed: steps } of ticks) expect(own).toBeCloseTo(0.2 * steps);
+    });
+  });
 });

@@ -6,6 +6,8 @@ export interface ViewSettings {
   showFrameRate: boolean;
   /** Draws with WebGL2 even where WebGPU works. */
   forceWebGL: boolean;
+  /** Seconds since the first sunrise to hold the sky at, instead of following the server. */
+  skyHeldAt?: number | undefined;
 }
 
 interface Device {
@@ -25,5 +27,12 @@ export function viewSettings({ address, saved, touch, development }: Device): Vi
     quality: chosen ?? (touch ? 'low' : 'high'),
     showFrameRate: development || asked.has('fps'),
     forceWebGL: asked.has('webgl'),
+    skyHeldAt: secondsOf(asked.get('sky')),
   };
+}
+
+/** A number of seconds from an address, or undefined when it is nothing of the kind. */
+function secondsOf(text: string | null): number | undefined {
+  const seconds = Number(text || Number.NaN);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
 }
