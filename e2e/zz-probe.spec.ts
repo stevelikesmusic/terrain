@@ -3,6 +3,8 @@ import { test } from '@playwright/test';
 import { drawn } from '../client/testing/see.ts';
 import { signIn } from '../server/testing/sign-in-page.ts';
 
+test.describe.configure({ mode: 'serial' });
+
 for (const scale of [1, 0.5])
   for (const [width, height] of [
     [1280, 720],
