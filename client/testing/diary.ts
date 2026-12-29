@@ -10,13 +10,17 @@ let pages = 0;
 
 /**
  * Writes down what the game does on this page: connections, frame times, what draws it, and lost graphics. It watches
- * from outside, so nothing of this is in the game. It never writes down addresses, since a link has its secret there.
+ * from outside, so nothing of this is in the game. Whatever follows a `#` is cut off, since a sign-in link has its secret
+ * there.
  */
 export async function keepDiary(page: Page, running: TestInfo) {
   const path = running.outputPath(`what-happened-${++pages}.txt`);
   const from = Date.now();
-  const write = (text: string) =>
-    appendFileSync(path, `${((Date.now() - from) / 1000).toFixed(2)} s: ${text}\n`);
+  const write = (text: string) => {
+    // Errors can quote an address, and a sign-in link has its secret after the `#`.
+    const safe = text.replace(/#[^\s'"`)]+/g, '#…');
+    appendFileSync(path, `${((Date.now() - from) / 1000).toFixed(2)} s: ${safe}\n`);
+  };
   write('the page opens');
   running.attachments.push({ name: DIARY, path, contentType: 'text/plain' });
   page.on('console', (message) => {
