@@ -40,6 +40,8 @@ beforeEach(async () => {
     sky: { dayLightSeconds: 100, nightSeconds: 50 },
     ticksPerSecond: 100,
     mostTicksToCatchUp: 10,
+    stepsKeptWaiting: 4,
+    waitsLessAfterSeconds: 2,
     pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
     silentAfterSeconds: 0.3,
     saveEverySeconds: 0.05,
@@ -474,7 +476,8 @@ describe('when all 12 places are taken', () => {
     playing[0]?.socket.close();
     await playing[1]?.until(() => playing[1]?.latest()?.players.length === 11);
     await join({ headers: { cookie } });
-    expect(playing[1]?.latest()?.players).toHaveLength(12);
+    // The others hear about it a moment later.
+    await expect.poll(() => playing[1]?.latest()?.players.length).toBe(12);
   });
 
   test('someone who is playing can still go on on another device', async () => {
