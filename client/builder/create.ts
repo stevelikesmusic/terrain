@@ -9,7 +9,7 @@ import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { CreatureAnswer } from '@terrain/shared/protocol/messages.ts';
 import { PerspectiveCamera } from 'three/webgpu';
 import { BodyView } from '../creature/body-view.ts';
-import { recall, remember } from '../memory.ts';
+import { forget as forgetKept, recall, remember } from '../memory.ts';
 import { openAgainButton, tell } from '../ui/message.ts';
 import { frameRatePanel } from '../view/frame-rate-panel.ts';
 import { type Quality, viewSettings } from '../view/settings.ts';
@@ -23,9 +23,6 @@ import { addLegs, paint, reachAgain, removeLegs, type Stopped, standsOn } from '
 import { Stage } from './stage.ts';
 import { CLOSEST, FARTHEST, type Free } from './zoom.ts';
 
-const DESIGN = 'design';
-/** What was saved on the server when that design was made. */
-const BEGUN_FROM = 'design begun from';
 const QUALITY = 'quality';
 
 const COLORS = {
@@ -99,7 +96,13 @@ const pace = (usual: number) => (isCalm ? AT_ONCE : usual);
 
 const body = new BodyView(settings.quality);
 const stage = new Stage(body);
-const { saved, allowance } = await askServer();
+const { saved, allowance, whose } = await askServer();
+// Brothers and sisters may share a device, so each has a creature of their own here.
+const DESIGN = `design of ${whose}`;
+/** What was saved on the server when that design was made. */
+const BEGUN_FROM = `design begun from, of ${whose}`;
+// Kept before there was one for each player, so nobody knows whose it is.
+for (const old of ['design', 'design begun from']) forgetKept('localStorage', old);
 /** What is saved on the server, as far as this page knows. */
 let begunFrom = saved ? saveDesign(saved) : '';
 const kept = {

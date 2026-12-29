@@ -21,16 +21,20 @@ export function remember(
   }
 }
 
+export function forget(storage: 'localStorage' | 'sessionStorage', name: string) {
+  try {
+    window[storage].removeItem(name);
+  } catch {
+    // Then nothing was kept either.
+  }
+}
+
 /** Something kept for the page that opens next, and for no other after it. */
 export function recallOnce(
   storage: 'localStorage' | 'sessionStorage',
   name: string,
 ): string | null {
   const kept = recall(storage, name);
-  try {
-    window[storage].removeItem(name);
-  } catch {
-    // Then nothing was kept either.
-  }
+  forget(storage, name);
   return kept;
 }
