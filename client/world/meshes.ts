@@ -23,8 +23,8 @@ type Triple = readonly [number, number, number];
 /** Linear color, from red to blue. */
 const GROUND: Record<Zone, Triple> = {
   'deep water': [0.07, 0.09, 0.06],
-  riverbank: [0.35, 0.28, 0.13],
-  'forest floor': [0.1, 0.22, 0.05],
+  riverbank: [0.2, 0.24, 0.075],
+  'forest floor': [0.11, 0.2, 0.04],
   ridge: [0.2, 0.19, 0.15],
 };
 const WATER: Triple = [0.05, 0.2, 0.33];
@@ -34,6 +34,65 @@ interface Corner {
   position: Triple;
   normal: Triple;
   color: Triple;
+}
+
+/** A number from 0 to 1 for a whole-numbered place, the same every time. */
+function speckle(x: number, z: number): number {
+  let n = Math.imul((x * 374761393 + z * 668265263) | 0, 1274126177);
+  n ^= n >>> 15;
+  return ((Math.imul(n, 2246822519) >>> 0) % 4096) / 4095;
+}
+
+/** Smoothly changing from 0 to 1 and back over about this many metres. */
+function mottle(x: number, z: number, metres: number): number {
+  const [u, w] = [x / metres, z / metres];
+  const [i, j] = [Math.floor(u), Math.floor(w)];
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const [s, t] = [ease(u - i), ease(w - j)];
+  const north = speckle(i, j) * (1 - s) + speckle(i + 1, j) * s;
+  const south = speckle(i, j + 1) * (1 - s) + speckle(i + 1, j + 1) * s;
+  return north * (1 - t) + south * t;
+}
+
+/** Points of the grid to each side that are looked at, so that one kind of ground fades into the next. */
+const AROUND = [-2, 0, 2];
+
+/** How many points of the grid beyond a patch its colors look. */
+const MARGIN = 2;
+
+/**
+ * The zone of each point of the grid in and around a patch, worked out when first asked about. Its corners look at
+ * many of the same points, and working a zone out takes long.
+ */
+function zonesAround({ half, spacing, zoneAt }: Valley, patch: Patch) {
+  const side = patch.squares + 1 + 2 * MARGIN;
+  const known = new Array<Zone | undefined>(side * side);
+  return (column: number, row: number): Zone => {
+    const i = (row + MARGIN) * side + column + MARGIN;
+    known[i] ??= zoneAt(
+      (patch.column + column) * spacing - half,
+      (patch.row + row) * spacing - half,
+    );
+    return known[i];
+  };
+}
+
+/** `column` and `row` count the grid's points from the patch's corner. */
+function groundColor(
+  zoneOf: ReturnType<typeof zonesAround>,
+  { column, row }: { column: number; row: number },
+  x: number,
+  z: number,
+): Triple {
+  // Every second point, so 4 metres to each side.
+  const near = AROUND.flatMap((east) =>
+    AROUND.map((south) => GROUND[zoneOf(column + east, row + south)]),
+  );
+  // Broad patches and small ones over them, some lighter and some a little yellower.
+  const shade = 0.64 + 0.5 * mottle(x, z, 23) + 0.26 * mottle(x + 500, z, 7);
+  const dry = 0.36 * (mottle(x, z + 500, 41) - 0.5);
+  const part = (i: 0 | 1 | 2) => near.reduce((sum, color) => sum + color[i], 0) / near.length;
+  return [part(0) * (shade + dry), part(1) * shade, part(2) * (shade - dry)];
 }
 
 /**
@@ -66,8 +125,9 @@ const placeOf = ({ half, spacing }: Valley, patch: Patch, column: number, row: n
   [(patch.column + column) * spacing - half, (patch.row + row) * spacing - half] as const;
 
 export function groundMesh(valley: Valley, patch: Patch): Mesh {
-  const { spacing, groundAt, zoneAt } = valley;
+  const { spacing, groundAt } = valley;
   const heightAt = (x: number, z: number) => groundAt(x, z).height;
+  const zoneOf = zonesAround(valley, patch);
   const corner = (column: number, row: number): Corner => {
     const [x, z] = placeOf(valley, patch, column, row);
     // Taken from the neighbors on both sides, also those in the next patch, so that no seam shows between them.
@@ -77,7 +137,7 @@ export function groundMesh(valley: Valley, patch: Patch): Mesh {
     return {
       position: [x, heightAt(x, z), z],
       normal: [-east / length, 1 / length, -south / length],
-      color: GROUND[zoneAt(x, z)],
+      color: groundColor(zoneOf, { column, row }, x, z),
     };
   };
   return meshOf(patch, corner, () => true);
