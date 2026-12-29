@@ -1,5 +1,4 @@
 import type { theValley } from '@terrain/shared/world/valley.ts';
-import { cameraPosition, distance, float, mx_noise_float, positionWorld, vec3 } from 'three/tsl';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -43,18 +42,5 @@ export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
     const surface = waterMesh(valley, patch);
     if (surface.index.length > 0) object.add(new Mesh(geometryOf(surface), water));
   }
-  return {
-    object,
-    setup({ quality }) {
-      // Each point of the screen costs time for this, which a phone has not got.
-      if (quality === 'low') return;
-      // Finer than the grid can hold: tufts and pebbles, fading out before they would shimmer.
-      const near = float(1).sub(distance(cameraPosition, positionWorld).div(90)).max(0);
-      const speck = mx_noise_float(positionWorld.mul(1.6)).add(
-        mx_noise_float(positionWorld.mul(0.45)),
-      );
-      // The material multiplies this by the color of each corner.
-      ground.colorNode = vec3(speck.mul(near).mul(0.22).add(1));
-    },
-  };
+  return { object };
 }
