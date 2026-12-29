@@ -7,12 +7,12 @@ import path from 'node:path';
 import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messages.ts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
-import { openSaves, type Saves } from './saves.ts';
 import { Connections } from './connections.ts';
-import { NO_LIMITS } from './testing/no-limits.ts';
 import { Gate } from './gate.ts';
+import { openSaves, type Saves } from './saves.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
 import { openWorld, PLAYING_ELSEWHERE, SIGNED_OUT, WORLD_FULL } from './sockets.ts';
+import { NO_LIMITS } from './testing/no-limits.ts';
 
 let server: Server;
 let host: string;
@@ -37,6 +37,7 @@ beforeEach(async () => {
   openWorld(server, {
     mostPlayers: 12,
     friendsBehindSeconds: 0.1,
+    sky: { dayLightSeconds: 100, nightSeconds: 50 },
     ticksPerSecond: 100,
     mostTicksToCatchUp: 10,
     pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
@@ -129,6 +130,11 @@ async function join(options?: ClientOptions) {
 const walkForward = JSON.stringify({
   type: 'steps',
   steps: [{ number: 1, x: 0, z: 1, run: false }],
+});
+
+test('a device is told how long this server makes its days, to light the valley by', async () => {
+  const device = await join();
+  expect(device.messages[0]).toMatchObject({ sky: { dayLightSeconds: 100, nightSeconds: 50 } });
 });
 
 test('two devices see each other, and each sees the other move', async () => {
@@ -468,7 +474,8 @@ describe('when all 12 places are taken', () => {
     playing[0]?.socket.close();
     await playing[1]?.until(() => playing[1]?.latest()?.players.length === 11);
     await join({ headers: { cookie } });
-    expect(playing[1]?.latest()?.players).toHaveLength(12);
+    // The others hear about it a moment later.
+    await expect.poll(() => playing[1]?.latest()?.players.length).toBe(12);
   });
 
   test('someone who is playing can still go on on another device', async () => {
