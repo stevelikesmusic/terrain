@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -63,6 +64,7 @@ export const ROUTES: Record<string, Route> = {
   [CREATURE]: {
     for: 'player',
     answer: ({ player, saves, allowance: { body, growth, organs } }): CreatureAnswer => ({
+      whose: createHash('sha256').update(player).digest('base64url'),
       saved: saves.creatureOf(player) ?? null,
       allowance: { body, growth, organs },
     }),

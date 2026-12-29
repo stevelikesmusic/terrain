@@ -1,6 +1,6 @@
 import { type Body, BONE, PAW_HEIGHT } from './body.ts';
 import { Feet } from './feet.ts';
-import type { Going } from './going.ts';
+import type { Going } from '../creature/going.ts';
 import { Limbs } from './limbs.ts';
 import {
   clamp,
@@ -14,7 +14,7 @@ import {
   soft,
   turnAbout,
   UP,
-} from './numbers.ts';
+} from '../creature/numbers.ts';
 import type { Rig } from './rig.ts';
 
 const GRAVITY = 9.81;

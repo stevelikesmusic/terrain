@@ -48,6 +48,16 @@ test('a device is told the numbers that decide what may be made here, and no oth
   expect(allowance).toEqual({ body: tuning.body, growth: tuning.growth, organs: tuning.organs });
 });
 
+test('a device can tell which player it is for, but is never told their id', async () => {
+  const moss = game.newPlayer('Moss');
+  const { whose } = await look();
+  expect(whose).toMatch(/^[\w-]{16,}$/);
+  await save(strider);
+  expect((await look()).whose).toBe(whose);
+  expect((await look(moss.cookie)).whose).not.toBe(whose);
+  expect(JSON.stringify(await look())).not.toContain(fern.player);
+});
+
 describe('a design is refused, and the creature stays as it was,', () => {
   beforeEach(async () => {
     await save(strider);

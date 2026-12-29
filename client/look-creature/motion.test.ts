@@ -3,7 +3,7 @@ import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
 import { BODIES, BONE, type BodyName } from './body.ts';
 import { Motion } from './motion.ts';
-import { FORWARD, one } from './numbers.ts';
+import { FORWARD, one } from '../creature/numbers.ts';
 
 const PACE = { walkMetresPerSecond: 3, runMetresPerSecond: 8 };
 const FAST = 1 / 60;

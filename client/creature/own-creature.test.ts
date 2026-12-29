@@ -20,7 +20,7 @@ const frame: Frame = {
 /** Your own creature, and a way to say when its best pose has been found. */
 function creature() {
   let found = () => {};
-  const made = ownCreature(capsules(groundAt), groundAt, (onSettled) => ({
+  const made = ownCreature(capsules(groundAt), groundAt, {}, (onSettled) => ({
     settle(design: Design) {
       found = () => onSettled(design, standing(design));
     },

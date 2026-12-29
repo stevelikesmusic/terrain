@@ -1,7 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { type Body, type Leg, PAW_HEIGHT, type TrunkPiece } from './body.ts';
 import { type Feet, type Foot, wring } from './feet.ts';
-import type { Going } from './going.ts';
+import type { Going } from '../creature/going.ts';
 import {
   clamp,
   damp,
@@ -14,7 +14,7 @@ import {
   UP,
   vector,
   wrap,
-} from './numbers.ts';
+} from '../creature/numbers.ts';
 import type { Rig } from './rig.ts';
 
 /** What a leg remembers, so that its joints never jump to another way of bending. */
