@@ -97,6 +97,7 @@ test('changed numbers reach the running game', async () => {
     movement: {
       walkMetresPerSecond: { value: 7, min: 0, max: 10, about },
       runMetresPerSecond: { value: 9, min: 0, max: 10, about },
+      stopShortOfEdgeMetres: { value: 8, min: 0, max: 10, about },
     },
   };
   await start(JSON.stringify(changed), async (address) => {
@@ -113,7 +114,9 @@ test('changed numbers reach the running game', async () => {
       socket.on('error', failed);
     });
     socket.terminate();
-    expect(welcome).toMatchObject({ pace: { walkMetresPerSecond: 7, runMetresPerSecond: 9 } });
+    expect(welcome).toMatchObject({
+      pace: { walkMetresPerSecond: 7, runMetresPerSecond: 9, stopShortOfEdgeMetres: 8 },
+    });
   });
 });
 
