@@ -1,4 +1,5 @@
 import type { Design } from '@terrain/shared/design/format.ts';
+import { stanceOf } from '@terrain/shared/movement/stance.ts';
 import { change, partsOf, withoutParts } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { crowdedLegs, randomDesign } from '@terrain/shared/testing/random-designs.ts';
@@ -6,8 +7,9 @@ import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { touching } from './overlap.ts';
-import type { Point } from './point.ts';
-import { type StandingBody, standing, type Volume } from './standing.ts';
+import type { Point } from '@terrain/shared/movement/point.ts';
+import { type StandingBody, standing } from './standing.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const lowest = ({ from, to, fromRadius, toRadius, tall }: Volume) =>
@@ -77,6 +79,18 @@ describe('what carries a body', () => {
       expect(Math.min(...body.volumes.map(lowest))).toBeCloseTo(0, 3);
     });
     expect(seen).toBeGreaterThan(0);
+  });
+});
+
+describe('the drawing and the server', () => {
+  test('agree on which legs carry a body, and which bodies lie down', () => {
+    everyBody(({ carriedBy, legs }, design) => {
+      const stance = stanceOf(design);
+      expect(carriedBy).toBe(stance.carriedBy);
+      if (stance.carriedBy === 'belly') return;
+      const down = legs.filter(({ onGround, side }) => onGround && side === 'left');
+      expect(down.map(({ id }) => id).toSorted()).toEqual(stance.legs.toSorted());
+    });
   });
 });
 
