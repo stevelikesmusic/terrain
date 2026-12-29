@@ -1,5 +1,5 @@
-import { chance, type theValley } from './valley.ts';
 import map from './valley.json' with { type: 'json' };
+import { chance, some, type theValley } from './valley.ts';
 
 export type PlantKind = 'tree' | 'shrub';
 
@@ -18,8 +18,6 @@ export interface Plant {
 
 type Valley = ReturnType<typeof theValley>;
 
-const KINDS: PlantKind[] = ['tree', 'shrub'];
-
 /**
  * The plant of one square of ground, if it has one. A plant keeps half the gap from each side of its square, so
  * that no two are closer than the gap, and each square can be asked about by itself.
@@ -30,19 +28,19 @@ export function plantIn(
   column: number,
   row: number,
 ): Plant | undefined {
-  const { cell, gap, fromWater, smallest, largest, trunk, density } = map.plants[kind];
-  const roll = (n: number) => chance(column * 16 + KINDS.indexOf(kind) * 8 + n, row);
+  const { salt, cell, gap, fromWater, smallest, largest, trunk, density } = map.plants[kind];
+  const roll = (n: number) => chance(column * 16 + salt + n, row);
   const x = -half + column * cell + gap / 2 + roll(1) * (cell - gap);
   const z = -half + row * cell + gap / 2 + roll(2) * (cell - gap);
-  const { clearing } = map.plants;
-  const inClearing = (x - clearing.x) ** 2 + (z - clearing.z) ** 2 < clearing.radius ** 2;
-  if (inClearing || roll(0) >= density[zoneAt(x, z)]) return undefined;
-  const wet = [-1, 0, 1].some((east) =>
-    [-1, 0, 1].some((south) => waterAt(x + east * fromWater, z + south * fromWater)),
+  // Players start in the middle of the valley, and nothing grows close around them.
+  const open = some(map.plants.clearing ** 2 - x ** 2 - z ** 2);
+  if (open || !some(density[zoneAt(x, z)] - roll(0))) return undefined;
+  const wet = [x - fromWater, x, x + fromWater].some((east) =>
+    [z - fromWater, z, z + fromWater].some((south) => waterAt(east, south)),
   );
   if (wet) return undefined;
   const size = smallest + roll(3) * (largest - smallest);
-  const shape = roll(4) < 0.5 ? 0 : 1;
+  const shape = some(roll(4) - 0.5) ? 1 : 0;
   return { x, z, size, turn: roll(5), shape, radius: trunk * size };
 }
 

@@ -30,7 +30,7 @@ interface Point {
 }
 
 /** Whether there is any of it. Asked this way, an edge has only one reading. */
-const some = (amount: number) => Math.max(0, amount) > 0;
+export const some = (amount: number) => Math.max(0, amount) > 0;
 
 /** How far a place is from the straight run between two points, squared, and how far along it is nearest. */
 function fromRun(x: number, z: number, a: Point, b: Point) {

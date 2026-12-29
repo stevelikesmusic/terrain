@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type PlantKind, plantsOf } from './plants.ts';
-import { buildValley, theValley, type Zone } from './valley.ts';
 import map from './valley.json' with { type: 'json' };
+import { buildValley, theValley, type Zone } from './valley.ts';
 
 const valley = theValley();
 const trees = plantsOf(valley, 'tree');
@@ -47,8 +47,8 @@ describe.each(KINDS)('where the %ss stand', (kind, plants) => {
   });
 
   it('leaves the clearing where players start', () => {
-    const { x, z, radius } = map.plants.clearing;
-    const nearest = Math.min(...plants.map((p) => Math.hypot(p.x - x, p.z - z)));
+    const radius = map.plants.clearing;
+    const nearest = Math.min(...plants.map((p) => Math.hypot(p.x, p.z)));
     expect(nearest).toBeGreaterThanOrEqual(radius);
     // Not much more than the clearing: the forest starts at its edge.
     expect(nearest).toBeLessThan(radius + 8);
@@ -72,9 +72,9 @@ describe.each(KINDS)('where the %ss stand', (kind, plants) => {
   });
 
   it('stays inside the valley', () => {
-    expect(
-      plants.every((p) => Math.abs(p.x) < valley.half && Math.abs(p.z) < valley.half),
-    ).toBe(true);
+    expect(plants.every((p) => Math.abs(p.x) < valley.half && Math.abs(p.z) < valley.half)).toBe(
+      true,
+    );
   });
 
   it('gives each its own size, turn and one of two shapes', () => {
@@ -105,8 +105,11 @@ describe('trunks', () => {
     expect(trunk * largest).toBeLessThan(fromWater);
   });
 
-  it('stand where they stood before, until the map is meant to change', () => {
-    expect(trees.length).toMatchSnapshot();
-    expect(trees.filter((_, i) => i % 97 === 0)).toMatchSnapshot();
+});
+
+describe('the layout', () => {
+  it.each(KINDS)('keeps each %s where it stood, until the map is meant to change', (_, plants) => {
+    expect(plants.length).toMatchSnapshot();
+    expect(plants.filter((_, i) => i % 97 === 0)).toMatchSnapshot();
   });
 });
