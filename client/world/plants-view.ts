@@ -26,7 +26,7 @@ import {
 } from 'three/tsl';
 import {
   type BufferAttribute,
-  type BufferGeometry,
+  BufferGeometry,
   CircleGeometry,
   Color,
   DataTexture,
@@ -54,7 +54,14 @@ import {
 } from 'three/webgpu';
 import type { Frame, ScenePart } from '../view/view.ts';
 import { grassGround } from './grass-ground.ts';
-import { chosen, type View } from './plant-choice.ts';
+import {
+  AGAIN_METRES,
+  type Entry,
+  modelled,
+  type Reach,
+  type View,
+  worthDrawing,
+} from './plant-choice.ts';
 import counts from './plant-counts.json' with { type: 'json' };
 
 type Valley = ReturnType<typeof theValley>;
@@ -62,9 +69,10 @@ type Models = Map<string, BufferGeometry>;
 
 /** How far round the line from the eye to your creature leaves and bark are cleared away, in metres. */
 const CLEAR_METRES = 1.7;
-/** The picture is chosen again after the eye has moved this far, or turned this much. */
-const AGAIN_METRES = 2;
+/** What is in sight is also chosen again after the eye has turned this much. */
 const AGAIN_TURN = Math.cos(0.15);
+/** How far the eye moves before each plant's share of each model is worked out again. */
+const STEP_METRES = 0.05;
 /** How much wider than the screen the plants are chosen, so that none appear at its edges while turning. */
 const SPARE_ANGLE = 0.5;
 
@@ -75,6 +83,16 @@ const linear = (hex: number) => {
 
 /** A made-up number from 0 to 1 that differs from one point of the screen to the next. */
 const speckle = () => fract(sin(dot(screenCoordinate.xy.floor(), vec2(12.99, 78.23))).mul(43758.5));
+
+/**
+ * True where this plant's share of this model covers the screen. The pattern differs from the one that clears the
+ * way to your creature, so that the two do not thin the same points.
+ */
+function covered() {
+  const share = varying(attribute('window', 'vec2'));
+  const at = fract(sin(dot(screenCoordinate.xy.floor(), vec2(39.35, 11.14))).mul(24634.6));
+  return at.greaterThanEqual(share.x).and(at.lessThan(share.y));
+}
 
 interface Scene {
   /** Where your creature's middle is, or far below the ground while you have none. */
@@ -118,10 +136,10 @@ function leafMaterial(
   let color = mix(linear(from), linear(to), part);
   const stem = smoothstep(0.3, 0.45, painted.z);
   color = mix(color, linear(0x5a4a30), stem);
-  material.maskNode = outOfTheWay(scene);
+  material.maskNode = outOfTheWay(scene).and(covered());
   if (spray) {
     const card = texture(spray, uv());
-    material.maskNode = outOfTheWay(scene).and(card.a.greaterThan(0.35));
+    material.maskNode = outOfTheWay(scene).and(covered()).and(card.a.greaterThan(0.35));
     color = mix(color, linear(to), card.g.mul(0.4)).mul(card.r.mul(1.7).max(0.25));
   }
   material.colorNode = color.mul(painted.y.mul(0.75).add(0.3));
@@ -132,8 +150,14 @@ function leafMaterial(
   return material;
 }
 
-/** One model drawn in many places. */
-function many(geometry: BufferGeometry, material: MeshLambertNodeMaterial, most: number) {
+/** One model drawn in many places, each with its own share of the screen. */
+function many(model: BufferGeometry, material: MeshLambertNodeMaterial, most: number) {
+  // The model's own points, shared, with room beside them for the shares, which each mesh has to itself.
+  const geometry = new BufferGeometry();
+  geometry.index = model.index;
+  for (const [name, attribute] of Object.entries(model.attributes))
+    geometry.setAttribute(name, attribute);
+  geometry.setAttribute('window', new InstancedBufferAttribute(new Float32Array(most * 2), 2));
   const mesh = new InstancedMesh(geometry, material, most);
   mesh.count = 0;
   // What is in view is chosen here, and the box round them all would be the whole valley.
@@ -170,11 +194,21 @@ function placed(valley: Valley, plants: readonly Plant[], shadowMetres: number):
   });
 }
 
-function fill(mesh: InstancedMesh, matrices: readonly Matrix4[]) {
-  mesh.count = matrices.length;
-  for (const [i, matrix] of matrices.entries()) mesh.setMatrixAt(i, matrix);
+function fill(
+  mesh: InstancedMesh,
+  plants: readonly Placed[],
+  entries: readonly Entry[],
+  part: 'matrix' | 'shadow' = 'matrix',
+) {
+  const shares = mesh.geometry.getAttribute('window') as InstancedBufferAttribute;
+  mesh.count = entries.length;
+  for (const [i, { plant, window }] of entries.entries()) {
+    mesh.setMatrixAt(i, (plants[plant] as Placed)[part]);
+    shares.setXY(i, ...window);
+  }
   mesh.instanceMatrix.needsUpdate = true;
-  mesh.visible = matrices.length > 0;
+  shares.needsUpdate = true;
+  mesh.visible = entries.length > 0;
 }
 
 interface Field {
@@ -216,8 +250,10 @@ function grass(
   const where = at.add(ground.half).div(ground.spacing).add(0.5).div(ground.side);
   const here = texture(ground.texture, where, 0);
   const away = length(at.sub(around));
-  const edge = smoothstep(tile * 0.5, tile * 0.34, away).mul(
-    inside > 0 ? smoothstep(inside * 0.34, inside * 0.5, away) : 1,
+  // Each tuft has its own distance to end at, so that the grass thins out and has no edge.
+  const end = fract(tuft.z.mul(7.31)).mul(0.24).add(0.26).mul(tile);
+  const edge = smoothstep(end, end.sub(tile * 0.12), away).mul(
+    inside > 0 ? smoothstep(inside * 0.22, inside * 0.46, away) : 1,
   );
   const grows = smoothstep(0, 0.2, here.g.sub(tuft.w.mul(0.9)));
   const size = grows.mul(edge).mul(tuft.w.mul(0.5).add(0.8)).mul(tall);
@@ -251,14 +287,22 @@ async function loadModels(file: string): Promise<Models> {
   return models;
 }
 
-/** Builds the plants once their files are here, and returns what to do each frame. */
+/** How the plants are drawn, once their files are here. */
+interface Grown {
+  /** Chooses what is in sight. */
+  choose(view: View): void;
+  /** Gives each model its plants, with the eye here. */
+  draw(eye: { x: number; z: number }): void;
+}
+
+/** Builds the plants once their files are here. */
 async function grow(
   object: Group,
   valley: Valley,
   quality: Frame['quality'],
   scene: Scene,
   folder: string,
-): Promise<(view: View) => void> {
+): Promise<Grown> {
   const [models, spray, bark] = await Promise.all([
     loadModels(`${folder}${quality === 'low' ? 'plants_low' : 'plants'}.glb`),
     new TextureLoader().loadAsync(`${folder}spray.png`),
@@ -315,7 +359,10 @@ async function grow(
     transparent: true,
     depthWrite: false,
   });
-  shade.opacityNode = smoothstep(1, 0.15, length(positionGeometry.xz)).mul(0.5);
+  // Comes and goes with its plant.
+  shade.opacityNode = smoothstep(1, 0.15, length(positionGeometry.xz))
+    .mul(0.5)
+    .mul(varying(attribute('window', 'vec2')).y);
   const patches = many(
     new CircleGeometry(1, 16).rotateX(-Math.PI / 2),
     shade as unknown as MeshLambertNodeMaterial,
@@ -351,25 +398,47 @@ async function grow(
     ...fields,
   );
 
-  return (view) => {
-    const tree = chosen(trees, view, amounts.trees);
-    const shrub = chosen(shrubs, view, amounts.shrubs);
-    for (const { shape, near, far } of sets) {
-      const of = (list: number[]) =>
-        list.flatMap((i) => (trees[i]?.shape === shape ? [(trees[i] as Placed).matrix] : []));
-      for (const mesh of near) fill(mesh, of(tree.near));
-      for (const mesh of far) fill(mesh, of(tree.far));
-    }
-    const matrices = (from: Placed[], list: number[], part: 'matrix' | 'shadow' = 'matrix') =>
-      list.map((i) => (from[i] as Placed)[part]);
-    fill(nearShrubs, matrices(shrubs, shrub.near));
-    fill(farShrubs, matrices(shrubs, shrub.far));
-    const reach = { near: amounts.ferns.metres, far: amounts.ferns.metres };
-    fill(fronds, matrices(ferns, chosen(ferns, view, reach).near));
-    fill(patches, [
-      ...matrices(trees, [...tree.near, ...tree.far], 'shadow'),
-      ...matrices(shrubs, [...shrub.near, ...shrub.far], 'shadow'),
-    ]);
+  const reach: Record<'trees' | 'shrubs' | 'ferns', Reach> = {
+    trees: amounts.trees,
+    shrubs: amounts.shrubs,
+    ferns: { ...amounts.ferns, near: amounts.ferns.metres, far: amounts.ferns.metres },
+  };
+  let inSight = { trees: [] as number[], shrubs: [] as number[], ferns: [] as number[] };
+  /** A plant's dark patch is as clear as the plant itself, whichever models draw it. */
+  const patched = ({ near, far }: { near: Entry[]; far: Entry[] }) => {
+    const clearest = new Map(near.map(({ plant, window }) => [plant, window[1]]));
+    for (const { plant, window } of far) clearest.set(plant, window[1]);
+    return [...clearest].map(([plant, most]): Entry => ({ plant, window: [0, most] }));
+  };
+
+  return {
+    choose(view) {
+      inSight = {
+        trees: worthDrawing(trees, view, reach.trees.far),
+        shrubs: worthDrawing(shrubs, view, reach.shrubs.far),
+        ferns: worthDrawing(ferns, view, reach.ferns.far),
+      };
+    },
+    draw(eye) {
+      const tree = modelled(trees, inSight.trees, eye, reach.trees);
+      const shrub = modelled(shrubs, inSight.shrubs, eye, reach.shrubs);
+      for (const { shape, near, far } of sets) {
+        const of = (entries: Entry[]) =>
+          entries.filter(({ plant }) => trees[plant]?.shape === shape);
+        for (const mesh of near) fill(mesh, trees, of(tree.near));
+        for (const mesh of far) fill(mesh, trees, of(tree.far));
+      }
+      fill(nearShrubs, shrubs, shrub.near);
+      fill(farShrubs, shrubs, shrub.far);
+      fill(fronds, ferns, modelled(ferns, inSight.ferns, eye, reach.ferns).near);
+      // Trees and shrubs share one mesh of patches.
+      const both = [...trees, ...shrubs];
+      const after = patched(shrub).map((entry) => ({
+        ...entry,
+        plant: entry.plant + trees.length,
+      }));
+      fill(patches, both, [...patched(tree), ...after], 'shadow');
+    },
   };
 }
 
@@ -384,16 +453,17 @@ export function plantsView(
 ): ScenePart {
   const object = new Group();
   const scene: Scene = { focus: uniform(new Vector3()), time: uniform(0) };
-  let choose: ((view: View) => void) | undefined;
+  let grown: Grown | undefined;
   let last: View | undefined;
+  let drawnFrom: View | undefined;
   const ahead = new Vector3();
 
   return {
     object,
     setup({ quality, renderer }) {
       grow(object, valley, quality, scene, folder).then(
-        (each) => {
-          choose = each;
+        (plants) => {
+          grown = plants;
           // Says on the page that they are there, as `data-drawn` does for the first picture.
           renderer.domElement.dataset.planted = '';
         },
@@ -406,7 +476,7 @@ export function plantsView(
       if (your.visible) scene.focus.value.set(x, y + 0.9, z);
       else scene.focus.value.set(camera.position.x, -1000, camera.position.z);
       scene.time.value = calm ? 0 : serverSeconds % 3600;
-      if (!choose) return;
+      if (!grown) return;
       camera.getWorldDirection(ahead);
       const flat = Math.hypot(ahead.x, ahead.z) || 1;
       const view = {
@@ -420,9 +490,13 @@ export function plantsView(
         Math.hypot(view.x - last.x, view.z - last.z) < AGAIN_METRES &&
         view.ahead.x * last.ahead.x + view.ahead.z * last.ahead.z > AGAIN_TURN &&
         view.widest === last.widest;
-      if (same) return;
-      last = view;
-      choose(view);
+      if (!same) {
+        grown.choose(view);
+        last = view;
+      } else if (drawnFrom && Math.hypot(view.x - drawnFrom.x, view.z - drawnFrom.z) < STEP_METRES)
+        return;
+      grown.draw(view);
+      drawnFrom = view;
     },
   };
 }

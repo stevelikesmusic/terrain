@@ -49,6 +49,9 @@ export function drawnAt(away: number, { near, far, blend = 0, fade = 0 }: Reach)
   };
 }
 
+/** What is in sight is chosen again after the eye has moved this far. */
+export const AGAIN_METRES = 2;
+
 /** A plant this close is drawn whichever way the eye looks, since its leaves reach far from its trunk. */
 const BESIDE_METRES = 10;
 
@@ -68,6 +71,41 @@ export function chosen(
     const forward = east * view.ahead.x + south * view.ahead.z;
     if (away > BESIDE_METRES && forward < away * view.widest) continue;
     (away > reach.near ? far : near).push(i);
+  }
+  return { near, far };
+}
+
+type Place = { x: number; z: number };
+
+/**
+ * The plants that may be drawn before the eye has moved far enough to choose again, by their place in the list. A
+ * little more than the reach, for the last step that takes it there.
+ */
+export function worthDrawing(plants: readonly Place[], view: View, far: number): number[] {
+  const most = far + AGAIN_METRES + 1;
+  return chosen(plants, view, { near: most, far: most }).near;
+}
+
+/** A plant handed to a model, and how much of the screen's speckle it covers there. */
+export interface Entry {
+  plant: number;
+  window: Window;
+}
+
+/** The plants each model draws with the eye here. */
+export function modelled(
+  plants: readonly Place[],
+  candidates: readonly number[],
+  eye: Place,
+  reach: Reach,
+): { near: Entry[]; far: Entry[] } {
+  const near: Entry[] = [];
+  const far: Entry[] = [];
+  for (const plant of candidates) {
+    const { x, z } = plants[plant] as Place;
+    const drawn = drawnAt(Math.hypot(x - eye.x, z - eye.z), reach);
+    if (drawn.near) near.push({ plant, window: drawn.near });
+    if (drawn.far) far.push({ plant, window: drawn.far });
   }
   return { near, far };
 }

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { chosen, type Drawn, drawnAt, modelled, type View, worthDrawing, type Window } from './plant-choice.ts';
+import {
+  chosen,
+  type Drawn,
+  drawnAt,
+  modelled,
+  type View,
+  worthDrawing,
+  type Window,
+} from './plant-choice.ts';
 
 /** Looking north from the middle. */
 const view: View = { x: 0, z: 0, ahead: { x: 0, z: -1 }, widest: Math.cos(Math.PI / 4) };

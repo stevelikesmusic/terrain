@@ -157,4 +157,3 @@ describe('the colors of the ground', () => {
     expect(seam(groundMesh(valley, east))).toEqual(seam(groundMesh(valley, patch)));
   });
 });
-

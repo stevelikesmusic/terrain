@@ -1,16 +1,18 @@
 {
   "high": {
-    "trees": { "near": 32, "far": 170 },
-    "shrubs": { "near": 24, "far": 100 },
-    "ferns": { "metres": 30, "share": 1 },
-    "grass": { "tufts": 4500, "tile": 28 },
-    "farGrass": { "tufts": 5000, "tile": 70 }
+    "trees": { "near": 32, "blend": 12, "far": 170, "fade": 30 },
+    "shrubs": { "near": 24, "blend": 10, "far": 100, "fade": 25 },
+    "ferns": { "metres": 40, "fade": 15, "share": 1 },
+    "grass": { "tufts": 20000, "tile": 28 },
+    "farGrass": { "tufts": 30000, "tile": 100 },
+    "haze": { "from": 50, "to": 340 }
   },
   "low": {
     "trees": { "near": 12, "far": 80 },
     "shrubs": { "near": 0, "far": 35 },
     "ferns": { "metres": 10, "share": 0.25 },
     "grass": { "tufts": 350, "tile": 14 },
-    "farGrass": { "tufts": 350, "tile": 32 }
+    "farGrass": { "tufts": 350, "tile": 32 },
+    "haze": { "from": 50, "to": 340 }
   }
 }
