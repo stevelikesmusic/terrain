@@ -4,10 +4,13 @@ import {
   type Drawn,
   drawnAt,
   modelled,
+  type Reach,
+  refills,
   type View,
-  worthDrawing,
   type Window,
+  worthDrawing,
 } from './plant-choice.ts';
+import counts from './plant-counts.json' with { type: 'json' };
 
 /** Looking north from the middle. */
 const view: View = { x: 0, z: 0, ahead: { x: 0, z: -1 }, widest: Math.cos(Math.PI / 4) };
@@ -98,5 +101,24 @@ describe('the plants handed to each model, as the eye moves', () => {
 
   it('already has the plants that come within reach before the next choice', () => {
     expect(indices(drawnFrom(-1.9).far)).toContain(3);
+  });
+});
+
+describe('when the plants are handed to the graphics card again', () => {
+  const chosenAgain = { chose: true, moved: 0 };
+  const running = { chose: false, moved: 0.1 };
+  const still = { chose: false, moved: 0.01 };
+  const lighter = Object.values(counts.low).flatMap((of) => ('far' in of ? [of as Reach] : []));
+  const fuller = Object.values(counts.high).flatMap((of) => ('far' in of ? [of as Reach] : []));
+
+  it('is with each step where models blend, and never for standing still', () => {
+    expect(refills(running, fuller)).toBe(true);
+    expect(refills(still, fuller)).toBe(false);
+  });
+
+  it('is only when what is in sight is chosen again in the lighter quality, which a phone runs', () => {
+    expect(refills(running, lighter)).toBe(false);
+    expect(refills({ chose: false, moved: 1.9 }, lighter)).toBe(false);
+    expect(refills(chosenAgain, lighter)).toBe(true);
   });
 });
