@@ -115,24 +115,39 @@ function riverCut(x: number, z: number, ground = hills(x, z)): number {
  * only runs downhill. It ends level with the river.
  */
 const PIECES = 8;
-const course: (Point & { level: number })[] = [];
-let lowest = Number.POSITIVE_INFINITY;
-for (const [i, to] of map.stream.points.entries()) {
-  const from = map.stream.points[i - 1];
-  for (let n = from ? 1 : PIECES; n <= PIECES; n++) {
-    const x = from ? mix(from.x, to.x, n / PIECES) : to.x;
-    const z = from ? mix(from.z, to.z, n / PIECES) : to.z;
-    lowest = Math.min(lowest, riverCut(x, z) - 0.5);
-    course.push({ x, z, level: Math.max(0, lowest) });
+type Course = (Point & { level: number })[];
+
+function streamCourse(): Course {
+  const course: Course = [];
+  let lowest = Number.POSITIVE_INFINITY;
+  for (const [i, to] of map.stream.points.entries()) {
+    const from = map.stream.points[i - 1];
+    for (let n = from ? 1 : PIECES; n <= PIECES; n++) {
+      const x = from ? mix(from.x, to.x, n / PIECES) : to.x;
+      const z = from ? mix(from.z, to.z, n / PIECES) : to.z;
+      lowest = Math.min(lowest, riverCut(x, z) - 0.5);
+      course.push({ x, z, level: Math.max(0, lowest) });
+    }
   }
+  (course.at(-1) as Course[number]).level = 0;
+  return course;
 }
-(course.at(-1) as (typeof course)[number]).level = 0;
+
+/** Each pond lies a little below the ground at its middle. */
+const pondLevels = () =>
+  map.ponds.map((pond) => ({ ...pond, level: hills(pond.x, pond.z) - map.pond.below }));
+
+/** What has to be known about the water before the ground can be shaped round it. */
+interface Waters {
+  course: Course;
+  ponds: ReturnType<typeof pondLevels>;
+}
 
 /** The level of the stream this many short pieces down from its spring. */
-function levelAlong(along: number): number {
+function levelAlong(course: Course, along: number): number {
   const last = Math.min(course.length - 2, Math.floor(along));
-  const from = course[last] as (typeof course)[number];
-  return mix(from.level, (course[last + 1] as typeof from).level, along - last);
+  const from = course[last] as Course[number];
+  return mix(from.level, (course[last + 1] as Course[number]).level, along - last);
 }
 
 /**
@@ -140,7 +155,7 @@ function levelAlong(along: number): number {
  * map's points, and every run has its say, the nearer the far louder, so the surface has no step where one run
  * becomes nearer than another at a bend.
  */
-function streamAt(x: number, z: number) {
+function streamAt(x: number, z: number, course: Course) {
   let nearest = Number.POSITIVE_INFINITY;
   let levels = 0;
   let weights = 0;
@@ -148,26 +163,23 @@ function streamAt(x: number, z: number) {
     const { squared, share } = fromRun(x, z, map.stream.points[i] as typeof b, b);
     const weight = 1 / (squared * squared + 0.01);
     nearest = Math.min(nearest, squared);
-    levels += weight * levelAlong((i + share) * PIECES);
+    levels += weight * levelAlong(course, (i + share) * PIECES);
     weights += weight;
   });
   return { away: Math.sqrt(nearest), level: levels / weights };
 }
 
 /** The level of the river, stream or pond whose bed is here, if any. The river is at 0. */
-function surfaceAt(x: number, z: number): number | undefined {
+function surfaceAt(x: number, z: number, { course, ponds }: Waters): number | undefined {
   const { river, stream } = map;
   if (some(river.halfWidth - awayFrom(x, z, river.course))) return 0;
   for (const pond of ponds)
     if (some(pond.radius ** 2 - (x - pond.x) ** 2 - (z - pond.z) ** 2)) return pond.level;
-  const { away, level } = streamAt(x, z);
+  const { away, level } = streamAt(x, z, course);
   return some(stream.halfWidth - away) ? level : undefined;
 }
 
-/** Each pond lies a little below the ground at its middle. */
-const ponds = map.ponds.map((pond) => ({ ...pond, level: hills(pond.x, pond.z) - map.pond.below }));
-
-function shaped(x: number, z: number): number {
+function shaped(x: number, z: number, { course, ponds }: Waters): number {
   const { river, pool, stream } = map;
   let ground = hills(x, z);
 
@@ -183,7 +195,7 @@ function shaped(x: number, z: number): number {
   ground = riverCut(x, z, ground);
   const fromRiver = awayFrom(x, z, river.course);
   // The stream is cut after the river's banks, and never into its bed.
-  const flow = streamAt(x, z);
+  const flow = streamAt(x, z, course);
   if (!some(river.halfWidth - fromRiver))
     ground = carved(ground, flow.away, { ...stream, level: flow.level });
   const fromPool = Math.sqrt((x - pool.x) ** 2 + (z - pool.z) ** 2);
@@ -191,59 +203,78 @@ function shaped(x: number, z: number): number {
   return ground - pool.depth * smooth(1 - fromPool / pool.radius) * inRiver;
 }
 
-/** One height at each point of a square grid, row by row from the north-west corner. */
 const { spacing } = map;
+/** Points along one edge of the grid. */
 const side = (map.half * 2) / spacing + 1;
-const heights = Float32Array.from({ length: side * side }, (_, i) =>
-  shaped((i % side) * spacing - map.half, Math.floor(i / side) * spacing - map.half),
-);
 
-const heightOf = (column: number, row: number) => heights[row * side + column] as number;
+/** Each height of the grid is worked out when it is first wanted, which keeps each check of the rules small. */
+export function buildValley() {
+  const waters: Waters = { course: streamCourse(), ponds: pondLevels() };
+  const known: number[] = [];
+  /** One height at each point of a square grid, row by row from the north-west corner. */
+  const heightAt = (i: number): number => {
+    known[i] ??= Math.fround(
+      shaped((i % side) * spacing - map.half, Math.floor(i / side) * spacing - map.half, waters),
+    );
+    return known[i];
+  };
+  const heightOf = (column: number, row: number) => heightAt(row * side + column);
 
-/** Each square of the grid is two triangles, split from its north-east corner to its south-west one. */
-function groundAt(x: number, z: number): Ground {
-  const [u, w] = [x, z].map((p) => Math.min(side - 1, Math.max(0, (p + map.half) / spacing))) as [
-    number,
-    number,
-  ];
-  const [column, row] = [u, w].map((p) => Math.min(side - 2, Math.floor(p))) as [number, number];
-  const [s, t] = [u - column, w - row];
-  const northEast = heightOf(column + 1, row);
-  const southWest = heightOf(column, row + 1);
-  const upper = s + t <= 1;
-  const corner = upper ? heightOf(column, row) : heightOf(column + 1, row + 1);
-  const east = upper ? northEast - corner : corner - southWest;
-  const south = upper ? southWest - corner : corner - northEast;
-  const height = upper ? corner + east * s + south * t : corner - east * (1 - s) - south * (1 - t);
-  return { height, slope: { x: east / spacing, z: south / spacing } };
+  /** Each square of the grid is two triangles, split from its north-east corner to its south-west one. */
+  function groundAt(x: number, z: number): Ground {
+    const [u, w] = [x, z].map((p) => Math.min(side - 1, Math.max(0, (p + map.half) / spacing))) as [
+      number,
+      number,
+    ];
+    const [column, row] = [u, w].map((p) => Math.min(side - 2, Math.floor(p))) as [number, number];
+    const [s, t] = [u - column, w - row];
+    const northEast = heightOf(column + 1, row);
+    const southWest = heightOf(column, row + 1);
+    const upper = s + t <= 1;
+    const corner = upper ? heightOf(column, row) : heightOf(column + 1, row + 1);
+    const east = upper ? northEast - corner : corner - southWest;
+    const south = upper ? southWest - corner : corner - northEast;
+    const height = upper
+      ? corner + east * s + south * t
+      : corner - east * (1 - s) - south * (1 - t);
+    return { height, slope: { x: east / spacing, z: south / spacing } };
+  }
+
+  function waterAt(x: number, z: number): Water | undefined {
+    const level = surfaceAt(x, z, waters) ?? Number.NEGATIVE_INFINITY;
+    const depth = level - groundAt(x, z).height;
+    return some(depth) ? { level, depth } : undefined;
+  }
+
+  function zoneAt(x: number, z: number): Zone {
+    if (!some(map.deepFrom - (waterAt(x, z)?.depth ?? 0))) return 'deep water';
+    const { river } = map;
+    const beyondBank = awayFrom(x, z, river.course) - river.halfWidth - map.riverbankWithin;
+    if (!some(beyondBank)) return 'riverbank';
+    return some(map.ridgeFrom - groundAt(x, z).height) ? 'forest floor' : 'ridge';
+  }
+
+  return {
+    version: map.version,
+    /** Metres from the middle to each edge. x runs east and z south. */
+    half: map.half,
+    /** Metres between one point of the grid and the next. */
+    spacing,
+    /** Every height of the grid, for drawing it. */
+    heights: () => Float32Array.from({ length: side * side }, (_, i) => heightAt(i)),
+    /** The stream from its spring to the river. */
+    stream: { points: waters.course },
+    ponds: map.ponds,
+    groundAt,
+    waterAt,
+    zoneAt,
+  };
 }
 
-function waterAt(x: number, z: number): Water | undefined {
-  const level = surfaceAt(x, z) ?? Number.NEGATIVE_INFINITY;
-  const depth = level - groundAt(x, z).height;
-  return some(depth) ? { level, depth } : undefined;
-}
-
-function zoneAt(x: number, z: number): Zone {
-  if (!some(map.deepFrom - (waterAt(x, z)?.depth ?? 0))) return 'deep water';
-  const { river } = map;
-  const beyondBank = awayFrom(x, z, river.course) - river.halfWidth - map.riverbankWithin;
-  if (!some(beyondBank)) return 'riverbank';
-  return some(map.ridgeFrom - groundAt(x, z).height) ? 'forest floor' : 'ridge';
-}
+let built: ReturnType<typeof buildValley> | undefined;
 
 /** The one map that the server and every device share. */
-export const valley = {
-  version: map.version,
-  /** Metres from the middle to each edge. x runs east and z south. */
-  half: map.half,
-  /** Metres between one point of the grid and the next. */
-  spacing,
-  heights,
-  /** The stream from its spring to the river. */
-  stream: { points: course },
-  ponds: map.ponds,
-  groundAt,
-  waterAt,
-  zoneAt,
-};
+export function theValley(): ReturnType<typeof buildValley> {
+  built ??= buildValley();
+  return built;
+}

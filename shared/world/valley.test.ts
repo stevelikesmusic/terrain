@@ -1,7 +1,15 @@
-import { describe, expect, test } from 'vitest';
-import { type Ground, valley, type Zone } from './valley.ts';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { buildValley, type Ground, theValley, type Zone } from './valley.ts';
 
-const { half, groundAt, waterAt, zoneAt } = valley;
+const half = 250;
+/** A fresh one for each test, so that mutation testing sees which tests rely on the code that builds it. */
+let valley: ReturnType<typeof buildValley>;
+beforeEach(() => {
+  valley = buildValley();
+});
+const groundAt = (x: number, z: number) => valley.groundAt(x, z);
+const waterAt = (x: number, z: number) => valley.waterAt(x, z);
+const zoneAt = (x: number, z: number) => valley.zoneAt(x, z);
 const depthAt = (x: number, z: number) => waterAt(x, z)?.depth ?? 0;
 const every = (step: number) =>
   Array.from({ length: Math.floor((half * 2) / step) + 1 }, (_, i) => -half + i * step);
@@ -10,29 +18,60 @@ const mean = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0) / numbers
 /** The average height along a line from north to south. */
 const across = (x: number) => mean(every(5).map((z) => groundAt(x, z).height));
 
-/**
- * The server and every device build the ground from the same file. This comes first because mutation testing stops
- * at the first failure, and this notices any change of height at once, sparing the slower sweeps below.
- */
-test('changing the shape, water or zones of the valley needs a new map version', () => {
-  let sum = 0;
-  const count = (value: number) => {
-    sum = (Math.imul(sum, 31) + value) | 0;
-  };
-  const zones: Zone[] = ['deep water', 'riverbank', 'forest floor', 'ridge'];
-  const { half, spacing, heights, waterAt, zoneAt } = valley;
-  for (const height of heights) count(Math.round(height * 100));
-  for (let z = -half; z <= half; z += spacing)
-    for (let x = -half; x <= half; x += spacing) {
-      count(Math.round((waterAt(x, z)?.level ?? -1) * 100));
-      count(zones.indexOf(zoneAt(x, z)));
-    }
-  expect([valley.version, sum]).toEqual([1, -913239579]);
+/** One place of each kind, and both sides of most edges: the height, the water's surface and the zone. */
+describe('at chosen places', () => {
+  test.each<[number, number, number, number | null, Zone]>([
+    [-230, 0, 71.061, null, 'ridge'],
+    [-231, 137, 70.669, null, 'ridge'],
+    [-180, -90, 59.133, null, 'ridge'],
+    [-148, -135, 44.954, 45.456, 'forest floor'],
+    [-122, -92, 38.076, 38.596, 'forest floor'],
+    [-110, 100, 29.2, null, 'forest floor'],
+    [-101, -60, 27.389, 27.649, 'forest floor'],
+    [-97, -58, 26.056, 26.542, 'forest floor'],
+    [-60, -44, 15.964, null, 'forest floor'],
+    [-45, 2, 12.897, 13.469, 'forest floor'],
+    [-12, 14, 3.332, 3.852, 'forest floor'],
+    [10, 12, 0.68, 1.198, 'riverbank'],
+    [28, 10, -0.729, 0, 'riverbank'],
+    [20, -200, -0.572, 0, 'riverbank'],
+    [45, 150, -5.678, 0, 'deep water'],
+    [47, 160, -4.611, 0, 'deep water'],
+    [68, -120, 1.342, null, 'riverbank'],
+    [90, 0, 2, null, 'forest floor'],
+    [180, -40, 8.637, null, 'forest floor'],
+    [240, 200, 15.756, null, 'forest floor'],
+    [-205, 205, 68.604, null, 'ridge'],
+    [130, -170, 7.184, null, 'forest floor'],
+    [-228, 200, 66.94, 67.96, 'ridge'],
+    [-215, 125, 68.817, 69.806, 'ridge'],
+    [-48, 35, 16.158, null, 'forest floor'],
+    [-260, 260, 69.182, null, 'ridge'],
+  ])('%d, %d', (x, z, height, level, zone) => {
+    expect(groundAt(x, z).height).toBeCloseTo(height, 2);
+    const water = waterAt(x, z);
+    if (level === null) expect(water).toBeUndefined();
+    else expect(water?.level).toBeCloseTo(level, 2);
+    expect(zoneAt(x, z)).toBe(zone);
+  });
+
+  test('the stream falls from its spring like this, every fourth of its short pieces', () => {
+    const levels = valley.stream.points.filter((_, i) => i % 4 === 0);
+    expect(levels.map((point) => Number(point.level.toFixed(3)))).toEqual([
+      45.456, 43.278, 38.596, 32.742, 26.542, 20.959, 16.958, 15.476, 13.469, 8.513, 3.852, 1.537,
+      0,
+    ]);
+  });
+});
+
+test('the server and each device build the shared one only once', () => {
+  expect(theValley()).toBe(theValley());
+  expect(theValley().half).toBe(valley.half);
 });
 
 describe('the shape of the valley', () => {
   test('is 500 metres across', () => {
-    expect(half).toBe(250);
+    expect(valley.half).toBe(250);
   });
 
   test('has a ridge about 70 metres high in the west, and forest sloping down to the river', () => {
@@ -206,4 +245,24 @@ describe('zones', () => {
   ] as const)('%s at %d, %d', (zone, x, z) => {
     expect(zoneAt(x, z)).toBe(zone);
   });
+});
+
+/**
+ * The server and every device build the ground from the same file. This and the sweeps of the whole map come after the
+ * checks at single places, because mutation testing stops at the first failure.
+ */
+test('changing the shape, water or zones of the valley needs a new map version', () => {
+  let sum = 0;
+  const count = (value: number) => {
+    sum = (Math.imul(sum, 31) + value) | 0;
+  };
+  const zones: Zone[] = ['deep water', 'riverbank', 'forest floor', 'ridge'];
+  const { half, spacing, heights, waterAt, zoneAt } = valley;
+  for (const height of heights()) count(Math.round(height * 100));
+  for (let z = -half; z <= half; z += spacing)
+    for (let x = -half; x <= half; x += spacing) {
+      count(Math.round((waterAt(x, z)?.level ?? -1) * 100));
+      count(zones.indexOf(zoneAt(x, z)));
+    }
+  expect([valley.version, sum]).toEqual([1, -913239579]);
 });
