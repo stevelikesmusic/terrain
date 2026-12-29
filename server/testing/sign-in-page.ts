@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import type { Page, TestInfo } from '@playwright/test';
 import { keepDiary } from '../../client/testing/diary.ts';
 import tuning from '../../shared/tuning/tuning.json' with { type: 'json' };
@@ -12,6 +13,7 @@ let players = 0;
 export async function signIn(page: Page, running: TestInfo) {
   await keepDiary(page, running);
   await atNoon(page);
+  await showPlainShapes(page);
   await noPlants(page);
   const { origin, hash } = new URL(await newLink(`T${process.pid} ${++players}`));
   const answer = await page.request.post(`${origin}/sign-in`, {
@@ -25,6 +27,7 @@ export async function signIn(page: Page, running: TestInfo) {
 export async function openWithLink(page: Page, link: string, running: TestInfo) {
   await keepDiary(page, running);
   await atNoon(page);
+  await showPlainShapes(page);
   await noPlants(page);
   await page.goto(link);
   await page.getByRole('button', { name: 'Yes' }).click();
@@ -59,5 +62,9 @@ const atNoon = (page: Page) =>
     address.searchParams.set('sky', midday);
     history.replaceState(null, '', address);
   }, String(MIDDAY));
+
+/** Creatures are plain shapes, which tests can tell from the ground by their color. Goes with the look-test creature. */
+const showPlainShapes = (page: Page) =>
+  page.addInitScript(() => localStorage.setItem('body', 'capsule'));
 
 export const newLink = (nickname: string) => linkFor(process.env.SMOKE_DATA ?? '', nickname);

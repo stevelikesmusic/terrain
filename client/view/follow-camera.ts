@@ -6,9 +6,12 @@ interface Point {
   z: number;
 }
 
-/** It looks at this height above the creature's feet, from this far away. */
-const LOOKS_AT_METRES = 1.5;
-const AWAY_METRES = 7;
+export interface CameraPlace {
+  /** It looks at this height above the creature's feet, from this far away. */
+  looksAtMetres: number;
+  awayMetres: number;
+}
+const USUAL_PLACE: CameraPlace = { looksAtMetres: 1.5, awayMetres: 7 };
 const LEAST_ABOVE_GROUND = 0.5;
 /** How steeply it looks down, in radians. */
 const USUAL_TILT = 0.12;
@@ -21,6 +24,11 @@ const SWING = 0.8;
 export class FollowCamera {
   #looking = 0;
   #tilt = USUAL_TILT;
+  readonly #place: CameraPlace;
+
+  constructor(place = USUAL_PLACE) {
+    this.#place = place;
+  }
 
   /** The heading that the camera looks along. */
   get looking() {
@@ -45,11 +53,12 @@ export class FollowCamera {
     { x, z }: Place,
     groundAt: (x: number, z: number) => { height: number },
   ): { from: Point; at: Point } {
-    const at = { x, y: groundAt(x, z).height + LOOKS_AT_METRES, z };
-    const across = Math.cos(this.#tilt) * AWAY_METRES;
+    const { looksAtMetres, awayMetres } = this.#place;
+    const at = { x, y: groundAt(x, z).height + looksAtMetres, z };
+    const across = Math.cos(this.#tilt) * awayMetres;
     const from = {
       x: x - Math.sin(this.#looking) * across,
-      y: at.y + Math.sin(this.#tilt) * AWAY_METRES,
+      y: at.y + Math.sin(this.#tilt) * awayMetres,
       z: z - Math.cos(this.#looking) * across,
     };
     from.y = Math.max(from.y, groundAt(from.x, from.z).height + LEAST_ABOVE_GROUND);
