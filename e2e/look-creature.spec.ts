@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { colorsAt, drawn } from '../client/testing/see.ts';
+import { colorsAt, drawn, isPlainShape } from '../client/testing/see.ts';
 import { signIn } from '../server/testing/sign-in-page.ts';
 
 // Goes with the look-test creature, in `client/look-creature`. Whether it looks right is for people to judge.
@@ -14,12 +14,6 @@ test.beforeEach(({ page }, running) => {
   running.setTimeout(120_000);
   return signIn(page, running);
 });
-
-/** The plain shape is one deep yellow from top to bottom. Sand and the body's own colors are far paler. */
-const isPlainShape = async (page: Page) =>
-  (await colorsAt(page, [400, 190], [400, 240], [400, 285])).every(
-    ({ red, blue }) => red > 3 * blue,
-  );
 
 test('a body takes the place of the plain shape once it has loaded', async ({ page }) => {
   let deliver = () => {};

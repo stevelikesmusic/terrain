@@ -26,7 +26,11 @@ A 3D creature-building survival game for children aged 7 to 13. Design:
 - **Before a new task: handoff, then clear** (rule set by the user). When a task is finished and approved, push
   everything and write a handoff: what is done, what is unfinished, what was tried and failed, and how to run it. Put it
   in a comment on the pull request that starts with "Handoff", or in `HANDOFF.md` on a branch that has none. Send
-  `leader` the link and stop. The user clears the session, and only then does `leader` send the next task.
+  `leader` the link and stop. The user clears the session, and only then does the next task start.
+- **The prompt to start again** (asked for by the user). When you're ready to be cleared, end your last message to the user
+  with this in a code block, with your own name in it, so they can paste it after `/clear`:
+  `You are builder in the Terrain team. Run git fetch, then read CLAUDE.md and docs/next/builder.md as they are on origin/main, and do the task there.`
+  `leader` writes your next task in `docs/next/<your name>.md`. If what is there is already done, say so and wait.
 - Message `leader` only when blocked, when a pull request is ready or approved, or with a handoff.
 - Never bypass, loosen or make optional a CI check to get a pull request through. Raise it with `leader`.
 - Numbers that affect play live in the tuning file, never in code. One exception: shape limits that keep a body

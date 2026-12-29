@@ -42,5 +42,9 @@ test('a server that says nothing does not keep the game from opening, by dayligh
   await changeMessages(page, () => undefined);
   await page.goto('/?sky=server');
   await drawn(page);
+  // Silence is also a lost connection, so the game says it is looking, and darkens everything behind the words. A
+  // slow computer can take that long to show the sky, so wait for the words and look past them.
+  await expect(page.getByRole('alert')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('alert').evaluate((notice) => notice.remove());
   await expect.poll(() => skyBlue(page), PATIENT).toBeGreaterThan(180);
 });

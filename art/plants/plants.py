@@ -74,7 +74,8 @@ SHRUB=[(Vector((0,.42,0)),.95),(Vector((.75,.28,.25)),.68),(Vector((-.55,.30,.5)
 
 def build(out):
     reset()
-    commit('grassA',grass(13,.20,.13,.0052)); commit('grassB',grass(15,.36,.15,.0065,5)); commit('grassFar',grass(9,.24,.22,.013,3))
+    # Many simple tufts hide the ground far better than a few fine ones: three triangles a blade, and one far off.
+    commit('grassA',grass(9,.20,.16,.0075,3)); commit('grassB',grass(9,.34,.18,.009,3)); commit('grassFar',grass(6,.26,.30,.032,2))
     commit('fern',fern())
     for i,H in enumerate((6.6,5.4)):
         t,tips=trunk(H,i+3); commit(f'trunk{i}',t,solid=True); commit(f'trunkFar{i}',far_trunk(H))

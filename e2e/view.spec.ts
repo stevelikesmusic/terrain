@@ -8,7 +8,7 @@ import {
   seenAt,
   wholePicture,
 } from '../client/testing/see.ts';
-import { AFTERNOON, MIDDAY, signIn } from '../server/testing/sign-in-page.ts';
+import { AFTERNOON, letTheGameChoose, MIDDAY, signIn } from '../server/testing/sign-in-page.ts';
 
 test.use({ viewport: { width: 800, height: 400 } });
 test.beforeEach(({ page }, running) => signIn(page, running));
@@ -80,6 +80,7 @@ test.describe('as a player sees it, with every point drawn', () => {
 test('with ?fps, the screen shows a frame rate, what draws it and the quality', async ({
   page,
 }) => {
+  await letTheGameChoose(page);
   await page.goto('/?fps');
   const shown = page.getByLabel('Frame rate');
   await expect(shown).toHaveText(/[1-9]\d* fps/);
@@ -99,6 +100,7 @@ test('switching to Low draws fewer pixels, and is remembered', async ({ page }) 
     deviceScaleFactor: 3,
     mobile: false,
   });
+  await letTheGameChoose(page);
   const pixels = async () => {
     await drawn(page);
     return page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width * c.height);
