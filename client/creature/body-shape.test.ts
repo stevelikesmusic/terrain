@@ -1,0 +1,89 @@
+import type { Design } from '@terrain/shared/design/format.ts';
+import { change } from '@terrain/shared/testing/bodies.ts';
+import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
+import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
+import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
+import * as fc from 'fast-check';
+import { describe, expect, test } from 'vitest';
+import { bodyShape, type Shape } from './body-shape.ts';
+import { quickStanding } from './standing.ts';
+
+const shapeOf = (design: Design) => bodyShape(design, quickStanding(design).volumes, 'low');
+const axis = ({ positions }: Shape, at: 0 | 1 | 2) => positions.filter((_, i) => i % 3 === at);
+const reach = (values: Float32Array) => [Math.min(...values), Math.max(...values)] as const;
+
+/** The space inside a closed surface. It is negative when the surface is inside out. */
+function space({ positions, index }: Shape) {
+  let sum = 0;
+  const point = (corner: number) => positions.subarray(corner * 3, corner * 3 + 3);
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((n) => point(index[i + n] as number)) as [
+      Float32Array,
+      Float32Array,
+      Float32Array,
+    ];
+    const [ax = 0, ay = 0, az = 0] = a;
+    const [bx = 0, by = 0, bz = 0] = b;
+    const [cx = 0, cy = 0, cz = 0] = c;
+    sum += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+  }
+  return sum / 6;
+}
+
+describe('the drawing of a body', () => {
+  test('is as wide as its player made it', () => {
+    const wide = change(ribbon, (d) => {
+      for (const segment of d.spine) segment.width = 500;
+    });
+    const [left, right] = reach(axis(shapeOf(wide), 0));
+    expect(right - left).toBeGreaterThan(0.48);
+    expect(right - left).toBeLessThan(0.53);
+  });
+
+  test.each([
+    ['two legs', strider],
+    ['six legs', trundler],
+    ['no legs', ribbon],
+  ])('with %s touches the ground and does not sink into it', (_, design) => {
+    const [lowest] = reach(axis(shapeOf(design), 1));
+    expect(lowest).toBeGreaterThan(-0.02);
+    expect(lowest).toBeLessThan(0.02);
+  });
+
+  test('is the same on both sides', () => {
+    const [left, right] = reach(axis(shapeOf(trundler), 0));
+    expect(left).toBeCloseTo(-right, 5);
+  });
+
+  test('has no gaps, faces outward, and is never too much for a phone, whatever the body', async () => {
+    const isSound = (design: Design) => {
+      const shape = shapeOf(design);
+      expect(shape.positions.every(Number.isFinite)).toBe(true);
+      expect(shape.normals.every(Number.isFinite)).toBe(true);
+      expect(space(shape)).toBeGreaterThan(0);
+      expect(openEdges(shape)).toBe(0);
+      expect(shape.index.length / 3).toBeLessThanOrEqual(12_000);
+    };
+    await fc.assert(fc.property(randomDesign, isSound), randomRuns(50));
+  });
+});
+
+/** Edges with a triangle on only one side of them, by place, since corners in one place may be drawn separately. */
+function openEdges({ positions, index }: Shape) {
+  const names = new Map<string, number>();
+  const placeOf = (corner: number) => {
+    const name = [0, 1, 2].map((n) => (positions[corner * 3 + n] as number).toFixed(6)).join();
+    if (!names.has(name)) names.set(name, names.size);
+    return names.get(name) as number;
+  };
+  const edges = new Map<string, number>();
+  for (let i = 0; i < index.length; i += 3)
+    for (let n = 0; n < 3; n++) {
+      const from = placeOf(index[i + n] as number);
+      const to = placeOf(index[i + ((n + 1) % 3)] as number);
+      if (from === to) continue;
+      const [name, way] = from < to ? [`${from} ${to}`, 1] : [`${to} ${from}`, -1];
+      edges.set(name, (edges.get(name) ?? 0) + way);
+    }
+  return [...edges.values()].filter((sum) => sum !== 0).length;
+}
