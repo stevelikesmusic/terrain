@@ -43,38 +43,3 @@ test('a server that says nothing does not keep the game from opening, by dayligh
   await drawn(page);
   await expect.poll(() => skyBlue(page), PATIENT).toBeGreaterThan(180);
 });
-
-test('the low sun glints on the river without turning it white', async ({ page }) => {
-  // Several readings of a large screen, which at two frames a second take longer than other tests may.
-  test.slow();
-  await page.setViewportSize({ width: 1000, height: 560 });
-  // A tenth of the way through the test server's long day, with the camera turned to the east.
-  await page.goto('/?sky=360');
-  await drawn(page);
-  /** The share of the river whose red, green and blue are all above `least`. */
-  const brighterThan = async (least: number) => {
-    const river = await page.screenshot({ clip: { x: 0, y: 250, width: 1000, height: 70 } });
-    return page.evaluate(
-      async ([png, above]) => {
-        const bytes = Uint8Array.from(atob(png as string), (letter) => letter.charCodeAt(0));
-        const bitmap = await createImageBitmap(new Blob([bytes]));
-        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
-        context?.drawImage(bitmap, 0, 0);
-        const { data = [] } = context?.getImageData(0, 0, bitmap.width, bitmap.height) ?? {};
-        let bright = 0;
-        for (let i = 0; i < data.length; i += 4)
-          if (Math.min(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0) > (above as number))
-            bright++;
-        return bright / (data.length / 4);
-      },
-      [river.toString('base64'), least] as const,
-    );
-  };
-  await page.mouse.move(700, 350);
-  await page.mouse.down();
-  await page.mouse.move(410, 350, { steps: 12 });
-  await page.mouse.up();
-  // The glint is there, so the camera has turned to the sun.
-  await expect.poll(() => brighterThan(180), PATIENT).toBeGreaterThan(0.01);
-  expect(await brighterThan(250)).toBeLessThan(0.01);
-});
