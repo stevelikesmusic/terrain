@@ -64,7 +64,8 @@ async function openAgain(turn: () => string | null) {
     );
   const { allowed, remember: times } = reopening(recall('sessionStorage', LOST), Date.now());
   // Nobody chose to play here just now, so this must not take the game from another device.
-  remember('sessionStorage', TURN, turn() ?? '');
+  const before = turn();
+  if (before !== null) remember('sessionStorage', TURN, before);
   // Without a memory, it could not tell when it is going round in circles.
   if (allowed && remember('sessionStorage', LOST, times)) location.reload();
   else askToOpenAgain();

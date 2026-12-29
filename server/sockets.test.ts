@@ -295,6 +295,7 @@ test.each(['//', '/world?turn=%', 'http://', '*'])(
     const device = await join();
     const { port } = server.address() as AddressInfo;
     const visitor = createConnection({ port, host: '127.0.0.1' });
+    visitor.resume();
     visitor.on('error', () => {});
     visitor.write(
       `GET ${address} HTTP/1.1\r\nHost: ${host}\r\nOrigin: http://${host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,

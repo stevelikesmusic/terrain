@@ -129,14 +129,15 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       refuse(connection, '500 Internal Server Error');
       return;
     }
-    const { pathname, searchParams } = new URL(request.url ?? '', 'http://terrain');
-    if (!device || pathname !== '/world') {
+    // Taken apart by hand, since `URL` throws on some of the odd things that strangers send.
+    const [address, query] = (request.url ?? '').split('?');
+    if (!device || address !== '/world') {
       refuse(connection, '403 Forbidden');
       return;
     }
     const { player } = device;
     const isPlaying = [...connections.values()].some((playing) => playing.device.player === player);
-    const shown = searchParams.get('turn');
+    const shown = new URLSearchParams(query).get('turn');
     const turn = shown === null ? turns.open(player) : Number(shown);
     const isOld = shown !== null && !turns.mayComeBack(player, turn);
     sockets.handleUpgrade(request, connection, head, (socket) => {
