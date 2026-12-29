@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { loadDesign, saveDesign } from './save.ts';
+import { starter } from './starter.ts';
 
 // Creatures as they are in saved games, written out here so that nothing in the code can change them. If one of these
 // stops loading, a child has lost a creature: the format needs a new version and a migration, not a new text here.
@@ -32,4 +33,9 @@ test.each([
   const loaded = loadDesign(text);
   expect(loaded).toMatchObject({ ok: true });
   expect(loaded.ok && saveDesign(loaded.design)).toBe(text);
+});
+
+test('the creature that every player starts from can be saved and opened, and has two eyes', () => {
+  expect(loadDesign(saveDesign(starter))).toEqual({ ok: true, design: starter });
+  expect(starter.parts.find(({ type }) => type === 'eye')).toMatchObject({ mirrored: true });
 });

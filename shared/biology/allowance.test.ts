@@ -8,6 +8,8 @@ import { change, partsOf, tuning } from '../testing/bodies.ts';
 import { randomDesign } from '../testing/random-designs.ts';
 import { randomRuns } from '../testing/random-runs.ts';
 import { isAllowed, toAllowed } from './allowance.ts';
+import { dryWeightOf } from './body.ts';
+import { growthOf } from './growth.ts';
 
 const withBudget = (budget: number) => ({ ...tuning, growth: { ...tuning.growth, budget } });
 const withRoom = (chestRoom: number) => ({ ...tuning, organs: { chestRoom } });
@@ -23,6 +25,11 @@ describe('a new design is allowed', () => {
     expect(isAllowed(giant, tuning)).toBe(false);
     expect(isAllowed(giant, withBudget(1000))).toBe(true);
     expect(isAllowed(starter, withBudget(20))).toBe(false);
+  });
+
+  test('when it takes all the growth there is', () => {
+    const all = growthOf(starter, { dryWeightKg: dryWeightOf(starter, tuning) }, tuning);
+    expect(isAllowed(starter, withBudget(all))).toBe(true);
   });
 
   test('when the chest holds its organs, and not when they are too big for it', () => {
@@ -63,8 +70,19 @@ describe('a design that is not allowed is made to fit', () => {
     expect(organs.brain).toBe(before.brain);
   });
 
+  test('without touching organs that fill the chest exactly', () => {
+    // Its chest holds 96 of every 100, and its organs are 150 together.
+    const tooBig = { ...withRoom(150 / 0.96), growth: withBudget(100).growth };
+    expect(toAllowed(giant, tooBig).organs).toEqual(giant.organs);
+  });
+
+  test('by making the stomach smaller before a heart and lungs of the same size', () => {
+    const { heart, lungs, stomach } = toAllowed(starter, withRoom(155.5)).organs;
+    expect({ heart, lungs, stomach }).toEqual({ heart: 50, lungs: 50, stomach: 49 });
+  });
+
   test('and one that is allowed stays exactly as it is', () => {
-    expect(toAllowed(starter, tuning)).toEqual(starter);
+    expect(toAllowed(starter, tuning)).toBe(starter);
   });
 
   test('whatever it is, and can then be saved', async () => {
