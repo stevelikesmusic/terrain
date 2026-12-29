@@ -63,7 +63,7 @@ function riseAt(x: number): number {
 }
 
 /** A number from 0 to 1 that looks random and is the same for the same corner every time. */
-function chance(x: number, z: number): number {
+export function chance(x: number, z: number): number {
   let n = (Math.imul(x, 374761393) + Math.imul(z, 668265263)) | 0;
   n = Math.imul(n ^ (n >>> 13), 1274126177);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
