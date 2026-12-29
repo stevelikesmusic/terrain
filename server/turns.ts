@@ -22,7 +22,7 @@ export class Turns {
   mayComeBack(player: string, turn: number): boolean {
     const last = this.#last.get(player) ?? 0;
     // Nobody can have a turn from the future, and what is not a number is never between two others.
-    const isAllowed = turn > 0 && turn >= last && turn <= Math.max(last, this.#now());
+    const isAllowed = turn >= last && turn <= Math.max(last, this.#now());
     if (isAllowed) this.#last.set(player, turn);
     return isAllowed;
   }

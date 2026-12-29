@@ -15,9 +15,14 @@ test.afterEach(async ({ browser }) => {
   await server.close();
 });
 
-async function child(browser: Browser, running: TestInfo, nickname: string): Promise<Page> {
+async function child(
+  browser: Browser,
+  running: TestInfo,
+  nickname: string,
+  isNew = true,
+): Promise<Page> {
   const page = await (await browser.newContext(SMALL)).newPage();
-  await openWithLink(page, await linkFor(server.data, nickname), running);
+  await openWithLink(page, await linkFor(server.data, nickname, isNew), running);
   await drawn(page);
   return page;
 }
@@ -147,4 +152,23 @@ test('the longer the server is away, the less often a device tries', async ({
   await expect.poll(() => tries.length, { timeout: 25_000 }).toBe(4);
   const [first = 0, second = 0, third = 0, fourth = 0] = tries;
   expect(fourth - third).toBeGreaterThan(1.5 * (second - first));
+});
+
+test('of two devices that wait for a full world, the one opened last gets in', async ({
+  browser,
+}, running) => {
+  server = await realServer({ mostPlayers: 1 });
+  const fern = await child(browser, running, 'Fern');
+  const phone = await child(browser, running, 'Moss');
+  await expect(phone.getByRole('alert')).toHaveText(/full/);
+  // By now the phone tries less often, so the tablet gets in first and the phone comes after it.
+  await phone.waitForTimeout(3700);
+  const tablet = await child(browser, running, 'Moss', false);
+  await expect(tablet.getByRole('alert')).toHaveText(/full/);
+  await fern.close();
+  await expect(tablet.getByRole('alert')).toHaveCount(0, { timeout: 15_000 });
+  await expect(phone.getByRole('alert')).toHaveText(/playing on another device/, {
+    timeout: 15_000,
+  });
+  expect(await tablet.getByRole('alert').count()).toBe(0);
 });

@@ -532,7 +532,7 @@ describe('a page that joins again by itself', () => {
     expect(newer.state()).toBe('open');
   });
 
-  test('gives way to the newest page, whichever comes back first after the server started anew', async () => {
+  test('gives way to the newest page after the server started anew, whichever comes back first', async () => {
     const { player, cookie } = newDevice();
     const phone = again(cookie, Date.now() - 2000);
     await isIn(phone);
@@ -540,6 +540,8 @@ describe('a page that joins again by itself', () => {
     await isIn(tablet);
     await phone.until(() => phone.state() === 'closed');
     expect(phone.closedWith()).toBe(PLAYING_ELSEWHERE);
+    await isRefused(again(cookie, Date.now() - 2000));
+    expect(tablet.state()).toBe('open');
   });
 
   test('keeps its turn from when it was opened while it waits for a full world', async () => {
