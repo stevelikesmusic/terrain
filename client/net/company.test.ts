@@ -1,3 +1,4 @@
+import { starter } from '@terrain/shared/design/starter.ts';
 import type { ServerMessage, StepsMessage } from '@terrain/shared/protocol/messages.ts';
 import { expect, test } from 'vitest';
 import { World } from '../../server/world.ts';
@@ -11,7 +12,7 @@ const settings = {
   pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
 };
 const sky = { dayLightSeconds: 100, nightSeconds: 50 };
-const opened = { turn: 1, friendsBehindSeconds: 0.1, sky };
+const opened = { turn: 1, friendsBehindSeconds: 0.1, sky, creature: starter };
 const FRAME = 1 / 60;
 const forward = { x: 0, z: 1, run: false };
 const still = { x: 0, z: 0, run: false };

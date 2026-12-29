@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { strider } from '@terrain/shared/testing/examples.ts';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { keepBackingUp } from './backups.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
 
@@ -101,6 +101,26 @@ describe('creatures', () => {
     const saves = open();
     expect(saves.saveCreature('gone', starter)).toBe(false);
     expect(saves.creatureOf('gone')).toBeUndefined();
+  });
+
+  test('that cannot be read are left as they are, and their player can still play', () => {
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => complaint.mockRestore());
+    const { saves: before, one } = openWithPlayers();
+    before.saveCreature(one, starter);
+    opened.pop()?.close();
+    const designs = (change = '') => {
+      const file = new DatabaseSync(join(folder, 'terrain.db'));
+      file.exec(change);
+      const found = file.prepare('SELECT design FROM creatures').all();
+      file.close();
+      return found.map(({ design }) => design);
+    };
+    expect(designs(`UPDATE creatures SET design = 'broken'`)).toEqual(['broken']);
+    expect(open().creatureOf(one)).toBeUndefined();
+    expect(complaint).toHaveBeenCalledWith(expect.stringContaining('cannot be read'));
+    opened.pop()?.close();
+    expect(designs()).toEqual(['broken']);
   });
 
   test('can be made in a game that was saved before there were any, where everyone keeps their place', () => {

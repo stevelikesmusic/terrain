@@ -1,3 +1,4 @@
+import { starter } from '@terrain/shared/design/starter.ts';
 import { describe, expect, test } from 'vitest';
 import { World } from '../../server/world.ts';
 import tuning from '../../shared/tuning/tuning.json' with { type: 'json' };
@@ -59,7 +60,7 @@ function run({ delay, uneven }: Link, frames: number[]) {
     const company = new Company();
     const [up, down] = [wire(), wire()];
     const sky = { dayLightSeconds: 100, nightSeconds: 50 };
-    const welcome = { ...world.join(), turn: 1, friendsBehindSeconds: 0.1, sky };
+    const welcome = { ...world.join(), turn: 1, friendsBehindSeconds: 0.1, sky, creature: starter };
     down.post(() => company.hear(welcome, now));
     return { you: welcome.you, company, up, down };
   });

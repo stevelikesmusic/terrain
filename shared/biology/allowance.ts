@@ -8,8 +8,8 @@ import { chestRoom } from './organs.ts';
 /** The numbers that decide which new designs are allowed. */
 export type AllowanceTuning = Pick<Tuning, 'body' | 'growth' | 'organs'>;
 
-const inChest = ({ organs: { heart, lungs, gills, stomach } }: Design) =>
-  heart + lungs + gills + stomach;
+const IN_CHEST = ['heart', 'lungs', 'gills', 'stomach'] as const;
+const inChest = ({ organs }: Design) => IN_CHEST.reduce((sum, organ) => sum + organs[organ], 0);
 
 /**
  * Whether a player may make this: within the growth budget, with room in the chest for its organs. Only for new and
@@ -48,16 +48,14 @@ function resized(design: Design, share: number): Design {
   return nearestValid(draft).design;
 }
 
+/** Makes the biggest organ smaller until they fit, since the smallest may be as small as they get. */
 function withRoomForOrgans(design: Design, tuning: AllowanceTuning): Design {
-  const share = chestRoom(design, tuning) / inChest(design);
-  if (share >= 1) return design;
-  const { organs } = design;
-  const smaller = {
-    ...organs,
-    heart: Math.floor(organs.heart * share),
-    lungs: Math.floor(organs.lungs * share),
-    gills: Math.floor(organs.gills * share),
-    stomach: Math.floor(organs.stomach * share),
-  };
-  return nearestValid({ ...design, organs: smaller }).design;
+  const organs = { ...design.organs };
+  const smaller = { ...design, organs };
+  const room = chestRoom(design, tuning);
+  while (inChest(smaller) > room) {
+    const biggest = IN_CHEST.reduce((a, b) => (organs[b] > organs[a] ? b : a));
+    organs[biggest]--;
+  }
+  return smaller;
 }

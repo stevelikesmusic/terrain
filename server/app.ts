@@ -2,11 +2,15 @@ import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
+import { type AllowanceTuning, isAllowed } from '@terrain/shared/biology/allowance.ts';
+import { MOST_SAVED_CHARACTERS } from '@terrain/shared/design/limits.ts';
+import { parseDesign, saveDesign } from '@terrain/shared/design/save.ts';
 import { type SkyLengths, skyAt } from '@terrain/shared/world/sky.ts';
 import { newComplaints } from './complaints.ts';
 import type { Connections } from './connections.ts';
 import type { Gate } from './gate.ts';
 import { NOBODY_ELSES, readJson, readPage, setUsualHeaders } from './pages.ts';
+import type { CreatureAnswer } from '@terrain/shared/protocol/messages.ts';
 import type { Saves } from './saves.ts';
 import { WrongLinks } from './wrong-links.ts';
 
@@ -24,9 +28,11 @@ interface AppOptions {
   /** Milliseconds, such as Date.now. */
   now: () => number;
   gate: Gate;
-  saves: Pick<Saves, 'nicknameOf'>;
+  saves: Pick<Saves, 'nicknameOf' | 'creatureOf' | 'saveCreature'>;
   connections: Connections;
   limits: RequestLimits;
+  /** What decides which new creatures are allowed. */
+  allowance: AllowanceTuning;
 }
 
 interface RequestLimits {
@@ -38,13 +44,28 @@ interface RequestLimits {
 interface Route {
   /** Who may use it. There is no choice that lets strangers in. */
   for: 'player';
-  answer: (world: { elapsedSeconds: number; lengths: SkyLengths }) => unknown;
+  answer: (asked: {
+    elapsedSeconds: number;
+    lengths: SkyLengths;
+    player: string;
+    saves: Pick<Saves, 'creatureOf'>;
+    allowance: AllowanceTuning;
+  }) => unknown;
 }
+
+const CREATURE = '/creature';
 
 export const ROUTES: Record<string, Route> = {
   '/sky': {
     for: 'player',
     answer: ({ elapsedSeconds, lengths }) => skyAt(elapsedSeconds, lengths),
+  },
+  [CREATURE]: {
+    for: 'player',
+    answer: ({ player, saves, allowance: { body, growth, organs } }): CreatureAnswer => ({
+      saved: saves.creatureOf(player) ?? null,
+      allowance: { body, growth, organs },
+    }),
   },
 };
 
@@ -66,6 +87,7 @@ export function createApp({
   saves,
   connections,
   limits,
+  allowance,
 }: AppOptions): Server {
   const root = resolve(clientFolder);
   const startedAt = now();
@@ -98,11 +120,16 @@ export function createApp({
       await useLink(request, response);
       return;
     }
-    if (!gate.deviceOf(request)) {
+    const device = gate.deviceOf(request);
+    if (!device) {
       showSignIn(response, 401);
       return;
     }
 
+    if (request.method === 'PUT' && request.url === CREATURE) {
+      await saveCreature(request, response, device.player);
+      return;
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       send(response, 405, 'Not allowed');
       return;
@@ -114,8 +141,9 @@ export function createApp({
     }
     const route = path && Object.hasOwn(ROUTES, path) ? ROUTES[path] : undefined;
     if (route) {
-      const world = { elapsedSeconds: (now() - startedAt) / 1000, lengths };
-      sendJson(response, route.answer(world));
+      const elapsedSeconds = (now() - startedAt) / 1000;
+      const { player } = device;
+      sendJson(response, route.answer({ elapsedSeconds, lengths, player, saves, allowance }));
       return;
     }
     const page = path && Object.hasOwn(PAGES, path) ? PAGES[path] : undefined;
@@ -128,6 +156,25 @@ export function createApp({
     if (cookie) response.setHeader('set-cookie', cookie);
     response.setHeader('content-type', file.contentType);
     response.end(file.content);
+  }
+
+  /** A browser can send anything, so whatever it says is checked here again. */
+  async function saveCreature(request: IncomingMessage, response: ServerResponse, player: string) {
+    if (!gate.isFromOurPage(request)) {
+      send(response, 403, 'Forbidden');
+      return;
+    }
+    const read = parseDesign(await readJson(request, MOST_SAVED_CHARACTERS));
+    // One that is saved already stays allowed, even when the numbers have changed since.
+    const isSame = (saved = saves.creatureOf(player)) =>
+      read.ok && saved && saveDesign(saved) === saveDesign(read.design);
+    if (!read.ok || !(isAllowed(read.design, allowance) || isSame())) {
+      send(response, 422, 'Not a creature that can be made here');
+      return;
+    }
+    // Nobody is there any more when the player was deleted while this arrived.
+    if (saves.saveCreature(player, read.design)) sendJson(response, {});
+    else showSignIn(response, 401);
   }
 
   async function useLink(request: IncomingMessage, response: ServerResponse) {
