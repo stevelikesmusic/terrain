@@ -54,11 +54,40 @@ function mottle(x: number, z: number, metres: number): number {
   return north * (1 - t) + south * t;
 }
 
-/** Metres to each side that are looked at, so that one kind of ground fades into the next. */
-const AROUND = [-4, 0, 4];
+/** Points of the grid to each side that are looked at, so that one kind of ground fades into the next. */
+const AROUND = [-2, 0, 2];
 
-function groundColor({ zoneAt }: Valley, x: number, z: number): Triple {
-  const near = AROUND.flatMap((east) => AROUND.map((south) => GROUND[zoneAt(x + east, z + south)]));
+/** How many points of the grid beyond a patch its colors look. */
+const MARGIN = 2;
+
+/**
+ * The zone of each point of the grid in and around a patch, worked out when first asked about. Its corners look at
+ * many of the same points, and working a zone out takes long.
+ */
+function zonesAround({ half, spacing, zoneAt }: Valley, patch: Patch) {
+  const side = patch.squares + 1 + 2 * MARGIN;
+  const known = new Array<Zone | undefined>(side * side);
+  return (column: number, row: number): Zone => {
+    const i = (row + MARGIN) * side + column + MARGIN;
+    known[i] ??= zoneAt(
+      (patch.column + column) * spacing - half,
+      (patch.row + row) * spacing - half,
+    );
+    return known[i];
+  };
+}
+
+/** `column` and `row` count the grid's points from the patch's corner. */
+function groundColor(
+  zoneOf: ReturnType<typeof zonesAround>,
+  { column, row }: { column: number; row: number },
+  x: number,
+  z: number,
+): Triple {
+  // Every second point, so 4 metres to each side.
+  const near = AROUND.flatMap((east) =>
+    AROUND.map((south) => GROUND[zoneOf(column + east, row + south)]),
+  );
   // Broad patches and small ones over them, some lighter and some a little yellower.
   const shade = 0.64 + 0.5 * mottle(x, z, 23) + 0.26 * mottle(x + 500, z, 7);
   const dry = 0.36 * (mottle(x, z + 500, 41) - 0.5);
@@ -98,6 +127,7 @@ const placeOf = ({ half, spacing }: Valley, patch: Patch, column: number, row: n
 export function groundMesh(valley: Valley, patch: Patch): Mesh {
   const { spacing, groundAt } = valley;
   const heightAt = (x: number, z: number) => groundAt(x, z).height;
+  const zoneOf = zonesAround(valley, patch);
   const corner = (column: number, row: number): Corner => {
     const [x, z] = placeOf(valley, patch, column, row);
     // Taken from the neighbors on both sides, also those in the next patch, so that no seam shows between them.
@@ -107,7 +137,7 @@ export function groundMesh(valley: Valley, patch: Patch): Mesh {
     return {
       position: [x, heightAt(x, z), z],
       normal: [-east / length, 1 / length, -south / length],
-      color: groundColor(valley, x, z),
+      color: groundColor(zoneOf, { column, row }, x, z),
     };
   };
   return meshOf(patch, corner, () => true);
