@@ -11,7 +11,7 @@ import {
 import { signIn } from '../server/testing/sign-in-page.ts';
 
 test.use({ viewport: { width: 800, height: 400 } });
-test.beforeEach(({ page }) => signIn(page));
+test.beforeEach(({ page }, running) => signIn(page, running));
 
 const sizeOf = (page: Page) =>
   page.locator('canvas').evaluate((canvas) => {

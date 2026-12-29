@@ -10,6 +10,7 @@ export const SETTINGS = {
     'mostVisitors',
     'mostConnectionsEach',
     'slowestRequestSeconds',
+    'friendsBehindSeconds',
     'wrongLinksEach',
     'wrongLinksInAll',
   ],

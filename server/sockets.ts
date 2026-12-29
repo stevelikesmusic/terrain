@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import {
+  CLOSED_BECAUSE,
   MOST_MESSAGE_BYTES,
   readDeviceMessage,
   type ServerMessage,
@@ -12,6 +13,7 @@ import { newComplaints } from './complaints.ts';
 import type { Gate } from './gate.ts';
 import type { Saves } from './saves.ts';
 import type { Device, SignIn } from './sign-in.ts';
+import { Turns } from './turns.ts';
 import { World, type WorldSettings } from './world.ts';
 
 export interface SocketOptions extends WorldSettings {
@@ -19,6 +21,7 @@ export interface SocketOptions extends WorldSettings {
   silentAfterSeconds: number;
   saveEverySeconds: number;
   mostPlayers: number;
+  friendsBehindSeconds: number;
   saves: Saves;
   signIn: SignIn;
   gate: Gate;
@@ -36,12 +39,11 @@ interface Connection {
 const MOST_SECONDS_TO_CATCH_UP = 1;
 /** A device that is told to leave and does not is cut off after this long. */
 const MOST_GOODBYE_MS = 1000;
-/** Told to a device whose player went on playing on another. */
-export const PLAYING_ELSEWHERE = 4001;
-/** Told to a device whose player has to wait until someone else leaves. */
-export const WORLD_FULL = 4002;
-/** Told to a device that may no longer play. */
-export const SIGNED_OUT = 4003;
+export const {
+  playingElsewhere: PLAYING_ELSEWHERE,
+  worldFull: WORLD_FULL,
+  signedOut: SIGNED_OUT,
+} = CLOSED_BECAUSE;
 /** The standard code for closing on a message that breaks the rules. */
 const BROKE_THE_RULES = 1008;
 
@@ -52,6 +54,7 @@ const BROKE_THE_RULES = 1008;
 export function openWorld(server: Server, options: SocketOptions): () => void {
   const { saves, signIn, gate } = options;
   const world = new World(options);
+  const turns = new Turns(Date.now);
   const sockets = new WebSocketServer({
     noServer: true,
     maxPayload: MOST_MESSAGE_BYTES,
@@ -86,8 +89,8 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     if (saving) save([connection]);
     world.leave(connection.id);
   };
-  const sendAway = (socket: WebSocket, code: number) => {
-    socket.close(code);
+  const sendAway = (socket: WebSocket, code: number, reason?: string) => {
+    socket.close(code, reason);
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
@@ -126,19 +129,30 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       refuse(connection, '500 Internal Server Error');
       return;
     }
-    if (!device || request.url !== '/world') {
+    // Taken apart by hand, since `URL` throws on some of the odd things that strangers send.
+    const [address, query] = (request.url ?? '').split('?');
+    if (!device || address !== '/world') {
       refuse(connection, '403 Forbidden');
       return;
     }
     const { player } = device;
     const isPlaying = [...connections.values()].some((playing) => playing.device.player === player);
+    const shown = new URLSearchParams(query).get('turn');
+    const turn = shown === null ? turns.open(player) : Number(shown);
+    const isOld = shown !== null && !turns.mayComeBack(player, turn);
     sockets.handleUpgrade(request, connection, head, (socket) => {
-      if (!isPlaying && connections.size >= options.mostPlayers) {
+      if (isOld) {
         socket.on('error', () => socket.terminate());
-        sendAway(socket, WORLD_FULL);
+        sendAway(socket, PLAYING_ELSEWHERE);
         return;
       }
-      send(socket, letIn(socket, device, place));
+      if (!isPlaying && connections.size >= options.mostPlayers) {
+        socket.on('error', () => socket.terminate());
+        sendAway(socket, WORLD_FULL, String(turn));
+        return;
+      }
+      const { friendsBehindSeconds } = options;
+      send(socket, { ...letIn(socket, device, place), turn, friendsBehindSeconds });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
         if (!playing) return;

@@ -49,6 +49,11 @@ Every number that affects play is in [shared/tuning/tuning.json](shared/tuning/t
 what it does. Change a `value` and restart the server. If something is wrong, the server says what and does not start.
 Each change is kept in `data/tuning-history.jsonl`. A new number also needs its name in `shared/tuning/tuning.ts`.
 
+## When a browser test fails
+
+It prints what the game was doing: connections opening and closing, frame times, what draws the picture, and lost graphics.
+With `pnpm dev`, the game says such things in the browser's console. The built game says nothing.
+
 ## Who may play
 
 Nobody gets anything but the sign-in page until their device is signed in. While the server runs, `pnpm invite Fern --new`
