@@ -23,16 +23,15 @@ December 29, 2026, late morning. Read `CLAUDE.md`, this, and section 5 or 6 of t
 
 ## In progress
 
-Everything up to 52, and 54, is merged: denser grass, browser tests in three parts, and both demos in `demos/`. Open:
-[53](https://github.com/stevelikesmusic/terrain/pull/53), the page where you shape a creature, now with zoom, waiting for `reviewer`. The briefs in
-`docs/next/` say what each session does.
+Everything up to 54 is merged: denser grass, browser tests in three parts, both demos in `demos/`, and the page where you
+shape a creature, with zoom. The briefs in `docs/next/` say what each session does.
 
 Before other players get bodies: a friend who stops soon after a network hiccup glides up to 27 cm over 8 seconds. See the
 suggestions on [45](https://github.com/stevelikesmusic/terrain/pull/45).
 
 ## Next, in this order
 
-- `builder`: finishing 53, then [playing as your creature](../next/builder.md), then friends' creatures. Then
+- `builder`: [playing as your creature](../next/builder.md), then friends' creatures. Then
   [how bodies move](../superpowers/specs/2026-12-29-body-movement.md), then skin. The walk is saved on `a1-walk`, in
   `client/creature/WALKING.md`.
 - `builder-2`: working on [the demo's look on High](../next/builder-2.md), since the user misses it (textured ground, real shadows, rocks, moss, flowers, mushrooms, vines, warm light;

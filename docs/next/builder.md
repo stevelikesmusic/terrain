@@ -1,7 +1,6 @@
 # Next task for `builder`: play as the creature you made
 
-Start once [53](https://github.com/stevelikesmusic/terrain/pull/53) (the page `/create`) is merged. Your last handoff is the
-latest comment there. The plan is [A2, first version, step 3](../superpowers/plans/2026-12-28-stage-1a-plan.md). The user asked
+[53](https://github.com/stevelikesmusic/terrain/pull/53) (the page `/create`) is merged. Your last handoff is a comment there. The plan is [A2, first version, step 3](../superpowers/plans/2026-12-28-stage-1a-plan.md). The user asked
 for this: save the creature you shaped, and enter the game as it.
 
 **Done when** a player shapes a creature at `/create`, presses one big button, and walks in the valley as that creature. After
@@ -23,6 +22,7 @@ Two pull requests, so that the user can play sooner:
   from what is on main if the saved walk isn't ready. Friends still see the plain shape; that is the next task.
 - No long pause when the body appears: at most one missed frame. The look-test body took 33 to 316 ms, so prepare its
   materials ahead.
+- `BodyView` can't free its geometry yet. Add that, since bodies will come and go.
 - The camera fits small and long bodies, and feet stay on the ground on slopes.
 
 ## 2. Walk its own way
@@ -33,7 +33,7 @@ Two pull requests, so that the user can play sooner:
 - Bumping legs are paused (the plan says until before J4). Don't work on them here.
 
 ## Not in this task
-Friends' creatures, sound, names, new parts, skin. Friends' creatures come right after, and need the glide after a network
+Friends' creatures, sound, names, new parts, skin, stretching the tail (the user wants it later). Friends' creatures come right after, and need the glide after a network
 hiccup fixed first (`#waitLess` and `#eased` in `server/world.ts`, see [45](https://github.com/stevelikesmusic/terrain/pull/45)).
 
 ## How
