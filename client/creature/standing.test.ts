@@ -1,0 +1,157 @@
+import type { Design } from '@terrain/shared/design/format.ts';
+import { change, partsOf, withoutParts } from '@terrain/shared/testing/bodies.ts';
+import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
+import { crowdedLegs, randomDesign } from '@terrain/shared/testing/random-designs.ts';
+import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
+import * as fc from 'fast-check';
+import { describe, expect, test } from 'vitest';
+import { overlap } from '../testing/overlap.ts';
+import { type Point, type StandingBody, standing, type Volume } from './standing.ts';
+
+const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const lowest = ({ from, to, fromRadius, toRadius, tall }: Volume) =>
+  Math.min(from.y - fromRadius * tall, to.y - toRadius * tall);
+const trunkOf = (body: StandingBody) => body.volumes.filter(({ of }) => of === 'trunk');
+const legLengths = (lengths: number[]) =>
+  change(trundler, (d) => {
+    partsOf(d, 'leg').forEach((leg, i) => {
+      leg.length = lengths[i] ?? leg.length;
+    });
+  });
+
+const everyBody = async (check: (body: StandingBody, design: Design) => void) => {
+  for (const designs of [randomDesign, crowdedLegs])
+    await fc.assert(
+      fc.property(designs, (design) => check(standing(design), design)),
+      randomRuns(500),
+    );
+};
+
+describe('what carries a body', () => {
+  test.each([
+    ['two legs', strider, 'legs'],
+    ['six legs', trundler, 'legs'],
+    ['no legs', ribbon, 'belly'],
+    ['legs too short to reach the ground', legLengths([100, 100, 100]), 'belly'],
+    ['long legs', legLengths([1000, 1000, 1000]), 'legs'],
+  ] as const)('a creature with %s', (_, design, carriedBy) => {
+    expect(standing(design).carriedBy).toBe(carriedBy);
+  });
+
+  test('a body on its legs keeps its belly off the ground and its weight between its feet', async () => {
+    let seen = 0;
+    await everyBody((body) => {
+      if (body.carriedBy !== 'legs') return;
+      seen++;
+      const reach = body.volumes
+        .filter((volume) => volume.of === 'foot' && lowest(volume) < 0.002)
+        .flatMap(({ from, to, fromRadius, toRadius }) => [
+          Math.min(from.z - fromRadius, to.z - toRadius),
+          Math.max(from.z + fromRadius, to.z + toRadius),
+        ]);
+      expect(body.weightAt.z).toBeGreaterThanOrEqual(Math.min(...reach));
+      expect(body.weightAt.z).toBeLessThanOrEqual(Math.max(...reach));
+      expect(Math.min(...trunkOf(body).map(lowest))).toBeGreaterThan(0);
+    });
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  test('a body without legs that can carry it lies on the ground', async () => {
+    let seen = 0;
+    await everyBody((body) => {
+      if (body.carriedBy !== 'belly') return;
+      seen++;
+      expect(Math.min(...body.volumes.map(lowest))).toBeCloseTo(0, 3);
+    });
+    expect(seen).toBeGreaterThan(0);
+  });
+});
+
+describe('legs', () => {
+  test('legs keep the length that the player gave them, and bend at the knee', async () => {
+    await everyBody(({ legs }, design) => {
+      for (const { id, hip, knee, ankle } of legs) {
+        const leg = partsOf(design, 'leg').find((part) => part.id === id);
+        const [length, share] = [(leg?.length ?? 0) / 1000, (leg?.knee ?? 0) / 100];
+        expect(apart(hip, knee)).toBeCloseTo(length * share, 6);
+        expect(apart(knee, ankle)).toBeCloseTo(length * (1 - share), 6);
+        expect(apart(hip, ankle)).toBeLessThan(length * 0.99);
+      }
+    });
+  });
+
+  test('a body leans so that legs of different lengths all stand on the ground', () => {
+    const { legs } = standing(withoutPair(legLengths([700, 0, 450]), 1));
+    expect(legs.map(({ onGround }) => onGround)).toEqual([true, true, true, true]);
+  });
+
+  test('a leg far shorter than the others hangs, and the others carry the body', () => {
+    const body = standing(legLengths([900, 150, 900]));
+    const middle = partsOf(trundler, 'leg')[1]?.id;
+    expect(body.carriedBy).toBe('legs');
+    for (const { id, onGround } of body.legs) expect(onGround).toBe(id !== middle);
+  });
+
+  test('a pair of legs is the same on both sides, with the right one on the right', async () => {
+    await everyBody(({ legs }) => {
+      const right = legs.filter(({ side }) => side === 'right');
+      const left = legs.filter(({ side }) => side === 'left');
+      expect(left).toHaveLength(right.length);
+      right.forEach((leg, i) => {
+        // It looks along +z with +y up, so its right is towards -x.
+        expect(leg.ankle.x).toBeLessThan(0);
+        expect(left[i]?.ankle).toEqual({ ...leg.ankle, x: -leg.ankle.x });
+      });
+    });
+  });
+});
+
+describe('parts of a body', () => {
+  test('nothing sinks into the ground', async () => {
+    await everyBody(({ volumes }) => {
+      expect(Math.min(...volumes.map(lowest))).toBeGreaterThan(-0.002);
+    });
+  });
+
+  test('no leg reaches more than 20 mm into the body or another leg', async () => {
+    await everyBody(({ volumes }) => {
+      // Where a thigh joins the body, the two are meant to be one.
+      const lower = volumes.filter(({ of }) => of === 'shin' || of === 'foot');
+      const limbs = volumes.filter(({ of }) => of === 'thigh' || of === 'shin' || of === 'foot');
+      const rest = volumes.filter(({ of }) => of === 'trunk' || of === 'tail' || of === 'head');
+      for (const limb of lower)
+        for (const other of [...rest, ...limbs.filter(({ limb: l }) => l !== limb.limb)])
+          expect(overlap(limb, other), `${limb.of} ${limb.limb} in ${other.of}`).toBeLessThan(0.02);
+    });
+  });
+
+  test('the back keeps the bends that the player gave it', async () => {
+    await everyBody((body, design) => {
+      const slope = trunkOf(body).map(({ from, to }) => Math.atan2(to.y - from.y, to.z - from.z));
+      design.spine.slice(1).forEach(({ bend }, i) => {
+        const turn = (slope[i + 1] ?? 0) - (slope[i] ?? 0);
+        expect(Math.atan2(Math.sin(turn), Math.cos(turn))).toBeCloseTo((bend * Math.PI) / 180, 6);
+      });
+    });
+  });
+
+  test('a creature looks ahead, whatever its neck does', async () => {
+    await everyBody(({ volumes }) => {
+      const head = volumes.find(({ of }) => of === 'head') as Volume;
+      expect(head.to.z).toBeGreaterThan(head.from.z);
+    });
+  });
+
+  test('a creature without a tail stands too', () => {
+    const { carriedBy, volumes } = standing(withoutParts(strider, 'tail'));
+    expect(carriedBy).toBe('legs');
+    expect(volumes.some(({ of }) => of === 'tail')).toBe(false);
+  });
+});
+
+function withoutPair(design: Design, index: number) {
+  return change(design, (d) => {
+    const gone = partsOf(d, 'leg')[index]?.id;
+    d.parts = d.parts.filter(({ id, on }) => id !== gone && on !== gone);
+  });
+}
