@@ -6,8 +6,10 @@ You review and test Terrain. [Your last handoff](https://github.com/stevelikesmu
 in the order they come:
 - **`builder-2`: the demo's plants on High**, from [its brief](builder-2.md). High keeps at least 60 frames a second on the user's
   Mac, with the graphics card's time per frame measured, and Low gets no heavier. Look at both, beside `demos/bodies`.
-- **`builder`: every body walks its own way**, part 2 of [its brief](builder.md). What the server allows and what the screen shows
-  must agree on the pace. Watch it move, in films too: bodies with 0 to 4 pairs of legs, on slopes, starting, stopping, turning.
+- **`builder`: creatures that move with their whole body**, then **every body walks its own way**, two pull requests from
+  [its brief](builder.md). The user found the game stilted beside the demo: watch both move, side by side, from the films and in the
+  game: 0 to 4 pairs of legs, on slopes, starting, stopping, turning, standing. Still pictures aren't enough. In the second one, what
+  the server allows and what the screen shows must agree on the pace.
 
 The repository is public: keep names of children, invites, addresses and personal folder paths out of everything you post. Check that the description has
 steps with which the user can try it. Message `leader` once per pull request, when it is approved, or if you're blocked. You
