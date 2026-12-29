@@ -97,13 +97,14 @@ export function live(design: Design, stays: Stay[], tuning: Tuning): Life {
         toWater -= metres;
         if (toWater > 0) continue;
         reserves = drink(reserves, needs);
-        toWater = zone.metresToWater;
+        // What is left of the step counts towards the next trip.
+        toWater += zone.metresToWater;
         goal = undefined;
       } else {
         toFood -= metres;
         if (toFood > 0) continue;
         reserves = eat(reserves, food.energy, needs);
-        toFood = food.metres;
+        toFood += food.metres;
         if (share.food >= FULL) goal = undefined;
       }
     }
