@@ -118,6 +118,17 @@ interface Field {
   tall: number;
   /** How many blocks along each side it is cut into, to leave out those out of sight. */
   cells: number;
+  edge: Edge;
+}
+
+/**
+ * How a field thins out, in shares of its width. Each tuft ends somewhere within `scatter` of half the width, and
+ * shrinks away over `over`. A field around a finer one grows in between the two shares in `inside`.
+ */
+interface Edge {
+  scatter: number;
+  over: number;
+  inside: number[];
 }
 
 /** A field of grass, as blocks of tufts. */
@@ -135,7 +146,7 @@ function grass(
   scene: Scene,
   model: BufferGeometry,
   count: number,
-  { tile, inside, tall, cells }: Field,
+  { tile, inside, tall, cells, edge: thins }: Field,
   ground: { texture: Texture; side: number; half: number; spacing: number },
 ): Grass {
   const each = Math.round(count / (cells * cells));
@@ -169,10 +180,15 @@ function grass(
   const where = at.add(ground.half).div(ground.spacing).add(0.5).div(ground.side);
   const here = texture(ground.texture, where, 0);
   const away = length(at.sub(around));
-  // Each tuft has its own distance to end at, so that the grass thins out and has no edge.
-  const end = fract(tuft.z.mul(7.31)).mul(0.24).add(0.26).mul(tile);
-  const edge = smoothstep(end, end.sub(tile * 0.12), away).mul(
-    inside > 0 ? smoothstep(inside * 0.22, inside * 0.46, away) : 1,
+  // Where tufts are many, each ends at its own distance, so that the grass has no edge to see. Where they are
+  // few, that would leave too little of it.
+  const end = fract(tuft.z.mul(7.31))
+    .mul(thins.scatter)
+    .add(0.5 - thins.scatter)
+    .mul(tile);
+  const [bare = 0, grown = 0] = thins.inside;
+  const edge = smoothstep(end, end.sub(tile * thins.over), away).mul(
+    inside > 0 ? smoothstep(inside * bare, inside * grown, away) : 1,
   );
   const grows = smoothstep(0, 0.2, here.g.sub(tuft.w.mul(0.9)));
   const size = grows.mul(edge).mul(tuft.w.mul(0.5).add(0.8)).mul(tall);
@@ -312,7 +328,7 @@ async function grow(
   const { tufts, tile } = amounts.grass;
   const { cells } = amounts.grass;
   const far = amounts.farGrass;
-  const fine = { tile, inside: 0, cells };
+  const fine = { tile, inside: 0, cells, edge: amounts.grassEdge };
   const fields = [
     grass(scene, model('grassA'), Math.round(tufts * 0.7), { ...fine, tall: 1.1 }, ground),
     grass(scene, model('grassB'), Math.round(tufts * 0.3), { ...fine, tall: 1 }, ground),
@@ -320,7 +336,7 @@ async function grow(
       scene,
       model('grassFar'),
       far.tufts,
-      { tile: far.tile, inside: tile, tall: 1.5, cells: far.cells },
+      { tile: far.tile, inside: tile, tall: 1.5, cells: far.cells, edge: amounts.grassEdge },
       ground,
     ),
   ];

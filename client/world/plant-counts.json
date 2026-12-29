@@ -5,6 +5,7 @@
     "ferns": { "metres": 40, "fade": 15, "share": 1 },
     "grass": { "tufts": 24000, "tile": 24, "cells": 4 },
     "farGrass": { "tufts": 40000, "tile": 90, "cells": 6 },
+    "grassEdge": { "scatter": 0.24, "over": 0.12, "inside": [0.22, 0.46] },
     "haze": { "from": 20, "to": 260 }
   },
   "low": {
@@ -13,6 +14,7 @@
     "ferns": { "metres": 10, "share": 0.25 },
     "grass": { "tufts": 350, "tile": 14, "cells": 1 },
     "farGrass": { "tufts": 350, "tile": 32, "cells": 1 },
+    "grassEdge": { "scatter": 0, "over": 0.16, "inside": [0.34, 0.5] },
     "haze": { "from": 20, "to": 260 }
   }
 }
