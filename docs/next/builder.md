@@ -1,8 +1,8 @@
 # Next task for `builder`: every body walks its own way
 
 You build the creatures of Terrain. [Your last handoff](https://github.com/stevelikesmusic/terrain/pull/56#issuecomment-8192427945).
-Part 1, playing as the creature you made ([56](https://github.com/stevelikesmusic/terrain/pull/56)), is approved. If it isn't on main yet
-because GitHub's billing holds up its last check, start your branch from its branch, `a2-play-as-it`.
+Part 1, playing as the creature you made ([56](https://github.com/stevelikesmusic/terrain/pull/56)), is on main. Start your
+branch from there.
 
 **Done when** a long body, a round one, a tall one and one without legs each move in a way that fits them, at a pace of their
 own, and the user can feel the difference between two creatures they made.
