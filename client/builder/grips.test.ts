@@ -85,7 +85,7 @@ describe('grabbing the body itself', () => {
   });
 
   test('by its belly makes that spot fatter when it is pulled down', () => {
-    const middle = volumes.filter(({ of }) => of === 'trunk')[3] as (typeof volumes)[number];
+    const middle = volumes.filter(({ of }) => of === 'trunk')[2] as (typeof volumes)[number];
     const belly = { ...middle.to, y: middle.to.y - middle.toRadius * 0.8 };
     const grip = grab(belly) as Grip;
     const { design } = pull(starter, grip, { right: 0, down: 20 }, fromLeft);

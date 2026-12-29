@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./builder/create.css" />
+    <title>Terrain: shape a creature</title>
+  </head>
+  <body class="create">
+    <div class="stage"></div>
+    <a class="back card" href="/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5 7 12l7 7" /></svg>
+      Back to the game
+    </a>
+    <p class="says" role="status"></p>
+    <section class="colors" aria-label="Colors" hidden></section>
+    <section class="tools" aria-label="Tools">
+      <button type="button" class="card" data-does="add">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 4c0 4 3 5 3 8s-2 4-2 7h4M12 12h9M16.5 7.5v9" />
+        </svg>
+        Add legs
+      </button>
+      <button type="button" class="card" data-does="remove">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 4c0 4 3 5 3 8s-2 4-2 7h4M12 12h9" />
+        </svg>
+        Remove legs
+      </button>
+      <button type="button" class="card" data-does="color" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3Z" />
+        </svg>
+        Color
+      </button>
+      <button type="button" class="card" data-does="undo">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9" />
+        </svg>
+        Undo
+      </button>
+      <button type="button" class="card" data-does="redo">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m16 5 4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h5" />
+        </svg>
+        Redo
+      </button>
+      <button type="button" class="card" data-does="restart">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3c4 0 6.5 6 6.5 10.5a6.5 6.5 0 0 1-13 0C5.5 9 8 3 12 3ZM6 12l3 2 3-3 3 3 3-2" />
+        </svg>
+        Start again
+      </button>
+    </section>
+    <script type="module" src="./builder/create.ts"></script>
+  </body>
+</html>

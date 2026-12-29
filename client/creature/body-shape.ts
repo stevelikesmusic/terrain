@@ -14,8 +14,8 @@ export interface Shape {
 
 export type Detail = 'high' | 'low';
 interface Fineness {
-  /** Rings along each piece of the back, and points around it. */
-  trunk: { along: number; around: number };
+  /** Rings along each piece of the body, and points around it. */
+  trunk: { tail: number; back: number; head: number; around: number };
   leg: { along: number; around: number };
   /** Rings that round off each end. */
   cap: number;
@@ -23,16 +23,16 @@ interface Fineness {
 }
 const FINENESS: Record<Detail, Fineness> = {
   high: {
-    trunk: { along: 5, around: 40 },
+    trunk: { tail: 4, back: 6, head: 10, around: 44 },
     leg: { along: 7, around: 20 },
-    cap: 7,
+    cap: 9,
     eye: { along: 14, around: 20 },
   },
   low: {
-    trunk: { along: 3, around: 24 },
+    trunk: { tail: 2, back: 3, head: 7, around: 28 },
     leg: { along: 4, around: 12 },
-    cap: 4,
-    eye: { along: 8, around: 12 },
+    cap: 5,
+    eye: { along: 8, around: 14 },
   },
 };
 
@@ -61,14 +61,15 @@ export function bodyShape(
   const [base, belly] = [linear(design.color.base), linear(design.color.belly)];
   const trunk = volumes.filter(({ limb }) => limb === undefined);
 
-  const underneath = (_: Point, normal: Point) =>
-    blend(base, belly, smooth((-normal.y - 0.15) / 0.6));
-  surface.tube(capped(backbone(trunk, fine.trunk.along), fine.cap), fine.trunk.around, underneath);
+  // A few shades from the back to the belly, made once.
+  const shades = Array.from({ length: 33 }, (_, i) => blend(base, belly, i / 32));
+  const underneath = (up: number) => shades[Math.round(smooth((-up - 0.15) / 0.6) * 32)] as Paint;
+  surface.tube(capped(backbone(trunk, fine.trunk), fine.cap), fine.trunk.around, underneath);
 
   const limbs = new Set(volumes.flatMap(({ limb }) => limb ?? []));
   for (const limb of limbs) {
     const isChosen = chosen !== undefined && limb.startsWith(`${chosen} `);
-    const color = isChosen ? blend(base, [1, 1, 0.75], 0.45) : base;
+    const color = isChosen ? blend(base, [1, 1, 0.8], 0.22) : base;
     drawLeg(
       surface,
       volumes.filter((one) => one.limb === limb),
@@ -81,80 +82,161 @@ export function bodyShape(
   return surface.shape();
 }
 
-/** Everything drawn so far. */
+/** The sines and cosines for this many points around a ring. */
+const circles = new Map<number, { cos: number; sin: number }[]>();
+function circle(points: number) {
+  const known = circles.get(points);
+  if (known) return known;
+  const made = Array.from({ length: points }, (_, i) => {
+    const angle = (i / points) * 2 * Math.PI;
+    return { cos: Math.cos(angle), sin: Math.sin(angle) };
+  });
+  circles.set(points, made);
+  return made;
+}
+
+/** Everything drawn so far. This runs in every frame while a finger moves, so its loops make no objects. */
 class Surface {
-  readonly #positions: number[] = [];
-  readonly #normals: number[] = [];
-  readonly #colors: number[] = [];
+  #positions = new Float32Array(3 * 4096);
+  #normals = new Float32Array(3 * 4096);
+  #colors = new Float32Array(3 * 4096);
+  #count = 0;
   readonly #index: number[] = [];
 
-  /** A closed skin over these rings. The first and last ring have no size, so nothing is left open. */
+  /**
+   * A closed skin over these rings. The first and last ring have no size, so nothing is left open. `paint` gets the
+   * direction of the skin and the number of the ring, and `bend` may turn that direction.
+   */
   tube(
     rings: Ring[],
     around: number,
-    paint: (at: Point, normal: Point) => Paint,
-    bend: (at: Point, normal: Point) => Point = (_, normal) => normal,
+    paint: (up: number, ring: number) => Paint,
+    bend?: (at: Point, normal: Point, ring: number) => Point,
   ) {
-    const first = this.#positions.length / 3;
-    const spots = rings.map((ring) => {
-      return Array.from({ length: around }, (_, i) => {
-        const angle = (i / around) * 2 * Math.PI;
-        const [x, y] = [Math.cos(angle) * ring.radius, Math.sin(angle) * ring.radius * ring.tall];
-        return add(add(ring.at, ring.side, x), ring.up, y);
-      });
-    });
-    rings.forEach((ring, r) => {
-      const [before, after] = [spots[Math.max(0, r - 1)], spots[Math.min(rings.length - 1, r + 1)]];
-      const isEnd = r === 0 || r === rings.length - 1;
-      const ahead = cross(ring.side, ring.up);
-      for (let i = 0; i < around; i++) {
-        const at = spots[r]?.[i] as Point;
-        const along = minus(after?.[i] as Point, before?.[i] as Point);
-        const next = spots[r]?.[(i + 1) % around] as Point;
-        const last = spots[r]?.[(i + around - 1) % around] as Point;
-        const outward = isEnd
-          ? add({ x: 0, y: 0, z: 0 }, ahead, r === 0 ? -1 : 1)
-          : cross(minus(next, last), along);
-        // Where a sharp bend folds the skin over itself, its direction is of no use.
-        const straight = minus(at, ring.at);
-        const usable = size(outward) > 1e-12 ? unit(outward) : unit(straight);
-        const normal = bend(at, isEnd || dot(usable, straight) >= 0 ? usable : unit(straight));
-        this.#positions.push(at.x, at.y, at.z);
-        this.#normals.push(normal.x, normal.y, normal.z);
-        this.#colors.push(...paint(at, normal));
+    const first = this.#count;
+    this.#makeRoom(rings.length * around);
+    const [positions, normals, colors] = [this.#positions, this.#normals, this.#colors];
+    const points = circle(around);
+    let p = first * 3;
+    for (const { at, side, up, radius, tall } of rings)
+      for (const { cos, sin } of points) {
+        const across = cos * radius;
+        const high = sin * radius * tall;
+        positions[p++] = at.x + side.x * across + up.x * high;
+        positions[p++] = at.y + side.y * across + up.y * high;
+        positions[p++] = at.z + side.z * across + up.z * high;
       }
-    });
-    for (let r = 0; r < rings.length - 1; r++)
+
+    const last = rings.length - 1;
+    const place = (corner: number, axis: number) => positions[corner * 3 + axis] as number;
+    for (let r = 0; r <= last; r++) {
+      const { at, side, up } = rings[r] as Ring;
+      const isEnd = r === 0 || r === last;
+      const ahead = cross(side, up);
+      const way = r === 0 ? -1 : 1;
+      const row = first + r * around;
+      for (let i = 0; i < around; i++) {
+        const corner = row + i;
+        let x = ahead.x * way;
+        let y = ahead.y * way;
+        let z = ahead.z * way;
+        if (!isEnd) {
+          const next = row + ((i + 1) % around);
+          const before = row + ((i + around - 1) % around);
+          const ax = place(next, 0) - place(before, 0);
+          const ay = place(next, 1) - place(before, 1);
+          const az = place(next, 2) - place(before, 2);
+          const bx = place(corner + around, 0) - place(corner - around, 0);
+          const by = place(corner + around, 1) - place(corner - around, 1);
+          const bz = place(corner + around, 2) - place(corner - around, 2);
+          x = ay * bz - az * by;
+          y = az * bx - ax * bz;
+          z = ax * by - ay * bx;
+          const outX = place(corner, 0) - at.x;
+          const outY = place(corner, 1) - at.y;
+          const outZ = place(corner, 2) - at.z;
+          // Where a sharp bend folds the skin over itself, its direction is of no use.
+          if (x * outX + y * outY + z * outZ <= 0) {
+            x = outX;
+            y = outY;
+            z = outZ;
+          }
+        }
+        const long = Math.sqrt(x * x + y * y + z * z) || 1;
+        x /= long;
+        y /= long;
+        z /= long;
+        if (bend) {
+          const spot = { x: place(corner, 0), y: place(corner, 1), z: place(corner, 2) };
+          ({ x, y, z } = bend(spot, { x, y, z }, r));
+        }
+        const color = paint(y, r);
+        const n = corner * 3;
+        for (let axis = 0; axis < 3; axis++) colors[n + axis] = color[axis] as number;
+        normals[n] = x;
+        normals[n + 1] = y;
+        normals[n + 2] = z;
+      }
+    }
+    for (let r = 0; r < last; r++)
       for (let i = 0; i < around; i++) {
         const next = (i + 1) % around;
         const [a, b] = [first + r * around + i, first + r * around + next];
         const [c, d] = [a + around, b + around];
         // The ends are points, so half of their triangles have nothing to show.
         if (r > 0) this.#index.push(a, b, c);
-        if (r < rings.length - 2) this.#index.push(b, d, c);
+        if (r < last - 1) this.#index.push(b, d, c);
       }
+    this.#count += rings.length * around;
   }
 
-  ball(at: Point, radius: number, { along, around }: Fineness['eye'], color: Paint) {
-    const rings = Array.from({ length: along + 1 }, (_, i): Ring => {
-      const angle = (i / along) * Math.PI;
-      const isEnd = i === 0 || i === along;
+  #makeRoom(corners: number) {
+    const needed = (this.#count + corners) * 3;
+    if (needed <= this.#positions.length) return;
+    const larger = (old: Float32Array<ArrayBuffer>) => {
+      const next = new Float32Array(Math.max(needed, old.length * 2));
+      next.set(old);
+      return next;
+    };
+    this.#positions = larger(this.#positions);
+    this.#normals = larger(this.#normals);
+    this.#colors = larger(this.#colors);
+  }
+
+  /** A ball whose first ring lies towards `looks`. `paint` gets the angle away from that, in radians. */
+  ball(
+    at: Point,
+    radius: number,
+    looks: Point,
+    { along, around }: Fineness['eye'],
+    paint: (angle: number) => Paint,
+    /** Where the color changes, for a clean edge. */
+    edge?: number,
+  ) {
+    const angles = Array.from({ length: along + 1 }, (_, i) => (i / along) * Math.PI);
+    if (edge !== undefined) angles.push(edge - 0.02, edge + 0.02);
+    angles.sort((a, b) => a - b);
+    const side = unit(cross({ x: 0, y: 1, z: 0 }, looks));
+    const rings = angles.toReversed().map((angle, i): Ring => {
+      const isEnd = i === 0 || i === angles.length - 1;
       return {
-        at: { ...at, z: at.z - Math.cos(angle) * radius },
-        side: { x: 1, y: 0, z: 0 },
-        up: { x: 0, y: 1, z: 0 },
+        at: add(at, looks, Math.cos(angle) * radius),
+        side,
+        up: cross(looks, side),
         radius: isEnd ? 0 : Math.sin(angle) * radius,
         tall: 1,
       };
     });
-    this.tube(rings, around, () => color);
+    const paints = angles.toReversed().map(paint);
+    this.tube(rings, around, (_, ring) => paints[ring] as Paint);
   }
 
   shape(): Shape {
+    const used = this.#count * 3;
     return {
-      positions: new Float32Array(this.#positions),
-      normals: new Float32Array(this.#normals),
-      colors: new Float32Array(this.#colors),
+      positions: this.#positions.subarray(0, used),
+      normals: this.#normals.subarray(0, used),
+      colors: this.#colors.subarray(0, used),
       index: this.#index,
     };
   }
@@ -164,38 +246,58 @@ interface Knot {
   at: Point;
   radius: number;
   tall: number;
+  /** Rings from here to the next knot. */
+  steps: number;
 }
 
 /** Rings from the tip of the tail, over the back, to the front of the head. All in the plane x = 0. */
-function backbone(trunk: Volume[], along: number): Ring[] {
+function backbone(trunk: Volume[], steps: Fineness['trunk']): Ring[] {
   const back = trunk.filter(({ of }) => of === 'trunk');
   const tail = trunk.filter(({ of }) => of === 'tail');
   const head = trunk.find(({ of }) => of === 'head') as Volume;
   const knots: Knot[] = tail
     .toReversed()
-    .map(({ to, toRadius }) => ({ at: to, radius: toRadius, tall: 1 }));
+    .map(({ to, toRadius }) => ({ at: to, radius: toRadius, tall: 1, steps: steps.tail }));
   back.forEach(({ from, fromRadius, tall }, i) => {
     const behind = back[i - 1];
-    knots.push({ at: from, radius: fromRadius, tall: behind ? (behind.tall + tall) / 2 : tall });
+    const last = i === back.length - 1;
+    knots.push({
+      ...{ at: from, radius: fromRadius, tall: behind ? (behind.tall + tall) / 2 : tall },
+      // The last one swells into the head.
+      steps: last ? steps.head : steps.back,
+    });
   });
   const neck = back.at(-1)?.toRadius ?? 0;
   knots.push(
-    { at: head.from, radius: Math.max(neck, head.fromRadius), tall: head.tall },
-    { at: head.to, radius: head.toRadius, tall: head.tall },
+    {
+      at: head.from,
+      radius: Math.max(neck, head.fromRadius * 0.96),
+      tall: head.tall,
+      steps: steps.head,
+    },
+    // Round as far as its middle, and only then narrower towards the nose.
+    {
+      at: mixPoints(head.from, head.to, 0.5),
+      radius: head.fromRadius,
+      tall: head.tall,
+      steps: steps.head,
+    },
+    { at: head.to, radius: head.toRadius, tall: head.tall, steps: steps.head },
   );
-  return throughKnots(knots, along).map(({ at, radius, tall }, i, all) => {
+  return throughKnots(knots).map(({ at, radius, tall }, i, all) => {
     const [behind, ahead] = [all[i - 1] ?? all[i], all[i + 1] ?? all[i]] as [Knot, Knot];
     const way = unit(minus(ahead.at, behind.at));
     return { at, radius, tall, side: { x: 1, y: 0, z: 0 }, up: { x: 0, y: way.z, z: -way.y } };
   });
 }
 
-/** A smooth line through all of these, with this many steps from each to the next. */
-function throughKnots(knots: Knot[], steps: number): Knot[] {
+/** A smooth line through all of these. */
+function throughKnots(knots: Knot[]): Knot[] {
   const smoothed: Knot[] = [];
   for (let i = 0; i < knots.length - 1; i++) {
     const at = (n: number) => knots[clamp(n, 0, knots.length - 1)] as Knot;
     const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const { steps } = b;
     for (let s = 0; s < steps; s++) {
       const t = s / steps;
       const curve = (value: (knot: Knot) => number) => through([a, b, c, d].map(value), t);
@@ -208,6 +310,7 @@ function throughKnots(knots: Knot[], steps: number): Knot[] {
           high * 1.05,
         ),
         tall: b.tall + (c.tall - b.tall) * smooth(t),
+        steps,
       });
     }
   }
@@ -276,7 +379,9 @@ function drawLeg(surface: Surface, leg: Volume[], trunk: Volume[], color: Paint,
     return { at, radius, side, up: cross(way, side), tall: 1 };
   });
   // Near the body, a leg takes the light as the body does, which hides the seam between them.
-  const melt = (at: Point, normal: Point): Point => {
+  const lastNear = fine.cap + steps;
+  const melt = (at: Point, normal: Point, ring: number): Point => {
+    if (ring > lastNear) return normal;
     const { away, outward } = nearest(at, trunk);
     const share = smooth(1 - away / (thigh.fromRadius * 0.9));
     return unit(add(add({ x: 0, y: 0, z: 0 }, normal, 1 - share), outward, share));
@@ -302,6 +407,8 @@ function drawFoot(
 
 const WHITE: Paint = [0.95, 0.95, 0.92];
 const BLACK: Paint = [0.012, 0.012, 0.02];
+/** How large a pupil is, as an angle from its middle. */
+const PUPIL = 0.72;
 
 function drawFace(surface: Surface, design: Design, trunk: Volume[], base: Paint, fine: Fineness) {
   const head = trunk.find(({ of }) => of === 'head') as Volume;
@@ -322,20 +429,24 @@ function drawFace(surface: Surface, design: Design, trunk: Volume[], base: Paint
       const out = { x: -Math.sin(angle) * twin, y: Math.cos(angle) * head.tall, z: 0 };
       const middle = add(at, out, across - radius * 0.35);
       const looks = unit(add(unit(out), { x: 0, y: -0.1, z: 1 }, 1.1));
-      surface.ball(middle, radius, fine.eye, WHITE);
-      surface.ball(add(middle, looks, radius * 0.46), radius * 0.64, fine.eye, BLACK);
-      const glint = unit(add(looks, { x: 0.15, y: 0.75, z: 0 }));
-      surface.ball(add(middle, glint, radius * 0.98), radius * 0.17, fine.eye, WHITE);
+      surface.ball(
+        ...[middle, radius, looks, fine.eye],
+        (angle) => (angle < PUPIL ? BLACK : WHITE),
+        PUPIL,
+      );
+      const glint = unit(add(looks, { x: 0, y: 1, z: 0 }, 0.42));
+      const small = { along: 5, around: 8 };
+      surface.ball(add(middle, glint, radius * 0.9), radius * 0.17, looks, small, () => WHITE);
     }
   }
-  for (const { width } of partsOf('mouth')) drawSmile(surface, head, width / 1000, base, fine);
+  for (const { width } of partsOf('mouth')) drawSmile(surface, head, width / 1000, base);
 }
 
 /** A thin, dark line around the front of the head, turned up at both ends. */
-function drawSmile(surface: Surface, head: Volume, width: number, base: Paint, fine: Fineness) {
+function drawSmile(surface: Surface, head: Volume, width: number, base: Paint) {
   const radius = head.toRadius;
   const widest = clamp(width / 2 / radius, 0.3, 1.1);
-  const steps = 12;
+  const steps = 10;
   const path = Array.from({ length: steps + 1 }, (_, i): Point => {
     const share = (i / steps) * 2 - 1;
     const [turn, rise] = [share * widest, -0.42 + 0.26 * share ** 2];
@@ -352,7 +463,7 @@ function drawSmile(surface: Surface, head: Volume, width: number, base: Paint, f
     return { at, side: cross(up, way), up, radius: radius * 0.045, tall: 1 };
   });
   const dark = blend(base, BLACK, 0.8);
-  surface.tube(capped(rings, 2), Math.min(8, fine.leg.around), () => dark);
+  surface.tube(capped(rings, 2), 6, () => dark);
 }
 
 /** How far a place is outside the body, and which way is out there. */

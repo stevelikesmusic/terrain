@@ -2,6 +2,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Design } from '../shared/design/format.ts';
 import { spineLength } from '../shared/design/rules.ts';
+import { starter } from '../client/builder/starter.ts';
 import { drawn } from '../client/testing/see.ts';
 import { signIn } from '../server/testing/sign-in-page.ts';
 
@@ -10,6 +11,7 @@ test.beforeEach(({ page }, running) => signIn(page, running));
 /** What the page keeps on this device, which is what a player gets back after opening it again. */
 const kept = (page: Page): Promise<Design> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('design') ?? 'null'));
+const starterLegs = starter.parts.find(({ type }) => type === 'leg')?.length;
 const legs = (design: Design) => design.parts.filter(({ type }) => type === 'leg');
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const dot = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -44,7 +46,9 @@ test('a player shapes a body with a mouse, takes it back, and finds it again aft
     .poll(async () => Math.abs((await middleOf(page, 'Stretch the front')).x - nose.x))
     .toBeGreaterThan(20);
   await page.mouse.up();
-  await expect.poll(async () => spineLength((await kept(page)).spine)).toBeGreaterThan(1050);
+  await expect
+    .poll(async () => spineLength((await kept(page)).spine))
+    .toBeGreaterThan(spineLength(start.spine) + 30);
   const long = await kept(page);
 
   await press(page, 'Undo');
@@ -74,7 +78,7 @@ test('the arrow keys do what a mouse does, and what they did can be undone in on
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
   await expect.poll(async () => legs(await kept(page))[0]?.length).toBeGreaterThan(450);
   await press(page, 'Start again');
-  expect(legs(await kept(page))[0]?.length).toBe(430);
+  expect(legs(await kept(page))[0]?.length).toBe(starterLegs);
   await page.keyboard.press('Control+z');
   await expect.poll(async () => legs(await kept(page))[0]?.length).toBeGreaterThan(450);
 });
@@ -90,7 +94,9 @@ test('the game leads to shaping a creature, and back', async ({ page }) => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 412, height: 800 }, hasTouch: true, isMobile: true });
 
-  test('a finger shapes the body, and everything to press is big enough for it', async ({ page }) => {
+  test('a finger shapes the body, and everything to press is big enough for it', async ({
+    page,
+  }) => {
     await open(page);
     const session = await page.context().newCDPSession(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>

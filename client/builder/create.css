@@ -1,0 +1,240 @@
+.create {
+  --ink: #24402c;
+  --card: #fffdf6;
+  --sun: #ffd65c;
+  color: var(--ink);
+  font-family: ui-rounded, system-ui, sans-serif;
+  /* Pressing for long would otherwise select words or open a menu. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+
+/* As large as a small finger needs. The part that shows is smaller, so that the creature stays in view. */
+.dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.dot::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border: 3px solid rgb(255 255 255 / 0.85);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.3);
+  box-shadow: 0 1px 4px rgb(20 40 25 / 0.35);
+  transition: inset 0.15s;
+}
+
+.dot:hover::before,
+.dot.held::before {
+  inset: 9px;
+  background: var(--sun);
+}
+
+.dot:focus-visible {
+  outline: none;
+}
+
+.dot:focus-visible::before {
+  inset: 9px;
+  outline: 3px solid var(--ink);
+}
+
+.dot.stopped::before {
+  animation: wobble 0.35s;
+}
+
+.stage.holding,
+.stage.holding .dot {
+  cursor: grabbing;
+}
+
+@keyframes wobble {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.tools,
+.colors {
+  position: fixed;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.tools {
+  right: max(0.75rem, env(safe-area-inset-right));
+  top: 50%;
+  grid-template-columns: 1fr;
+  width: 7rem;
+  transform: translateY(-50%);
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 48px;
+  border: 0;
+  border-radius: 1.1rem;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 2px 0 rgb(36 64 44 / 0.2);
+  touch-action: manipulation;
+}
+
+.tools .card {
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.5rem 0.25rem;
+  font-size: 0.95rem;
+}
+
+.card:active,
+.card[aria-expanded="true"] {
+  background: var(--sun);
+}
+
+.card:disabled {
+  opacity: 0.45;
+}
+
+.swatch {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  touch-action: manipulation;
+}
+
+.card:focus-visible,
+.swatch:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.card svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.back {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: max(0.75rem, env(safe-area-inset-left));
+  padding: 0 1rem 0 0.5rem;
+}
+
+.says {
+  position: fixed;
+  top: max(4.5rem, calc(env(safe-area-inset-top) + 4rem));
+  left: 50%;
+  max-width: 80vw;
+  margin: 0;
+  padding: 0.6rem 1.1rem;
+  border-radius: 1.1rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: center;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.says.shown {
+  opacity: 1;
+}
+
+.colors {
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 7.75rem);
+  top: 50%;
+  grid-template-columns: repeat(3, 52px);
+  padding: 0.75rem;
+  border-radius: 1.4rem;
+  background: var(--card);
+  box-shadow: 0 4px 16px rgb(36 64 44 / 0.25);
+  transform: translateY(-50%);
+}
+
+.colors[hidden] {
+  display: none;
+}
+
+.swatch[aria-pressed="true"] {
+  outline: 4px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* A phone held sideways has no room for six large buttons in one column. */
+@media (max-height: 500px) {
+  .tools {
+    grid-template-columns: 1fr 1fr;
+    width: 11.5rem;
+  }
+  .tools .card {
+    font-size: 0.85rem;
+  }
+  .colors {
+    right: calc(max(0.75rem, env(safe-area-inset-right)) + 12.25rem);
+  }
+}
+
+@media (orientation: portrait) {
+  .tools {
+    inset: auto max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+      max(0.75rem, env(safe-area-inset-left));
+    grid-template-columns: repeat(3, 1fr);
+    width: auto;
+    transform: none;
+  }
+  .colors {
+    inset: auto 50% calc(max(0.75rem, env(safe-area-inset-bottom)) + 10.5rem) auto;
+    grid-template-columns: repeat(6, 48px);
+    gap: 0.4rem;
+    transform: translateX(50%);
+  }
+  .swatch {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot.stopped::before {
+    animation: none;
+  }
+}
