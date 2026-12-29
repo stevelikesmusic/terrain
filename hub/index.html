@@ -63,6 +63,9 @@ button[aria-pressed=true]{background:var(--leaf);color:var(--on)}
 .doc p,.doc li{max-width:75ch}.doc p{margin:10px 0}.doc ul,.doc ol{padding-left:22px}
 .doc .scroll{overflow-x:auto}.doc table{border-collapse:collapse;min-width:520px}.doc td,.doc th{text-align:start;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
 code{overflow-wrap:anywhere}
+.how{display:grid;gap:8px}.how h4{margin:0;font:600 17px/1.3 Figtree,system-ui,sans-serif}.how ol{margin:0;padding-left:24px;display:grid;gap:10px;max-width:75ch}
+.cmd{display:flex;gap:8px;align-items:start;margin-top:6px}.cmd pre{flex:1;margin:0;padding:11px 14px;background:var(--band);border-radius:10px;overflow-x:auto;font-size:15px;line-height:1.5}.cmd button{flex:none;min-height:44px;padding:6px 14px;font-size:15px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;color:var(--leaf)}
 .stages{list-style:none;margin:22px 0 34px;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .stages li{border-top:6px solid var(--line);padding-top:8px;display:grid;align-content:start}.stages span{color:var(--soft);font-size:15px}
 .stages .on{border-color:var(--leaf)}.stages .on span{color:var(--leaf);font-weight:600}
@@ -126,8 +129,8 @@ const GH='https://github.com/stevelikesmusic/terrain/blob/main/docs/',DOCS={desi
 const REFS=[['1A (?:build )?plan','#plan'],['Stage 1 design','#design'],['Jev','https://neon.com/guides/jev-content-moderation'],['DigitalOcean','https://www.digitalocean.com/pricing/droplets'],['Three\\.js','https://threejs.org'],['Spore','https://www.spore.com'],['GitHub','https://github.com/stevelikesmusic/terrain'],['[Ss]econd (?:throwaway |look )?test',GH+'look-tests/test-2-notes.md'],['[Ll]ook test',GH+'look-tests/test-1-notes.md']];
 // safe text -> escaped html with links: [label](url), bare urls, Sky's note numbers, REFS (first mention only)
 const rich=s=>{const keep=[],put=(u,t)=>`\u0001${keep.push(`<a href="${u}">${t}</a>`)-1}\u0002`;let h=esc(s)
-  .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+|http:\/\/localhost:\d+[^\s)]*|#[a-z0-9-]+)\)/g,(_,t,u)=>put(u,t))
-  .replace(/https:\/\/[^\s<]+[^\s<.,;:!?)]|http:\/\/localhost:\d+/g,u=>put(u,u))
+  .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+|http:\/\/(?:localhost|127\.0\.0\.1):\d+[^\s)]*|#[a-z0-9-]+)\)/g,(_,t,u)=>put(u,t))
+  .replace(/https:\/\/[^\s<]+[^\s<.,;:!?)]|http:\/\/(?:localhost|127\.0\.0\.1):\d+(?:\/(?:[^\s<]*[^\s<.,;:!?)])?)?/g,u=>put(u,u))
   .replace(/(Sky(?:&#39;|’)s notes? )((?:\d+(?:, | and )?)+)/g,(_,a,n)=>a+n.replace(/\d+/g,d=>put('#sky-'+d,d)));
   for(const [w,u] of REFS)h=h.replace(new RegExp('\\b(?:'+w+')\\b'),t=>put(u,t));
   return h.replace(/\u0001(\d+)\u0002/g,(_,i)=>keep[i])};
@@ -145,7 +148,8 @@ function patch(box,list,html,empty){           // keyed rows; never replaces a r
   for(const k in m)if(!seen.has(k)){m[k].el.remove();delete m[k]}
 }
 const pics=i=>{const l=(i.imgs||[]).filter(p=>/^img\/[a-z0-9-]+\.jpg$/.test(p.src));return l.length?`<div class="pics">${l.map(p=>`<figure><img src="${p.src}" alt="${esc(p.cap)}" loading="lazy"><figcaption>${esc(p.cap)}</figcaption></figure>`).join('')}</div>`:''};
-const ask=i=>{const d=D[i.id]||{};return `<form class="ask" data-id="${esc(i.id)}"><h3>${esc(i.title)}</h3><p>${rich(i.detail)}</p>${pics(i)}${i.rec?`<p class="rec"><b>Claude recommends:</b> ${rich(i.rec)}</p>`:''}${i.blocks?`<p><span class="tag hot">Holding up</span> ${rich(i.blocks)}</p>`:''}
+const how=i=>(i.how||[]).map(g=>`<div class="how"><h4>${esc(g.title)}</h4><ol>${(g.steps||[]).map(x=>`<li>${rich(x.t)}${x.run?`<div class="cmd"><pre><code>${esc(x.run)}</code></pre><button type="button" data-copy>Copy</button></div>`:''}</li>`).join('')}</ol></div>`).join('');
+const ask=i=>{const d=D[i.id]||{};return `<form class="ask" data-id="${esc(i.id)}"><h3>${esc(i.title)}</h3><p>${rich(i.detail)}</p>${pics(i)}${how(i)}${i.rec?`<p class="rec"><b>Claude recommends:</b> ${rich(i.rec)}</p>`:''}${i.blocks?`<p><span class="tag hot">Holding up</span> ${rich(i.blocks)}</p>`:''}
 ${(i.options||[]).length?`<fieldset><legend>Your answer</legend>${i.options.map((o,n)=>`<label class="opt"><input type="radio" id="${esc(i.id)}-${n}" name="${esc(i.id)}" value="${esc(o)}"${d.pick===o?' checked':''}>${esc(o)}</label>`).join('')}</fieldset>`:''}
 <label for="${esc(i.id)}-c"><b>${(i.options||[]).length?'Comment (optional)':'Your answer'}</b></label><textarea id="${esc(i.id)}-c">${esc(d.text)}</textarea><div class="row"><button class="main">Save answer</button><span class="err" role="status"></span></div></form>`};
 const src=i=>waiting(i)?'<span class="tag hot">Waiting on Claude</span>':i.source==='call'?'<span class="tag hot">Claude’s call</span>':i.source==='agreed'?'<span class="tag">You agreed</span>':'<span class="tag">Your decision</span>';
@@ -181,7 +185,7 @@ function draw(){
   patch($('asks'),need,ask,loaded?'You’re all caught up.':'Loading…');
   patch($('sent'),answered,i=>`<div class="line" style="margin-top:16px" data-id="${esc(i.id)}"><div class="row"><b>${esc(i.title)}</b><span class="tag">Saved ${esc(when(i.answeredAt))}</span></div><p><b>You said:</b> ${esc([i.answer,i.comment].filter(Boolean).join(' · '))}</p><div class="row"><button data-a="reopen">Change my answer</button><span class="err" role="status"></span></div></div>`);
   patch($('work'),work.filter(w=>!pieces.some(p=>p.id===w.id)).sort(by),w=>`<div class="line"><div class="row"><b>${esc(w.title)}</b><span class="tag">${esc(w.state)}</span></div><p>${esc(w.who)}: ${rich(w.note)}</p><p>Updated ${esc(when(w.at))}</p></div>`,loaded?'Nothing here yet.':'Loading…');
-  patch($('later'),items.filter(i=>i.status==='later').sort(by),i=>`<div class="line"><b>${esc(i.title)}</b><p>${rich(i.detail)}</p><p><b>When:</b> ${rich(i.when)}</p></div>`,loaded?'Nothing coming up.':'Loading…');
+  patch($('later'),items.filter(i=>i.status==='later').sort(by),i=>`<div class="line"><b>${esc(i.title)}</b><p>${rich(i.detail)}</p><p><b>When:</b> ${rich(i.when)}</p>${i.how?.length?`<details><summary>Show the steps</summary>${how(i)}</details>`:''}</div>`,loaded?'Nothing coming up.':'Loading…');
   patch($('nl'),[...notes].sort((a,b)=>b.at-a.at),n=>`<div class="line" data-note="${esc(n.id)}"><p style="color:var(--ink);white-space:pre-wrap">${rich(n.text)}</p>${n.reply?`<p><b>Claude:</b> ${rich(n.reply)}</p>`:''}<div class="row"><span class="sub">${esc(when(n.at))}</span><button data-a="delnote">Delete</button></div></div>`,loaded?'No notes yet.':'Loading…');
   const q=$('q').value.trim().toLowerCase();
   const show=items.filter(i=>i.status==='settled'&&(F==='all'||(F==='call')===(i.source==='call'))&&(!q||(i.title+' '+i.detail).toLowerCase().includes(q))).sort(by);
@@ -203,6 +207,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.
   if(!d.pick&&!text){f.querySelector('.err').textContent='Pick an answer or write one first.';return}
   save(id,{answer:f.dataset.change?'Change this':d.pick||'',comment:text,answeredAt:Date.now(),handled:false},f)});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if('copy' in b.dataset){const c=b.previousElementSibling;try{await navigator.clipboard.writeText(c.textContent);b.textContent='Copied'}catch(x){getSelection().selectAllChildren(c);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',2000);return}
   if(b.dataset.f){F=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));return draw()}
   const a=b.dataset.a,r=b.closest('.line');if(!a||!r)return;const id=r.dataset.id,i=items.find(x=>x.id===id);
   if(a==='ok')save(id,{source:'agreed',answer:'Looks right',comment:'',answeredAt:Date.now(),handled:true},r);

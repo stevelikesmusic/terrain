@@ -205,6 +205,14 @@ How it is built (approved December 29, 2026):
 
 - **Order:** 30 random stick bodies standing; the same 30 walking, for the user's first look; rough handling; skin,
   for the second look; heads and small parts; distance versions; creatures in the world; a natural walk.
+- **Legs that bump are paused, not solved** (decided by the user, December 29, 2026). The work so far (separate lanes,
+  tucked hanging legs, and a search for the best rhythm per design) is kept on its own branch. Spore never solved this
+  either. On a small sample, 15% of ordinary bodies still bump at full run and 53% when turning on the spot, and
+  setting up a body takes 0.1 to 0.7 seconds, which is too slow. It is finished in this order: turning on the spot,
+  set-up time, close-set legs in turns. This must be done before other children play (J4). Until then, bumping legs
+  don't hold up the next steps, and the 1,000-body check reports them without failing.
+- **A stand-in creature comes first.** The four-legged creature from the look tests walks in the real valley, with two
+  legs as a choice, so the user can judge how the game feels. It is thrown away when the real skin arrives.
 
 ### A2 Creature builder
 - Drag to stretch, widen, place and scale parts; mirrored by default; undo and redo; never invalid.
@@ -267,6 +275,9 @@ How it is built (approved December 29, 2026):
 - One map in `shared/world` holds ground height, water and zone. The server and every device read the same map,
   and nearby ground is drawn exactly as the rules see it. Its version stops an old device using the wrong map.
 - Trees come here. Walking along high branches comes with climbing in J3.
+- **Trees, shrubs, ferns and grass come right after the sky** (decided December 29, 2026), starting with the ones made
+  for the look tests. They are scenery, dense in the forest and sparse on the ridge. How dense they are on High and on
+  Low are easy numbers to change, and the Pixel 6 forest test settles Low. Plants to eat come in B3.
 - Sun, moon with phases, stars and drifting clouds. Light, shadows, fog and color follow the time.
   Rain falls only from rain clouds. One server clock per terrain, saved, and stopped when nobody plays.
 - Low keeps all of the sky in simpler form. Night is always readable.

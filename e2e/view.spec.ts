@@ -58,15 +58,23 @@ test('a tall screen sees more of the world, not a thin slice', async ({ page }) 
   expect(await seenAt(page, [300, 20])).toEqual(['sky']);
 });
 
-test('the picture fills the screen, also after the phone is turned', async ({ page }) => {
-  await page.goto('/');
-  await drawn(page);
-  expect(await sizeOf(page)).toEqual({ x: 0, y: 0, width: 800, height: 400 });
-  await page.setViewportSize({ width: 400, height: 800 });
-  await expect.poll(() => sizeOf(page)).toEqual({ x: 0, y: 0, width: 400, height: 800 });
-  // The drawing itself has turned too, instead of being stretched.
-  const shape = await page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width / c.height);
-  expect(shape).toBeCloseTo(0.5);
+test.describe('as a player sees it, with every point drawn', () => {
+  test.use({ deviceScaleFactor: 1 });
+
+  test('the picture fills the screen, also after the phone is turned', async ({ page }) => {
+    await page.goto('/');
+    await drawn(page);
+    expect(await sizeOf(page)).toEqual({ x: 0, y: 0, width: 800, height: 400 });
+    // As sharp as the screen.
+    expect(await page.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width)).toBe(800);
+    await page.setViewportSize({ width: 400, height: 800 });
+    await expect.poll(() => sizeOf(page)).toEqual({ x: 0, y: 0, width: 400, height: 800 });
+    // The drawing itself has turned too, instead of being stretched.
+    const shape = await page
+      .locator('canvas')
+      .evaluate((c: HTMLCanvasElement) => c.width / c.height);
+    expect(shape).toBeCloseTo(0.5);
+  });
 });
 
 test('with ?fps, the screen shows a frame rate, what draws it and the quality', async ({
