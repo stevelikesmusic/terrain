@@ -33,9 +33,20 @@ export const mostLegWidth = (length: number) => Math.floor(length / LEG_SLIMNESS
 export const aroundLimits = (type: PartType): Range =>
   type === 'leg' ? AROUND_LEG : AROUND_MIRRORED;
 
+export const footOf = (leg: Part, parts: Part[]) =>
+  parts.find((part) => part.type === 'foot' && part.on === leg.id);
+
 /** Percent of the spine that must lie between two pairs of legs. */
-export const leastLegGap = (a: Part, b: Part, length: number) =>
-  Math.ceil(((a.width + b.width) * LEG_SPACING) / length);
+export function leastLegGap(a: Part, b: Part, { parts, spine }: Pick<Design, 'parts' | 'spine'>) {
+  // A leg without a foot stands on its own end.
+  const feet = [a, b].reduce((sum, leg) => sum + (footOf(leg, parts)?.length ?? leg.width), 0);
+  const gap = Math.max(
+    (a.width + b.width) * LEG_SPACING.widths,
+    Math.min(a.length, b.length) * LEG_SPACING.shorterLeg,
+    feet * LEG_SPACING.feet,
+  );
+  return Math.ceil(gap / spineLength(spine));
+}
 
 export function legsFromRumpToHead(parts: Part[]): PartOf<'leg'>[] {
   return parts.filter((part) => part.type === 'leg').sort((a, b) => a.along - b.along);
@@ -68,7 +79,8 @@ function spineProblems(spine: Segment[]): Problem[] {
   return problems;
 }
 
-function partProblems({ parts, spine }: Design): Problem[] {
+function partProblems(design: Design): Problem[] {
+  const { parts } = design;
   const attachment = attachmentProblems(parts);
   // Counting and spacing follow the attachments, so they only make sense once those are sound.
   if (attachment.length > 0) return attachment;
@@ -88,7 +100,7 @@ function partProblems({ parts, spine }: Design): Problem[] {
   const legs = legsFromRumpToHead(parts);
   legs.forEach((leg, i) => {
     const behind = legs[i - 1];
-    if (behind && leg.along - behind.along < leastLegGap(behind, leg, spineLength(spine)))
+    if (behind && leg.along - behind.along < leastLegGap(behind, leg, design))
       problems.push({ at: `parts.${parts.indexOf(leg)}.along`, why: 'legs-too-close' });
   });
   return problems;

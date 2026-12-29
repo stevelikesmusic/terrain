@@ -50,8 +50,11 @@ export const AROUND_LEG = range(60, 150);
 export const KNEE = range(30, 70);
 /** A leg thicker than its length divided by this folds badly at the knee. */
 export const LEG_SLIMNESS = 3;
-/** Pairs of legs sit at least this percentage of their two widths apart along the spine, so they cross less. */
-export const LEG_SPACING = 60;
+/**
+ * How far apart pairs of legs sit along the spine, so that they have room to step: whichever is furthest of these
+ * percentages of their two widths, of the shorter leg's length, and of the length of their two feet.
+ */
+export const LEG_SPACING = { widths: 60, shorterLeg: 15, feet: 20 };
 
 interface PartLimits {
   /** What it may be attached to. No type can lead back to itself, so parts can never form a loop. */
