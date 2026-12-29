@@ -2,7 +2,7 @@ import { isAllowed, toAllowed } from '@terrain/shared/biology/allowance.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { PARTS } from '@terrain/shared/design/limits.ts';
 import { legsFromRumpToHead } from '@terrain/shared/design/rules.ts';
-import { saveDesign } from '@terrain/shared/design/save.ts';
+import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { stanceOf } from '@terrain/shared/movement/stance.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
@@ -100,7 +100,8 @@ const pace = (usual: number) => (isCalm ? AT_ONCE : usual);
 const body = new BodyView(settings.quality);
 const stage = new Stage(body);
 const { saved, allowance } = await askServer();
-const begunFrom = saved ? saveDesign(saved) : '';
+/** What is saved on the server, as far as this page knows. */
+let begunFrom = saved ? saveDesign(saved) : '';
 const kept = {
   saved,
   draft: recall('localStorage', DESIGN),
@@ -493,6 +494,10 @@ play.addEventListener('click', async () => {
   const body = saveDesign(history.now);
   const answer = await fetch('/creature', { method: 'PUT', body }).catch(() => undefined);
   if (answer?.ok) {
+    // This page may be shown again as it was left. The server keeps what it read, which has its properties in the usual
+    // order, so the text differs from what was sent.
+    const kept = loadDesign(body);
+    if (kept.ok) begunFrom = saveDesign(kept.design);
     location.assign('/');
     return;
   }

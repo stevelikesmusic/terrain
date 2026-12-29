@@ -43,11 +43,9 @@ async function openGame() {
   const shapes = capsules(valley.groundAt);
   const body = chosenBody(location.search, recall('localStorage', BODY));
   const isLookTest = body !== undefined && body !== 'own';
-  const creatures = isLookTest
-    ? lookCreature(body, shapes, valley.groundAt)
-    : body
-      ? ownCreature(shapes, valley.groundAt)
-      : shapes;
+  let creatures = shapes;
+  if (isLookTest) creatures = lookCreature(body, shapes, valley.groundAt);
+  else if (body) creatures = ownCreature(shapes, valley.groundAt);
   const walking = startWalking(
     creatures,
     valley.groundAt,

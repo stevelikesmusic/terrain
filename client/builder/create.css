@@ -253,6 +253,16 @@
   }
 }
 
+/* And the smallest of them has less room between the buttons for zoom and the tools. */
+@media (max-height: 500px) and (max-width: 700px) {
+  .play.card {
+    right: calc(max(0.75rem, env(safe-area-inset-right)) + 12rem);
+    left: calc(max(0.75rem, env(safe-area-inset-left)) + 10.5rem);
+    width: auto;
+    padding: 0 0.5rem 0 0.75rem;
+  }
+}
+
 @media (orientation: portrait) {
   .tools {
     inset: auto max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
