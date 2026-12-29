@@ -1,0 +1,18 @@
+quad: 27 bodies, 0 pass every check
+  ok   open      worst       0 edges      limit 0  fails 0  [body 0 legs 0.5 heart 0] 
+  FAIL tunnels   worst       3            limit 0  fails 15  [body 0 legs 1 heart 0.5] 
+  ok   pieces    worst       1            limit 1  fails 0  [body 0 legs 0.5 heart 0] 
+  FAIL flip      worst  506.44 cm2        limit 1  fails 27  [body 1 legs 1 heart 0] run from rest 1.30s bone1 at 0.19,0.83,-0.11 rest 0.26,0.98,-0.11
+  FAIL stretch   worst   11.48 x          limit 3  fails 27  [body 1 legs 0.5 heart 1] walk>run 0.50s -0.17,0.65,0.19 bone1
+  FAIL legBody   worst   241.1 mm         limit 15  fails 22  [body 1 legs 1 heart 1] run from rest 1.30s leg2 part1
+  FAIL thighBody worst  153.09 mm         limit 15  fails 19  [body 1 legs 1 heart 1] run from rest 1.30s leg2 part0
+  FAIL legLeg    worst  226.34 mm         limit 15  fails 21  [body 1 legs 1 heart 1] walk>run 1.90s leg1 part1
+  ok   slip      worst       0 mm/frame   limit 1  fails 0  [body 0 legs 0.5 heart 0] 
+  FAIL pawOff    worst   49.15 mm         limit 30  fails 15  [body 0.5 legs 1 heart 1] run turn 0.82s leg1
+  FAIL pop       worst   16.32 mm         limit 8  fails 27  [body 0 legs 0 heart 0] run stop 0.57s bone12
+  FAIL legPop    worst  145.09 mm         limit 20  fails 27  [body 0.5 legs 1 heart 0.5] run from rest 1.48s bone28
+  FAIL loose     worst   88.58 mm         limit 8  fails 27  [body 1 legs 1 heart 0] run turn 0.30s spike1
+  FAIL extra     worst       3 steps      limit 1  fails 18  [body 0 legs 1 heart 0.5] walk turn steps 5,2,1,2
+  FAIL relift    worst       1            limit 0  fails 27  [body 0 legs 0.5 heart 0] start 1.88s leg1
+
+43 s, FAILED 12 checks

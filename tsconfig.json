@@ -3,5 +3,5 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
   "include": ["."],
-  "exclude": ["**/node_modules", "**/dist", "client", "server", "shared", "docs", "hub"]
+  "exclude": ["**/node_modules", "**/dist", "client", "server", "shared", "docs", "hub", "demos"]
 }
