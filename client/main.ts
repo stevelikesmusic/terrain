@@ -10,6 +10,7 @@ import { reopening } from './view/reopening.ts';
 import { type Quality, viewSettings } from './view/settings.ts';
 import { openView } from './view/view.ts';
 import { startWalking } from './walk.ts';
+import { plantsView } from './world/plants-view.ts';
 import { skyView } from './world/sky-view.ts';
 import { valleyView } from './world/valley-view.ts';
 
@@ -42,7 +43,14 @@ async function openGame() {
   const walking = startWalking(creatures, valley.groundAt, recallOnce('sessionStorage', TURN));
   const { drawnWith } = await openView(
     settings,
-    [skyView(settings.skyHeldAt, walking.sky), valleyView(valley), creatures],
+    [
+      skyView(settings.skyHeldAt, walking.sky),
+      valleyView(valley),
+      plantsView(valley, creatures.yours, {
+        calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      }),
+      creatures,
+    ],
     {
       beforeFrame: walking.beforeFrame,
       onFrame: (now) => showFrame(now),

@@ -6,7 +6,9 @@ import { buildValley, theValley, type Zone } from './valley.ts';
 const valley = theValley();
 const trees = plantsOf(valley, 'tree');
 const shrubs = plantsOf(valley, 'shrub');
+const ferns = plantsOf(valley, 'fern');
 const KINDS: [PlantKind, typeof trees][] = [
+  ['fern', ferns],
   ['tree', trees],
   ['shrub', shrubs],
 ];
@@ -104,7 +106,6 @@ describe('trunks', () => {
     expect(gap - 2 * trunk * largest).toBeGreaterThan(1.5);
     expect(trunk * largest).toBeLessThan(fromWater);
   });
-
 });
 
 describe('the layout', () => {

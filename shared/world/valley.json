@@ -67,6 +67,16 @@
       "trunk": 0.45,
       "density": { "forest floor": 0.8, "riverbank": 0.12, "ridge": 0.1, "deep water": 0 }
     },
+    "fern": {
+      "salt": 16,
+      "cell": 4,
+      "gap": 0.8,
+      "fromWater": 1,
+      "smallest": 0.6,
+      "largest": 1.5,
+      "trunk": 0,
+      "density": { "forest floor": 0.4, "riverbank": 0.1, "ridge": 0.08, "deep water": 0 }
+    },
     "shrub": {
       "salt": 8,
       "cell": 8,

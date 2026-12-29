@@ -1,7 +1,7 @@
 import map from './valley.json' with { type: 'json' };
 import { chance, some, type theValley } from './valley.ts';
 
-export type PlantKind = 'tree' | 'shrub';
+export type PlantKind = 'tree' | 'shrub' | 'fern';
 
 export interface Plant {
   x: number;
@@ -29,7 +29,7 @@ export function plantIn(
   row: number,
 ): Plant | undefined {
   const { salt, cell, gap, fromWater, smallest, largest, trunk, density } = map.plants[kind];
-  const roll = (n: number) => chance(column * 16 + salt + n, row);
+  const roll = (n: number) => chance(column * 24 + salt + n, row);
   const x = -half + column * cell + gap / 2 + roll(1) * (cell - gap);
   const z = -half + row * cell + gap / 2 + roll(2) * (cell - gap);
   // Players start in the middle of the valley, and nothing grows close around them.

@@ -4,6 +4,7 @@ import {
   Group,
   Mesh,
   MeshStandardNodeMaterial,
+  type Object3D,
   SphereGeometry,
 } from 'three/webgpu';
 import type { ScenePart } from './view.ts';
@@ -14,6 +15,8 @@ const RADIUS = 0.4;
 const HEIGHT = 1.6;
 
 export interface Capsules extends ScenePart {
+  /** Your own creature, which is hidden while you have none. */
+  yours: Object3D;
   /** Says where everyone is now. Anyone who is not mentioned is gone. */
   show(you: Place | undefined, others: ReadonlyMap<number, Place>): void;
 }
@@ -42,6 +45,7 @@ export function capsules(groundAt: (x: number, z: number) => { height: number })
   const friends = new Map<number, Group>();
   return {
     object,
+    yours: own,
     show(you, others) {
       own.visible = you !== undefined;
       if (you) put(own, you);
