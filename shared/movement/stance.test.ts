@@ -178,8 +178,9 @@ describe('legs under a body', () => {
       ReturnType<typeof limbsOf>[number],
     ];
     const ankle = { x: 0, y: 0.2, z: 0 };
-    expect(canReach(limb, { x: 0, y: 1.159, z: 0 }, ankle)).toBe(true);
-    expect(canReach(limb, { x: 0, y: 1.161, z: 0 }, ankle)).toBe(false);
+    const below = { x: 0, y: 0, z: 0 };
+    expect(canReach(limb, { x: 0, y: 0.96, z: 0 }, below)).toBe(true);
+    expect(canReach(limb, { x: 0, y: 0.961, z: 0 }, below)).toBe(false);
     // 576, 768 and 960 mm make a right angle.
     expect(roomAhead(limb, { x: 0, y: 0.776, z: 0 }, ankle)).toBeCloseTo(0.768, 9);
   });
@@ -218,7 +219,10 @@ describe('a body that can only just stand takes tiny steps', () => {
 
   test('when its legs can only just reach the ground', () => {
     const [first, last] = firstAndLast(
-      steps.map((i) => evenBody({ along: 50, length: 80 + i / 5 })),
+      steps.map((i) => {
+        const length = 80 + i / 5;
+        return evenBody({ along: 0, length }, { along: 100, length });
+      }),
     );
     expect(first).toBeLessThan(last * 0.2);
   });
