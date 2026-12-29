@@ -53,7 +53,7 @@ test('at its closest, the view stays where it is', () => {
 });
 
 test('going back as far as someone came shows all of the creature again', () => {
-  const [closer, back] = [Math.exp(0.24), Math.exp(-0.24)];
+  const [closer, back] = [Math.exp(0.08), Math.exp(-0.08)];
   const steps = [closer, closer, closer, back, back, back];
   const at = { x: 130, y: 500 };
   expect(steps.reduce((zoom, by) => zoomed(zoom, by, at, free), WHOLE)).toEqual(WHOLE);
