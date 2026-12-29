@@ -66,15 +66,20 @@ const SPOTS = Array.from({ length: 40 }, (_, i): [number, number] => [
 const bare = async (page: Page) =>
   (await colorsAt(page, ...SPOTS)).filter(({ red, green, blue }) => red + green + blue < 15).length;
 
-async function drawnOnlyWithAShare(page: Page, kind: 'wood' | 'leaves') {
-  await block(page, kind, [0, 1]);
+test('a trunk is drawn with a whole share of the screen, and not at all with none', async ({
+  page,
+}) => {
+  await block(page, 'wood', [0, 1]);
   await expect.poll(() => bare(page)).toBe(0);
-  await block(page, kind, [0, 0]);
+  await block(page, 'wood', [0, 0]);
   await expect.poll(() => bare(page)).toBe(SPOTS.length);
-}
+});
 
-test('a trunk is drawn with a whole share of the screen, and not at all with none', ({ page }) =>
-  drawnOnlyWithAShare(page, 'wood'));
-
-test('leaves are drawn with a whole share of the screen, and not at all with none', ({ page }) =>
-  drawnOnlyWithAShare(page, 'leaves'));
+test('leaves are drawn with a whole share of the screen, and not at all with none', async ({
+  page,
+}) => {
+  await block(page, 'leaves', [0, 1]);
+  await expect.poll(() => bare(page)).toBe(0);
+  await block(page, 'leaves', [0, 0]);
+  await expect.poll(() => bare(page)).toBe(SPOTS.length);
+});
