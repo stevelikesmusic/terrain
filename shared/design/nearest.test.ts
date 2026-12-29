@@ -455,12 +455,12 @@ describe('what the player is told', () => {
         });
     });
 
-  // Three pairs can stand at most half the spine apart. What is left alone keeps its size, so nothing else is told.
+  // Both gaps together can be no longer than the spine. What is left alone keeps its size, so nothing else is told.
   test.each([
     ['long legs', 'leg', 300, [1500, 1500, 1500], [1000, 1000, 1000]],
     ['long legs beside a shorter pair', 'leg', 300, [1500, 1200, 1500], [1500, 1000, 1500]],
-    ['long feet', 'foot', 250, [400, 400, 70], [312, 312, 70]],
-    ['long feet beside shorter ones', 'foot', 250, [400, 300, 70], [324, 300, 70]],
+    ['long feet', 'foot', 250, [400, 400, 70], [390, 390, 70]],
+    ['long feet beside shorter ones', 'foot', 250, [400, 300, 400], [324, 300, 324]],
   ] as const)(
     '%s that find no room are shortened as little as needed, and the player is told',
     (_, type, spine, before, after) => {

@@ -40,22 +40,24 @@ export const randomDesign: fc.Arbitrary<Design> = fc
   .array(segment, { minLength: 2, maxLength: 12 })
   .chain((spine) => {
     const spineLength = spine.reduce((sum, s) => sum + s.length, 0);
-    const leg = between(30, Math.min(350, Math.floor(spineLength / 6))).chain((width) =>
-      fc.record({
-        nudge: between(0, 5),
-        leg: part('leg', {
-          around: between(60, 150),
-          mirrored: fc.constant(true),
-          width: fc.constant(width),
-          length: between(Math.max(100, width * 3), 1500),
-          knee: between(30, 70),
+    /** Two pairs or more are at least a fifth of the spine apart, which these lengths leave room for. */
+    const leg = (longest: number, longestFoot: number) =>
+      between(30, Math.min(350, Math.floor(spineLength / 6))).chain((width) =>
+        fc.record({
+          nudge: between(0, 5),
+          leg: part('leg', {
+            around: between(60, 150),
+            mirrored: fc.constant(true),
+            width: fc.constant(width),
+            length: between(Math.max(100, width * 3), longest),
+            knee: between(30, 70),
+          }),
+          foot: maybe(part('foot', { length: between(30, longestFoot), width: between(30, 400) })),
+          claws: maybe(
+            part('claws', { length: between(5, 150), width: between(3, 50), sharpness: percent }),
+          ),
         }),
-        foot: maybe(part('foot', { length: between(30, 400), width: between(30, 400) })),
-        claws: maybe(
-          part('claws', { length: between(5, 150), width: between(3, 50), sharpness: percent }),
-        ),
-      }),
-    );
+      );
     return fc.record({
       spine: fc.constant(spine),
       head: part('head', { length: between(80, 600), width: between(60, 500) }),
@@ -89,7 +91,19 @@ export const randomDesign: fc.Arbitrary<Design> = fc
         part('fin', { length: between(40, 900), width: between(30, 700), mirrored: fc.boolean() }),
         { maxLength: 4 },
       ),
-      legs: fc.array(leg, { maxLength: 4 }),
+      legs: fc.oneof(
+        { weight: 2, arbitrary: fc.array(leg(1500, 400), { maxLength: 1 }) },
+        {
+          weight: 3,
+          arbitrary: fc.array(
+            leg(
+              Math.min(1500, Math.floor((spineLength * 4) / 3)),
+              Math.min(400, Math.floor(spineLength / 2)),
+            ),
+            { minLength: 2, maxLength: 4 },
+          ),
+        },
+      ),
       covering: fc.record({ type: fc.constantFrom(...COVERINGS), thickness: percent }),
       blood: fc.constantFrom(...BLOODS),
       organs: fc.record({
