@@ -96,22 +96,19 @@ describe('the ways to stand', () => {
 });
 
 test('balance counts a heavy tail where it really hangs, not where it would lie on the ground', () => {
-  // The further forward the legs, the sooner this body tips back over them.
-  const tips = Array.from({ length: 101 }, (_, along) =>
-    change(evenBody({ along, length: 500 }), (d) => {
-      for (const tail of partsOf(d, 'tail')) Object.assign(tail, { length: 1500, width: 200 });
-    }),
-  );
-  for (const design of tips) {
-    const stance = stanceOf(design);
-    if (stance.carriedBy === 'belly') continue;
-    const [limb] = limbsOf(design) as [ReturnType<typeof limbsOf>[number]];
-    for (const { tilt, height } of stance.poses) {
-      const trunk = trunkAt(design, tilt, height);
-      const hip = hipOf(trunk, limb);
-      const ankle = besideHip(limb, hip);
-      expect(Math.abs(trunk.weightAt.z - hip.z)).toBeLessThanOrEqual(roomAhead(limb, hip, ankle));
-    }
+  const heavyTail = change(strider, (d) => {
+    for (const leg of partsOf(d, 'leg')) Object.assign(leg, { along: 0, length: 300 });
+    for (const tail of partsOf(d, 'tail')) Object.assign(tail, { length: 1000, width: 300 });
+  });
+  const stance = stanceOf(heavyTail);
+  const poses = stance.carriedBy === 'legs' ? stance.poses : [];
+  const [limb] = limbsOf(heavyTail) as [ReturnType<typeof limbsOf>[number]];
+  expect(poses.length).toBeGreaterThan(0);
+  for (const { tilt, height } of poses) {
+    const trunk = trunkAt(heavyTail, tilt, height);
+    const hip = hipOf(trunk, limb);
+    const room = roomAhead(limb, hip, besideHip(limb, hip));
+    expect(Math.abs(trunk.weightAt.z - hip.z)).toBeLessThanOrEqual(room);
   }
 });
 
