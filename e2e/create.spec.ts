@@ -116,22 +116,24 @@ test('a mouse wheel looks closer at what is under the pointer, where a pull stil
   const before = await kept(page);
   const long = await longOnScreen(page);
   const scale = await pageScale(page);
-  const foot = await middleOf(page, 'Leg length 2');
-  await page.mouse.move(foot.x, foot.y);
+  const nose = await middleOf(page, 'Stretch the front');
+  await page.mouse.move(nose.x, nose.y);
   await page.mouse.wheel(0, -400);
   await expect.poll(() => longOnScreen(page)).toBeGreaterThan(long * 1.5);
-  const near = await middleOf(page, 'Leg length 2');
-  expect(Math.hypot(near.x - foot.x, near.y - foot.y)).toBeLessThan(6);
-  expect((await dot(page, 'Leg length 2').boundingBox())?.width).toBe(48);
+  const near = await middleOf(page, 'Stretch the front');
+  expect(Math.hypot(near.x - nose.x, near.y - nose.y)).toBeLessThan(6);
+  expect((await dot(page, 'Stretch the front').boundingBox())?.width).toBe(48);
   expect(await pageScale(page)).toEqual(scale);
   // Looking closer is no change to the creature.
   expect(await kept(page)).toEqual(before);
   await expect(dot(page, 'Undo')).toBeDisabled();
 
-  const back = await middleOf(page, 'Fatten the middle');
-  await page.mouse.move(back.x, back.y);
   await page.mouse.down();
-  await page.mouse.move(back.x, back.y + 20, { steps: 4 });
+  await page.mouse.move(nose.x + 60, nose.y, { steps: 4 });
+  const pulledBy = async () => (await middleOf(page, 'Stretch the front')).x - near.x;
+  // Not all 60, since the pose changes a little too. Without counting the zoom it would be 27 or 130.
+  await expect.poll(pulledBy).toBeGreaterThan(40);
+  expect(await pulledBy()).toBeLessThan(70);
   await page.mouse.up();
   await expect(dot(page, 'Undo')).toBeEnabled();
   await press(page, 'See all of it');

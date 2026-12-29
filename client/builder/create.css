@@ -8,6 +8,8 @@
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+  /* Two fingers look closer at the creature, never at the page. */
+  touch-action: none;
 }
 
 .stage {
@@ -92,6 +94,14 @@
   transform: translateY(-50%);
 }
 
+.zoom {
+  position: fixed;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  left: max(0.75rem, env(safe-area-inset-left));
+  display: flex;
+  gap: 0.5rem;
+}
+
 .card {
   display: flex;
   align-items: center;
@@ -106,6 +116,12 @@
   text-decoration: none;
   box-shadow: 0 2px 0 rgb(36 64 44 / 0.2);
   touch-action: manipulation;
+}
+
+.zoom .card {
+  justify-content: center;
+  width: 48px;
+  padding: 0;
 }
 
 .tools .card {
@@ -220,6 +236,10 @@
     grid-template-columns: repeat(3, 1fr);
     width: auto;
     transform: none;
+  }
+  .zoom {
+    inset: auto max(0.75rem, env(safe-area-inset-right))
+      calc(max(0.75rem, env(safe-area-inset-bottom)) + 10.5rem) auto;
   }
   .colors {
     inset: auto 50% calc(max(0.75rem, env(safe-area-inset-bottom)) + 10.5rem) auto;

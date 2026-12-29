@@ -11,13 +11,14 @@ import { openAgainButton, tell } from '../ui/message.ts';
 import { frameRatePanel } from '../view/frame-rate-panel.ts';
 import { type Quality, viewSettings } from '../view/settings.ts';
 import { openView } from '../view/view.ts';
-import { type Grip, gripAt, gripsOf, type Look, pull } from './grips.ts';
+import { type Grip, gripAt, gripsOf, type Look, pull, type Spot } from './grips.ts';
 import { History } from './history.ts';
 import { Poses } from './poses.ts';
 import { settling } from './settle.ts';
-import { addLegs, paint, reachAgain, removeLegs, standsOn, type Stopped } from './shaping.ts';
-import { type Free, Stage } from './stage.ts';
+import { addLegs, paint, reachAgain, removeLegs, type Stopped, standsOn } from './shaping.ts';
+import { Stage } from './stage.ts';
 import { starter } from './starter.ts';
+import { CLOSEST, FARTHEST, type Free } from './zoom.ts';
 
 const DESIGN = 'design';
 const QUALITY = 'quality';
@@ -60,12 +61,23 @@ const ARROWS: Record<string, { right: number; down: number }> = {
   ArrowUp: { right: 0, down: -KEY_PIXELS },
 };
 
+/** How much closer one press of a button or a key looks. */
+const ZOOM_STEP = 1.4;
+/** How much closer each pixel of a mouse wheel looks. Pinching on a trackpad reports far fewer of them. */
+const ZOOM_PER_PIXEL = { wheel: 0.002, pinch: 0.01 };
+/** Pixels in a line and in a page, for a wheel that counts those. */
+const WHEEL_UNITS = [1, 16, 400];
+/** A pull this short was the start of a pinch, whose second finger came a little later. */
+const NO_PULL_PIXELS = 12;
+
 const find = <T extends Element>(what: string) => document.querySelector(what) as T;
 const stageElement = find<HTMLElement>('.stage');
 const says = find<HTMLElement>('.says');
 const tools = find<HTMLElement>('.tools');
 const colors = find<HTMLElement>('.colors');
+const zoomTools = find<HTMLElement>('.zoom');
 const tool = (does: string) => find<HTMLButtonElement>(`[data-does=${does}]`);
+const zoomTool = (does: string) => find<HTMLButtonElement>(`[data-zoom=${does}]`);
 
 const settings = viewSettings({
   address: location.search,
@@ -245,34 +257,134 @@ const gripOf = (target: EventTarget | null) => {
 
 // Fingers and the mouse
 
-/** The one finger that counts, and where it was last. */
-let finger: { id: number; x: number; y: number } | undefined;
+/** Where every finger was last, or the mouse while its button is down. */
+const fingers = new Map<number, Spot>();
+/** After looking closer with two fingers, the one that is lifted last does nothing more. */
+let hasPinched = false;
 
 stageElement.addEventListener('pointerdown', (event) => {
-  if (finger || event.button !== 0 || !camera) return;
+  if (event.button !== 0 || !camera) return;
   const { pointerId: id, clientX: x, clientY: y } = event;
-  finger = { id, x, y };
+  fingers.set(id, { x, y });
   stageElement.setPointerCapture(id);
   closeColors();
+  if (fingers.size > 1) {
+    hasPinched = true;
+    if (pulling && Math.hypot(pulling.right, pulling.down) < NO_PULL_PIXELS) dropPull();
+    else stopPulling();
+    return;
+  }
   const grip =
     gripOf(event.target) ?? gripAt({ x, y }, body.volumes as Volume[], stage.look(camera));
   if (grip) startPulling(grip);
   else stopPulling();
 });
 stageElement.addEventListener('pointermove', ({ pointerId, clientX: x, clientY: y }) => {
-  if (finger?.id !== pointerId) return;
-  const [right, down] = [x - finger.x, y - finger.y];
-  finger = { id: pointerId, x, y };
-  if (pulling) pullBy(right, down);
-  else stage.turnBy(right, down);
+  const last = fingers.get(pointerId);
+  if (!last) return;
+  const before = pinchOf();
+  fingers.set(pointerId, { x, y });
+  const after = pinchOf();
+  if (before && after) {
+    const moved = { x: after.x - before.x, y: after.y - before.y };
+    zoom(after.apart / before.apart, before, { moved, isSoft: false });
+  } else if (pulling) pullBy(x - last.x, y - last.y);
+  else if (!hasPinched) stage.turnBy(x - last.x, y - last.y);
 });
 for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
   stageElement.addEventListener(end, ({ pointerId }) => {
-    if (finger?.id !== pointerId) return;
-    finger = undefined;
+    if (!fingers.delete(pointerId)) return;
+    if (fingers.size === 0) hasPinched = false;
     stopPulling();
   });
 stageElement.addEventListener('contextmenu', (event) => event.preventDefault());
+
+/** The point between the first two fingers, and how far apart they are. */
+function pinchOf() {
+  const [one, two] = [...fingers.values()];
+  if (!one || !two) return undefined;
+  const apart = Math.max(20, Math.hypot(one.x - two.x, one.y - two.y));
+  return { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2, apart };
+}
+
+/** Puts the creature back as it was before the pull that is going on. */
+function dropPull() {
+  if (!pulling) return;
+  shown = pulling.from;
+  pulling.isNew = false;
+  stopPulling();
+}
+
+// Looking closer
+
+function zoom(by: number, at: Spot, how: { moved?: Spot; isSoft: boolean }) {
+  // The creature would slip away from the finger that pulls it.
+  if (pulling) return;
+  stage.zoomBy(by, at, free, how);
+  showZoom();
+}
+
+function zoomStep(by: number) {
+  const middle = { x: free.left + free.width / 2, y: free.top + free.height / 2 };
+  zoom(by, middle, { isSoft: !isCalm });
+}
+
+function showZoom() {
+  const { times } = stage.zoom;
+  zoomTool('in').disabled = times >= CLOSEST;
+  zoomTool('out').disabled = times <= FARTHEST;
+  zoomTool('whole').disabled = Math.abs(times - 1) < 0.001;
+}
+
+const ZOOMS: Record<string, () => void> = {
+  in: () => zoomStep(ZOOM_STEP),
+  out: () => zoomStep(1 / ZOOM_STEP),
+  whole() {
+    if (pulling) return;
+    stage.showWhole(!isCalm);
+    showZoom();
+  },
+};
+const ZOOM_KEYS: Record<string, string> = {
+  '+': 'in',
+  '=': 'in',
+  '-': 'out',
+  _: 'out',
+  '0': 'whole',
+};
+zoomTools.addEventListener('click', ({ target }) => {
+  closeColors();
+  ZOOMS[(target as Element).closest('button')?.dataset.zoom ?? '']?.();
+});
+
+// On the whole window, since the browser would otherwise zoom the page when someone pinches over a button.
+addEventListener(
+  'wheel',
+  (event) => {
+    event.preventDefault();
+    const { deltaY, deltaMode, ctrlKey, clientX: x, clientY: y } = event;
+    // Browsers report pinching on a trackpad as a wheel with the control key.
+    const each = ctrlKey && deltaMode === 0 && Math.abs(deltaY) < 50 ? 'pinch' : 'wheel';
+    const pixels = deltaY * (WHEEL_UNITS[deltaMode] ?? 1);
+    zoom(Math.exp(-pixels * ZOOM_PER_PIXEL[each]), { x, y }, { isSoft: false });
+  },
+  { passive: false },
+);
+
+// Safari has events of its own for pinching. With fingers on the screen, those are counted already.
+let pinchedTo = 1;
+for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
+  addEventListener(
+    type,
+    (event) => {
+      event.preventDefault();
+      const { scale, clientX: x, clientY: y } = event as MouseEvent & { scale: number };
+      if (type === 'gesturechange' && fingers.size === 0)
+        zoom(scale / pinchedTo, { x, y }, { isSoft: false });
+      pinchedTo = type === 'gesturechange' ? scale : 1;
+    },
+    { passive: false },
+  );
 
 function pullBy(right: number, down: number) {
   if (!pulling) return;
@@ -291,8 +403,11 @@ addEventListener('keydown', (event) => {
     return;
   }
   if (event.key === 'Escape') closeColors();
+  const looks = ZOOM_KEYS[event.key];
+  // With the control key, these make the page itself larger, which some people need.
+  if (looks && !event.ctrlKey && !event.metaKey) ZOOMS[looks]?.();
   const arrow = ARROWS[event.key];
-  if (!arrow || finger) return;
+  if (!arrow || fingers.size > 0) return;
   event.preventDefault();
   const grip = gripOf(document.activeElement);
   if (!grip) stage.turnBy(arrow.right, arrow.down);
@@ -302,11 +417,12 @@ addEventListener('keydown', (event) => {
   }
 });
 addEventListener('keyup', ({ key }) => {
-  if (key in ARROWS && !finger) stopPulling();
+  if (key in ARROWS && fingers.size === 0) stopPulling();
 });
 // Nobody is told when a key or finger is lifted while something else has the screen.
 addEventListener('blur', () => {
-  finger = undefined;
+  fingers.clear();
+  hasPinched = false;
   stopPulling();
 });
 
@@ -364,15 +480,19 @@ function freePart(): Free {
   const top = 56;
   return isBeside
     ? { left: 0, top: top / 2, width: buttons.left, height: innerHeight - top / 2 }
-    : { left: 0, top, width: innerWidth, height: buttons.top - top };
+    : { left: 0, top, width: innerWidth, height: zoomTools.getBoundingClientRect().top - top };
 }
 let free = freePart();
 addEventListener('resize', () => {
   free = freePart();
+  // What was looked at closely is somewhere else now.
+  stage.showWhole(false);
+  showZoom();
 });
 
 choose(chosen);
 finish(history.now);
+showZoom();
 
 let showFrame = (_now: number) => {};
 try {

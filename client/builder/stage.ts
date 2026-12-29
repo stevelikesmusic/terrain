@@ -15,7 +15,8 @@ import {
 } from 'three/webgpu';
 import type { BodyView } from '../creature/body-view.ts';
 import type { ScenePart } from '../view/view.ts';
-import type { Look } from './grips.ts';
+import type { Look, Spot } from './grips.ts';
+import { type Free, WHOLE, type Zoom, zoomed } from './zoom.ts';
 
 // The small meadow that a creature stands on while it is shaped, and the camera that goes round it.
 
@@ -27,16 +28,10 @@ const TILTS = { min: -0.02, max: 1.2 };
 const RADIANS_PER_PIXEL = 0.008;
 /** How eagerly the camera goes to where it should be, for each second. */
 const CAMERA_PACE = 6;
+/** The same, for looking closer with a button or a key. */
+const ZOOM_PACE = 14;
 /** Metres. A small creature should look small, so the camera comes no closer than for this size. */
 const LEAST_SEEN = 1.1;
-
-/** The part of the window that no buttons cover, in pixels. */
-export interface Free {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
 
 interface Aim {
   /** The middle of the body: how high, and how far from its rump. */
@@ -55,6 +50,9 @@ export class Stage implements ScenePart {
   #turn = FIRST_TURN;
   #tilt = FIRST_TILT;
   #aim: Aim | undefined;
+  #zoom = WHOLE;
+  /** What the view is on its way to. */
+  #zoomGoal = WHOLE;
   /** While someone pulls, the camera stays, and this end of the body does too. */
   #held: { end: 'nose' | 'rump'; at: number } | undefined;
 
@@ -80,14 +78,32 @@ export class Stage implements ScenePart {
   }
 
   turnBy(right: number, down: number) {
-    this.#turn -= right * RADIANS_PER_PIXEL;
-    const tilt = this.#tilt + down * RADIANS_PER_PIXEL;
+    // Close by, a small turn already goes a long way on the screen.
+    const each = RADIANS_PER_PIXEL / Math.max(1, this.#zoom.times);
+    this.#turn -= right * each;
+    const tilt = this.#tilt + down * each;
     this.#tilt = Math.max(TILTS.min, Math.min(TILTS.max, tilt));
+  }
+
+  get zoom(): Zoom {
+    return this.#zoomGoal;
+  }
+
+  /** Looks closer at a spot on the screen, or from farther away: at once, or in a soft movement. */
+  zoomBy(by: number, at: Spot, free: Free, { moved, isSoft }: { moved?: Spot; isSoft: boolean }) {
+    this.#zoomGoal = zoomed(this.#zoomGoal, by, at, free, moved);
+    if (!isSoft) this.#zoom = this.#zoomGoal;
+  }
+
+  showWhole(isSoft: boolean) {
+    this.#zoomGoal = WHOLE;
+    if (!isSoft) this.#zoom = WHOLE;
   }
 
   /** Keeps the camera still, and one end of the body in its place, until `letGo`. */
   hold(end: 'nose' | 'rump') {
     this.#held = { end, at: endAt(this.#body.volumes, end) };
+    this.#zoomGoal = this.#zoom;
   }
 
   letGo() {
@@ -103,26 +119,29 @@ export class Stage implements ScenePart {
   aim(camera: PerspectiveCamera, free: Free, seconds: number) {
     const goal = aimAt(this.#body.volumes);
     const now = this.#aim ?? goal;
-    const share = this.#held ? 0 : 1 - Math.exp(-CAMERA_PACE * seconds);
+    // Someone who looks closely at a part would lose it if the camera moved to fit the rest in.
+    const isStill = this.#held || this.#zoomGoal.times > 1;
+    const share = isStill ? 0 : 1 - Math.exp(-CAMERA_PACE * seconds);
     const towards = (key: keyof Aim) => now[key] + (goal[key] - now[key]) * share;
     this.#aim = { y: towards('y'), z: towards('z'), long: towards('long'), high: towards('high') };
     const { y, z, long, high } = this.#aim;
     this.#body.object.position.z = -(z + this.#slipped());
 
+    const { times, right, down } = this.#zoomNow(seconds);
     camera.setViewOffset(
       ...[innerWidth, innerHeight],
       ...[
-        innerWidth / 2 - free.left - free.width / 2,
-        innerHeight / 2 - free.top - free.height / 2,
+        innerWidth / 2 - free.left - free.width / 2 - right / times,
+        innerHeight / 2 - free.top - free.height / 2 - down / times,
       ],
-      ...[innerWidth, innerHeight],
+      ...[innerWidth / times, innerHeight / times],
     );
     const size = Math.max(long, LEAST_SEEN);
     const perMetre = Math.min(
       free.width / (size * 1.25),
       free.height / (Math.max(high, 0.8) * 1.6),
     );
-    const away = (innerHeight / 2) * ((camera.projectionMatrix.elements[5] ?? 1) / perMetre);
+    const away = innerHeight / 2 / Math.tan((camera.fov * Math.PI) / 360) / perMetre;
     // Its nearest end comes towards the camera as it turns, and must not get cut off.
     const from = Math.max(away, size * 0.75);
     const across = Math.cos(this.#tilt) * from;
@@ -141,6 +160,14 @@ export class Stage implements ScenePart {
     [eye.left, eye.right, eye.top, eye.bottom] = [-reach, reach, reach, -reach];
     [eye.near, eye.far] = [reach * 0.5, reach * 6];
     eye.updateProjectionMatrix();
+  }
+
+  #zoomNow(seconds: number): Zoom {
+    const share = 1 - Math.exp(-ZOOM_PACE * seconds);
+    const [now, goal] = [this.#zoom, this.#zoomGoal];
+    const towards = (key: keyof Zoom) => now[key] + (goal[key] - now[key]) * share;
+    this.#zoom = { times: towards('times'), right: towards('right'), down: towards('down') };
+    return this.#zoom;
   }
 
   /** How places on the body look now. It stays true for this moment while the body goes on changing. */
