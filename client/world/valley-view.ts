@@ -1,5 +1,6 @@
 import type { theValley } from '@terrain/shared/world/valley.ts';
 import {
+  attribute,
   cameraPosition,
   cos,
   distance,
@@ -11,6 +12,7 @@ import {
   normalize,
   positionWorld,
   pow,
+  smoothstep,
   transformNormalToView,
   uniform,
   vec3,
@@ -38,12 +40,14 @@ import {
 /** Squares of the grid along one side of a patch: 100 metres, small enough to leave out most of the valley. */
 const PATCH = 50;
 
-function geometryOf({ positions, normals, colors, index }: Triangles): BufferGeometry {
-  return new BufferGeometry()
+function geometryOf({ positions, normals, colors, index, depths }: Triangles): BufferGeometry {
+  const geometry = new BufferGeometry()
     .setAttribute('position', new BufferAttribute(positions, 3))
     .setAttribute('normal', new BufferAttribute(normals, 3))
     .setAttribute('color', new BufferAttribute(colors, 3))
     .setIndex(index);
+  if (depths) geometry.setAttribute('depth', new BufferAttribute(depths, 1));
+  return geometry;
 }
 
 /** Small waves that move with the server's time, and reflect the sky more the flatter they are seen. */
@@ -51,8 +55,11 @@ function waterMaterial(horizon: Color, seconds: UniformNode<'float', number>) {
   const material = new MeshStandardNodeMaterial({
     roughness: 0.65,
     transparent: true,
-    opacity: 0.85,
+    // Its edge lies where the water runs out, and it must not hide what is under its clear parts.
+    depthWrite: false,
   });
+  // Fading out in the shallows makes the bank a soft line, where the ground's grid would make saw teeth of it.
+  material.opacityNode = smoothstep(0, 0.35, attribute('depth', 'float')).mul(0.85);
   const { x, z } = positionWorld;
   // Each wave comes round a whole number of times in the thousand seconds after which the clock starts again.
   const wave = (along: Node<'float'>, turns: number) =>

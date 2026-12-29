@@ -16,6 +16,8 @@ export interface Mesh {
   colors: Float32Array;
   /** Three corners for each triangle. */
   index: number[];
+  /** For water: how far its surface is above the ground at each corner. Nothing or less is dry land. */
+  depths?: Float32Array;
 }
 
 type Triple = readonly [number, number, number];
@@ -129,7 +131,12 @@ export function waterMesh(valley: Valley, patch: Patch): Mesh {
       at(column, row) ?? beside.reduce((sum, b) => sum + b, 0) / Math.max(1, beside.length);
     return { position: [x, level, z], normal: UP, color: WATER };
   };
-  return meshOf(patch, corner, (column, row) => around(column, row).length > 0);
+  const mesh = meshOf(patch, corner, (column, row) => around(column, row).length > 0);
+  const depths = Float32Array.from({ length: mesh.positions.length / 3 }, (_, i) => {
+    const [x = 0, y = 0, z = 0] = mesh.positions.subarray(3 * i, 3 * i + 3);
+    return y - valley.groundAt(x, z).height;
+  });
+  return { ...mesh, depths };
 }
 
 /** How far beyond the edge each ring of the surrounding hills lies, in metres. */

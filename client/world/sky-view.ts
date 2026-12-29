@@ -166,6 +166,8 @@ export function skyView(
   moon.add(new Mesh(new IcosahedronGeometry(80, 3), halo));
   const starLight = new MeshBasicNodeMaterial({ color: 0xffffff, transparent: true, fog: false });
   const stars = starField(starLight);
+  // Before the clouds, so that they cover and dim them.
+  stars.renderOrder = -0.5;
   const clouds = new InstancedMesh(
     new IcosahedronGeometry(1, 2),
     cloudMaterial(colors),
