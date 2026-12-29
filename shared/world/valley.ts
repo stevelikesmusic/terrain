@@ -32,20 +32,22 @@ interface Point {
 /** Whether there is any of it. Asked this way, an edge has only one reading. */
 const some = (amount: number) => Math.max(0, amount) > 0;
 
-/** How far a place is from a line through some points, and how far along which piece of it is nearest. */
-function nearest(x: number, z: number, line: readonly Point[]) {
+/** How far a place is from the straight run between two points, squared, and how far along it is nearest. */
+function fromRun(x: number, z: number, a: Point, b: Point) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const share = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz));
+  return { squared: (x - a.x - dx * share) ** 2 + (z - a.z - dz * share) ** 2, share };
+}
+
+/** How far a place is from a line through some points. */
+function awayFrom(x: number, z: number, line: readonly Point[]): number {
   let best = Number.POSITIVE_INFINITY;
-  let piece = 1;
-  let along = 0;
-  line.reduce((a, b, i) => {
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const share = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz));
-    const squared = (x - a.x - dx * share) ** 2 + (z - a.z - dz * share) ** 2;
-    if (Math.min(squared, best) === squared) [best, piece, along] = [squared, i, share];
+  line.reduce((a, b) => {
+    best = Math.min(best, fromRun(x, z, a, b).squared);
     return b;
   });
-  return { away: Math.sqrt(best), piece, share: along };
+  return Math.sqrt(best);
 }
 
 /** Level beyond the first and last of its points, and easing from each to the next. */
@@ -80,7 +82,7 @@ function lumps(x: number, z: number, size: number): number {
 /** The hills before any water is cut into them. Higher ground is lumpier. */
 function hills(x: number, z: number): number {
   // Smooth beside the stream, so that it runs along the slope and not through a gorge.
-  const calm = smooth((nearest(x, z, map.stream.points).away - map.stream.halfWidth) / 45);
+  const calm = smooth((awayFrom(x, z, map.stream.points) - map.stream.halfWidth) / 45);
   // Away from it the contours wander as they run north and south.
   const rise = riseAt(x + calm * (17 * lumps(0, z, 90) + 4 * lumps(x, z, 40)));
   const rough = 0.5 + (rise / 70) * 1.8;
@@ -105,7 +107,7 @@ function carved(
 /** The hills with the river cut into them. Beyond its banks, carving leaves them as they were. */
 function riverCut(x: number, z: number, ground = hills(x, z)): number {
   const { river } = map;
-  return carved(ground, nearest(x, z, river.course).away, { ...river, level: 0 });
+  return carved(ground, awayFrom(x, z, river.course), { ...river, level: 0 });
 }
 
 /**
@@ -126,32 +128,44 @@ for (const [i, to] of map.stream.points.entries()) {
 }
 (course.at(-1) as (typeof course)[number]).level = 0;
 
-/**
- * The level the stream has beside the nearest part of its course. Its short pieces lie along the straight runs
- * between the map's points, so only those runs need searching.
- */
-function streamAt(x: number, z: number) {
-  const { away, piece, share } = nearest(x, z, map.stream.points);
-  const along = (piece - 1 + share) * PIECES;
+/** The level of the stream this many short pieces down from its spring. */
+function levelAlong(along: number): number {
   const last = Math.min(course.length - 2, Math.floor(along));
   const from = course[last] as (typeof course)[number];
-  const to = course[last + 1] as typeof from;
-  return { away, level: mix(from.level, to.level, along - last) };
+  return mix(from.level, (course[last + 1] as typeof from).level, along - last);
+}
+
+/**
+ * How far the stream is, and the level it has here. Its short pieces lie along the straight runs between the
+ * map's points, and every run has its say, the nearer the far louder, so the surface has no step where one run
+ * becomes nearer than another at a bend.
+ */
+function streamAt(x: number, z: number) {
+  let nearest = Number.POSITIVE_INFINITY;
+  let levels = 0;
+  let weights = 0;
+  map.stream.points.slice(1).forEach((b, i) => {
+    const { squared, share } = fromRun(x, z, map.stream.points[i] as typeof b, b);
+    const weight = 1 / (squared * squared + 0.01);
+    nearest = Math.min(nearest, squared);
+    levels += weight * levelAlong((i + share) * PIECES);
+    weights += weight;
+  });
+  return { away: Math.sqrt(nearest), level: levels / weights };
 }
 
 /** The level of the river, stream or pond whose bed is here, if any. The river is at 0. */
 function surfaceAt(x: number, z: number): number | undefined {
   const { river, stream } = map;
-  if (some(river.halfWidth - nearest(x, z, river.course).away)) return 0;
+  if (some(river.halfWidth - awayFrom(x, z, river.course))) return 0;
   for (const pond of ponds)
     if (some(pond.radius ** 2 - (x - pond.x) ** 2 - (z - pond.z) ** 2)) return pond.level;
   const { away, level } = streamAt(x, z);
   return some(stream.halfWidth - away) ? level : undefined;
 }
 
-const POND_BANK = 20;
 /** Each pond lies a little below the ground at its middle. */
-const ponds = map.ponds.map((pond) => ({ ...pond, level: hills(pond.x, pond.z) - 0.6 }));
+const ponds = map.ponds.map((pond) => ({ ...pond, level: hills(pond.x, pond.z) - map.pond.below }));
 
 function shaped(x: number, z: number): number {
   const { river, pool, stream } = map;
@@ -161,13 +175,13 @@ function shaped(x: number, z: number): number {
     const away = Math.sqrt((x - pond.x) ** 2 + (z - pond.z) ** 2);
     ground = carved(ground, away, {
       halfWidth: pond.radius,
-      depth: 1.2,
-      bank: POND_BANK,
+      depth: map.pond.depth,
+      bank: map.pond.bank,
       level: pond.level,
     });
   }
   ground = riverCut(x, z, ground);
-  const fromRiver = nearest(x, z, river.course).away;
+  const fromRiver = awayFrom(x, z, river.course);
   // The stream is cut after the river's banks, and never into its bed.
   const flow = streamAt(x, z);
   if (!some(river.halfWidth - fromRiver))
@@ -213,7 +227,7 @@ function waterAt(x: number, z: number): Water | undefined {
 function zoneAt(x: number, z: number): Zone {
   if (!some(map.deepFrom - (waterAt(x, z)?.depth ?? 0))) return 'deep water';
   const { river } = map;
-  const beyondBank = nearest(x, z, river.course).away - river.halfWidth - map.riverbankWithin;
+  const beyondBank = awayFrom(x, z, river.course) - river.halfWidth - map.riverbankWithin;
   if (!some(beyondBank)) return 'riverbank';
   return some(map.ridgeFrom - groundAt(x, z).height) ? 'forest floor' : 'ridge';
 }

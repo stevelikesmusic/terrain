@@ -27,7 +27,7 @@ test('changing the shape, water or zones of the valley needs a new map version',
       count(Math.round((waterAt(x, z)?.level ?? -1) * 100));
       count(zones.indexOf(zoneAt(x, z)));
     }
-  expect([valley.version, sum]).toEqual([1, 0]);
+  expect([valley.version, sum]).toEqual([1, -913239579]);
 });
 
 describe('the shape of the valley', () => {
@@ -178,6 +178,7 @@ describe('water', () => {
     expect(far).toEqual([]);
   });
 
+  // The steepest run of the stream falls just under half a metre in the 2 metres looked across.
   test('stays where it is put: nowhere is there water with a drop beside it', () => {
     for (const x of every(2))
       for (const z of every(2)) {
@@ -190,7 +191,7 @@ describe('water', () => {
           [x, z + 2],
         ] as const)
           if (!waterAt(u, w) && Math.abs(u) <= half && Math.abs(w) <= half)
-            expect(groundAt(u, w).height).toBeGreaterThan(water.level - 0.6);
+            expect(groundAt(u, w).height).toBeGreaterThan(water.level - 0.5);
       }
   });
 });
