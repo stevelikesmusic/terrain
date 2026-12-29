@@ -15,6 +15,9 @@ test('what is kept for a failed test explains it, and gives away no secret and n
     return (await Promise.all(kept.map(({ path }) => readFile(path ?? '', 'utf8')))).join('\n');
   };
   await expect.poll(read).toMatch(/\d+ frames a second, slowest \d+ ms/);
+  // Errors can quote the page's address, and a sign-in link has its secret there.
+  await page.evaluate((quoted) => console.error(`planted: could not leave ${quoted} just now`), link);
+  await expect.poll(read).toMatch(/planted: could not leave \S+\/sign-in#… just now/);
   await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
     canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
   });
