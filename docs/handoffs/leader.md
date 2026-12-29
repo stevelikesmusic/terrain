@@ -10,6 +10,8 @@ December 29, 2026, late morning. Read `CLAUDE.md`, this, and section 5 or 6 of t
   `reviewer` (Opus) reviews. Sessions are reached by name with SendMessage.
 - **No session gets a new task until it has written a handoff and the user has cleared it.** Tell the user when one is
   ready to clear, then wait until they say it's done. Briefs must stand on their own, with links.
+  Write the brief in `docs/next/<session>.md` and push it **before** telling the user to clear, and give them the prompt from
+  `CLAUDE.md` to paste. Don't send the same brief as a message too.
 - The user is watching cost. Few messages, short briefs, and no subagents unless asked, then on Sonnet or Haiku.
 - **Merging:** read the code that isn't tests, wait for `reviewer` to approve a commit, bring main in with
   `gh pr update-branch`, check that the diff is unchanged, then `pnpm merge <number> --accept-checks=<full commit>`
