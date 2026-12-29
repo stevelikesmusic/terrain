@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const workflow = readFileSync(new URL('../../.github/workflows/checks.yml', import.meta.url), 'utf8');
+const workflow = readFileSync(
+  new URL('../../.github/workflows/checks.yml', import.meta.url),
+  'utf8',
+);
 
 /** Each step that keeps files from a run, with what it is told. */
 const uploads = workflow
@@ -11,7 +14,7 @@ const uploads = workflow
 describe('what CI keeps from a run', () => {
   it("is the game's own record of a failed browser test", () => {
     expect(uploads).toHaveLength(1);
-    expect(uploads[0]).toContain('if: ${{ !success() }}');
+    expect(uploads[0]).toMatch(/if: \$\{\{ !success\(\) \}\}/);
   });
 
   // Traces and pictures can show a sign-in address or a cookie. The record is checked not to, by diary.spec.ts.
