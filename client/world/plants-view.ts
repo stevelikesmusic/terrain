@@ -415,8 +415,10 @@ async function grow(
   const casters = quality === 'high' ? shadowCasters() : undefined;
   for (const field of fields)
     for (const mesh of field.meshes) mesh.receiveShadow = casters !== undefined;
+  // Trunks, shrubs and ferns lie in shade like the ground round them. Crowns don't: their leaves would streak.
   for (const set of sets)
     for (const mesh of [...set.near.slice(0, 1), ...set.far.slice(0, 1)]) mesh.receiveShadow = true;
+  for (const mesh of [nearShrubs, farShrubs, fronds]) mesh.receiveShadow = true;
 
   object.add(
     ...(casters?.meshes ?? []),
