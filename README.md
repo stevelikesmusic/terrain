@@ -96,3 +96,9 @@ To go back to a backup:
 2. Move `data/terrain.db` out of the way, and also `data/terrain.db-wal` and `data/terrain.db-shm` if they are there.
    A leftover `-wal` file would damage the backup.
 3. Copy the backup you want to `data/terrain.db`, and start the server.
+
+## License
+
+[MIT](LICENSE). The pictures and models from others are CC0, and are listed with their source for
+[the ground](client/public/ground/CREDITS.md), [the plants](client/public/plants/CREDITS.md) and the look tests of
+[bodies](demos/bodies/CREDITS.md) and [the forest](demos/forest/CREDITS.md).
