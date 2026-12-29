@@ -11,4 +11,4 @@ overrides:
   minimatch@<11.0.8: ^11.0.8
   qs@<6.16.1: ^6.16.1
 patchedDependencies:
-  '@stryker-mutator/core@10.2.0': patches/@stryker-mutator__core@10.2.0.patch
+  "@stryker-mutator/core@10.2.0": patches/@stryker-mutator__core@10.2.0.patch
