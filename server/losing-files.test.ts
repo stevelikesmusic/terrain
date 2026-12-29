@@ -19,6 +19,7 @@ beforeEach(async () => {
     friendsBehindSeconds: 0.1,
     ticksPerSecond: 30,
     mostTicksToCatchUp: 10,
+    stepsKeptWaiting: 4,
     pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
     silentAfterSeconds: 10,
     saveEverySeconds: 10,

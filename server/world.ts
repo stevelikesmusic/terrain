@@ -10,6 +10,11 @@ export interface WorldSettings {
   ticksPerSecond: number;
   /** How many ticks of movement a player may catch up on after a network hiccup. */
   mostTicksToCatchUp: number;
+  /**
+   * How many steps may wait for the next ticks. When steps arrive unevenly, taking them at once would make the player
+   * stop and jump for everyone else.
+   */
+  stepsKeptWaiting: number;
   pace: Pace;
 }
 
@@ -79,10 +84,11 @@ export class World {
   /** Moves everyone on by one tick. */
   tick() {
     this.#tick++;
-    const { mostTicksToCatchUp, pace } = this.#settings;
+    const { mostTicksToCatchUp, stepsKeptWaiting, pace } = this.#settings;
     for (const player of this.#players.values()) {
       player.allowance = Math.min(player.allowance + 1, mostTicksToCatchUp);
-      for (const step of player.waiting.splice(0, player.allowance)) {
+      const due = Math.max(1, player.waiting.length - stepsKeptWaiting);
+      for (const step of player.waiting.splice(0, Math.min(due, player.allowance))) {
         player.place = walk(player.place, step, pace, this.#tickSeconds);
         player.confirmed = step.number;
         player.allowance--;

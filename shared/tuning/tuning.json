@@ -47,10 +47,10 @@
       "about": "How many ticks of movement a player may catch up on after a network hiccup."
     },
     "stepsKeptWaiting": {
-      "value": 1,
+      "value": 4,
       "min": 0,
-      "max": 5,
-      "about": "How many steps of a player may wait on the server, so that friends see them run evenly when messages arrive unevenly. Each one shows them a tick later to friends."
+      "max": 10,
+      "about": "How many steps of a player may wait on the server. They only do when messages arrive unevenly, so that friends still see an even run. Each step that waits shows them one tick later to friends."
     },
     "silentAfterSeconds": {
       "value": 10,

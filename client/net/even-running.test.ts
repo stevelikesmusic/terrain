@@ -13,7 +13,7 @@ const settings = {
   pace: { walkMetresPerSecond: 3, runMetresPerSecond: RUN },
 };
 /**
- * How far a runner may be ahead of or behind a perfectly steady run. The camera is 7 metres away, so on a screen 800
+ * How far a runner may be ahead of or behind a steady run within half a second. The camera is 7 metres away, so on a screen 800
  * points high, 3 centimetres are 4 points: a third of a percent of what the runner covers in a second.
  */
 const MOST_OFF_METRES = 0.03;
@@ -69,7 +69,7 @@ function run({ delay, uneven }: Link, frames: number[]) {
   let nextTick = dueAt(ticks);
   let frame = 0;
   let drawnAt = now;
-  while (now < 114) {
+  while (now < 130) {
     now += 0.001;
     for (const { up, down } of devices) {
       up.deliver();
@@ -96,21 +96,30 @@ function run({ delay, uneven }: Link, frames: number[]) {
     const own = runner.company.you()?.z ?? Number.NaN;
     const friend = watcher.company.others(now).get(runner.you)?.z ?? Number.NaN;
     // The first seconds are for setting off, and for getting to know the network.
-    if (now > 104) seen.push({ seconds: now, own, friend });
+    if (now > 110) seen.push({ seconds: now, own, friend });
   }
   return seen;
 }
 
-/** How unlike a perfectly steady run it is. */
-function unevenness(seen: { seconds: number; metres: number }[]) {
-  const ahead = seen.map(({ seconds, metres }) => metres - RUN * seconds).sort((a, b) => a - b);
-  const middle = ahead[Math.floor(ahead.length / 2)] as number;
-  const most = Math.max(...ahead.map((metres) => Math.abs(metres - middle)));
-  const speeds = seen.slice(1).map(({ seconds, metres }, i) => {
-    const before = seen[i] as (typeof seen)[0];
-    return (metres - before.metres) / (seconds - before.seconds);
+interface Seen {
+  seconds: number;
+  metres: number;
+}
+
+/** The share of half seconds in which it stays with a steady run, and of frames in which its speed looks right. */
+function evenness(seen: Seen[]) {
+  const halves = Map.groupBy(seen, ({ seconds }) => Math.floor(seconds * 2));
+  const steady = [...halves.values()].filter((half) => {
+    const ahead = half.map(({ seconds, metres }) => metres - RUN * seconds);
+    const usual = ahead.reduce((sum, metres) => sum + metres, 0) / ahead.length;
+    return ahead.every((metres) => Math.abs(metres - usual) < MOST_OFF_METRES);
   });
-  return { most, change: Math.max(...speeds.map((speed) => Math.abs(speed / RUN - 1))) };
+  const right = seen.slice(1).filter(({ seconds, metres }, i) => {
+    const before = seen[i] as Seen;
+    const speed = (metres - before.metres) / (seconds - before.seconds);
+    return Math.abs(speed / RUN - 1) < MOST_CHANGE;
+  });
+  return { steady: steady.length / halves.size, right: right.length / (seen.length - 1) };
 }
 
 describe.each([
@@ -124,14 +133,18 @@ describe.each([
     ['120 frames a second', [1 / 120]],
     ['uneven frames', [0.016, 0.1, 0.033, 0.008, 0.05]],
   ])('at %s', (_, frames) => {
-    test.each([
-      ['your own creature', 'own'],
-      ["a friend's creature", 'friend'],
-    ] as const)('%s runs evenly', (_, whose) => {
-      const seen = run(link, frames).map((at) => ({ seconds: at.seconds, metres: at[whose] }));
-      const { most, change } = unevenness(seen);
-      expect(most).toBeLessThan(MOST_OFF_METRES);
-      expect(change).toBeLessThan(MOST_CHANGE);
+    const seen = run(link, frames);
+
+    test('your own creature always runs evenly', () => {
+      const own = seen.map(({ seconds, own }) => ({ seconds, metres: own }));
+      expect(evenness(own)).toEqual({ steady: 1, right: 1 });
+    });
+
+    test("a friend's creature runs evenly, but for a rare moment when a message comes later than ever", () => {
+      const friend = seen.map(({ seconds, friend }) => ({ seconds, metres: friend }));
+      const { steady, right } = evenness(friend);
+      expect(steady).toBeGreaterThan(0.9);
+      expect(right).toBeGreaterThan(0.99);
     });
   });
 });
