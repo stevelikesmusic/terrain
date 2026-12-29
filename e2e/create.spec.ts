@@ -75,7 +75,7 @@ test('a creature keeps its color and legs when the page is opened again', async 
   expect(legs(await kept(page))).toHaveLength(2);
 });
 
-test('the arrow keys do what a mouse does, and what they did can be undone in one go', async ({
+test('the arrow keys do what a mouse does, and starting again by mistake can be undone', async ({
   page,
 }) => {
   await open(page);
@@ -87,6 +87,18 @@ test('the arrow keys do what a mouse does, and what they did can be undone in on
   await page.keyboard.press('Control+z');
   await expect.poll(async () => legs(await kept(page))[0]?.length).toBeGreaterThan(450);
 });
+
+for (const [name, width, height] of [
+  ['a large window', 1920, 970],
+  ['a low window', 900, 480],
+] as const)
+  test(`the creature fills ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const long = async () =>
+      (await middleOf(page, 'Stretch the back')).x - (await middleOf(page, 'Stretch the front')).x;
+    await expect.poll(long).toBeGreaterThan(width / 3);
+  });
 
 test('the game leads to shaping a creature, and back', async ({ page }) => {
   await page.goto('/');

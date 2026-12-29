@@ -1,5 +1,6 @@
-import type { Design } from '@terrain/shared/design/format.ts';
-import { change } from '@terrain/shared/testing/bodies.ts';
+import type { Design, Part, Segment } from '@terrain/shared/design/format.ts';
+import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
+import { change, partsOf } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
 import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
@@ -53,6 +54,21 @@ describe('the drawing of a body', () => {
   test('is the same on both sides', () => {
     const [left, right] = reach(axis(shapeOf(trundler), 0));
     expect(left).toBeCloseTo(-right, 5);
+  });
+
+  test('is not too much for a phone, even with as much of everything as there can be', () => {
+    const eyes = partsOf(trundler, 'eye').slice(0, 1);
+    const [leg] = partsOf(trundler, 'leg');
+    const full = change(ribbon, (d) => {
+      d.spine = Array.from({ length: 12 }, () => ({ ...(d.spine[0] as Segment), length: 330 }));
+      d.parts = [
+        ...d.parts.filter(({ type }) => type !== 'eye'),
+        ...[21, 22, 23].flatMap((id) => eyes.map((eye) => ({ ...eye, id, on: 1 }))),
+        ...[31, 32, 33, 34].map((id, i) => ({ ...(leg as Part), id, along: 10 + i * 25 })),
+      ];
+    });
+    expect(loadDesign(saveDesign(full)).ok).toBe(true);
+    expect(shapeOf(full).index.length / 3).toBeLessThanOrEqual(12_000);
   });
 
   test('has no gaps, faces outward, and is never too much for a phone, whatever the body', async () => {

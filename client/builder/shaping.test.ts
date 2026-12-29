@@ -100,6 +100,26 @@ describe('legs', () => {
     expect(lengthenLegs(starter, front, -9000).stopped).toBe('shortest');
   });
 
+  test('that were made short are as thick as before once they are long again', () => {
+    const short = lengthenLegs(starter, front, -5000).design;
+    expect(leg(short, front)?.width).toBeLessThan(50);
+    const long = lengthenLegs(short, front, 320).design;
+    expect(leg(long, front)).toEqual(leg(starter, front));
+  });
+
+  test('that got thin on a very short body fill out again when it gets longer', () => {
+    const full = [1, 2].reduce((design) => addLegs(design)?.design ?? design, starter);
+    const thickness = (design: Design) => legs(design).map(({ width }) => width);
+    const short = stretch(full, -5000).design;
+    expect(Math.max(...thickness(short))).toBeLessThan(120);
+    expect(thickness(stretch(short, 560).design)).toEqual(thickness(full));
+  });
+
+  test('keep their thickness when they are pulled longer than usual', () => {
+    const long = lengthenLegs(starter, front, 500).design;
+    expect(leg(long, front)?.width).toBe(leg(starter, front)?.width);
+  });
+
   test('can be added until there are four pairs, and each new pair stands on the ground', () => {
     let design = starter;
     for (const pairs of [3, 4]) {
@@ -114,6 +134,14 @@ describe('legs', () => {
   test('can be added to a body without any, which then stands up', () => {
     const added = addLegs(ribbon);
     expect(standsOn(added?.design ?? ribbon)).toEqual([added?.id]);
+  });
+
+  test('that are added to any body stand on the ground', async () => {
+    const stands = fc.property(randomDesign, (design) => {
+      const added = addLegs(design);
+      if (added) expect(standsOn(added.design)).toContain(added.id);
+    });
+    await fc.assert(stands, randomRuns(100));
   });
 
   test('go together with their feet and claws, and the others stay', () => {
