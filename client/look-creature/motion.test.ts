@@ -3,6 +3,7 @@ import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
 import { BODIES, BONE, type BodyName } from './body.ts';
 import { Motion } from './motion.ts';
+import { FORWARD, one } from './numbers.ts';
 
 const PACE = { walkMetresPerSecond: 3, runMetresPerSecond: 8 };
 const FAST = 1 / 60;
@@ -231,5 +232,22 @@ describe('the body without legs', () => {
         expect(above).toBeLessThan(0.6);
       }
     });
+  });
+
+  test.each([
+    ['stops', undefined],
+    ['turns aside', 0.4 + Math.PI / 2],
+    ['turns round', 0.4 + Math.PI],
+  ])('never has its throat on its back when it %s after a run', (_, heading) => {
+    const { motion, go } = creature('none');
+    go(2, { heading: 0.4, run: true });
+    // How far the front of the body has come round against the head, whose way is never in doubt.
+    let most = 0;
+    go(2, heading === undefined ? {} : { heading }, () => {
+      const faces = (which: number) =>
+        FORWARD.clone().applyQuaternion(one(motion.bones, which).turn).setY(0);
+      most = Math.max(most, faces(BONE.neck).angleTo(faces(BONE.head)));
+    });
+    expect(most).toBeLessThan(Math.PI / 2);
   });
 });
