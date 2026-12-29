@@ -30,6 +30,8 @@ const AT_REST = 0.02;
 /** A creature at rest puts a foot right when it is this far from where it belongs. Metres. */
 const OUT_OF_PLACE = 0.02;
 const SECONDS_TO_PUT_RIGHT = 0.2;
+/** A foot never jumps from place to place. Seconds. */
+const SHORTEST_STEP = 0.08;
 /** How high a foot is lifted at a full run, as a share of its leg. */
 const LIFT = 0.18;
 /** The body sinks and rises by half of what is left this often. */
@@ -174,17 +176,15 @@ export class Walking {
       if (!leg.swing) continue;
       const { swing } = leg;
       // It lands when its next cycle starts.
-      const landsIn =
-        moving && leg.lifted === cycle
-          ? (1 - phase) / often
-          : moving
-            ? 0
-            : SECONDS_TO_PUT_RIGHT * (1 - swing.done);
+      const inCycle = moving && leg.lifted === cycle ? (1 - phase) / often : 0;
+      const shortest = moving ? SHORTEST_STEP : SECONDS_TO_PUT_RIGHT;
+      const landsIn = Math.max(inCycle, shortest * (1 - swing.done));
       swing.done += (1 - swing.done) * Math.min(1, seconds / (landsIn + seconds));
       if (landsIn < seconds) swing.done = 1;
       // In the middle of its time on the ground, the foot is where it belongs.
-      const ahead = moving ? landsIn + down / often / 2 : 0;
-      const goal = this.#toWorld(this.#home(leg, effort), placeAfter(this.#at, speed, ahead));
+      const untilDown = swing.done === 1 ? 0 : landsIn;
+      const ahead = moving ? untilDown + down / often / 2 : 0;
+      const goal = this.#toWorld(this.#home(leg, stride * down), placeAfter(this.#at, speed, ahead));
       const eased = swing.done ** 2 * (3 - 2 * swing.done);
       leg.foot = {
         x: swing.from.x + (goal.x - swing.from.x) * eased,
@@ -197,9 +197,11 @@ export class Walking {
     }
   }
 
-  /** Where a foot belongs, seen from the creature. The faster it goes, the more it is right below the hip. */
-  #home({ rest: { ankle, hip } }: Leg, effort: number): Point {
-    return { ...ankle, z: ankle.z + (hip.z - ankle.z) * effort };
+  /** Where a foot belongs, seen from the creature. The longer its steps, the closer that is to right below the hip. */
+  #home(leg: Leg, sweep: number): Point {
+    const { ankle, hip } = leg.rest;
+    const spare = Math.max(0, roomAt(leg, this.#sunk) - sweep / 2);
+    return { ...ankle, z: hip.z + clamp(ankle.z - hip.z, -spare, spare) };
   }
 
   #isAstray(leg: Leg) {
