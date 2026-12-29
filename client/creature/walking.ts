@@ -1,14 +1,15 @@
 import type { Design } from '@terrain/shared/design/format.ts';
-import { type Point } from '@terrain/shared/movement/point.ts';
-import { type Limb, leastHeight } from '@terrain/shared/movement/stance.ts';
+import type { Point } from '@terrain/shared/movement/point.ts';
+import { type Limb, leastHeight, reachBeside } from '@terrain/shared/movement/stance.ts';
 import { strideMetres } from '@terrain/shared/movement/stride.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import {
   ease,
+  type Gait,
+  gaitOf,
   homeOf,
   type Lane,
-  lanesOf,
   legOf,
   liftOf,
   mostReach,
@@ -16,7 +17,7 @@ import {
   sinkFor,
   stepAt,
   type WalkSettings,
-} from './lanes.ts';
+} from './gait.ts';
 import { type Hold, legVolumes, type StandingBody, type StandingLeg, settle } from './standing.ts';
 
 /** Movement is worked out in steps no longer than this, so that it looks the same at any frame rate. */
@@ -63,6 +64,7 @@ export class Walking {
   readonly #settings: WalkSettings;
   readonly #stride: number;
   readonly #legs: Leg[];
+  readonly #gait: Gait;
   /** How far the body can sink before it touches the ground. */
   readonly #room: number;
   #at: Place;
@@ -80,19 +82,21 @@ export class Walking {
     const pairs = limbs.map((limb, i) => {
       const { hip, ankle, onGround } = body.legs[i * 2] as StandingLeg;
       const rest: Lane = { hip, ankle, hold: holds[i] as Hold };
-      return { limb, offset: i * 0.5, rest, walks: stands && onGround };
+      return { limb, rest, walks: stands && onGround };
     });
     const hips = pairs.map(({ rest: { hip } }) => ({ ...hip, bulge: 0 }));
     this.#room = Math.max(0, -leastHeight(trunk, limbs, hips));
-    const lanes = stands
-      ? lanesOf({ pairs, trunk: trunk.volumes, room: this.#room, longest: this.#stride, settings })
-      : pairs.map(({ rest }) => rest);
-    this.#legs = pairs.flatMap(({ offset, ...pair }, i) =>
+    this.#gait =
+      stands && pairs.length > 0
+        ? gaitOf({ pairs, trunk: trunk.volumes, room: this.#room, longest: this.#stride, settings })
+        : { tight: 1, offsets: pairs.map(() => 0), lanes: pairs.map(({ rest }) => rest) };
+    const { lanes, offsets } = this.#gait;
+    this.#legs = pairs.flatMap((pair, i) =>
       ([1, -1] as const).map((side) => ({
         ...pair,
         side,
         lane: lanes[i] as Lane,
-        offset: offset + (side === 1 ? 0 : 0.5),
+        offset: (offsets[i] as number) + (side === 1 ? 0 : 0.5),
         foot: { x: 0, z: 0 },
         up: 0,
         swing: undefined,
@@ -140,7 +144,7 @@ export class Walking {
     const moving = pace > AT_REST;
     const full = this.#settings.mostStepsPerSecond * this.#stride;
     const effort = moving && full > 0 ? Math.min(1, pace / full) : 0;
-    const { share, stride } = stepAt(effort, this.#stride, this.#settings);
+    const { share, stride } = stepAt(effort, this.#stride, this.#gait.tight, this.#settings);
     const often = moving && stride > 0 ? pace / stride : 0;
     this.#clock += often * seconds;
 
@@ -171,9 +175,11 @@ export class Walking {
       const lands = landsIn < seconds;
       swing.done = lands ? 1 : swing.done + ((1 - swing.done) * seconds) / (landsIn + seconds);
       // In the middle of its time on the ground, the foot is where it belongs.
-      const ahead = moving ? (lands ? 0 : landsIn) + down / often / 2 : 0;
+      const until = lands ? 0 : landsIn;
       const home = moving ? homeOf(limb, lane, this.#sunk, stride * down) : leg.rest.ankle;
-      const goal = toWorld(home, side, placeAfter(this.#at, speed, ahead));
+      const middle = moving ? down / often / 2 : 0;
+      const wish = toWorld(home, side, soon(this.#at, speed, moving ? until + middle : 0));
+      const goal = this.#withinReach(leg, wish, soon(this.#at, speed, moving ? until : 0));
       const done = ease(swing.done);
       leg.foot = {
         x: swing.from.x + (goal.x - swing.from.x) * done,
@@ -182,6 +188,16 @@ export class Walking {
       leg.up = lands ? 0 : liftOf(limb, swing.done, effort);
       if (lands) leg.swing = undefined;
     }
+  }
+
+  /** This place, or the closest one on which the foot can land when the creature is there. */
+  #withinReach({ limb, lane, side }: Leg, wish: Spot, at: Place): Spot {
+    const { x, z } = toLocal(wish, at);
+    const { hip, ankle } = lane;
+    const most = reachBeside(limb, hip.y - this.#sunk - ankle.y);
+    const [out, ahead] = [x * side - hip.x, z - hip.z];
+    const share = Math.min(1, most / (Math.hypot(out, ahead) || 1));
+    return toWorld({ x: hip.x + out * share, z: hip.z + ahead * share }, side, at);
   }
 
   #isAstray({ rest, side, foot }: Leg) {
@@ -235,6 +251,14 @@ const placeAfter = (from: Place, speed: Speed, seconds: number): Place => ({
   z: from.z + speed.z * seconds,
   heading: from.heading + speed.spin * seconds,
 });
+
+/** Where a creature will be if it goes on turning like this. Its path is then a curve. */
+function soon(from: Place, speed: Speed, seconds: number): Place {
+  const half = (speed.spin * seconds) / 2;
+  const [sin, cos] = [Math.sin(half), Math.cos(half)];
+  const along = { x: speed.x * cos + speed.z * sin, z: speed.z * cos - speed.x * sin };
+  return placeAfter(from, { ...along, spin: speed.spin }, seconds);
+}
 
 /** Where a place on a creature is in the world. */
 function toWorld({ x: out, z }: Spot, side: 1 | -1, at: Place): Spot {
