@@ -49,12 +49,20 @@ describe('how far a body goes with one step of every leg', () => {
     );
   });
 
+  test('a leg just half as long as the others still walks', () => {
+    const uneven = withLegs(
+      { along: 0, length: 700, around: 90 },
+      { along: 100, length: 350, around: 90 },
+    );
+    expect(stride(uneven)).toBeCloseTo(0.7, 6);
+  });
+
   test('legs close together take shorter steps, and the closest two decide', () => {
     // 20% of 700 mm is 140 mm, so a foot sweeps 280 mm.
     const crowded = withLegs(
-      { along: 80, length: 700 },
-      { along: 0, length: 700 },
-      { along: 20, length: 700 },
+      { along: 100, length: 700 },
+      { along: 30, length: 700 },
+      { along: 50, length: 700 },
     );
     expect(stride(crowded)).toBeCloseTo(0.7, 6);
   });
@@ -64,6 +72,7 @@ describe('legs that do not reach the ground', () => {
   // Trundler's rump is 360 mm wide and just as high, and its waist, 240 to 380 mm from the rump, only 150 mm.
   test.each([
     ['longer than the belly is deep', { along: 10, length: 190, around: 90 }, 0.38],
+    ['exactly as long as the belly is deep', { along: 10, length: 180, around: 90 }, 0],
     ['too short for the belly', { along: 10, length: 170, around: 90 }, 0],
     ['just as short, at the thin waist', { along: 45, length: 170, around: 90 }, 0.34],
     ['just as short, but attached lower down', { along: 10, length: 170, around: 120 }, 0.34],
