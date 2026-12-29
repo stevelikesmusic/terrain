@@ -9,9 +9,15 @@ const WIDE = { slow: 0.15, fast: 0.13 };
 const TIGHT = { slow: 5.2, fast: 3.4 };
 /** How long a way the body keeps, which is more than its length. */
 const KEPT_METRES = 8;
+/** What is always left of it when the body goes back, which is still more than its length. */
+const LEAST_METRES = 5;
 const LEAST_STEP = 0.015;
+/** The winding front goes further than the creature does, but never faster than this many times its speed. */
+const FRONT_SPEED = 2;
 /** How far one joint bends to the side at most, in radians. */
 const MOST_BEND = 1.1;
+/** How fast a stretch of it swings round on the ground at most, in radians a second. A fast slither needs about 8. */
+const SWING_SPEED = 12;
 
 interface Point {
   x: number;
@@ -29,12 +35,16 @@ export class Slither {
   readonly #chain: number[];
   readonly #size: number;
   #way: Point[] = [];
+  /** Where the creature was a moment ago. */
+  #at: { x: number; z: number };
   #wide = 0.1;
   #wave = 0;
   #raised = 1;
   #run = 0;
   #bend = 0;
   readonly #over: number[];
+  /** How far each stretch is bent to the side, and which way it lies on the ground. */
+  readonly #swung: { bend: number; facing: number }[] = [];
 
   constructor(
     body: Body,
@@ -45,6 +55,7 @@ export class Slither {
     this.#body = body;
     this.#rig = rig;
     this.#groundAt = groundAt;
+    this.#at = { x, z };
     const tail = Array.from({ length: body.tailBones }, (_, i) => BONE.tail + i);
     this.#chain = [BONE.neck, BONE.chest, BONE.back, BONE.loins, BONE.hips, ...tail];
     this.#over = this.#chain.map(() => 0);
@@ -73,12 +84,15 @@ export class Slither {
     const wide =
       Math.min(mix(WIDE.slow, WIDE.fast, this.#run) * this.#size, widest) *
       (1 - 0.75 * smooth(1, 5, Math.abs(yawRate)));
-    // After a stop it comes back a little, and then all of it goes back along the way it came.
-    const isBackingUp = going.goalSpeed === 0 && this.#backUp(going);
-    this.#wave += isBackingUp ? -passed * tight : passed * tight;
+    // After a stop it comes back a little. Then all of it goes back along the way it came, for as far as it moved.
+    const { x, z, forward } = going;
+    const onward = (x - this.#at.x) * forward.x + (z - this.#at.z) * forward.z;
+    this.#at = { x, z };
+    this.#wave += (onward < 0 ? -passed : passed) * tight;
     this.#wide = damp(this.#wide, wide, 3, passed);
     const winds = this.#wide * Math.sin(this.#wave);
-    if (passed > 0 && !isBackingUp) this.#lay(going.x + aside.x * winds, going.z + aside.z * winds);
+    if (onward < 0) this.#backUp(-onward);
+    else this.#goToward(x + aside.x * winds, z + aside.z * winds, passed * FRONT_SPEED);
 
     this.#raised = damp(this.#raised, mix(1, 0.45, moving), 3, seconds);
     const spots = this.#spots(seconds, breath, yaw);
@@ -94,12 +108,24 @@ export class Slither {
     };
   }
 
-  /** Takes away the end of the way that lies ahead of it, and says whether there was any. */
-  #backUp({ x, z, forward }: Going): boolean {
-    const isAhead = (point: Point) => (point.x - x) * forward.x + (point.z - z) * forward.z > 0;
-    const before = this.#way.length;
-    while (this.#way.length > 2 && isAhead(one(this.#way, this.#way.length - 1))) this.#way.pop();
-    return this.#way.length < before;
+  /** Takes this much away from the end of the way, but always leaves enough to lie on. */
+  #backUp(metres: number) {
+    const end = one(this.#way, this.#way.length - 1);
+    const along = Math.max(end.along - metres, one(this.#way, 0).along + LEAST_METRES);
+    if (along >= end.along) return;
+    while (one(this.#way, this.#way.length - 2).along > along) this.#way.pop();
+    const [a, b] = [one(this.#way, this.#way.length - 2), one(this.#way, this.#way.length - 1)];
+    const part = (along - a.along) / (b.along - a.along || 1);
+    this.#way[this.#way.length - 1] = { x: mix(a.x, b.x, part), z: mix(a.z, b.z, part), along };
+  }
+
+  /** Lays the way on toward this place, but no further than this, so that the front never jumps to it. */
+  #goToward(x: number, z: number, most: number) {
+    const end = one(this.#way, this.#way.length - 1);
+    const metres = Math.hypot(x - end.x, z - end.z);
+    if (metres === 0) return;
+    const part = Math.min(1, most / metres);
+    this.#lay(mix(end.x, x, part), mix(end.z, z, part));
   }
 
   #lay(x: number, z: number) {
@@ -151,10 +177,16 @@ export class Slither {
       // Links keep their length over bumps and round bends, and never fold back on each other.
       const before = one(spots, i - 1);
       const way = spot.clone().sub(before);
-      const bend = wrap(Math.atan2(-way.x, -way.z) - facing);
-      const held = clamp(bend, -MOST_BEND, MOST_BEND);
-      if (held !== bend) way.applyAxisAngle(UP, held - bend);
-      facing += held;
+      const wanted = Math.atan2(-way.x, -way.z);
+      const last = this.#swung[i];
+      const was = last ? last.bend : wrap(wanted - facing);
+      // Folded double, left and right are the same to it, so it stays on the side where it is.
+      const bend = clamp(was + wrap(wanted - facing - was), -MOST_BEND, MOST_BEND);
+      const swing = last ? wrap(facing + bend - last.facing) : 0;
+      const most = SWING_SPEED * seconds;
+      facing = last ? last.facing + clamp(swing, -most, most) : facing + bend;
+      this.#swung[i] = { bend, facing };
+      way.applyAxisAngle(UP, facing - wanted);
       spot.copy(before).addScaledVector(way, one(links, i) / (way.length() || 1));
     });
     return spots;

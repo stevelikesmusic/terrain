@@ -272,7 +272,8 @@ describe('the body without legs', () => {
       for (let lead = 1.5; lead < 2.5; lead += 0.05) {
         const { go, bone } = creature('none', [FAST], flat);
         go(lead, { heading: 0.4, run: true });
-        const joints = [BONE.neck, BONE.chest, BONE.hips, BONE.tail + 10];
+        const tip = BONE.tail + BODIES.none.tailBones - 1;
+        const joints = [BONE.neck, BONE.chest, BONE.hips, BONE.tail + 10, tip];
         let before = joints.map(bone);
         const look = () => {
           const now = joints.map(bone);
@@ -283,7 +284,7 @@ describe('the body without legs', () => {
         };
         go(tap, { heading: 0.4 + Math.PI, run: true }, look);
         go(2, {}, look);
-        expect(apart(bone(BONE.neck), bone(BONE.tail + 10))).toBeGreaterThan(1.5);
+        expect(apart(bone(BONE.neck), bone(tip))).toBeGreaterThan(1.5);
       }
     },
   );
