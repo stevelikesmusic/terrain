@@ -5,7 +5,7 @@ import { Company } from './net/company.ts';
 import { type ConnectionState, joinWorld } from './net/connection.ts';
 import { openAgainButton, tell } from './ui/message.ts';
 import type { Capsules } from './view/capsules.ts';
-import { FollowCamera } from './view/follow-camera.ts';
+import { type CameraPlace, FollowCamera } from './view/follow-camera.ts';
 
 const STILL = { x: 0, z: 0, run: false };
 const START = { x: 0, z: 0, heading: 0 };
@@ -17,13 +17,14 @@ export function startWalking(
   creatures: Capsules,
   groundAt: (x: number, z: number) => { height: number },
   turn: string | null,
+  cameraPlace?: CameraPlace,
 ) {
   const surface = document.createElement('div');
   surface.className = 'surface';
   document.body.prepend(surface);
   const controls = new Controls(surface);
   const company = new Company();
-  const follow = new FollowCamera();
+  const follow = new FollowCamera(cameraPlace);
   const seconds = () => performance.now() / 1000;
   const news = connectionNews();
   let playing = false;
