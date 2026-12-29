@@ -9,7 +9,10 @@ const paths = pathsOf(valley, trees);
 const points = paths.flat();
 
 const lengthOf = (steps: typeof points) =>
-  steps.reduce((sum, p, i) => sum + Math.hypot(p.x - (steps[i - 1] ?? p).x, p.z - (steps[i - 1] ?? p).z), 0);
+  steps.reduce(
+    (sum, p, i) => sum + Math.hypot(p.x - (steps[i - 1] ?? p).x, p.z - (steps[i - 1] ?? p).z),
+    0,
+  );
 
 describe('the dirt paths', () => {
   it('can be followed from one end to the other, without a gap', () => {
