@@ -33,5 +33,6 @@ for (const scale of [1, 0.5])
             requestAnimationFrame(count);
           }),
       );
+      await page.context().close();
       console.log(`PROBE ${width}x${height} at ${scale}: ${fps.toFixed(1)} frames a second`);
     });
