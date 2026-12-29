@@ -11,6 +11,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { starter } from '@terrain/shared/design/starter.ts';
+import { strider } from '@terrain/shared/testing/examples.ts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { keepBackingUp } from './backups.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
@@ -83,6 +85,41 @@ test('a save that fails halfway changes nothing', () => {
   expect(saves.placeOf(one)).toEqual(place);
   saves.savePlaces(new Map([[one, elsewhere]]));
   expect(saves.placeOf(one)).toEqual(elsewhere);
+});
+
+describe('creatures', () => {
+  test('are still there, exactly as they were, after closing and opening again', () => {
+    const { saves: before, one, two } = openWithPlayers();
+    expect(before.saveCreature(one, starter)).toBe(true);
+    expect(before.saveCreature(one, strider)).toBe(true);
+    const saves = reopen();
+    expect(saves.creatureOf(one)).toEqual(strider);
+    expect(saves.creatureOf(two)).toBeUndefined();
+  });
+
+  test('are not saved for someone who is no player', () => {
+    const saves = open();
+    expect(saves.saveCreature('gone', starter)).toBe(false);
+    expect(saves.creatureOf('gone')).toBeUndefined();
+  });
+
+  test('can be made in a game that was saved before there were any, where everyone keeps their place', () => {
+    // The format as it was then, written out so that it stays as it was.
+    open([
+      'CREATE TABLE places (player TEXT PRIMARY KEY, x REAL NOT NULL, z REAL NOT NULL, heading REAL NOT NULL) STRICT, WITHOUT ROWID',
+      'CREATE TABLE players (id TEXT PRIMARY KEY, nickname TEXT NOT NULL, name TEXT NOT NULL UNIQUE) STRICT, WITHOUT ROWID',
+    ]);
+    opened.pop()?.close();
+    const old = new DatabaseSync(join(folder, 'terrain.db'));
+    old.exec(`INSERT INTO players VALUES ('a1', 'Fern', 'fern');
+      INSERT INTO places VALUES ('a1', 1.25, -7.1, 0.3)`);
+    old.close();
+    const saves = open();
+    expect(saves.placeOf('a1')).toEqual(place);
+    expect(saves.creatureOf('a1')).toBeUndefined();
+    expect(saves.saveCreature('a1', strider)).toBe(true);
+    expect(saves.creatureOf('a1')).toEqual(strider);
+  });
 });
 
 describe('a saved game that cannot be used is refused and left alone', () => {

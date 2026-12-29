@@ -3,6 +3,7 @@ import { get } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { createApp, listen } from './app.ts';
 import { Connections } from './connections.ts';
@@ -47,6 +48,7 @@ beforeEach(async () => {
     saves,
     connections,
     limits: NO_LIMITS,
+    allowance: tuning,
   });
   address = await listen(app, 0);
 });
