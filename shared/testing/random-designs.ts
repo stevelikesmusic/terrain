@@ -1,6 +1,7 @@
 import * as fc from 'fast-check';
 import type { Design, Part, Segment } from '../design/format.ts';
 import { BLOODS, COVERINGS, DIETS, PATTERNS, STYLES } from '../design/format.ts';
+import { nearestValid } from '../design/nearest.ts';
 
 /**
  * For tests: random valid designs with 0 to 8 legs. Valid by construction from the written limits, not by asking the
@@ -218,4 +219,15 @@ export const draggedLegs: fc.Arbitrary<Design> = fc
       p.type === 'leg' ? { ...p, along: places[leg++] ?? 0 } : p,
     );
     return { ...design, parts };
+  });
+
+/** A valid design with two pairs of legs or more, as close together as the limits allow. */
+export const crowdedLegs: fc.Arbitrary<Design> = fc
+  .tuple(
+    randomDesign.filter(({ parts }) => parts.filter(({ type }) => type === 'leg').length > 1),
+    percent,
+  )
+  .map(([design, along]) => {
+    const parts = design.parts.map((p) => (p.type === 'leg' ? { ...p, along } : p));
+    return nearestValid({ ...design, parts }).design;
   });
