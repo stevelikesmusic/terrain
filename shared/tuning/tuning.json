@@ -25,6 +25,12 @@
       "min": 0.5,
       "max": 20,
       "about": "How fast a plain shape runs."
+    },
+    "stopShortOfEdgeMetres": {
+      "value": 8,
+      "min": 1,
+      "max": 40,
+      "about": "Creatures stop this many metres short of where the ground ends, so that nobody stands in empty sky."
     }
   },
   "connection": {

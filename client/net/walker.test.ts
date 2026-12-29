@@ -1,7 +1,8 @@
-import type { Place } from '@terrain/shared/movement/walk.ts';
+import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import type { ServerMessage, StepsMessage } from '@terrain/shared/protocol/messages.ts';
 import { describe, expect, test } from 'vitest';
 import { World } from '../../server/world.ts';
+import map from '../../shared/world/valley.json' with { type: 'json' };
 import { Walker } from './walker.ts';
 
 const settings = {
@@ -15,8 +16,16 @@ const still = { x: 0, z: 0, run: false };
 const apart = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The real client and the real server world, with a link between them that delays and loses messages. */
-function game({ delay, loses }: { delay: number; loses: (message: number) => boolean }) {
-  const world = new World(settings);
+function game({
+  delay,
+  loses,
+  pace: set = settings.pace,
+}: {
+  delay: number;
+  loses: (message: number) => boolean;
+  pace?: Pace;
+}) {
+  const world = new World({ ...settings, pace: set });
   const { you, tickSeconds, pace } = world.join();
   const onServer = () => world.seenBy(you).players.find((player) => player.id === you) as Place;
   const walker = new Walker({ start: onServer(), pace, tickSeconds });
@@ -197,4 +206,33 @@ describe.each([
     expect(walker.shown().z).toBeGreaterThan(12 - 0.14);
     expect(walker.shown().z).toBeLessThanOrEqual(12 + 1e-6);
   });
+});
+
+test("a device predicts that its creature stops at the valley's edge, as the server will", () => {
+  const pace = { ...settings.pace, stopShortOfEdgeMetres: 8 };
+  const walker = new Walker({
+    start: { x: 0, z: map.half - 9, heading: 0 },
+    pace,
+    tickSeconds: 0.1,
+  });
+  for (let i = 0; i < 120; i++) walker.pass(FRAME, { x: 0, z: 1, run: true });
+  expect(walker.shown().z).toBe(map.half - 8);
+});
+
+test('pushing against the edge over a slow, lossy link never pulls the creature back', () => {
+  // The edge is three metres from where players start, so it is soon reached.
+  const pace = { ...settings.pace, stopShortOfEdgeMetres: map.half - 3 };
+  const link = game({ delay: 0.25, loses: (message) => message % 4 === 0, pace });
+  // The device can draw nothing of its own creature until the server has said where it is.
+  link.play(1, still);
+  let furthest = 0;
+  for (let i = 0; i < 300; i++) {
+    link.play(FRAME, { x: 0.6, z: 0.8, run: true });
+    const { z } = link.walker.shown();
+    expect(z).toBeGreaterThanOrEqual(furthest - 1e-9);
+    expect(z).toBeLessThanOrEqual(3 + 1e-9);
+    furthest = z;
+  }
+  expect(furthest).toBeCloseTo(3, 9);
+  expect(link.walker.shown().x).toBeCloseTo(3, 9);
 });

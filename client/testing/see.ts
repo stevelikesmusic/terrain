@@ -7,7 +7,8 @@ export type Spot = [x: number, y: number];
 export async function seenAt(page: Page, ...spots: Spot[]) {
   return (await colorsAt(page, ...spots)).map(({ red, green, blue }) => {
     if (blue > green + 20 && green > red + 20) return 'sky';
-    if (green > blue + 20 && green > red + 10) return 'ground';
+    // The forest is green, and the river's banks are sandy.
+    if (green > blue + 15 && red > blue - 15) return 'ground';
     return `red ${red}, green ${green}, blue ${blue}`;
   });
 }
@@ -32,14 +33,14 @@ export async function colorsAt(page: Page, ...spots: Spot[]) {
 
 /** Waits for the first frame. It can take a moment more to reach the screen. */
 export const drawn = (page: Page) => page.locator('canvas[data-drawn]').waitFor();
-// Where the hill, and the sky on both sides of it, are on a wide screen.
-const HILLTOP: Spot = [322, 142];
-const BESIDE_THE_HILL: Spot[] = [
-  [116, 142],
-  [640, 142],
+// From where a creature starts: the forest climbing on the right, the sky above, and the river's bank below.
+const HILLSIDE: Spot = [600, 200];
+const SKY: Spot[] = [
+  [300, 80],
+  [440, 80],
 ];
 export const wholePicture = ['ground', 'sky', 'sky', 'ground'];
-export const picture = (page: Page) => seenAt(page, HILLTOP, ...BESIDE_THE_HILL, [600, 380]);
+export const picture = (page: Page) => seenAt(page, HILLSIDE, ...SKY, [600, 380]);
 
 /**
  * Where a creature is on the screen, by its color, and how many points of the screen it covers. Undefined when it
