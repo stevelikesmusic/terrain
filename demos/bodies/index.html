@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Terrain: creature look test</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"></head><body>
+<div id="view"></div>
+<section id="panel" aria-label="Creature design">
+  <header><b>Anatomy</b><button id="fold" aria-expanded="true" aria-label="Show or hide sliders"><svg viewBox="0 0 12 8"><path d="M1 1.5 6 6.5 11 1.5"/></svg></button></header>
+  <div id="kind" role="group" aria-label="Body plan"><button data-kind="biped">Two legs</button><button data-kind="quad">Four legs</button><button data-kind="hex">Six legs</button><button data-kind="serpent">No legs</button></div>
+  <div class="rows">
+    <label><span>Body<em>slender</em><em>stocky</em></span><input id="body" type="range" min="0" max="1" step="0.01"></label>
+    <label><span>Legs<em>short</em><em>long</em></span><input id="legs" type="range" min="0" max="1" step="0.01"></label>
+    <label><span>Heart<em>small</em><em>large</em></span><input id="heart" type="range" min="0" max="1" step="0.01"></label>
+  </div>
+  <div class="vital"><svg id="pulse" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21C5 15.500 1 11.500 1 7a5.600 5.600 0 0 1 11-1.700A5.600 5.600 0 0 1 23 7c0 4.500-4 8.500-11 14Z"/></svg><span><b id="bpm">60</b> bpm</span><div class="bar" title="Stamina"><i id="stam"></i></div></div>
+</section>
+<div id="opts"><div role="group" aria-label="Quality"><button data-set="high">High</button><button data-set="low">Low</button></div><span id="stat"></span></div>
+<p id="help"><kbd>WASD</kbd> move <kbd>Shift</kbd> run <kbd>drag</kbd> orbit <kbd>scroll</kbd> zoom</p>
+<div id="touch"><div id="stick" aria-label="Move"><i></i></div><button id="run" aria-pressed="false">Run</button></div>
+<div id="load"><b>Terrain</b><span>waking up</span></div>
+<script type="module" src="/src/main.ts"></script></body></html>

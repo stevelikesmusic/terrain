@@ -6,7 +6,7 @@ You build the world of Terrain. Your last handoff: https://github.com/stevelikes
 **Why:** the user misses the demo: "a very lush and vivid world. Why did we depart so far from it now? The map is static and
 fixed." They're right on both counts. We cut High back because of the phone, and a map that never changes lets us work out
 most of it ahead of time. The target is the opening view of the demo, `demos/bodies` in
-[51](https://github.com/stevelikesmusic/terrain/pull/51) (until that is merged: `~/dev/terrain-spike-biped`, read only).
+[51](https://github.com/stevelikesmusic/terrain/pull/51).
 
 Three pull requests, one after another. Send each to `reviewer`.
 

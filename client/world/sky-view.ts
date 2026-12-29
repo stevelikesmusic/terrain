@@ -4,6 +4,7 @@ import {
   BufferAttribute,
   Color,
   DirectionalLight,
+  Fog,
   Group,
   HemisphereLight,
   IcosahedronGeometry,
@@ -17,6 +18,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import type { ScenePart } from '../view/view.ts';
+import counts from './plant-counts.json' with { type: 'json' };
 import { chance, lightAt, starAt, type Triple } from './sky-light.ts';
 
 /** Metres from the camera to the sun, moon and stars: beyond the whole valley, and short of what is cut off. */
@@ -91,14 +93,16 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
   const lamp = new DirectionalLight();
   const fill = new HemisphereLight(0xffffff, 0x6b7a4a);
   const background = new Color();
+  /** Far things fade into the sky. */
+  const haze = new Fog(0xffffff);
 
   const disc = (radius: number, color: number) =>
-    new Mesh(new IcosahedronGeometry(radius, 2), new MeshBasicNodeMaterial({ color }));
+    new Mesh(new IcosahedronGeometry(radius, 2), new MeshBasicNodeMaterial({ color, fog: false }));
   const sun = disc(24, 0xfff2b0);
   const moon = disc(16, 0xdfe6f5);
-  const starLight = new MeshBasicNodeMaterial({ color: 0xffffff, transparent: true });
+  const starLight = new MeshBasicNodeMaterial({ color: 0xffffff, transparent: true, fog: false });
   const stars = starField(starLight);
-  const cloudColor = new MeshBasicNodeMaterial({ vertexColors: true });
+  const cloudColor = new MeshBasicNodeMaterial({ vertexColors: true, fog: false });
   const clouds = new InstancedMesh(puff(), cloudColor, CLOUDS * PUFFS);
   // Their places change, so the box they were first in says nothing about where they are.
   clouds.frustumCulled = false;
@@ -110,6 +114,7 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
   const show = (seconds: number, lengths: SkyLengths) => {
     const light = lightAt(seconds, lengths);
     paint(background, light.sky);
+    haze.color.copy(background);
     paint(cloudColor.color, light.cloud);
     paint(lamp.color, light.lampColor);
     paint(fill.color, light.fillColor);
@@ -128,7 +133,10 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
 
   return {
     object,
-    setup({ scene }) {
+    setup({ scene, quality }) {
+      haze.near = counts[quality].haze.from;
+      haze.far = counts[quality].haze.to;
+      scene.fog = haze;
       scene.background = background;
     },
     update({ serverSeconds, camera }) {

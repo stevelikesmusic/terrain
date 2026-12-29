@@ -1,0 +1,22 @@
+{
+  "name": "@terrain/demo-bodies",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5180 --strictPort --host localhost",
+    "build": "tsc --noEmit && vite build",
+    "assets": "/Applications/Blender.app/Contents/MacOS/Blender --background --python blender/build_all.py",
+    "shots": "node scripts/shots.mjs",
+    "sweep": "node scripts/sweep.mjs",
+    "dev:lan": "vite --port 5180 --strictPort --host 0.0.0.0"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

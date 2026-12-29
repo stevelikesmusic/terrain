@@ -32,7 +32,7 @@ its effects must be visible on the body. This is not the game; none of this code
 ## Limits
 - TypeScript, Vite, Three.js. Prefer the WebGPU renderer with a WebGL2 fallback; check current
   Three.js docs instead of relying on memory. The rest of the how is builder's call.
-- Work only in /Users/stevegardner/dev/terrain-spike. Leave sibling projects alone.
+- Work only in ~/dev/terrain-spike. Leave sibling projects alone.
 - No multiplayer, login, saving, combat, evolution or biology simulation. Minimal or no tests.
 - No purchases, accounts, deployment, publishing or remote repo. Local git is fine.
 - Any third-party asset must be CC0 and listed with its source in CREDITS.md.

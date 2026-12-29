@@ -30,16 +30,24 @@ const HIGH_SPOTS: Spot[] = Array.from({ length: 80 }, (_, i) => [
   20 + (i % 16) * 50,
   30 + Math.floor(i / 16) * 25,
 ]);
+/** Close together on the ground round your creature, where nothing but grass grows: tufts are thin, and easily missed. */
+const NEAR_SPOTS: Spot[] = Array.from({ length: 240 }, (_, i) => [
+  20 + (i % 24) * 33,
+  290 + Math.floor(i / 24) * 11,
+]);
 const colors = async (page: Page, spots = SPOTS) =>
   (await colorsAt(page, ...spots)).flatMap(({ red, green, blue }) => [red, green, blue]);
 
 test('trees and grass grow in the valley', async ({ page }, running) => {
   test.slow();
+  // Grass that sways changes which points it covers from one moment to the next, so it is held still.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(page, running);
   await page.goto('/');
   await drawn(page);
   await expect.poll(() => picture(page)).toEqual(wholePicture);
   const bare = await colors(page);
+  const bareNear = await colors(page, NEAR_SPOTS);
   await faceTheForest(page);
   await page.waitForTimeout(1000);
   const bareForest = await colors(page, HIGH_SPOTS);
@@ -51,6 +59,10 @@ test('trees and grass grow in the valley', async ({ page }, running) => {
   await expect
     .poll(async () => changed(bare, await colors(page)), { timeout: 20_000 })
     .toBeGreaterThan(3);
+  // Enough of it to be seen as grass, and not a tuft here and there.
+  await expect
+    .poll(async () => changed(bareNear, await colors(page, NEAR_SPOTS)), { timeout: 20_000 })
+    .toBeGreaterThan(9);
   // Trees by themselves: only they stand high enough to be seen up here.
   await faceTheForest(page);
   await expect
