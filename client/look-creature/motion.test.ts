@@ -234,20 +234,31 @@ describe('the body without legs', () => {
     });
   });
 
-  test.each([
-    ['stops', undefined],
-    ['turns aside', 0.4 + Math.PI / 2],
-    ['turns round', 0.4 + Math.PI],
-  ])('never has its throat on its back when it %s after a run', (_, heading) => {
-    const { motion, go } = creature('none');
-    go(2, { heading: 0.4, run: true });
-    // How far the front of the body has come round against the head, whose way is never in doubt.
+  /** How far its neck faces from where its head does, at most, while it does this for 2 seconds. */
+  const mostTwist = ({ motion, go }: ReturnType<typeof creature>, going: Going) => {
+    const faces = (which: number) =>
+      FORWARD.clone().applyQuaternion(one(motion.bones, which).turn).setY(0);
     let most = 0;
-    go(2, heading === undefined ? {} : { heading }, () => {
-      const faces = (which: number) =>
-        FORWARD.clone().applyQuaternion(one(motion.bones, which).turn).setY(0);
+    go(2, going, () => {
       most = Math.max(most, faces(BONE.neck).angleTo(faces(BONE.head)));
     });
-    expect(most).toBeLessThan(Math.PI / 2);
+    return most;
+  };
+
+  test('holds its neck as straight after a sudden stop as while it walks', () => {
+    const snake = creature('none');
+    const walking = mostTwist(snake, { heading: 0.4 });
+    mostTwist(snake, { heading: 0.4, run: true });
+    // About 5 degrees more can be left, depending on where in its winding it stops.
+    expect(mostTwist(snake, {})).toBeLessThan(walking + 0.1);
+  });
+
+  test.each([
+    ['aside', Math.PI / 2],
+    ['round', Math.PI],
+  ])('never has its throat on its back when it turns %s after a run', (_, turn) => {
+    const snake = creature('none');
+    mostTwist(snake, { heading: 0.4, run: true });
+    expect(mostTwist(snake, { heading: 0.4 + turn })).toBeLessThan(Math.PI / 2);
   });
 });

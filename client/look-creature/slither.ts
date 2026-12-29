@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { type Body, BONE } from './body.ts';
 import type { Going } from './going.ts';
-import { clamp, damp, mix, one, smooth, turnAbout, UP } from './numbers.ts';
+import { clamp, damp, mix, one, smooth, turnAbout, UP, wrap } from './numbers.ts';
 import type { Rig } from './rig.ts';
 
 /** How far the front winds to each side, and how many radians of its wave fit in a metre. */
@@ -10,6 +10,8 @@ const TIGHT = { slow: 5.2, fast: 3.4 };
 /** How long a way the body keeps, which is more than its length. */
 const KEPT_METRES = 8;
 const LEAST_STEP = 0.015;
+/** How far one joint bends to the side at most, in radians. */
+const MOST_BEND = 1.1;
 
 interface Point {
   x: number;
@@ -71,13 +73,15 @@ export class Slither {
     const wide =
       Math.min(mix(WIDE.slow, WIDE.fast, this.#run) * this.#size, widest) *
       (1 - 0.75 * smooth(1, 5, Math.abs(yawRate)));
-    this.#wave += passed * tight;
+    // After a stop it comes back a little, and then all of it goes back along the way it came.
+    const isBackingUp = going.goalSpeed === 0 && this.#backUp(going);
+    this.#wave += isBackingUp ? -passed * tight : passed * tight;
     this.#wide = damp(this.#wide, wide, 3, passed);
     const winds = this.#wide * Math.sin(this.#wave);
-    if (passed > 0) this.#lay(going.x + aside.x * winds, going.z + aside.z * winds);
+    if (passed > 0 && !isBackingUp) this.#lay(going.x + aside.x * winds, going.z + aside.z * winds);
 
     this.#raised = damp(this.#raised, mix(1, 0.45, moving), 3, seconds);
-    const spots = this.#spots(seconds, breath);
+    const spots = this.#spots(seconds, breath, yaw);
     this.#turnBones(spots, going);
     return {
       run: this.#run,
@@ -88,6 +92,14 @@ export class Slither {
       nod: 0,
       trunk: turnAbout(UP, yaw),
     };
+  }
+
+  /** Takes away the end of the way that lies ahead of it, and says whether there was any. */
+  #backUp({ x, z, forward }: Going): boolean {
+    const isAhead = (point: Point) => (point.x - x) * forward.x + (point.z - z) * forward.z > 0;
+    const before = this.#way.length;
+    while (this.#way.length > 2 && isAhead(one(this.#way, this.#way.length - 1))) this.#way.pop();
+    return this.#way.length < before;
   }
 
   #lay(x: number, z: number) {
@@ -102,7 +114,7 @@ export class Slither {
   }
 
   /** Where each joint lies, this far back along the way. */
-  #spots(seconds: number, breath: number): Vector3[] {
+  #spots(seconds: number, breath: number, yaw: number): Vector3[] {
     const chain = this.#chain;
     const { bellyRadius } = this.#body;
     const links = chain.map((bone, i) =>
@@ -118,6 +130,7 @@ export class Slither {
       return new Vector3(mix(a.x, b.x, part), 0, mix(a.z, b.z, part));
     });
     const flat = spots.map(({ x, z }) => ({ x, z }));
+    let facing = yaw;
     spots.forEach((spot, i) => {
       // It climbs over its own coils.
       const near = Math.min(
@@ -135,9 +148,13 @@ export class Slither {
         one(this.#over, i) +
         (i < 4 ? breath * 0.004 : 0);
       if (i === 0) return;
-      // Links keep their length over bumps and round bends.
+      // Links keep their length over bumps and round bends, and never fold back on each other.
       const before = one(spots, i - 1);
       const way = spot.clone().sub(before);
+      const bend = wrap(Math.atan2(-way.x, -way.z) - facing);
+      const held = clamp(bend, -MOST_BEND, MOST_BEND);
+      if (held !== bend) way.applyAxisAngle(UP, held - bend);
+      facing += held;
       spot.copy(before).addScaledVector(way, one(links, i) / (way.length() || 1));
     });
     return spots;
