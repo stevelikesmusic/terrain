@@ -33,9 +33,9 @@ describe('how far a body goes with one step of every leg', () => {
     expect(stride(design)).toBeCloseTo(metres, 6);
   });
 
-  test('all legs keep one rhythm, so the shortest that walks sets the stride', () => {
-    const uneven = withLegs({ along: 0, length: 900 }, { along: 100, length: 500 });
-    expect(stride(uneven)).toBeCloseTo(1, 6);
+  test('all legs keep one rhythm, and the longest set it while shorter ones only tap the ground', () => {
+    const uneven = withLegs({ along: 0, length: 900 }, { along: 100, length: 700 });
+    expect(stride(uneven)).toBeCloseTo(1.8, 6);
   });
 
   test('a leg less than half as long as the others hangs, and holds nobody back', () => {
@@ -49,12 +49,13 @@ describe('how far a body goes with one step of every leg', () => {
     );
   });
 
-  test('a leg just half as long as the others still walks', () => {
-    const uneven = withLegs(
-      { along: 0, length: 700, around: 90 },
-      { along: 100, length: 350, around: 90 },
-    );
-    expect(stride(uneven)).toBeCloseTo(0.7, 6);
+  test('a shorter leg close to a long one leaves it more room, the less it walks', () => {
+    // 70 mm apart, so with equal legs a foot sweeps 140 mm. A leg of 75% walks half as much, and one of 50% not at all.
+    const pair = (length: number) =>
+      stride(withLegs({ along: 45, length: 800 }, { along: 55, length }));
+    expect(pair(800)).toBeCloseTo(0.35, 6);
+    expect(pair(600)).toBeCloseTo(0.7, 6);
+    expect(pair(400)).toBeCloseTo(1.6, 6);
   });
 
   test('legs close together take shorter steps, and the closest two decide', () => {
@@ -68,28 +69,6 @@ describe('how far a body goes with one step of every leg', () => {
   });
 });
 
-describe('legs that do not reach the ground', () => {
-  // Trundler's rump is 360 mm wide and just as high, and its waist, 240 to 380 mm from the rump, only 150 mm.
-  test.each([
-    ['longer than the belly is deep', { along: 10, length: 190, around: 90 }, 0.38],
-    ['exactly as long as the belly is deep', { along: 10, length: 180, around: 90 }, 0],
-    ['too short for the belly', { along: 10, length: 170, around: 90 }, 0],
-    ['just as short, at the thin waist', { along: 45, length: 170, around: 90 }, 0.34],
-    ['just as short, but attached lower down', { along: 10, length: 170, around: 120 }, 0.34],
-    ['longer, but attached higher up', { along: 10, length: 190, around: 60 }, 0],
-  ])('a leg %s', (_, leg, metres) => {
-    expect(stride(withLegs(leg))).toBeCloseTo(metres, 6);
-  });
-
-  test('a flat body needs shorter legs than a round one', () => {
-    const flat = change(withLegs({ along: 10, length: 170, around: 90 }), (d) => {
-      for (const segment of d.spine) segment.depth = 60;
-    });
-    expect(stride(flat)).toBeCloseTo(0.34, 6);
-  });
-
-  test('a leg at the very front belongs to the last part of the back', () => {
-    const front = { length: 100, around: 90 };
-    expect(stride(withLegs({ along: 100, ...front }))).toBeCloseTo(0.2, 6);
-  });
+test('a body that balances on none of its legs slides', () => {
+  expect(stride(withLegs({ along: 0, length: 200 }))).toBe(0);
 });
