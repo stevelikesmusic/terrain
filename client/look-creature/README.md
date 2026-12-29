@@ -19,7 +19,7 @@ the tuning file, since they change nothing about play.
 
 ## Where it comes from
 
-The two look tests before the game, in `terrain-spike` and `terrain-spike-biped`. The movement is written again here.
+The two look tests before the game, in `demos/forest` and `demos/bodies`. The movement is written again here.
 Everything in `files` was made in the second of them, for this project, and nothing in it comes from anyone else:
 
 | File                     | What it is                                                                                                                                                                                |

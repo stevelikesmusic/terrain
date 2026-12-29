@@ -1,0 +1,19 @@
+
+biped: 27 bodies, 0 pass every check
+  ok   open      worst       0 edges      limit 0  fails 0  [body 0 legs 0.5 heart 0.5] 
+  ok   tunnels   worst       0            limit 0  fails 0  [body 0 legs 0.5 heart 0.5] 
+  ok   pieces    worst       1            limit 1  fails 0  [body 0 legs 0.5 heart 0.5] 
+  ok   flip      worst   19.27 cm2        limit 50  fails 0  [body 1 legs 0 heart 0] run turn 1.40s bone21 at 0.24,0.18,0.11 rest 0.42,0.07,-0.01
+  FAIL stretch   worst    3.49 x          limit 3  fails 12  [body 0 legs 1 heart 1] run from rest 1.70s -0.51,0.66,-0.05 bone20
+  ok   legBody   worst       0 mm         limit 15  fails 0  [body 0 legs 0.5 heart 0.5] 
+  ok   thighBody worst       0 mm         limit 15  fails 0  [body 0 legs 0.5 heart 0.5] 
+  FAIL legLeg    worst   79.42 mm         limit 15  fails 27  [body 1 legs 0 heart 0.5] reversals 0.70s leg1 part3
+  ok   slip      worst       0 mm/frame   limit 1  fails 0  [body 0 legs 0.5 heart 0.5] 
+  ok   pawOff    worst   17.79 mm         limit 30  fails 0  [body 0.5 legs 0 heart 0] run reversals 2.23s leg1
+  ok   pop       worst     3.9 mm         limit 8  fails 0  [body 1 legs 1 heart 0] run reversals 1.63s bone7
+  FAIL legPop    worst   35.78 mm         limit 20  fails 17  [body 0 legs 1 heart 0] run stop 0.00s bone16
+  ok   loose     worst    5.12 mm         limit 8  fails 0  [body 1 legs 0.5 heart 0.5] run from rest 1.60s spike7
+  ok   extra     worst       0 steps      limit 1  fails 0  [body 0 legs 0.5 heart 0.5] 
+  ok   relift    worst       0            limit 0  fails 0  [body 0 legs 0.5 heart 0.5] 
+
+48 s, FAILED 3 checks

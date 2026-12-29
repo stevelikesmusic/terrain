@@ -1,9 +1,22 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 /** The game's server, which looks for its port in the same place. */
 const server = `127.0.0.1:${process.env.PORT ?? 3000}`;
 
+/** The game's server knows this address, and vite only the file. */
+const createPage: Plugin = {
+  name: 'create-page',
+  configureServer({ middlewares }) {
+    middlewares.use((request, _response, next) => {
+      if (request.url === '/create') request.url = '/create.html';
+      next();
+    });
+  },
+};
+
 export default defineConfig({
+  plugins: [createPage],
+  build: { rollupOptions: { input: ['index.html', 'create.html'] } },
   server: {
     proxy: {
       // Only these exact addresses. The page's own files have some that start the same way, such as /world/meshes.ts.

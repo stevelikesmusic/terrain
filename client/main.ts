@@ -1,9 +1,7 @@
-import type { Sky } from '@terrain/shared/world/sky.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { log } from './log.ts';
 import { chosenBody, LOOK_CAMERAS, lookCreature } from './look-creature/look-creature.ts';
 import { recall, recallOnce, remember } from './memory.ts';
-import { skyWords } from './sky-words.ts';
 import { openAgainButton, tell } from './ui/message.ts';
 import { capsules } from './view/capsules.ts';
 import { frameRatePanel } from './view/frame-rate-panel.ts';
@@ -101,12 +99,3 @@ function askToOpenAgain() {
     openAgainButton('Open the game again'),
   );
 }
-
-const button = document.querySelector('main button');
-const status = document.querySelector('[role=status]');
-
-button?.addEventListener('click', async () => {
-  const response = await fetch('/sky');
-  const sky: Sky = await response.json();
-  if (status) status.textContent = skyWords(sky);
-});

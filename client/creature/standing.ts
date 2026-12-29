@@ -50,6 +50,18 @@ export function standing(design: Design): StandingBody {
     : onBelly(design, limbs).body;
 }
 
+/**
+ * Like `standing`, but always quick enough for every frame of a finger's movement: about a millisecond, where
+ * `standing` can take a quarter of a second. It stands on the same legs, which may bump into each other.
+ */
+export function quickStanding(design: Design): StandingBody {
+  const limbs = limbsOf(design);
+  const stance = stanceOf(design);
+  if (stance.carriedBy === 'belly') return onBelly(design, limbs, STEADY).body;
+  const { tilt, height } = stance.poses[0] as Pose;
+  return arrange(trunkAt(design, tilt, height), limbs, 'legs', STEADY).body;
+}
+
 /** The first pose in which no leg touches anything, or else the one in which they touch least. */
 function onLegs(design: Design, limbs: Limb[], poses: Pose[]): StandingBody {
   const longest = Math.max(...limbs.map(({ length }) => length));
@@ -69,7 +81,7 @@ function onLegs(design: Design, limbs: Limb[], poses: Pose[]): StandingBody {
 }
 
 /** Lying as it would settle: with its weight as low as it goes. */
-function onBelly(design: Design, limbs: Limb[]): Arranged {
+function onBelly(design: Design, limbs: Limb[], holds = HOLDS): Arranged {
   const lying = TILTS.map((tilt) => {
     const trunk = trunkAt(design, tilt, 0);
     const height = leastHeight(
@@ -79,7 +91,7 @@ function onBelly(design: Design, limbs: Limb[]): Arranged {
     );
     return { tilt, height, weight: trunk.weightAt.y + height + 0.02 * tilt ** 2 };
   }).reduce((a, b) => (b.weight < a.weight ? b : a));
-  return arrange(trunkAt(design, lying.tilt, lying.height), limbs, 'belly');
+  return arrange(trunkAt(design, lying.tilt, lying.height), limbs, 'belly', holds);
 }
 
 interface Arranged {
