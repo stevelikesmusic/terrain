@@ -9,9 +9,10 @@ let players = 0;
  * Signs this browser in as a new player. It uses the link without opening the page for it, since that would draw the
  * whole game once more for every test. `e2e/sign-in.spec.ts` presses the buttons.
  */
-export async function signIn(page: Page, running: TestInfo) {
+export async function signIn(page: Page, running: TestInfo, { plants = false } = {}) {
   await keepDiary(page, running);
   await atNoon(page);
+  await (plants ? page.unroute(PLANT_FILES) : noPlants(page));
   const { origin, hash } = new URL(await newLink(`T${process.pid} ${++players}`));
   const answer = await page.request.post(`${origin}/sign-in`, {
     headers: { origin },
@@ -24,11 +25,20 @@ export async function signIn(page: Page, running: TestInfo) {
 export async function openWithLink(page: Page, link: string, running: TestInfo) {
   await keepDiary(page, running);
   await atNoon(page);
+  await noPlants(page);
   await page.goto(link);
   await page.getByRole('button', { name: 'Yes' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await page.waitForURL((url) => url.pathname === '/');
 }
+
+const PLANT_FILES = '**/plants/**';
+
+/**
+ * Keeps the plants from the game, as if their files never arrived. Drawing them without a graphics card would make
+ * every test several times slower, and `e2e/plants.spec.ts` is the one that looks at them.
+ */
+const noPlants = (page: Page) => page.route(PLANT_FILES, (route) => route.abort());
 
 /** The browser tests' server has the longest day allowed, so these are the times of its day. */
 const DAY = tuning.sky.dayLightSeconds.max;

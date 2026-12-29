@@ -350,7 +350,6 @@ async function grow(
     fronds,
     ...fields,
   );
-  object.userData.grown = true;
 
   return (view) => {
     const tree = chosen(trees, view, amounts.trees);
@@ -391,10 +390,12 @@ export function plantsView(
 
   return {
     object,
-    setup({ quality }) {
+    setup({ quality, renderer }) {
       grow(object, valley, quality, scene, folder).then(
         (each) => {
           choose = each;
+          // Says on the page that they are there, as `data-drawn` does for the first picture.
+          renderer.domElement.dataset.planted = '';
         },
         (error: unknown) => console.warn('playing without plants', error),
       );
