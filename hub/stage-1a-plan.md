@@ -213,6 +213,8 @@ How it is built (approved December 29, 2026):
   don't hold up the next steps, and the 1,000-body check reports them without failing.
 - **A stand-in creature comes first.** The four-legged creature from the look tests walks in the real valley, with two
   legs as a choice, so the user can judge how the game feels. It is thrown away when the real skin arrives.
+- **Then whole bodies move, before any skin:** alternating legs, bob, sway, a bending spine, a real slither, and life
+  while standing still. See [how bodies move](https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/specs/2026-12-29-body-movement.md).
 
 ### A2 Creature builder
 - Drag to stretch, widen, place and scale parts; mirrored by default; undo and redo; never invalid.
