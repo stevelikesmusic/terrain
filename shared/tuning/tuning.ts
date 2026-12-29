@@ -1,7 +1,7 @@
 /** Every setting the game needs. A name missing from the tuning file, or one it does not know, is a mistake. */
 export const SETTINGS = {
   sky: ['dayLightSeconds', 'nightSeconds'],
-  movement: ['walkMetresPerSecond', 'runMetresPerSecond'],
+  movement: ['walkMetresPerSecond', 'runMetresPerSecond', 'stopShortOfEdgeMetres'],
   connection: [
     'ticksPerSecond',
     'mostTicksToCatchUp',
