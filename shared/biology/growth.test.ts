@@ -34,6 +34,18 @@ describe('the growth budget', () => {
     expect(legged(1000) - legged(500)).toBeCloseTo(10, 5);
   });
 
+  test('a longer tail takes none of the points for leg length', () => {
+    const rated = { growth: { ...simple.growth, perLegMetre: 10 } };
+    const tailed = (length: number) => {
+      const design = change(bare, (d) => {
+        for (const tail of partsOf(d, 'tail')) tail.length = length;
+      });
+      expect(partsOf(design, 'tail')).not.toEqual([]);
+      return growthOf(design, { dryWeightKg: 10 }, rated);
+    };
+    expect(tailed(1000)).toBe(tailed(200));
+  });
+
   test('ears count like eyes', () => {
     const eared = change(bare, (d) => {
       // biome-ignore format: one part per line reads as a table

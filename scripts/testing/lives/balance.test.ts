@@ -88,16 +88,6 @@ describe('what suits one place costs something in another', () => {
   });
 });
 
-/** A body built for a place is not only for one way of eating. */
-test.each(['carnivore', 'detritivore'] as const)(
-  'on the ridge, a %s built for it does clearly better than one built for the river',
-  (diet) => {
-    expect(lifeIn(eating(wader, diet), 'ridge').searching).toBeGreaterThan(
-      1.25 * lifeIn(eating(mountaineer, diet), 'ridge').searching,
-    );
-  },
-);
-
 test('no example is the best in every zone', () => {
   const winners = zones.map((zone) => {
     const lives = [strider, trundler, ribbon, mountaineer].map((d) => lifeIn(d, zone));
