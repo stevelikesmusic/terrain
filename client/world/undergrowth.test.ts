@@ -9,7 +9,7 @@ import { type Sprig, undergrowthOf } from './undergrowth.ts';
 const valley = theValley();
 const trees = plantsOf(valley, 'tree');
 const cover = groundCover(valley, pathsOf(valley, trees), trees);
-const { open, undergrowth } = counts.high;
+const { open, kinds: undergrowth } = counts.high.undergrowth;
 const grow = () => undergrowthOf(valley, undergrowth, { open, trees, dirtAt: cover.at });
 const grown = grow();
 const KINDS = Object.entries(grown) as [keyof typeof undergrowth, Sprig[]][];

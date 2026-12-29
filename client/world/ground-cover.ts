@@ -10,6 +10,8 @@ const GRASSY = 1.6;
 /** How far a tree shades the ground, for a tree of size 1, and how dark it is by the trunk. */
 const SHADE_METRES = 3.6;
 const DARKEST = 0.55;
+/** A wide crown, which is the third or fourth, shades this much further out. */
+const WIDE = 1.5;
 /** No ground is darker than this, however many crowns are over it. */
 const MOST_SHADE = 0.75;
 
@@ -50,8 +52,8 @@ export function groundCover(
         if (dirt > (data[i] as number) && !waterAt(px, pz)) data[i] = dirt;
       });
 
-  for (const { x, z, size } of trees) {
-    const reach = SHADE_METRES * size;
+  for (const { x, z, size, crown } of trees) {
+    const reach = SHADE_METRES * size * (crown > 1 ? WIDE : 1);
     near(x, z, reach, (i, away) => {
       const shade = DARKEST * (1 - (away / reach) ** 2);
       const lit = 1 - (data[i + 1] as number) / 255;
