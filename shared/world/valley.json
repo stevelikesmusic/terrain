@@ -1,6 +1,7 @@
 {
   "version": 1,
   "half": 250,
+  "spacing": 2,
   "rise": [
     { "x": -250, "height": 70 },
     { "x": -205, "height": 70 },
@@ -26,7 +27,7 @@
   },
   "pool": { "x": 45, "z": 150, "radius": 30, "depth": 3.5 },
   "stream": {
-    "halfWidth": 2,
+    "halfWidth": 3,
     "depth": 0.5,
     "bank": 12,
     "points": [

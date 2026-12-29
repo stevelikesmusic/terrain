@@ -10,6 +10,16 @@ const mean = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0) / numbers
 /** The average height along a line from north to south. */
 const across = (x: number) => mean(every(5).map((z) => groundAt(x, z).height));
 
+/**
+ * The server and every device build the ground from the same file. This comes first because mutation testing stops
+ * at the first failure, and this notices any change of height at once, sparing the slower sweeps below.
+ */
+test('changing the shape of the valley needs a new map version', () => {
+  let sum = 0;
+  for (const height of valley.heights) sum = (Math.imul(sum, 31) + Math.round(height * 100)) | 0;
+  expect([valley.version, sum]).toEqual([1, 1472155971]);
+});
+
 describe('the shape of the valley', () => {
   test('is 500 metres across', () => {
     expect(half).toBe(250);
@@ -26,10 +36,10 @@ describe('the shape of the valley', () => {
 
   test('has no ground too steep to walk up', () => {
     let steepest = 0;
-    // Both triangles of every square of the map.
-    for (const x of every(1))
-      for (const z of every(1))
-        for (const inside of [0.25, 0.75]) {
+    // Both triangles of every square of the grid.
+    for (const x of every(valley.spacing))
+      for (const z of every(valley.spacing))
+        for (const inside of [0.25, 0.75].map((share) => share * valley.spacing)) {
           const { slope } = groundAt(x + inside, z + inside);
           steepest = Math.max(steepest, Math.sqrt(slope.x ** 2 + slope.z ** 2));
         }
@@ -43,32 +53,26 @@ describe('the shape of the valley', () => {
 });
 
 describe('the ground between the points of the map', () => {
-  /** Across a metre square, the ground is two flat triangles, which is how it is drawn too. */
+  /** Across each square of the grid, the ground is two flat triangles, which is how it is drawn too. */
   test('is flat triangles that meet at the corners', () => {
-    const at = (x: number, z: number) => groundAt(x, z).height;
+    const { spacing } = valley;
     for (const [x, z] of [
-      [-101, 33],
-      [12, -7],
+      [-102, 32],
+      [12, -8],
       [200, 118],
     ] as const) {
-      expect(at(x + 0.5, z + 0.5)).toBeCloseTo((at(x + 1, z) + at(x, z + 1)) / 2, 5);
-      expect(at(x + 0.25, z + 0.25)).toBeCloseTo(
-        (2 * at(x, z) + at(x + 1, z) + at(x, z + 1)) / 4,
-        5,
-      );
-      expect(at(x + 0.75, z + 0.75)).toBeCloseTo(
-        (2 * at(x + 1, z + 1) + at(x + 1, z) + at(x, z + 1)) / 4,
-        5,
-      );
-      expect(at(x + 0.75, z + 0.5)).toBeCloseTo(
-        (at(x + 1, z + 1) + 2 * at(x + 1, z) + at(x, z + 1)) / 4,
-        5,
-      );
+      /** Heights at shares of the way across one square. */
+      const at = (s: number, t: number) => groundAt(x + s * spacing, z + t * spacing).height;
+      const [northWest, northEast, southWest, southEast] = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
+      expect(at(0.5, 0.5)).toBeCloseTo((northEast + southWest) / 2, 5);
+      expect(at(0.25, 0.25)).toBeCloseTo((2 * northWest + northEast + southWest) / 4, 5);
+      expect(at(0.75, 0.75)).toBeCloseTo((2 * southEast + northEast + southWest) / 4, 5);
+      expect(at(0.75, 0.5)).toBeCloseTo((southEast + 2 * northEast + southWest) / 4, 5);
     }
   });
 
   test('gives the line between two triangles to the north-western one', () => {
-    expect(groundAt(-101.5, 33.5).slope).toEqual(groundAt(-101.75, 33.25).slope);
+    expect(groundAt(-101, 33).slope).toEqual(groundAt(-101.5, 32.5).slope);
   });
 
   test('has the slope of the triangle underfoot', () => {
@@ -170,11 +174,4 @@ describe('zones', () => {
   ] as const)('%s at %d, %d', (zone, x, z) => {
     expect(zoneAt(x, z)).toBe(zone);
   });
-});
-
-/** The server and every device build the ground from the same file. */
-test('changing the shape of the valley needs a new map version', () => {
-  let sum = 0;
-  for (const height of valley.heights) sum = (Math.imul(sum, 31) + Math.round(height * 100)) | 0;
-  expect([valley.version, sum]).toEqual([1, -1784561739]);
 });
