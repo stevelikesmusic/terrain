@@ -1,4 +1,4 @@
-import { type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
+import { inside, type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
 import type {
   PlaceInWorld,
   Step,
@@ -39,7 +39,9 @@ export class World {
   /** Adds a player, where they were last time if that is known. */
   join(place: Place = START): PlaceInWorld {
     const you = ++this.#lastId;
-    this.#players.set(you, { place, waiting: [], confirmed: 0, allowance: 0 });
+    // A creature saved outside, perhaps when the valley had no edge, comes back.
+    const within = inside(place, this.#settings.pace);
+    this.#players.set(you, { place: within, waiting: [], confirmed: 0, allowance: 0 });
     return this.#welcome(you);
   }
 
