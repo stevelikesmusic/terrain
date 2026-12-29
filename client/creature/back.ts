@@ -2,7 +2,7 @@ import { add, type Point } from '@terrain/shared/movement/point.ts';
 import type { Going } from './going.ts';
 import { clamp, damp, mix, Spring, smooth } from './numbers.ts';
 import { size } from './point.ts';
-import { at, type Pose, type Rest, type Turn, turned } from './posing.ts';
+import { apartBy, at, type Pose, type Rest, type Turn, turned } from './posing.ts';
 
 /** What one leg does now. */
 export interface Foot {
@@ -118,9 +118,8 @@ export class Back {
     const { trunk, middle } = this.#rest;
     const kept = [...joints];
     const keep = (from: number, to: number) => {
-      const line = add(at(joints, to), at(joints, from), -1);
       const long = size(add(at(trunk, to), at(trunk, from), -1));
-      kept[to] = add(at(kept, from), line, long / (size(line) || 1));
+      kept[to] = apartBy(long, at(kept, from), { from: at(joints, from), to: at(joints, to) });
     };
     for (let i = middle; i < joints.length - 1; i++) keep(i, i + 1);
     for (let i = middle; i > 0; i--) keep(i, i - 1);

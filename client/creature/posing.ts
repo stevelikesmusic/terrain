@@ -57,6 +57,12 @@ export function restOf(volumes: Volume[]): Rest {
   };
 }
 
+/** The next joint of a body after this one, on the same line as it was, but exactly this far away. */
+export function apartBy(long: number, from: Point, was: { from: Point; to: Point }): Point {
+  const line = add(was.to, was.from, -1);
+  return add(from, line, long / (Math.hypot(line.x, line.y, line.z) || 1));
+}
+
 /** One of a list that is known to be there. */
 export const at = <T>(list: readonly T[], i: number) => list[i] as T;
 

@@ -276,7 +276,7 @@ test('any body stays in one piece, however it is thrown about', async () => {
         if (one.of === next?.of && (one.of === 'trunk' || one.of === 'tail'))
           torn = Math.max(torn, apart(one.to, next.from));
       });
-    expect(stretched).toBeLessThan(0.05);
+    expect(stretched).toBeLessThan(0.001);
     expect(torn).toBeLessThan(1e-6);
     expect(thinnest).toBeGreaterThan(0);
   };

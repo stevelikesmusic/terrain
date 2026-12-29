@@ -1,7 +1,8 @@
-import type { Point } from '@terrain/shared/movement/point.ts';
+import { add, type Point } from '@terrain/shared/movement/point.ts';
 import type { Going } from './going.ts';
 import { clamp, damp, mix, smooth, wrap } from './numbers.ts';
-import { at, type Pose, type Rest, type Turn } from './posing.ts';
+import { size } from './point.ts';
+import { apartBy, at, type Pose, type Rest, type Turn } from './posing.ts';
 
 /** How far the front of a body 2.4 m long winds to each side, in metres. */
 const WIDE = 0.17;
@@ -112,11 +113,25 @@ export class Slither {
     });
     const place = (name: string) => places.get(name) as { spot: Point; facing: number };
     const { trunk, tail } = this.#rest;
-    return {
-      trunk: trunk.map((_, i) => place(`trunk ${i}`).spot),
-      turns: trunk.slice(1).map((_, i): Turn => ({ yaw: place(`trunk ${i}`).facing, pitch: 0 })),
-      tail: tail.map((_, i) => place(`tail ${i}`).spot),
-    };
+    const turns = trunk
+      .slice(1)
+      .map((_, i): Turn => ({ yaw: place(`trunk ${i}`).facing, pitch: 0 }));
+    // From the neck to the tip of the tail, as the body goes. Where a back folds over itself, that is not the order in
+    // which its joints lie on the way, so there they are put as far apart as they are at rest.
+    const spots = trunk
+      .map((_, i) => place(`trunk ${i}`).spot)
+      .reverse()
+      .concat(tail.map((_, i) => place(`tail ${i}`).spot));
+    const longs = trunk
+      .slice(1)
+      .map((joint, i) => size(add(joint, at(trunk, i), -1)))
+      .reverse()
+      .concat(tail.map(({ long }) => long));
+    const kept = [at(spots, 0)];
+    longs.forEach((long, i) => {
+      kept.push(apartBy(long, at(kept, i), { from: at(spots, i), to: at(spots, i + 1) }));
+    });
+    return { turns, trunk: kept.slice(0, trunk.length).reverse(), tail: kept.slice(trunk.length) };
   }
 
   /** Takes this much away from the end of the way, but always leaves enough to lie on. */
