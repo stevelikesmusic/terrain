@@ -459,8 +459,9 @@ describe('what the player is told', () => {
   test.each([
     ['long legs', 'leg', 300, [1500, 1500, 1500], [1000, 1000, 1000]],
     ['long legs beside a shorter pair', 'leg', 300, [1500, 1200, 1500], [1500, 1000, 1500]],
-    ['long feet', 'foot', 250, [400, 400, 70], [390, 390, 70]],
-    ['long feet beside shorter ones', 'foot', 250, [400, 300, 400], [324, 300, 324]],
+    ['three different pairs of long legs', 'leg', 300, [1500, 1400, 1300], [1500, 1000, 1300]],
+    ['long feet', 'foot', 250, [400, 400, 70], [392, 392, 70]],
+    ['long feet beside shorter ones', 'foot', 250, [400, 300, 400], [325, 300, 325]],
   ] as const)(
     '%s that find no room are shortened as little as needed, and the player is told',
     (_, type, spine, before, after) => {
@@ -477,6 +478,15 @@ describe('what the player is told', () => {
       expect(loadDesign(saveDesign(design))).toEqual({ ok: true, design });
     },
   );
+
+  test('a thick leg is not thinned when only the length of the legs is in the way', () => {
+    const draft = altered(shortBody(300, 'leg', [1500, 1500, 1500]), (d) => {
+      first(d, 'leg').width = 150;
+    });
+    const legs = nearestValid(draft).design.parts.filter((part) => part.type === 'leg');
+    expect(legs.map((leg) => leg.width)).toEqual([150, 70, 70]);
+    expect(legs.map((leg) => leg.length)).toEqual([1000, 1000, 1000]);
+  });
 
   test('long legs without feet are shortened too', () => {
     const draft = without(shortBody(300, 'leg', [1500, 1500, 1500]), 'foot');

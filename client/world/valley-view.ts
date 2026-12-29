@@ -49,7 +49,7 @@ function geometryOf({ positions, normals, colors, index }: Triangles): BufferGeo
 /** Small waves that move with the server's time, and reflect the sky more the flatter they are seen. */
 function waterMaterial(horizon: Color, seconds: UniformNode<'float', number>) {
   const material = new MeshStandardNodeMaterial({
-    roughness: 0.42,
+    roughness: 0.65,
     transparent: true,
     opacity: 0.85,
   });
