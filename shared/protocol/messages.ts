@@ -11,8 +11,16 @@ export interface StepsMessage {
   steps: Step[];
 }
 
-/** To a device when it joins. */
-export interface WelcomeMessage {
+/** To a page when it joins. */
+export interface WelcomeMessage extends PlaceInWorld {
+  /** When this page was opened, by the server's count. It shows this when it joins again by itself. */
+  turn: number;
+  /** Others are drawn as they were this long ago, so that the next word about them has usually arrived. */
+  friendsBehindSeconds: number;
+}
+
+/** What the world itself says to someone who joins. */
+export interface PlaceInWorld {
   type: 'welcome';
   you: number;
   tickSeconds: number;
@@ -29,6 +37,16 @@ export interface WorldMessage {
 }
 
 export type ServerMessage = WelcomeMessage | WorldMessage;
+
+/** Why the server closed a connection, as the number it closes with. */
+export const CLOSED_BECAUSE = {
+  /** The player went on on another device. */
+  playingElsewhere: 4001,
+  /** The player has to wait until someone else leaves. The reason that comes with it is the page's turn. */
+  worldFull: 4002,
+  /** The device may no longer play. */
+  signedOut: 4003,
+};
 
 /** The most steps a device may send at once. */
 export const MOST_STEPS = 60;

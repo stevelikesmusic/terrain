@@ -38,6 +38,9 @@ const tuning: ReservesTuning = {
     hotWater: 0,
     waterHeld: 1,
     movingBurn: 3,
+    legBurn: 0,
+    lungBurn: 0,
+    senseBurn: 0,
   },
   reserves: {
     warnBelow: 0.2,

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from '../server/testing/sign-in-page.ts';
 
-test.beforeEach(({ page }) => signIn(page));
+test.beforeEach(({ page }, running) => signIn(page, running));
 
 test('the game opens and answers a press without errors', async ({ page }) => {
   const problems: string[] = [];

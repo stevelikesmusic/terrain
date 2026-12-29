@@ -1,7 +1,8 @@
-import type { Design, Part, PartOf, PartType, Segment } from '../design/format.ts';
+import type { Design, Organs, Part, PartOf, PartType, Segment } from '../design/format.ts';
 import { KNEE, PARTS } from '../design/limits.ts';
 import { copies } from '../design/rules.ts';
 import type { Tuning } from '../tuning/tuning.ts';
+import { workingOrgans } from './organs.ts';
 
 /** Where a creature is and what is happening to it. */
 export interface Conditions {
@@ -50,11 +51,11 @@ export interface BodyTraits {
   reach: number;
 }
 
-export type BodyTuning = Pick<Tuning, 'body' | 'bodyMovement' | 'breath'>;
+export type BodyTuning = Pick<Tuning, 'body' | 'bodyMovement' | 'breath' | 'organs'>;
 
 export function bodyTraits(design: Design, at: Conditions, tuning: BodyTuning): BodyTraits {
   const body = measure(design, at, tuning.body);
-  const breath = breathing(design, at, body, tuning.breath);
+  const breath = breathing(workingOrgans(design, tuning), at, body, tuning.breath);
   const force = strength(body, tuning.bodyMovement);
   const footing = footingOf(design, body, tuning.bodyMovement);
   const grip = tuning.bodyMovement.bluntGrip;
@@ -260,7 +261,7 @@ function strength(body: Body, tuning: BodyTuning['bodyMovement']): number {
   return whole * (tuning.leglessStrength + (1 - tuning.leglessStrength) * legs);
 }
 
-function breathing({ organs }: Design, at: Conditions, body: Body, tuning: BodyTuning['breath']) {
+function breathing(organs: Organs, at: Conditions, body: Body, tuning: BodyTuning['breath']) {
   const air =
     (organs.lungs + tuning.gillsOnLand * organs.gills) * (1 - tuning.thinAirLoss * at.altitude);
   const sprint = (oxygen: number) =>

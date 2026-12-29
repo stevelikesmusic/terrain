@@ -4,7 +4,7 @@ import { drawn, picture, wholePicture } from '../client/testing/see.ts';
 import { signIn } from '../server/testing/sign-in-page.ts';
 
 test.use({ viewport: { width: 800, height: 400 } });
-test.beforeEach(({ page }) => signIn(page));
+test.beforeEach(({ page }, running) => signIn(page, running));
 
 /** Takes the graphics away, as phones do to pages in the background. */
 const loseGraphics = (page: Page) =>
@@ -79,4 +79,23 @@ test('a browser that refuses to remember anything still plays', async ({ page })
   // Without a memory it cannot count, so it asks instead of risking a loop.
   await loseGraphics(page);
   await expect(page.getByRole('button', { name: 'Open the game again' })).toBeVisible();
+});
+
+test('losing the graphics before the game has joined does not leave it waiting for a choice', async ({
+  page,
+}) => {
+  let connections = 0;
+  await page.routeWebSocket('**/world*', (device) => {
+    // The first one never gets an answer.
+    if (++connections > 1) device.connectToServer();
+  });
+  await page.goto('/');
+  await drawn(page);
+  const opened = page.waitForEvent('load');
+  await loseGraphics(page);
+  await opened;
+  await drawn(page);
+  await expect.poll(() => connections).toBe(2);
+  await page.waitForTimeout(1000);
+  expect(await page.getByRole('alert').count()).toBe(0);
 });

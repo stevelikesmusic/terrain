@@ -550,6 +550,14 @@ describe('breath', () => {
     expect(traits(strider, ridge).breathOnLand).toBe(1);
   });
 
+  test('a crowded chest leaves the lungs less room, and breath comes shorter', () => {
+    const roomy = organs({ heart: 40, lungs: 45, stomach: 40 });
+    const crowded = organs({ heart: 100, lungs: 45, stomach: 100 });
+    const ridge = { altitude: 1 };
+    expect(compare(strider, roomy, ridge).after.breathOnLand).toBe(1);
+    expect(compare(strider, crowded, ridge).after.breathOnLand).toBeLessThan(1);
+  });
+
   test('thin air does not matter under water', () => {
     const { sprintSecondsInWater, breathInWater } = traits(ribbon, { altitude: 1 });
     expect({ sprintSecondsInWater, breathInWater }).toEqual({
@@ -601,6 +609,7 @@ describe('a plain body worked out by hand', () => {
   };
   const legless = withoutParts(plain, 'leg');
   const simple: BodyTuning = {
+    organs: { chestRoom: 400 },
     body: {
       fleshKgPerLitre: 1,
       hardKgPerLitre: 3,

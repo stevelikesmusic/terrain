@@ -16,6 +16,7 @@ beforeEach(async () => {
   game = await startGame();
   openWorld(game.server, {
     mostPlayers: 12,
+    friendsBehindSeconds: 0.1,
     ticksPerSecond: 30,
     mostTicksToCatchUp: 10,
     pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
