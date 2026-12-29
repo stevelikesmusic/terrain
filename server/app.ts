@@ -165,6 +165,11 @@ export function createApp({
       return;
     }
     const read = parseDesign(await readJson(request, MOST_SAVED_CHARACTERS));
+    // It may have been paused or removed while that arrived. From here on, nothing waits.
+    if (gate.deviceOf(request)?.player !== player) {
+      showSignIn(response, 401);
+      return;
+    }
     // One that is saved already stays allowed, even when the numbers have changed since.
     const isSame = (saved = saves.creatureOf(player)) =>
       read.ok && saved && saveDesign(saved) === saveDesign(read.design);
