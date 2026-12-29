@@ -1,0 +1,34 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { expect, test } from '@playwright/test';
+import { drawn } from '../client/testing/see.ts';
+import { newLink, openWithLink } from '../server/testing/sign-in-page.ts';
+
+/** The ports right after the game's are for the administrator's page. */
+const port = Number(process.env.SMOKE_PORT) + 10;
+let client: ChildProcess;
+
+test.beforeAll(async () => {
+  client = spawn('pnpm', ['exec', 'vite', '--port', String(port), '--strictPort'], {
+    cwd: 'client',
+    env: { ...process.env, PORT: process.env.SMOKE_PORT },
+    // In a group of its own, so that everything it starts ends with it.
+    detached: true,
+  });
+  const answers = () =>
+    fetch(`http://localhost:${port}`).then(
+      ({ ok }) => ok,
+      () => false,
+    );
+  await expect.poll(answers, { timeout: 20_000 }).toBe(true);
+});
+test.afterAll(() => {
+  if (client.pid) process.kill(-client.pid);
+});
+
+test('the game can be played with `pnpm dev`', async ({ page }, running) => {
+  const link = new URL(await newLink('Alder'));
+  link.host = `localhost:${port}`;
+  await openWithLink(page, link.href, running);
+  await drawn(page);
+  await expect(page.getByRole('button', { name: 'Look at the sky' })).toBeVisible();
+});
