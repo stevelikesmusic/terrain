@@ -32,7 +32,9 @@ export default defineConfig({
     ['./scripts/testing/what-happened.ts'],
   ],
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // Test machines have no graphics card, and draw a full picture only twice a second. The game is drawn here with a
+  // quarter of the points, and everything keeps its place and size on the screen.
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], deviceScaleFactor: 0.5 } }],
   webServer: {
     command: 'pnpm --filter @terrain/server run start',
     env: { PORT: port, TERRAIN_DATA: data, TERRAIN_TUNING: longDay },

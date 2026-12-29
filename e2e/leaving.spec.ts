@@ -7,6 +7,8 @@ import { linkFor } from '../server/testing/visit.ts';
 
 // Drawing without a graphics card costs time for every point of the screen.
 const SMALL = { viewport: { width: 300, height: 200 } };
+/** Every point drawn: a creature sliding slowly changes very few of them. */
+const FULL = { ...SMALL, deviceScaleFactor: 1 };
 
 let server: RealServer;
 // A page left open goes on drawing, and slows down every test after it.
@@ -20,8 +22,9 @@ async function child(
   running: TestInfo,
   nickname: string,
   isNew = true,
+  size: typeof SMALL = SMALL,
 ): Promise<Page> {
-  const page = await (await browser.newContext(SMALL)).newPage();
+  const page = await (await browser.newContext(size)).newPage();
   await openWithLink(page, await linkFor(server.data, nickname, isNew), running);
   await drawn(page);
   return page;
@@ -124,7 +127,7 @@ test('a device that was signed out while it was away gets the sign-in page', asy
 
 test('while the connection is lost, your creature stands still', async ({ browser }, running) => {
   server = await realServer();
-  const fern = await child(browser, running, 'Fern');
+  const fern = await child(browser, running, 'Fern', true, FULL);
   await fern.keyboard.down('KeyD');
   await expect(async () => {
     const before = await fern.screenshot();
