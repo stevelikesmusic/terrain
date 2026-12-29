@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { newComplaints } from './complaints.ts';
 import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
+import { wipeTraces } from './erase.ts';
 import type { Saves } from './saves.ts';
 
 /** Never change or remove a step that has reached `main`: add another. */
@@ -25,6 +26,7 @@ const UPGRADES: readonly string[] = [
     player TEXT PRIMARY KEY,
     for_good INTEGER NOT NULL
   ) STRICT, WITHOUT ROWID`,
+  'ALTER TABLE devices ADD COLUMN seen INTEGER NOT NULL DEFAULT 0',
 ];
 
 const MINUTE = 60_000;
@@ -43,6 +45,8 @@ export interface ListedDevice extends Device {
   label: string;
   added: Date;
   lastUsed: Date;
+  /** Whether the administrator has yet to say that they know this device. */
+  isNew: boolean;
 }
 
 /** Who may play, and on which devices. Links and devices are known only by a hash, so its file lets nobody in. */
@@ -66,12 +70,19 @@ export interface SignIn {
   /** Whether this player still exists, paused or not. */
   isKnown(player: string): boolean;
   devices(): ListedDevice[];
+  /** The administrator knows this device. */
+  markSeen(device: string): void;
   remove(device: string): void;
   /** Refuses a player everywhere until resumed. */
   pause(player: string): void;
   resume(player: string): void;
+  isPaused(player: string): boolean;
   /** Refuses a player everywhere for good, and forgets their devices. */
   shutOut(player: string): void;
+  /** Everyone who was ever shut out. */
+  deletedPlayers(): string[];
+  /** Rewrites the file, so that nothing removed from it, such as a device's label, can still be read there. */
+  wipeTraces(): void;
   /** Calls this after anyone who could play before no longer can. */
   onRefused(listener: () => void): void;
   close(): void;
@@ -123,7 +134,7 @@ export function openSignIn(folder: string, saves: Pick<Saves, 'nicknameOf'>): Si
         const secret = newSecret();
         const [player, at] = [String(found.player), now.getTime()];
         database
-          .prepare('INSERT INTO devices VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .prepare('INSERT INTO devices VALUES (?, ?, ?, ?, ?, ?, ?, 0)')
           .run(randomUUID(), hash(secret), player, String(found.label), Number(overHttps), at, at);
         return { secret, player };
       });
@@ -160,7 +171,7 @@ export function openSignIn(folder: string, saves: Pick<Saves, 'nicknameOf'>): Si
       !database.prepare('SELECT 1 FROM refused_players WHERE player = ? AND for_good').get(player),
     devices: () =>
       database
-        .prepare('SELECT id, player, label, added, last_used FROM devices ORDER BY added')
+        .prepare('SELECT * FROM devices ORDER BY added')
         .all()
         .map((row) => ({
           id: String(row.id),
@@ -168,7 +179,11 @@ export function openSignIn(folder: string, saves: Pick<Saves, 'nicknameOf'>): Si
           label: String(row.label),
           added: new Date(Number(row.added)),
           lastUsed: new Date(Number(row.last_used)),
+          isNew: row.seen === 0,
         })),
+    markSeen(device) {
+      database.prepare('UPDATE devices SET seen = 1 WHERE id = ?').run(device);
+    },
     remove(device) {
       database.prepare('DELETE FROM devices WHERE id = ?').run(device);
       nowRefused();
@@ -185,6 +200,8 @@ export function openSignIn(folder: string, saves: Pick<Saves, 'nicknameOf'>): Si
     resume(player) {
       database.prepare('DELETE FROM refused_players WHERE player = ? AND NOT for_good').run(player);
     },
+    isPaused: (player) =>
+      database.prepare('SELECT 1 FROM refused_players WHERE player = ?').get(player) !== undefined,
     shutOut(player) {
       allOrNothing(database, () => {
         cancelLinks(player);
@@ -197,6 +214,12 @@ export function openSignIn(folder: string, saves: Pick<Saves, 'nicknameOf'>): Si
       });
       nowRefused();
     },
+    deletedPlayers: () =>
+      database
+        .prepare('SELECT player FROM refused_players WHERE for_good')
+        .all()
+        .map((row) => String(row.player)),
+    wipeTraces: () => wipeTraces(database),
     onRefused: (listener) => listeners.push(listener),
     close: () => database.close(),
   };

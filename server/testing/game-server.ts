@@ -4,9 +4,11 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createApp } from '../app.ts';
+import { Connections } from '../connections.ts';
 import { Gate } from '../gate.ts';
 import { openSaves } from '../saves.ts';
 import { openSignIn } from '../sign-in.ts';
+import { NO_LIMITS } from './no-limits.ts';
 
 const GAME = {
   'index.html': '<title>Terrain</title>',
@@ -15,7 +17,15 @@ const GAME = {
 };
 
 /** A server with real files, saves and sign-in in a folder of its own, and a clock that only moves when told. */
-export async function startGame({ overHttps = false } = {}) {
+export async function startGame({
+  overHttps = false,
+  limits = {},
+  home,
+}: {
+  overHttps?: boolean;
+  limits?: object;
+  home?: string;
+} = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'terrain-'));
   const clientFolder = join(folder, 'client');
   for (const [name, content] of Object.entries(GAME)) {
@@ -30,14 +40,24 @@ export async function startGame({ overHttps = false } = {}) {
   });
   const signIn = openSignIn(folder, saves);
   const now = () => clock.now;
-  const gate = new Gate(signIn, { overHttps, now });
+  const allLimits = { ...NO_LIMITS, ...limits };
+  const connections = new Connections(allLimits);
+  const gate = new Gate(signIn, { overHttps, now, connections, home });
   const lengths = { dayLightSeconds: 100, nightSeconds: 50 };
   let broken = false;
   const closeFiles = () => {
     signIn.close();
     saves.close();
   };
-  const server = createApp({ clientFolder, lengths, now, gate, saves });
+  const server = createApp({
+    clientFolder,
+    lengths,
+    now,
+    gate,
+    saves,
+    connections,
+    limits: allLimits,
+  });
   return {
     server,
     gate,

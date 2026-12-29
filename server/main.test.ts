@@ -10,13 +10,19 @@ import {
   truncate,
   writeFile,
 } from 'node:fs/promises';
+import { once } from 'node:events';
+import { request } from 'node:http';
+import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
+import { askForAdministratorLink } from './commands.ts';
 import { linkFor, signInAt } from './testing/visit.ts';
+import { openSaves } from './saves.ts';
+import { openSignIn } from './sign-in.ts';
 
 let folder: string;
 beforeEach(async () => {
@@ -25,11 +31,22 @@ beforeEach(async () => {
 afterEach(() => rm(folder, { recursive: true }));
 
 /** Starts the real server with this tuning file, until it stops by itself or the visit to the game is over. */
-async function start(tuning: string, visit = async (_address: string) => {}, data = 'data') {
+async function start(
+  tuning: string,
+  visit = async (_address: string) => {},
+  data = 'data',
+  more = {},
+) {
   const path = join(folder, 'tuning.json');
   await writeFile(path, tuning);
   const server = spawn(process.execPath, [fileURLToPath(new URL('main.ts', import.meta.url))], {
-    env: { ...process.env, PORT: '0', TERRAIN_TUNING: path, TERRAIN_DATA: join(folder, data) },
+    env: {
+      ...process.env,
+      PORT: '0',
+      TERRAIN_TUNING: path,
+      TERRAIN_DATA: join(folder, data),
+      ...more,
+    },
   });
   let said = '';
   let visiting: Promise<void> | undefined;
@@ -183,4 +200,136 @@ test('a history of settings that cannot be written is reported, and the game sta
   });
   expect(status).toBe(401);
   expect(said).toContain('history of settings');
+});
+
+test('the administrator gets in with a link from the terminal, on another port than the game', async () => {
+  const data = join(folder, 'data');
+  let link = '';
+  let players: unknown;
+  const { said } = await start(JSON.stringify(file), async (address) => {
+    await linkFor(data, 'Fern');
+    const answer = await askForAdministratorLink(data);
+    if ('problem' in answer) throw new Error(answer.problem);
+    link = answer.link;
+    const { origin, hash } = new URL(link);
+    expect(origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(origin).not.toBe(address);
+    const send = async (action: string, body: object, secret = '') =>
+      (
+        await fetch(`${origin}/${action}`, {
+          method: 'POST',
+          headers: { origin, authorization: `Bearer ${secret}` },
+          body: JSON.stringify(body),
+        })
+      ).json() as Promise<{ secret?: string; players?: unknown }>;
+    const { secret } = await send('enter', { link: hash.slice(1) });
+    ({ players } = await send('list', {}, secret));
+  });
+  expect(players).toEqual([expect.objectContaining({ nickname: 'Fern' })]);
+  expect(said).not.toContain(new URL(link).hash.slice(1));
+});
+
+test('a deletion that was cut short is finished before anyone can join', async () => {
+  const data = join(folder, 'data');
+  await mkdir(data);
+  const saves = openSaves(data, {
+    backUpEveryMinutes: 60,
+    latestBackupsToKeep: 1,
+    daysOfBackupsToKeep: 1,
+  });
+  const signIn = openSignIn(data, saves);
+  const player = saves.addPlayer('Fernanda');
+  saves.backUpIfDue(new Date());
+  signIn.shutOut(player);
+  signIn.close();
+  saves.close();
+  let left: string[] = ['not looked'];
+  await start(JSON.stringify(file), async () => {
+    left = [];
+    for (const name of await readdir(data, { recursive: true, withFileTypes: true }))
+      if (name.isFile() && (await readFile(join(name.parentPath, name.name))).includes('Fernanda'))
+        left.push(name.name);
+  });
+  expect(left).toEqual([]);
+});
+
+test('a home network setting that would open the game to more than a home stops it', async () => {
+  const { said, code } = await start(JSON.stringify(file), undefined, 'data', {
+    TERRAIN_HOME_NETWORK: '0.0.0.0',
+  });
+  expect(code).toBe(1);
+  expect(said).toContain('TERRAIN_HOME_NETWORK');
+  expect(said).not.toContain('Terrain is at');
+});
+
+/** Takes a port, and gives back its number. */
+async function takePort() {
+  const taking = createServer();
+  await new Promise<void>((ready) => taking.listen(0, '127.0.0.1', ready));
+  return { port: (taking.address() as AddressInfo).port, free: () => taking.close() };
+}
+
+test("the administrator's page moves to another port when the one after the game's is taken", async () => {
+  const taken = await takePort();
+  let link = '';
+  await start(
+    JSON.stringify(file),
+    async () => {
+      const answer = await askForAdministratorLink(join(folder, 'data'));
+      link = 'link' in answer ? answer.link : answer.problem;
+      expect((await fetch(link)).status).toBe(200);
+    },
+    'data',
+    { PORT: String(taken.port - 1) },
+  );
+  taken.free();
+  expect(link).toMatch(/^http:/);
+  expect(new URL(link).port).not.toBe(String(taken.port));
+});
+
+test('a game port that is taken is explained', async () => {
+  const taken = await takePort();
+  const { said, code } = await start(JSON.stringify(file), undefined, 'data', {
+    PORT: String(taken.port),
+  });
+  taken.free();
+  expect(code).toBe(1);
+  expect(said).toContain(`Port ${taken.port} is in use`);
+  expect(said).not.toContain('EADDRINUSE');
+});
+
+const pretendHome = {
+  NODE_OPTIONS: `--import=${new URL('testing/pretend-home.ts', import.meta.url).href}`,
+};
+const listensAt = (said: string) => said.match(/(?<=Asked to listen at )\S+/g);
+
+test('without the home network setting, only this computer can reach anything', async () => {
+  const { said } = await start(JSON.stringify(file), undefined, 'data', pretendHome);
+  expect(listensAt(said)).toEqual(['127.0.0.1', '127.0.0.1']);
+});
+
+test("on the home network, the game is reached there, and the administrator's page is not", async () => {
+  // This is not an address of the computer that runs the tests, so without the pretending it would be refused.
+  const more = { ...pretendHome, TERRAIN_HOME_NETWORK: '192.168.77.20' };
+  const links: string[] = [];
+  const statuses: number[] = [];
+  const visit = async (address: string) => {
+    const data = join(folder, 'data');
+    links.push(address, await linkFor(data, 'Fern'));
+    const answer = await askForAdministratorLink(data);
+    links.push('link' in answer ? answer.link : answer.problem);
+    const { host, port } = new URL(address);
+    for (const name of [host, `192.168.77.21:${port}`]) {
+      const asking = request({ host: '127.0.0.1', port, headers: { host: name } });
+      asking.end();
+      const [response] = await once(asking, 'response');
+      statuses.push(response.resume().statusCode);
+    }
+  };
+  const { said } = await start(JSON.stringify(file), visit, 'data', more);
+  expect(listensAt(said)).toEqual(['192.168.77.20', '127.0.0.1']);
+  const [game, player, administrator] = links.map((link) => new URL(link).hostname);
+  expect([game, player, administrator]).toEqual(['192.168.77.20', '192.168.77.20', '127.0.0.1']);
+  // It knows its new name, and still no other.
+  expect(statuses).toEqual([401, 403]);
 });

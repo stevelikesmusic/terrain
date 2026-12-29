@@ -18,6 +18,7 @@ pnpm exec playwright install chromium --only-shell   # once per computer
 | Command            | What it does                                                                                      |
 | ------------------ | ------------------------------------------------------------------------------------------------- |
 | `pnpm dev`         | Runs the server and the game, reloading as you edit                                               |
+| `pnpm admin`       | Makes a link to the administrator's page, where you add, pause and delete players                 |
 | `pnpm invite Fern` | Makes a link that signs one device in as Fern. Add `--new` for a new player                       |
 | `pnpm check`       | Everything quick that CI runs. Do this before you push                                            |
 | `pnpm mutation`    | Breaks the rules you changed in `shared` and checks that tests notice. Add `--all` for every rule |
@@ -56,9 +57,25 @@ there already. With `pnpm dev`, open the link on port 5173 instead of 3000, at `
 
 Each player has one place in the world. Joining on another device takes over from the first.
 
+`pnpm admin` prints a link to the administrator's page, which opens only on this Mac, on a port of its own. There
+you can add players, make links with a QR code, see each device and remove it, pause a player, and delete one. You are
+signed out after 15 minutes of doing nothing, and always after 4 hours.
+
+Deleting a player erases them from the game and from every backup. If the server stops halfway, it finishes when it next
+starts. It can't reach copies made outside the game: a saved game that was moved aside, a copy of the data folder, or the
+Mac's own backups and disk snapshots. Delete those yourself.
+
 Who is signed in is kept in `data/sign-in.db`, which is **not** in the backups, so that going back to a backup never lets a
 removed device back in. If that file is lost or damaged, move it away and make new links. No progress is lost, but a
 paused player is no longer paused.
+
+### On the home network
+
+The game is only for this Mac unless you start it with `TERRAIN_HOME_NETWORK=yes`. Then other devices at home can reach it
+at the address it prints, and links lead there. If the Mac is on more than one network, the server lists the addresses to
+choose from. It refuses any address that is not on a home network.
+
+Nothing sent there is encrypted yet, so use this for tests only, and remove the test devices afterwards.
 
 ## The saved game and its backups
 

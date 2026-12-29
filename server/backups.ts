@@ -1,6 +1,16 @@
-import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
+import {
+  closeSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { checkForDamage, isDamage } from './database.ts';
+import { erase, hasAny } from './erase.ts';
 
 export interface BackupSettings {
   backUpEveryMinutes: number;
@@ -8,6 +18,14 @@ export interface BackupSettings {
   latestBackupsToKeep: number;
   /** The last backup of each day is also kept, for this many days that have any. */
   daysOfBackupsToKeep: number;
+}
+
+/** The names of the backups that may still hold someone who was deleted. */
+export interface Uncleaned {
+  /** Nobody can read these any more, us included. */
+  damaged: string[];
+  /** Nothing is wrong with these, but something such as a full disk got in the way. Trying again can finish them. */
+  unfinished: string[];
 }
 
 /** A regular backup, such as `2030-01-31T09-05-00-000Z.db`. Only these are ever removed. */
@@ -28,11 +46,9 @@ export class Backups {
   make(name: string) {
     mkdirSync(this.#folder, { recursive: true });
     this.#removeUnfinished();
-    const file = this.#fileOf(name);
-    // It gets its name only when complete, so a crash never leaves half a backup that looks whole.
-    const part = `${file}.part`;
-    this.#database.prepare('VACUUM INTO ?').run(part);
-    renameSync(part, file);
+    writeWhole(this.#fileOf(name), (part) => {
+      this.#database.prepare('VACUUM INTO ?').run(part);
+    });
   }
 
   makeIfDue(now: Date) {
@@ -41,6 +57,22 @@ export class Backups {
     if (last && last > nameOf(new Date(due))) return;
     this.make(nameOf(now));
     this.#removeOld(now);
+  }
+
+  /** Removes every trace of these players from every backup, and says which ones it could not clean. */
+  erase(players: readonly string[]): Uncleaned {
+    mkdirSync(this.#folder, { recursive: true });
+    this.#removeUnfinished();
+    const uncleaned: Uncleaned = { damaged: [], unfinished: [] };
+    for (const file of readdirSync(this.#folder)) {
+      if (!file.endsWith('.db')) continue;
+      try {
+        eraseFrom(join(this.#folder, file), players);
+      } catch (error) {
+        uncleaned[isDamage(error) ? 'damaged' : 'unfinished'].push(file);
+      }
+    }
+    return uncleaned;
   }
 
   /** Failed backups leave these behind. The saved game is locked, so nobody else is still writing one. */
@@ -72,6 +104,51 @@ export class Backups {
 
   #fileOf(name: string) {
     return join(this.#folder, `${name}.db`);
+  }
+}
+
+/** Puts a cleaned copy in the place of a backup, so that there is a whole one at every moment. */
+function eraseFrom(file: string, players: readonly string[]) {
+  const backup = new DatabaseSync(file);
+  try {
+    checkForDamage(backup);
+    if (!hasAny(backup, players)) return;
+    writeWhole(file, (part) => {
+      backup.prepare('VACUUM INTO ?').run(part);
+      const copy = new DatabaseSync(part);
+      try {
+        erase(copy, players);
+      } finally {
+        copy.close();
+      }
+    });
+  } finally {
+    backup.close();
+  }
+}
+
+/** Gives a file its name only when it is complete, so a crash never leaves half a backup that looks whole. */
+function writeWhole(file: string, write: (part: string) => void) {
+  const part = `${file}.part`;
+  try {
+    write(part);
+    flush(part);
+  } catch (error) {
+    // Half a file would keep a full disk full.
+    rmSync(part, { force: true });
+    throw error;
+  }
+  renameSync(part, file);
+  flush(dirname(file));
+}
+
+/** Waits until a file, or the list of files in a folder, is really on the disk. */
+function flush(path: string) {
+  const open = openSync(path, 'r');
+  try {
+    fsyncSync(open);
+  } finally {
+    closeSync(open);
   }
 }
 

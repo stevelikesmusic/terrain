@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terrain: who may play</title>
+    <style>
+      :root {
+        --ink: #1f2b22;
+        --quiet: #5b6a5f;
+        --line: #d5ddd2;
+        --leaf: #2f6b3f;
+        --danger: #a5301f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 46rem;
+        padding: 2rem 1.25rem 4rem;
+        background: #f3f6f0;
+        color: var(--ink);
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      header,
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      h2 {
+        margin: 0;
+        font-size: 1.2rem;
+        overflow-wrap: anywhere;
+      }
+      .about {
+        flex: 1 1 14rem;
+        overflow-wrap: anywhere;
+      }
+      .push {
+        margin-left: auto;
+      }
+      #message {
+        min-height: 1.5rem;
+        margin: 1rem 0;
+      }
+      article {
+        margin-top: 1rem;
+        padding: 1rem 1.25rem;
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        background: #fff;
+      }
+      ul {
+        margin: 0.75rem 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        padding: 0.5rem 0;
+        border-top: 1px solid var(--line);
+      }
+      small {
+        color: var(--quiet);
+        font-size: 0.875rem;
+      }
+      mark {
+        padding: 0.05rem 0.5rem;
+        border-radius: 1rem;
+        background: #ffe08a;
+        color: var(--ink);
+        font-size: 0.8rem;
+        font-weight: 600;
+      }
+      button,
+      input {
+        padding: 0.45rem 0.9rem;
+        border: 1px solid #a9b6aa;
+        border-radius: 0.5rem;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--ink);
+      }
+      :focus-visible {
+        outline: 3px solid #4f8df5;
+        outline-offset: 2px;
+      }
+      button.main {
+        border-color: var(--leaf);
+        background: var(--leaf);
+        color: #fff;
+      }
+      button.main.danger {
+        background: var(--danger);
+        color: #fff;
+      }
+      button.danger {
+        border-color: var(--danger);
+        color: var(--danger);
+      }
+      dialog {
+        width: min(30rem, calc(100vw - 2rem));
+        padding: 1.5rem;
+        border: 0;
+        border-radius: 1rem;
+        color: inherit;
+      }
+      dialog::backdrop {
+        background: rgb(20 30 22 / 55%);
+      }
+      dialog p,
+      dialog label {
+        display: block;
+        margin: 0.75rem 0;
+      }
+      dialog input {
+        display: block;
+        width: 100%;
+        margin-top: 0.25rem;
+      }
+      dialog svg {
+        display: block;
+        width: 14rem;
+        margin: 1rem auto;
+      }
+      code {
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Who may play</h1>
+      <button type="button" id="leave" class="push" hidden>Sign out</button>
+    </header>
+    <p id="message" role="status">
+      To open this page, run <code>pnpm admin</code> on this Mac and use the link it gives you.
+    </p>
+    <main hidden>
+      <button type="button" id="add" class="main">Add a player</button>
+      <div id="players"></div>
+    </main>
+    <dialog aria-labelledby="title">
+      <form>
+        <h2 id="title">Question</h2>
+        <div id="content"></div>
+        <p id="problem" role="alert"></p>
+        <div class="row">
+          <button type="submit" id="go" class="main"></button>
+          <button type="button" id="close"></button>
+        </div>
+      </form>
+    </dialog>
+    <script>
+      const at = (id) => document.getElementById(id);
+      const main = document.querySelector('main');
+      const dialog = document.querySelector('dialog');
+      const KEPT = 'administrator';
+      let shown = '';
+
+      /** Text always goes in as text, never as HTML, so a nickname can't become part of the page. */
+      const make = (tag, { text, press, ...rest } = {}, ...inside) => {
+        const element = Object.assign(document.createElement(tag), rest);
+        if (text !== undefined) element.textContent = text;
+        if (press) element.onclick = press;
+        if (tag === 'button') element.type = 'button';
+        element.append(...inside);
+        return element;
+      };
+      const say = (text) => {
+        at('message').textContent = text;
+      };
+
+      const send = async (action, asked = {}) => {
+        const response = await fetch(`/${action}`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${sessionStorage.getItem(KEPT)}` },
+          body: JSON.stringify(asked),
+        });
+        if (response.status === 401) {
+          signedOut('You are signed out. Run pnpm admin on this Mac for a new link.');
+          return {};
+        }
+        return response.ok ? response.json() : { problem: 'That did not work.' };
+      };
+      const signedOut = (why) => {
+        sessionStorage.removeItem(KEPT);
+        shown = '';
+        main.hidden = true;
+        at('leave').hidden = true;
+        at('players').replaceChildren();
+        dialog.close();
+        say(why);
+      };
+
+      const refresh = async () => {
+        if (!sessionStorage.getItem(KEPT)) return;
+        const { players } = await send('list');
+        if (!players) return;
+        main.hidden = false;
+        at('leave').hidden = false;
+        const now = JSON.stringify(players);
+        // Leaves the page alone when nothing changed, so that nothing moves under a finger.
+        if (now === shown) return;
+        shown = now;
+        at('players').replaceChildren(
+          ...(players.length ? players.map(card) : [make('p', { text: 'Nobody yet.' })]),
+        );
+      };
+      const change = async (action, asked, done) => {
+        const { problem } = await send(action, asked);
+        if (problem || sessionStorage.getItem(KEPT)) say(problem ?? done);
+        await refresh();
+      };
+
+      const when = (time) =>
+        new Date(time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      const card = ({ id, nickname, paused, devices }) =>
+        make(
+          'article',
+          { ariaLabel: nickname },
+          make(
+            'div',
+            { className: 'row' },
+            make('h2', { text: nickname }),
+            ...(paused ? [make('mark', { text: 'Paused' })] : []),
+            make('span', { className: 'push' }),
+            make('button', { text: 'New link', press: () => askForLink(id, nickname) }),
+            paused
+              ? make('button', {
+                  text: 'Let play again',
+                  press: () => change('resume', { player: id }, `${nickname} can play again.`),
+                })
+              : make('button', {
+                  text: 'Pause',
+                  press: () =>
+                    change(
+                      'pause',
+                      { player: id },
+                      `${nickname} is paused, and can't play until you let them.`,
+                    ),
+                }),
+            make('button', {
+              text: 'Delete…',
+              className: 'danger',
+              press: () => askToDelete(id, nickname),
+            }),
+          ),
+          devices.length
+            ? make('ul', {}, ...devices.map((device) => line(device, nickname)))
+            : make('small', { text: 'No devices yet. Make a link to add one.' }),
+        );
+      const line = ({ id, label, added, lastUsed, isNew }, nickname) => {
+        const name = label || 'Device without a name';
+        return make(
+          'li',
+          { className: 'row' },
+          make(
+            'div',
+            { className: 'about' },
+            make('span', { text: name }),
+            ...(isNew ? [' ', make('mark', { text: 'New' })] : []),
+            make('br'),
+            make('small', { text: `Added ${when(added)}. Last used ${when(lastUsed)}.` }),
+          ),
+          ...(isNew
+            ? [
+                make('button', {
+                  text: 'I know this one',
+                  press: () => change('seen', { device: id }, ''),
+                }),
+              ]
+            : []),
+          make('button', {
+            text: 'Remove',
+            press: () =>
+              change('remove', { device: id }, `${name} is signed out of ${nickname}'s game.`),
+          }),
+        );
+      };
+
+      /** Opens the box for one question. `go` answers with a problem to show, or with nothing. */
+      const ask = (title, content, goText, go, closeText = 'Cancel') => {
+        at('title').textContent = title;
+        at('content').replaceChildren(...content);
+        at('problem').textContent = '';
+        at('go').hidden = !goText;
+        at('go').textContent = goText;
+        at('go').classList.toggle('danger', goText === 'Delete for good');
+        at('close').textContent = closeText;
+        dialog.querySelector('form').onsubmit = async (event) => {
+          event.preventDefault();
+          if (at('go').disabled || !goText) return;
+          at('go').disabled = true;
+          try {
+            at('problem').textContent = (await go()) ?? '';
+          } catch {
+            at('problem').textContent = 'The server did not answer. Is it running?';
+          }
+          at('go').disabled = false;
+        };
+        if (!dialog.open) dialog.showModal();
+      };
+      const field = (label, maxLength) => {
+        const input = make('input', { autocomplete: 'off', maxLength });
+        return { input, whole: make('label', { text: label }, input) };
+      };
+
+      const askToAdd = () => {
+        const { input, whole } = field('Nickname. Never a real name.', 20);
+        ask('Add a player', [whole], 'Add', async () => {
+          const { problem, player } = await send('add', { nickname: input.value });
+          if (!player) return problem;
+          const nickname = input.value.trim();
+          await refresh();
+          askForLink(player, nickname);
+        });
+      };
+      const askForLink = (player, nickname) => {
+        const { input, whole } = field('What is the device? For example: tablet', 40);
+        ask(`A link for ${nickname}`, [whole], 'Make the link', async () => {
+          const { problem, link, code } = await send('link', { player, label: input.value });
+          if (!link) return problem;
+          showLink(nickname, link, code);
+        });
+      };
+      const showLink = (nickname, link, code) => {
+        const copy = make('button', {
+          text: 'Copy the link',
+          press: async () => {
+            await navigator.clipboard.writeText(link);
+            copy.textContent = 'Copied';
+          },
+        });
+        const text = `Open this on the device that ${nickname} will play on. It works once, for 10 minutes. Whoever opens it first is let in, so send it to nobody else.`;
+        ask(
+          `A link for ${nickname}`,
+          [make('p', { text }), picture(code), make('p', {}, make('code', { text: link })), copy],
+          '',
+          () => undefined,
+          'Done',
+        );
+      };
+      const picture = (rows) => {
+        const drawing = (tag, rules) => {
+          const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+          for (const [name, value] of Object.entries(rules)) element.setAttribute(name, value);
+          return element;
+        };
+        const squares = rows.flatMap((row, y) =>
+          [...row].map((dark, x) => (dark === '1' ? `M${x} ${y}h1v1h-1z` : '')),
+        );
+        const svg = drawing('svg', {
+          viewBox: `-4 -4 ${rows.length + 8} ${rows.length + 8}`,
+          role: 'img',
+          'aria-label': 'The link as a QR code',
+          'shape-rendering': 'crispEdges',
+        });
+        const white = { x: -4, y: -4, width: '100%', height: '100%', fill: '#fff' };
+        svg.append(drawing('rect', white), drawing('path', { d: squares.join('') }));
+        return svg;
+      };
+      const askToDelete = (player, nickname) => {
+        const { input, whole } = field(`To delete them, type their nickname: ${nickname}`, 20);
+        const content = [
+          make('p', {
+            text: `This deletes ${nickname}, their creature and their progress, here and in every backup. Nobody can undo it. To stop them playing for a while, use Pause instead.`,
+          }),
+          make('p', {
+            text: "It can't reach copies made outside the game: a saved game you moved aside, a copy of the data folder, or this Mac's own backups and disk snapshots.",
+          }),
+          whole,
+        ];
+        ask(`Delete ${nickname}?`, content, 'Delete for good', async () => {
+          const answer = await send('delete', { player, nickname: input.value });
+          if (answer.problem) return answer.problem;
+          const { damaged, unfinished } = answer;
+          if (!damaged) return undefined;
+          await refresh();
+          dialog.close();
+          const trouble = [];
+          if (unfinished.length)
+            trouble.push(
+              `Some backups still hold them, because something such as a full disk got in the way: ${unfinished.join(', ')}. Make some room and start the server again to finish.`,
+            );
+          if (damaged.length)
+            trouble.push(
+              `These backups are damaged and may still hold them: ${damaged.join(', ')}. Nothing can clean or use them, so remove them from the backups folder.`,
+            );
+          say(
+            trouble.length
+              ? `${nickname} can no longer play. ${trouble.join(' ')}`
+              : `${nickname} is deleted, here and in every backup.`,
+          );
+        });
+      };
+
+      at('add').onclick = askToAdd;
+      at('close').onclick = () => dialog.close();
+      at('leave').onclick = async () => {
+        await send('leave');
+        signedOut('You are signed out.');
+      };
+      const start = async () => {
+        const link = location.hash.slice(1);
+        if (link) {
+          // Nobody should find the link in the address bar or the history afterwards.
+          history.replaceState(null, '', '/');
+          const response = await fetch('/enter', { method: 'POST', body: JSON.stringify({ link }) });
+          if (!response.ok) {
+            signedOut('This link no longer works. Run pnpm admin on this Mac for a new one.');
+            return;
+          }
+          sessionStorage.setItem(KEPT, (await response.json()).secret);
+        }
+        if (sessionStorage.getItem(KEPT)) say('');
+        await refresh();
+      };
+      addEventListener('hashchange', start);
+      start();
+      setInterval(() => {
+        if (document.visibilityState === 'visible')
+          refresh().catch(() => say('The server did not answer. Is it running?'));
+      }, 5000);
+    </script>
+  </body>
+</html>
