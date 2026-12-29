@@ -46,6 +46,8 @@ export const ROUTES: Record<string, Route> = {
     for: 'player',
     answer: ({ elapsedSeconds, lengths }) => skyAt(elapsedSeconds, lengths),
   },
+  // The game lights the valley by the server's own days, which its grown-up may have changed.
+  '/sky/lengths': { for: 'player', answer: ({ lengths }) => lengths },
 };
 
 const SIGN_IN = '/sign-in';

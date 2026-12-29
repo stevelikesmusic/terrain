@@ -6,6 +6,8 @@ export interface ViewSettings {
   showFrameRate: boolean;
   /** Draws with WebGL2 even where WebGPU works. */
   forceWebGL: boolean;
+  /** Seconds since the first sunrise to hold the sky at, instead of following the server. */
+  skyHeldAt: number | undefined;
 }
 
 interface Device {
@@ -25,5 +27,7 @@ export function viewSettings({ address, saved, touch, development }: Device): Vi
     quality: chosen ?? (touch ? 'low' : 'high'),
     showFrameRate: development || asked.has('fps'),
     forceWebGL: asked.has('webgl'),
+    skyHeldAt:
+      Number.parseFloat(asked.get('sky') ?? '') >= 0 ? Number(asked.get('sky')) : undefined,
   };
 }

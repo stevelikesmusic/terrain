@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { lightAt, type Triple } from './sky-light.ts';
+import { lightAt, starAt, type Triple } from './sky-light.ts';
 
 const LENGTHS = { dayLightSeconds: 480, nightSeconds: 240 };
 const at = (seconds: number) => lightAt(seconds, LENGTHS);
@@ -73,5 +73,35 @@ describe('the light', () => {
       });
     }
     expect(biggest).toBeLessThan(0.02);
+  });
+});
+
+describe('the stars', () => {
+  const places = Array.from({ length: 400 }, (_, i) => starAt(i));
+
+  test('are all over the sky, above the ground, and each in its own place', () => {
+    for (const { direction } of places) {
+      expect(length(direction)).toBeCloseTo(1, 5);
+      expect(direction[1]).toBeGreaterThan(0);
+    }
+    // Every part of every quarter of the sky, low and high, has some.
+    for (const east of [-1, 1])
+      for (const south of [-1, 1])
+        for (const [low, high] of [
+          [0, 0.33],
+          [0.33, 0.66],
+          [0.66, 1],
+        ] as const) {
+          const there = places.filter(
+            ({ direction: [x, y, z] }) => x * east > 0 && z * south > 0 && y > low && y <= high,
+          );
+          expect(there.length).toBeGreaterThan(15);
+        }
+  });
+
+  test('are mostly small, with a few bright ones', () => {
+    const small = places.filter(({ size }) => size < 2.4);
+    expect(small.length).toBeGreaterThan(200);
+    expect(places.some(({ size }) => size > 3.4)).toBe(true);
   });
 });
