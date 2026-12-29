@@ -48,7 +48,7 @@ export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
   }
   return {
     object,
-    setup({ quality }) {
+    setup({ quality, renderer }) {
       if (quality !== 'high') return;
       // The game does not wait for the pictures of the ground, and goes on with plain colors without them.
       groundMaterial(valley).then(
@@ -57,6 +57,8 @@ export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
             mesh.material = textured;
             mesh.receiveShadow = true;
           }
+          // Says on the page that it is there, as `data-planted` does for the plants.
+          renderer.domElement.dataset.textured = '';
         },
         (error: unknown) => console.warn('the ground stays plain', error),
       );
