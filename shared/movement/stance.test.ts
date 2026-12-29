@@ -86,22 +86,24 @@ describe('the ways to stand', () => {
           const ankle = besideHip(limb, hip);
           expect(hip.y).toBeGreaterThan(limb.radius);
           const far = Math.hypot(ankle.x - hip.x, ankle.y - hip.y);
-          expect(far).toBeLessThan(limb.length);
-          const room = Math.sqrt(limb.length ** 2 - far ** 2);
+          // A leg never quite straightens.
+          const reach = 0.96 * limb.length;
+          expect(far).toBeLessThanOrEqual(reach);
+          const room = Math.sqrt(reach ** 2 - far ** 2);
           return { back: hip.z - room, front: hip.z + room };
         });
         expect(Math.min(...feet.map(({ back }) => back))).toBeLessThan(trunk.weightAt.z);
         expect(Math.max(...feet.map(({ front }) => front))).toBeGreaterThan(trunk.weightAt.z);
       }
     };
-    await fc.assert(fc.property(fc.oneof(randomDesign, crowdedLegs), stands), randomRuns(50));
+    await fc.assert(fc.property(fc.oneof(randomDesign, crowdedLegs), stands), randomRuns(300));
   });
 });
 
 test('balance counts a heavy tail where it really hangs, not where it would lie on the ground', () => {
   const heavyTail = change(strider, (d) => {
-    for (const leg of partsOf(d, 'leg')) Object.assign(leg, { along: 0, length: 300 });
-    for (const tail of partsOf(d, 'tail')) Object.assign(tail, { length: 1000, width: 300 });
+    for (const leg of partsOf(d, 'leg')) Object.assign(leg, { along: 0, length: 400 });
+    for (const tail of partsOf(d, 'tail')) Object.assign(tail, { length: 1500, width: 200 });
   });
   const stance = stanceOf(heavyTail);
   const poses = stance.carriedBy === 'legs' ? stance.poses : [];
