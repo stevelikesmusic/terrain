@@ -1,0 +1,18 @@
+hex: 27 bodies, 0 pass every check
+  ok   open      worst       0 edges      limit 0  fails 0  [body 0 legs 0 heart 0] 
+  ok   tunnels   worst       0            limit 0  fails 0  [body 0 legs 0 heart 0] 
+  ok   pieces    worst       1            limit 1  fails 0  [body 0 legs 0 heart 0] 
+  FAIL flip      worst    20.7 cm2        limit 1  fails 27  [body 1 legs 0 heart 1] run turn 1.20s bone26 at -0.33,0.43,0.40 rest -0.33,0.32,0.46
+  ok   stretch   worst    2.58 x          limit 3  fails 0  [body 1 legs 0 heart 0.5] run>walk 0.10s 0.34,0.51,-0.34 bone18
+  ok   legBody   worst    1.35 mm         limit 15  fails 0  [body 0 legs 0 heart 0] walk turn 0.80s leg1 part1
+  ok   thighBody worst       0 mm         limit 15  fails 0  [body 0 legs 0 heart 0] 
+  FAIL legLeg    worst    49.2 mm         limit 15  fails 9  [body 1 legs 0 heart 0.5] run turn 0.80s leg3 part3
+  ok   slip      worst       0 mm/frame   limit 1  fails 0  [body 0 legs 0 heart 0] 
+  ok   pawOff    worst   17.28 mm         limit 30  fails 0  [body 1 legs 0 heart 1] start 0.52s leg0
+  ok   pop       worst    4.12 mm         limit 8  fails 0  [body 1 legs 1 heart 0] stop 0.02s bone62
+  ok   legPop    worst   18.23 mm         limit 20  fails 0  [body 1 legs 1 heart 1] run turn 1.17s bone24
+  ok   loose     worst    6.14 mm         limit 8  fails 0  [body 1 legs 1 heart 0.5] walk turn 1.30s claw12
+  ok   extra     worst       0 steps      limit 1  fails 0  [body 0 legs 0 heart 0] 
+  ok   relift    worst       0            limit 0  fails 0  [body 0 legs 0 heart 0] 
+
+78 s, FAILED 2 checks

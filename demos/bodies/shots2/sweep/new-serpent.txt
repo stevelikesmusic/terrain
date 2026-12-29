@@ -1,0 +1,18 @@
+serpent: 27 bodies, 0 pass every check
+  ok   open      worst       0 edges      limit 0  fails 0  [body 0 legs 0 heart 0] 
+  ok   tunnels   worst       0            limit 0  fails 0  [body 0 legs 0 heart 0] 
+  ok   pieces    worst       1            limit 1  fails 0  [body 0 legs 0 heart 0] 
+  FAIL flip      worst   16.44 cm2        limit 1  fails 27  [body 1 legs 1 heart 1] walk turn 1.30s bone6 at 0.01,0.53,0.24 rest -0.19,0.35,0.90
+  ok   stretch   worst    2.75 x          limit 3  fails 0  [body 1 legs 0 heart 0] walk>run 0.70s -0.16,0.76,0.27 bone6
+  ok   legBody   worst       0 mm         limit 15  fails 0  [body 0 legs 0 heart 0] 
+  ok   thighBody worst       0 mm         limit 15  fails 0  [body 0 legs 0 heart 0] 
+  ok   legLeg    worst       0 mm         limit 15  fails 0  [body 0 legs 0 heart 0] 
+  ok   slip      worst       0 mm/frame   limit 1  fails 0  [body 0 legs 0 heart 0] 
+  ok   pawOff    worst       0 mm         limit 30  fails 0  [body 0 legs 0 heart 0] 
+  ok   pop       worst     5.3 mm         limit 8  fails 0  [body 1 legs 1 heart 0] walk>run 0.93s bone25
+  ok   legPop    worst       0 mm         limit 20  fails 0  [body 0 legs 0 heart 0] 
+  FAIL loose     worst    9.47 mm         limit 8  fails 1  [body 1 legs 0.5 heart 1] walk turn 1.10s spike5
+  ok   extra     worst       0 steps      limit 1  fails 0  [body 0 legs 0 heart 0] 
+  ok   relift    worst       0            limit 0  fails 0  [body 0 legs 0 heart 0] 
+
+58 s, FAILED 2 checks
