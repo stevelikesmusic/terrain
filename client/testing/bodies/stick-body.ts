@@ -66,6 +66,8 @@ function piece(
   group.add(middle, first, last);
   // Its own up goes along the piece, its x stays level, and the third way is its height.
   group.quaternion.copy(new Quaternion().setFromUnitVectors(UP, line.normalize()));
+  // The height of a foot wider than it is long is straight up.
+  if (tall !== 1 && line.y === 0 && line.z === 0) group.rotateY(Math.PI / 2);
   if (tall !== 1) group.scale.set(1, 1, tall);
   group.position.copy(start);
   return group;

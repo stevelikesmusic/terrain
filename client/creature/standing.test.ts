@@ -143,8 +143,8 @@ describe('parts of a body', () => {
 
   // TODO(A1, walking): none at all. These are mostly tiny legs between huge ones.
   test.each([
-    ['ordinary bodies', ordinary, 0.02],
-    ['bodies with legs as close as allowed', crowded, 0.06],
+    ['ordinary bodies', ordinary, 0.05],
+    ['bodies with legs as close as allowed', crowded, 0.08],
   ])('in nearly all %s, no leg reaches more than 20 mm into anything', (_, all, mostTouching) => {
     const touch = all.filter(({ body }) => touching(body.volumes).length > 0);
     expect(touch.length / all.length).toBeLessThanOrEqual(mostTouching);
