@@ -42,11 +42,16 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm run size
 
-  browser:
-    name: Browser
+  # The browser tests take long, so they run in parts at the same time. Playwright shares every test out among them.
+  browser-part:
+    name: Browser part
     runs-on: ubuntu-latest
     # It draws without a graphics card, so a slow computer needs far more than the usual 4 minutes.
     timeout-minutes: 10
+    strategy:
+      fail-fast: false # One failure does not hide the others.
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -60,17 +65,32 @@ jobs:
         if: steps.browser.outputs.cache-hit != 'true'
         run: pnpm exec playwright install chromium --only-shell
       - run: pnpm run build
+      # Shared out test by test, so that one slow file does not fill a part, and still one test at a time.
       - name: Browser smoke test
-        run: pnpm run smoke
+        run: pnpm run smoke --fully-parallel --workers=1 --shard=${{ matrix.part }}/${{ strategy.job-total }}
       # Only the game's own record, which holds no secrets or names. A trace beside it could.
       - name: Keep what happened in the game
         if: ${{ !success() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: what-happened
+          name: what-happened-${{ matrix.part }}
           path: test-results/*/what-happened-*.txt
           retention-days: 7
           if-no-files-found: ignore
+
+  # The one check that merging looks for. It runs even when a part fails or is cancelled, since a skipped check
+  # counts as passed.
+  browser:
+    name: Browser
+    needs: browser-part
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every part passed
+        env:
+          PARTS: ${{ needs.browser-part.result }}
+        run: test "$PARTS" = success
 
   mutation:
     name: Mutation
