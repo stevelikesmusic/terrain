@@ -43,14 +43,23 @@ function pieces(cell: number, cells: number, around: number, tile: number) {
   }));
 }
 
-/** Whether any of a circle on the ground may be on the screen. */
-function mayShow(x: number, z: number, radius: number, view: View): boolean {
-  const east = x - view.x;
-  const south = z - view.z;
-  const away = Math.hypot(east, south);
+type Run = { middle: number; half: number };
+
+/** Whether any of a rectangle on the ground, its middle measured from `around`, may be on the screen. */
+function mayShow(around: Place, east: Run, south: Run, view: View): boolean {
+  const x = around.x + east.middle - view.x;
+  const z = around.z + south.middle - view.z;
+  const { ahead } = view;
+  // Not even its furthest corner is in front of the eye.
+  if (
+    x * ahead.x + z * ahead.z + east.half * Math.abs(ahead.x) + south.half * Math.abs(ahead.z) <=
+    0
+  )
+    return false;
+  const away = Math.hypot(x, z);
+  const radius = Math.hypot(east.half, south.half);
   if (away <= radius) return true;
-  const forward = (east * view.ahead.x + south * view.ahead.z) / away;
-  const angle = Math.acos(Math.min(1, Math.max(-1, forward)));
+  const angle = Math.acos(Math.min(1, Math.max(-1, (x * ahead.x + z * ahead.z) / away)));
   return angle - Math.asin(radius / away) <= Math.acos(view.widest);
 }
 
@@ -59,14 +68,7 @@ export function cellsInSight(cells: number, tile: number, around: Place, view: V
   return Array.from({ length: cells * cells }, (_, i) => i).filter((i) => {
     const souths = pieces(Math.floor(i / cells), cells, around.z, tile);
     return pieces(i % cells, cells, around.x, tile).some((east) =>
-      souths.some((south) =>
-        mayShow(
-          around.x + east.middle,
-          around.z + south.middle,
-          Math.hypot(east.half, south.half),
-          view,
-        ),
-      ),
+      souths.some((south) => mayShow(around, east, south, view)),
     );
   });
 }

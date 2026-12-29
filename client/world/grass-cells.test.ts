@@ -7,7 +7,7 @@ const CELLS = 5;
 /** A screen that shows 45 degrees to each side. */
 const widest = Math.cos(Math.PI / 4);
 /** Tufts spread over the whole square of grass, as shares of its sides. */
-const tufts = Array.from({ length: 2000 }, (_, i) => [
+const tufts = Array.from({ length: 40_000 }, (_, i) => [
   (i * 0.7548776662) % 1,
   (i * 0.5698402909) % 1,
 ]);
