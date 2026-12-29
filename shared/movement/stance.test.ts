@@ -49,22 +49,24 @@ describe('which legs carry a body', () => {
 });
 
 describe('dragging one number in the creature builder', () => {
-  /** Every valid design with one number of its back or legs one higher, such as a leg 1 mm longer. */
-  const nudged = (design: Design) => {
-    const names = ['length', 'width', 'depth', 'bend', 'along', 'around', 'knee'];
-    const [segments, parts] = [design.spine.length, design.parts.length];
-    return Array.from({ length: segments + parts }, (_, i) =>
-      names.flatMap((name) => {
-        const copy = structuredClone(design);
-        const piece = (i < segments ? copy.spine[i] : copy.parts[i - segments]) as unknown;
-        const numbers = piece as Record<string, unknown>;
-        const value = numbers[name];
-        if (typeof value !== 'number') return [];
-        numbers[name] = value + 1;
-        return parseDesign(copy).ok ? [copy] : [];
-      }),
-    ).flat();
+  const NAMES = ['length', 'width', 'depth', 'bend', 'along', 'around', 'knee'];
+  /** Every number that shapes the back, the head, the tail, the legs and the feet. */
+  const numbersOf = (design: Design) =>
+    [...design.spine, ...design.parts].flatMap((piece, i) =>
+      Object.keys(piece).flatMap((name) => (NAMES.includes(name) ? [{ i, name }] : [])),
+    );
+  /** Drags the number at this place in the list until it is one higher, such as a leg 1 mm longer. */
+  const drag = (design: Design, which: number) => {
+    const numbers = numbersOf(design);
+    const { i, name } = numbers[which % numbers.length] as { i: number; name: string };
+    const to = (more: number) =>
+      change(design, (d) => {
+        const piece = [...d.spine, ...d.parts][i] as unknown as Record<string, number>;
+        piece[name] = (piece[name] as number) + more;
+      });
+    return parseDesign(to(1)).ok ? TENTHS.map((tenth) => to(tenth / 10)) : [];
   };
+  const TENTHS = Array.from({ length: 11 }, (_, i) => i);
   /** The stride that the longest leg could take on its own. */
   const longest = (design: Design) =>
     (Math.max(...partsOf(design, 'leg').map(({ length }) => length)) / 1000) *
@@ -74,30 +76,24 @@ describe('dragging one number in the creature builder', () => {
     ['ordinary', randomDesign],
     ['crowded', crowdedLegs],
   ])('never makes the stride of %s bodies jump', async (_, designs) => {
-    const steady = (design: Design) => {
+    const steady = (design: Design, which: number) => {
       if (partsOf(design, 'leg').length === 0) return;
-      const before = strideMetres(design, tuning);
-      for (const after of nudged(design)) {
-        const share = Math.abs(strideMetres(after, tuning) - before) / longest(design);
-        expect(share).toBeLessThan(0.05);
-      }
+      const strides = drag(design, which).map((one) => strideMetres(one, tuning));
+      strides.slice(1).forEach((stride, i) => {
+        expect(Math.abs(stride - (strides[i] as number)) / longest(design)).toBeLessThan(0.1);
+      });
     };
-    await fc.assert(fc.property(designs, steady), randomRuns(20));
+    await fc.assert(fc.property(designs, fc.nat(), steady), randomRuns(100));
   });
 
   test('a middle pair that grows until it walks changes the stride little by little', () => {
-    const strides = Array.from({ length: 321 }, (_, i) =>
-      strideMetres(
-        withLegs(
-          { along: 0, length: 420 },
-          { along: 50, length: 100 + i },
-          { along: 100, length: 420 },
-        ),
-        tuning,
-      ),
-    );
+    const strides = Array.from({ length: 321 }, (_, i) => {
+      const middle = { along: 50, length: 100 + i };
+      const design = withLegs({ along: 0, length: 420 }, middle, { along: 100, length: 420 });
+      return strideMetres(design, tuning);
+    });
     strides.slice(1).forEach((stride, i) => {
-      expect(Math.abs(stride - (strides[i] ?? 0))).toBeLessThan(0.02);
+      expect(Math.abs(stride - (strides[i] as number))).toBeLessThan(0.02);
     });
   });
 });

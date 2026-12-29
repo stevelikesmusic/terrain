@@ -1,6 +1,6 @@
 import type { Design } from '../design/format.ts';
 import { footOf, legsFromRumpToHead } from '../design/rules.ts';
-import { add, type Point, unit } from './point.ts';
+import { add, clamp, type Point, unit } from './point.ts';
 import { type Trunk, trunkAt } from './trunk.ts';
 
 /**
@@ -14,6 +14,8 @@ export type Stance =
       legs: number[];
       /** The ways to stand on those legs, from the most to the least comfortable. */
       poses: Pose[];
+      /** How surely each leg can stand while the body keeps its balance, from 0 to 1, by its id. */
+      reach: Map<number, number>;
     }
   | { carriedBy: 'belly'; because: 'no leg reaches' | 'no balance' };
 
@@ -50,6 +52,10 @@ export const EASY_FOLD = 0.35;
 /** How bad it is to leave a leg hanging, on the same scale. */
 export const HANGING = 3;
 export const HEIGHTS = 8;
+/** A leg this much shorter than its furthest reach, as a share of its length, is sure to reach the ground. */
+const SURE_REACH = 0.1;
+/** Feet that can stand this much beyond the weight, as a share of the leg's length, are sure to hold it. */
+const SURE_BALANCE = 0.2;
 const LEAST_CLEARANCE = 0.01;
 /** Legs keep at least this far from each other and the body. */
 export const CLEAR_BY = 0.005;
@@ -59,6 +65,7 @@ export const LEG_ENDS = { knee: 0.75, ankle: 0.5 };
 export function stanceOf(design: Design): Stance {
   const limbs = limbsOf(design);
   let reaches = false;
+  const reach = new Map<number, number>();
   const found: (Pose & { cost: number; legs: number[] })[] = [];
   for (const tilt of TILTS) {
     const low = trunkAt(design, tilt, 0);
@@ -71,38 +78,47 @@ export function stanceOf(design: Design): Stance {
     const heights = [...wished, ...Array.from({ length: HEIGHTS }, (_, i) => least + between * i)];
     for (const height of heights) {
       if (height < least) continue;
-      const { cost, legs, balanced } = tryPose(limbs, hips, height, low.weightAt.z, tilt);
-      if (legs.length > 0) reaches = true;
-      if (balanced) found.push({ tilt, height, cost, legs });
+      const pose = tryPose(limbs, hips, height, low.weightAt.z, tilt);
+      if (pose.legs.length > 0) reaches = true;
+      if (pose.balance <= 0) continue;
+      found.push({ tilt, height, cost: pose.cost, legs: pose.legs });
+      limbs.forEach(({ id }, i) => {
+        const sure = Math.min(pose.balance, pose.reach[i] as number);
+        reach.set(id, Math.max(reach.get(id) ?? 0, sure));
+      });
     }
   }
   const [best, ...others] = found.sort((a, b) => a.cost - b.cost);
   if (!best) return { carriedBy: 'belly', because: reaches ? 'no balance' : 'no leg reaches' };
   const same = others.filter(({ legs }) => String(legs) === String(best.legs));
-  return { carriedBy: 'legs', legs: best.legs, poses: [best, ...same] };
+  return { carriedBy: 'legs', legs: best.legs, poses: [best, ...same], reach };
 }
 
 /** How far this is from standing at ease, on which legs, and whether they can hold the weight between them. */
 function tryPose(limbs: Limb[], hips: Hip[], height: number, weightAt: number, tilt: number) {
   let cost = (tilt / EASY_TILT) ** 2;
-  let [back, front] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  let [behind, ahead] = [0, 0];
   const legs: number[] = [];
-  limbs.forEach((limb, i) => {
+  const reach = limbs.map((limb, i) => {
     const low = hips[i] as Hip;
     const hip = { ...low, y: low.y + height };
     const { ankle, onGround } = footPlace(limb, hip, 'legs');
     if (!onGround) {
       cost += HANGING;
-      return;
+      return 0;
     }
     legs.push(limb.id);
     const down = hip.y - ankle.y;
     cost += ((down / limb.length - COMFORTABLE) / EASY_FOLD) ** 2;
     const room = Math.min(MOST_SHIFT * limb.length, roomAhead(limb, hip, ankle));
-    back = Math.min(back, hip.z - room);
-    front = Math.max(front, hip.z + room);
+    const far = Math.hypot(ankle.x - hip.x, down) / limb.length;
+    const sure = clamp((FURTHEST - far) / SURE_REACH, 0, 1);
+    const enough = SURE_BALANCE * limb.length;
+    behind = Math.max(behind, Math.min(sure, (weightAt - hip.z + room) / enough));
+    ahead = Math.max(ahead, Math.min(sure, (hip.z + room - weightAt) / enough));
+    return sure;
   });
-  return { cost, legs, balanced: weightAt >= back && weightAt <= front };
+  return { cost, legs, reach, balance: Math.min(behind, ahead) };
 }
 
 /** How far a foot can go forward or back from beside its hip. */

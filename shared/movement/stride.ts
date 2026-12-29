@@ -1,38 +1,33 @@
-import type { Design, PartOf, Segment } from '../design/format.ts';
+import type { Design } from '../design/format.ts';
 import { legsFromRumpToHead, spineLength } from '../design/rules.ts';
 import type { Tuning } from '../tuning/tuning.ts';
+import { clamp } from './point.ts';
+import { stanceOf } from './stance.ts';
 
 /**
  * How many metres an adult goes at a full run while each of its legs takes one step. All legs keep one rhythm, so there
- * is one number for the whole body. It is 0 when no leg reaches the ground, and the body slides on its belly.
+ * is one number for the whole body. It is 0 when the body lies down and slides on its belly.
+ *
+ * The longest legs set it. Shorter ones touch the ground for less of the time. No small change to a design makes it
+ * jump: whatever starts to matter, such as a leg that has just grown long enough to walk, matters only a little at first.
  */
 export function strideMetres(design: Design, { stride }: Pick<Tuning, 'stride'>): number {
-  const { spine, parts } = design;
-  const reaching = legsFromRumpToHead(parts)
-    .map((leg) => ({ leg, ...reachOf(leg, spine) }))
-    .filter(({ down, belly }) => down > belly);
-  if (reaching.length === 0) return 0;
+  const stance = stanceOf(design);
+  if (stance.carriedBy === 'belly') return 0;
+  const legs = legsFromRumpToHead(design.parts).map(({ id, along, length }) => ({
+    along: ((along / 100) * spineLength(design.spine)) / 1000,
+    reach: (length / 1000) * (stance.reach.get(id) as number),
+  }));
+  const longest = Math.max(...legs.map(({ reach }) => reach));
+  const walks = (reach: number) =>
+    clamp((reach / longest - stride.leastReach) / (1 - stride.leastReach), 0, 1);
 
-  const furthest = Math.max(...reaching.map(({ down }) => down));
-  const walking = reaching
-    .filter(({ down }) => down >= furthest * stride.leastReach)
-    .map(({ leg }) => leg);
-  const sweeps = walking.map((leg, i) => {
-    const behind = walking[i - 1];
-    const gap = behind ? ((leg.along - behind.along) / 100) * spineLength(spine) : Infinity;
-    return Math.min(leg.length * stride.sweep, gap * stride.crowdedSweep);
+  let sweep = longest * stride.sweep;
+  legs.forEach((leg, i) => {
+    for (const other of legs.slice(i + 1)) {
+      const room = (other.along - leg.along) * stride.crowdedSweep;
+      sweep = Math.min(sweep, room / Math.min(walks(leg.reach), walks(other.reach)));
+    }
   });
-  return Math.min(...sweeps) / 1000 / stride.onGround;
-}
-
-/** How far down a leg and the belly beside it reach, from the middle of the back, in millimetres. */
-function reachOf(leg: PartOf<'leg'>, spine: Segment[]) {
-  let left = (leg.along / 100) * spineLength(spine);
-  const beside = spine.find((segment) => {
-    left -= segment.length;
-    return left <= 0;
-  }) as Segment;
-  const belly = (beside.width * beside.depth) / 200;
-  const hip = Math.cos((leg.around * Math.PI) / 180) * belly;
-  return { down: Math.round(leg.length - hip), belly };
+  return sweep / stride.onGround;
 }
