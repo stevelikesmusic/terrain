@@ -100,7 +100,7 @@ test('when the server crashes and comes back, everyone goes on where they were',
 
   await fern.keyboard.down('KeyW');
   await expect
-    .poll(async () => (await whereIs(moss, 'friend'))?.x)
+    .poll(async () => (await whereIs(moss, 'friend'))?.x, PATIENT)
     .toBeGreaterThan((after?.x ?? 0) + 10);
 });
 

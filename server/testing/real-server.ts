@@ -53,8 +53,15 @@ export async function realServer({ mostPlayers = file.connection.mostPlayers.val
     server.kill('SIGKILL');
     await stopped;
   };
+  /** As on a computer that is far too busy: for a while it does nothing at all, and then goes on. */
+  const stall = async (ms: number) => {
+    running?.kill('SIGSTOP');
+    await new Promise((over) => setTimeout(over, ms));
+    running?.kill('SIGCONT');
+  };
   await start();
   return {
+    stall,
     address,
     data: join(folder, 'data'),
     start,
