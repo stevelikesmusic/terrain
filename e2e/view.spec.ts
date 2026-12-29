@@ -121,3 +121,19 @@ test('at night the sky is dark', async ({ page }) => {
   const sky = async () => (await colorsAt(page, [440, 80]))[0];
   await expect.poll(async () => (await sky())?.blue ?? 255).toBeLessThan(90);
 });
+
+for (const [motion, does] of [
+  ['no-preference', 'moves'],
+  ['reduce', 'holds still for someone who asks for less motion'],
+] as const)
+  test(`the river ${does}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.goto('/');
+    await drawn(page);
+    // The sky is held, so only the water can change. This is a part of the river to the left.
+    const river = () => page.screenshot({ clip: { x: 0, y: 165, width: 240, height: 60 } });
+    await page.waitForTimeout(1500);
+    const before = await river();
+    await page.waitForTimeout(1500);
+    expect(before.equals(await river())).toBe(motion === 'reduce');
+  });

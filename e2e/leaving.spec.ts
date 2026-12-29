@@ -20,8 +20,9 @@ async function child(
   running: TestInfo,
   nickname: string,
   isNew = true,
+  reducedMotion: 'reduce' | 'no-preference' = 'no-preference',
 ): Promise<Page> {
-  const page = await (await browser.newContext(SMALL)).newPage();
+  const page = await (await browser.newContext({ ...SMALL, reducedMotion })).newPage();
   await openWithLink(page, await linkFor(server.data, nickname, isNew), running);
   await drawn(page);
   return page;
@@ -124,7 +125,8 @@ test('a device that was signed out while it was away gets the sign-in page', asy
 
 test('while the connection is lost, your creature stands still', async ({ browser }, running) => {
   server = await realServer();
-  const fern = await child(browser, running, 'Fern');
+  // The water moves on without the server. Asked for less motion, it holds still, and only the creature could move.
+  const fern = await child(browser, running, 'Fern', true, 'reduce');
   await fern.keyboard.down('KeyD');
   await expect(async () => {
     const before = await fern.screenshot();
