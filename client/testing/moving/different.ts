@@ -18,7 +18,16 @@ const tall = change(starter, (d) => {
   for (const segment of d.spine) segment.width = Math.round(segment.width * 0.8);
   for (const leg of partsOf(d, 'leg')) leg.length = 950;
 });
-/** Bodies as different as the builder can make them. The last two have no legs. */
+/** With a rear end as large as it can be. */
+export const heavy = painted(
+  change(starter, (d) => {
+    for (const segment of d.spine.slice(0, 4)) segment.width = 900;
+  }),
+  '#f08bb4',
+);
+export const heavyWithoutLegs = painted(withoutParts(heavy, 'leg', 'foot'), '#2aa198');
+
+/** Bodies as different as the builder can make them. Three have no legs, and two a very large rear end. */
 export const different = [
   starter,
   painted(long, '#5fae4b'),
@@ -26,4 +35,6 @@ export const different = [
   painted(tall, '#3f7fd6'),
   ribbon,
   painted(withoutParts(starter, 'leg', 'foot'), '#e8604c'),
+  heavy,
+  heavyWithoutLegs,
 ];
