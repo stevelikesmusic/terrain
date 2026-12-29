@@ -53,6 +53,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import type { Frame, ScenePart } from '../view/view.ts';
+import { cellsInSight } from './grass-cells.ts';
 import { grassGround } from './grass-ground.ts';
 import {
   AGAIN_METRES,
@@ -73,6 +74,7 @@ const CLEAR_METRES = 1.7;
 const AGAIN_TURN = Math.cos(0.15);
 /** How far the eye moves before each plant's share of each model is worked out again. */
 const STEP_METRES = 0.05;
+const GRASS_SPARE_ANGLE = 0.2;
 /** How much wider than the screen the plants are chosen, so that none appear at its edges while turning. */
 const SPARE_ANGLE = 0.5;
 
@@ -216,6 +218,15 @@ interface Field {
   /** Nothing grows nearer than this to the middle, where a finer field is. */
   inside: number;
   tall: number;
+  /** How many blocks along each side it is cut into, to leave out those out of sight. */
+  cells: number;
+}
+
+/** A field of grass, as blocks of tufts. */
+interface Grass {
+  meshes: Mesh[];
+  /** Hides the blocks that are out of sight. */
+  look(around: { x: number; z: number }, view: View): void;
 }
 
 /**
@@ -226,20 +237,25 @@ function grass(
   scene: Scene,
   model: BufferGeometry,
   count: number,
-  { tile, inside, tall }: Field,
+  { tile, inside, tall, cells }: Field,
   ground: { texture: Texture; side: number; half: number; spacing: number },
-) {
-  const geometry = new InstancedBufferGeometry();
-  geometry.index = model.index;
-  for (const name of ['position', 'color'])
-    geometry.setAttribute(name, model.getAttribute(name) as BufferAttribute);
-  geometry.instanceCount = count;
-  // The same every time, by stepping round each share of a square with numbers that never line up.
-  const tufts = Float32Array.from({ length: count * 4 }, (_, i) => {
-    const step = [0.7548776662, 0.5698402909, 0.3819660113, 0.2451223338][i % 4] as number;
-    return (Math.floor(i / 4) * step) % 1;
-  });
-  geometry.setAttribute('tuft', new InstancedBufferAttribute(tufts, 4));
+): Grass {
+  const each = Math.round(count / (cells * cells));
+  /** The tufts of one block. The same every time, by numbers that never line up. */
+  const blockGeometry = (block: number) => {
+    const geometry = new InstancedBufferGeometry();
+    geometry.index = model.index;
+    for (const name of ['position', 'color'])
+      geometry.setAttribute(name, model.getAttribute(name) as BufferAttribute);
+    geometry.instanceCount = each;
+    const corner = [block % cells, Math.floor(block / cells)];
+    const tufts = Float32Array.from({ length: each * 4 }, (_, i) => {
+      const step = [0.7548776662, 0.5698402909, 0.3819660113, 0.2451223338][i % 4] as number;
+      const share = ((block * each + Math.floor(i / 4)) * step) % 1;
+      return i % 4 < 2 ? ((corner[i % 4] as number) + share) / cells : share;
+    });
+    return geometry.setAttribute('tuft', new InstancedBufferAttribute(tufts, 4));
+  };
 
   const tuft = attribute('tuft', 'vec4');
   const around = scene.focus.xz;
@@ -267,15 +283,29 @@ function grass(
   material.positionNode = foot.add(turned.mul(size)).add(swayed(scene, foot, 0.07).mul(size));
   const painted = varying(attribute('color', 'vec3'));
   const lush = varying(tuft.w);
-  const tip = mix(linear(0x7d9440), linear(0x487a34), lush);
+  // Some tufts have gone a little yellow, as in any meadow.
+  const tip = mix(
+    mix(linear(0x8fa443), linear(0x558a36), lush),
+    linear(0xb9b45a),
+    smoothstep(0.72, 1, fract(lush.mul(5.7))).mul(0.7),
+  );
   material.colorNode = mix(linear(0x26401a), tip, painted.x.mul(0.9).add(0.06)).mul(
     painted.z.mul(0.8).add(0.85),
   );
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
   // Too short to hide anything, so none of it is cleared out of the way.
-  const mesh = new Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  return mesh;
+  const meshes = Array.from({ length: cells * cells }, (_, block) => {
+    const mesh = new Mesh(blockGeometry(block), material);
+    mesh.frustumCulled = false;
+    return mesh;
+  });
+  return {
+    meshes,
+    look(around, view) {
+      const seen = new Set(cellsInSight(cells, tile, around, view));
+      for (const [block, mesh] of meshes.entries()) mesh.visible = seen.has(block);
+    },
+  };
 }
 
 async function loadModels(file: string): Promise<Models> {
@@ -293,6 +323,8 @@ interface Grown {
   choose(view: View): void;
   /** Gives each model its plants, with the eye here. */
   draw(eye: { x: number; z: number }): void;
+  /** Leaves out the grass out of sight, which is gathered about your creature. */
+  grass(around: { x: number; z: number }, view: View): void;
 }
 
 /** Builds the plants once their files are here. */
@@ -377,14 +409,17 @@ async function grow(
   map.needsUpdate = true;
   const ground = { texture: map, side, half: valley.half, spacing: valley.spacing };
   const { tufts, tile } = amounts.grass;
+  const { cells } = amounts.grass;
+  const far = amounts.farGrass;
+  const fine = { tile, inside: 0, cells };
   const fields = [
-    grass(scene, model('grassA'), Math.round(tufts * 0.7), { tile, inside: 0, tall: 1.1 }, ground),
-    grass(scene, model('grassB'), Math.round(tufts * 0.3), { tile, inside: 0, tall: 1 }, ground),
+    grass(scene, model('grassA'), Math.round(tufts * 0.7), { ...fine, tall: 1.1 }, ground),
+    grass(scene, model('grassB'), Math.round(tufts * 0.3), { ...fine, tall: 1 }, ground),
     grass(
       scene,
       model('grassFar'),
-      amounts.farGrass.tufts,
-      { tile: amounts.farGrass.tile, inside: tile, tall: 1.5 },
+      far.tufts,
+      { tile: far.tile, inside: tile, tall: 1.5, cells: far.cells },
       ground,
     ),
   ];
@@ -395,7 +430,7 @@ async function grow(
     nearShrubs,
     farShrubs,
     fronds,
-    ...fields,
+    ...fields.flatMap((field) => field.meshes),
   );
 
   const reach: Record<'trees' | 'shrubs' | 'ferns', Reach> = {
@@ -412,6 +447,9 @@ async function grow(
   };
 
   return {
+    grass(around, view) {
+      for (const field of fields) field.look(around, view);
+    },
     choose(view) {
       inSight = {
         trees: worthDrawing(trees, view, reach.trees.far),
@@ -485,6 +523,9 @@ export function plantsView(
         ahead: { x: ahead.x / flat, z: ahead.z / flat },
         widest: widestOf(camera),
       };
+      const around = { x: scene.focus.value.x, z: scene.focus.value.z };
+      // Worked out every frame, so it needs far less to spare than what is chosen now and then.
+      grown.grass(around, { ...view, widest: widestOf(camera, GRASS_SPARE_ANGLE) });
       const same =
         last &&
         Math.hypot(view.x - last.x, view.z - last.z) < AGAIN_METRES &&
@@ -502,8 +543,8 @@ export function plantsView(
 }
 
 /** The cosine of the angle from straight ahead to the side of the screen, with some to spare. */
-function widestOf(camera: Frame['camera']): number {
+function widestOf(camera: Frame['camera'], spare = SPARE_ANGLE): number {
   const { elements } = camera.projectionMatrix;
   const toSide = Math.atan(1 / (elements[0] as number));
-  return Math.cos(Math.min(Math.PI, toSide + SPARE_ANGLE));
+  return Math.cos(Math.min(Math.PI, toSide + spare));
 }

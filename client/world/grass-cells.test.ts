@@ -41,12 +41,23 @@ describe('the blocks of grass that are drawn', () => {
       }
   });
 
-  it('leave out most of what is behind the eye', () => {
+  it('leave out every block that lies wholly behind the eye', () => {
+    let leftOut = 0;
     for (const creature of places)
       for (const angle of angles) {
-        const drawn = cellsInSight(CELLS, TILE, creature, looking(angle, creature));
-        expect(drawn.length).toBeLessThan(CELLS * CELLS * 0.8);
+        const view = looking(angle, creature);
+        const drawn = cellsInSight(CELLS, TILE, creature, view);
+        leftOut += CELLS * CELLS - drawn.length;
+        for (const cell of drawn) {
+          const ahead = tufts.some(([u = 0, w = 0]) => {
+            if (cellOf(u, w, CELLS) !== cell) return false;
+            const { x, z } = wrapped(u, w, TILE, creature);
+            return (x - view.x) * view.ahead.x + (z - view.z) * view.ahead.z > 0;
+          });
+          expect(ahead).toBe(true);
+        }
       }
+    expect(leftOut).toBeGreaterThan(0);
   });
 
   it('keep each tuft where it is in the world as the creature moves past it', () => {
