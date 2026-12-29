@@ -8,6 +8,7 @@ const settings = {
   ticksPerSecond: 10,
   mostTicksToCatchUp: 5,
   stepsKeptWaiting: 0,
+  waitsLessAfterSeconds: 1,
   pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
 };
 
@@ -194,5 +195,44 @@ describe('when steps may wait for the next ticks', () => {
     send(forward(1, 5));
     for (let tick = 0; tick < 3; tick++) world.tick();
     expect(moved()).toBeCloseTo(1);
+  });
+
+  describe('after one hiccup in an even run', () => {
+    // What the player's own device and a friend's are told in every tick.
+    const { world, you, send, confirmed } = waiting();
+    const { you: friend } = world.join();
+    const seenBy = (id: number) =>
+      world.seenBy(id).players.find((player) => player.id === you)?.z ?? 0;
+    const ticks: { asked: number; confirmed: number; own: number; friend: number }[] = [];
+    let [asked, late] = [0, 0];
+    for (let tick = 1; tick <= 60; tick++) {
+      late++;
+      if (tick < 10 || tick > 12) {
+        send(forward(asked + 1, asked + late));
+        asked += late;
+        late = 0;
+      }
+      world.tick();
+      ticks.push({ asked, confirmed: confirmed(), own: seenBy(you), friend: seenBy(friend) });
+    }
+    const caughtUp = ticks.slice(13);
+
+    test('steps wait at first, and after some even seconds no more', () => {
+      expect(caughtUp[0]?.confirmed).toBe((caughtUp[0]?.asked ?? 0) - 2);
+      const last = ticks.at(-1);
+      expect(last?.confirmed).toBe(last?.asked);
+      expect(last?.friend).toBeCloseTo(0.2 * (last?.asked ?? 0));
+    });
+
+    test('friends see no jump while the wait gets shorter', () => {
+      const moves = caughtUp.slice(1).map(({ friend }, i) => friend - (caughtUp[i]?.friend ?? 0));
+      // A tenth faster is too little to see.
+      expect(Math.max(...moves)).toBeLessThan(0.2 * 1.11);
+      expect(Math.min(...moves)).toBeGreaterThan(0.2 * 0.99);
+    });
+
+    test('the player is always told exactly where the last confirmed step led', () => {
+      for (const { own, confirmed: steps } of ticks) expect(own).toBeCloseTo(0.2 * steps);
+    });
   });
 });
