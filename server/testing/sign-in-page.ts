@@ -4,9 +4,18 @@ import { linkFor } from './visit.ts';
 
 let players = 0;
 
-/** Signs this browser in as a new player, by opening a link and pressing the buttons. */
+/**
+ * Signs this browser in as a new player. It uses the link without opening the page for it, since that would draw the
+ * whole game once more for every test. `e2e/sign-in.spec.ts` presses the buttons.
+ */
 export async function signIn(page: Page, running: TestInfo) {
-  await openWithLink(page, await newLink(`T${process.pid} ${++players}`), running);
+  await keepDiary(page, running);
+  const { origin, hash } = new URL(await newLink(`T${process.pid} ${++players}`));
+  const answer = await page.request.post(`${origin}/sign-in`, {
+    headers: { origin },
+    data: { link: hash.slice(1) },
+  });
+  if (!answer.ok()) throw new Error(`Signing in was answered with ${answer.status()}`);
 }
 
 /** Opens the game with this link, as a child does. */
