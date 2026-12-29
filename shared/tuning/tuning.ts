@@ -31,6 +31,7 @@ export const SETTINGS = {
     'stiffRunLoss',
     'swimSpeed',
     'finPush',
+    'furDrag',
     'bodyPush',
     'turnSpeed',
     'stiffTurnLoss',

@@ -176,6 +176,12 @@
       "max": 6,
       "about": "How much better a fin pushes than a tail of the same size."
     },
+    "furDrag": {
+      "value": 0,
+      "min": 0,
+      "max": 0.9,
+      "about": "Share of swimming speed the thickest fur takes."
+    },
     "bodyPush": {
       "value": 0.3,
       "min": 0,
