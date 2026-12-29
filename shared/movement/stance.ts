@@ -76,11 +76,9 @@ export function stanceOf(design: Design): Stance {
     const wished = limbs.map(
       (limb, i) => limb.length * COMFORTABLE + ankleHeight(limb) - (hips[i] as Hip).y,
     );
-    const between = (Math.max(...wished) - least) / HEIGHTS;
-    const heights = [...wished, ...Array.from({ length: HEIGHTS }, (_, i) => least + between * i)];
-    for (const height of heights) {
+    for (const height of [...wished, least]) {
       if (height < least) continue;
-      const pose = tryPose(limbs, hips, height, low.weightAt.z, tilt);
+      const pose = tryPose(limbs, trunkAt(design, tilt, height), tilt);
       if (pose.legs.length > 0) reaches = true;
       if (pose.balance <= 0) continue;
       found.push({ tilt, height, cost: pose.cost, legs: pose.legs });
@@ -97,13 +95,13 @@ export function stanceOf(design: Design): Stance {
 }
 
 /** How far this is from standing at ease, on which legs, and whether they can hold the weight between them. */
-function tryPose(limbs: Limb[], hips: Hip[], height: number, weightAt: number, tilt: number) {
+function tryPose(limbs: Limb[], trunk: Trunk, tilt: number) {
+  const weightAt = trunk.weightAt.z;
   let cost = (tilt / EASY_TILT) ** 2;
   let [behind, ahead] = [0, 0];
   const legs: number[] = [];
-  const reach = limbs.map((limb, i) => {
-    const low = hips[i] as Hip;
-    const hip = { ...low, y: low.y + height };
+  const reach = limbs.map((limb) => {
+    const hip = hipOf(trunk, limb);
     const ankle = besideHip(limb, hip);
     if (!canReach(limb, hip, ankle)) {
       cost += HANGING;
