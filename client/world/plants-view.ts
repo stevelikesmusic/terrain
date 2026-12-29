@@ -64,6 +64,7 @@ import {
   worthDrawing,
 } from './plant-choice.ts';
 import counts from './plant-counts.json' with { type: 'json' };
+import { chance } from './sky-light.ts';
 
 type Valley = ReturnType<typeof theValley>;
 type Models = Map<string, BufferGeometry>;
@@ -241,7 +242,11 @@ function grass(
   ground: { texture: Texture; side: number; half: number; spacing: number },
 ): Grass {
   const each = Math.round(count / (cells * cells));
-  /** The tufts of one block. The same every time, by numbers that never line up. */
+  /**
+   * The tufts of one block, the same every time. Where they stand is spread evenly, by stepping round each side
+   * with numbers that never line up. How they are turned and how tall they are is scattered, or the tufts that
+   * end early would line up in stripes.
+   */
   const blockGeometry = (block: number) => {
     const geometry = new InstancedBufferGeometry();
     geometry.index = model.index;
@@ -250,9 +255,10 @@ function grass(
     geometry.instanceCount = each;
     const corner = [block % cells, Math.floor(block / cells)];
     const tufts = Float32Array.from({ length: each * 4 }, (_, i) => {
-      const step = [0.7548776662, 0.5698402909, 0.3819660113, 0.2451223338][i % 4] as number;
-      const share = ((block * each + Math.floor(i / 4)) * step) % 1;
-      return i % 4 < 2 ? ((corner[i % 4] as number) + share) / cells : share;
+      const n = block * each + Math.floor(i / 4);
+      if (i % 4 >= 2) return chance(2 * n + (i % 4));
+      const share = (n * ([0.7548776662, 0.5698402909][i % 4] as number)) % 1;
+      return ((corner[i % 4] as number) + share) / cells;
     });
     return geometry.setAttribute('tuft', new InstancedBufferAttribute(tufts, 4));
   };
