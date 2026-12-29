@@ -21,14 +21,14 @@ const legLengths = (lengths: number[]) =>
   });
 
 /** New random designs in every run, and how they stand. All tests look at the same ones, since standing takes time. */
-function some(designs: fc.Arbitrary<Design>) {
+async function some(designs: fc.Arbitrary<Design>) {
   const all: { design: Design; body: StandingBody }[] = [];
   const keep = (design: Design) => void all.push({ design, body: standing(design) });
-  fc.assert(fc.property(designs, keep), randomRuns(500));
+  await fc.assert(fc.property(designs, keep), randomRuns(500));
   return all;
 }
-const ordinary = some(randomDesign);
-const crowded = some(crowdedLegs);
+const ordinary = await some(randomDesign);
+const crowded = await some(crowdedLegs);
 
 function everyBody(check: (body: StandingBody, design: Design) => void) {
   for (const { design, body } of [...ordinary, ...crowded]) {

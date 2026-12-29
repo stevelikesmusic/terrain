@@ -21,10 +21,10 @@ const settings = new URLSearchParams(location.search);
 const seed = Number(settings.get('seed') ?? 1);
 
 /** The same bodies every time for the same seed. */
-function some(arbitrary: fc.Arbitrary<Design>, count: number): Design[] {
+async function some(arbitrary: fc.Arbitrary<Design>, count: number): Promise<Design[]> {
   const designs: Design[] = [];
   const keep = (design: Design) => void designs.push(design);
-  fc.assert(fc.property(arbitrary, keep), { numRuns: count, seed });
+  await fc.assert(fc.property(arbitrary, keep), { numRuns: count, seed });
   return designs;
 }
 
@@ -32,8 +32,8 @@ const ORDINARY = 18;
 const CROWDED = 12;
 const designs = [
   ...[strider, trundler, ribbon],
-  ...some(randomDesign, ORDINARY - 3),
-  ...some(crowdedLegs, CROWDED),
+  ...(await some(randomDesign, ORDINARY - 3)),
+  ...(await some(crowdedLegs, CROWDED)),
 ];
 /** Metres between one body and the next. */
 const APART = 4;

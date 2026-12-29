@@ -1,7 +1,7 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { footOf, legsFromRumpToHead } from '@terrain/shared/design/rules.ts';
-import { add, clamp, minus, type Point, dot, size, unit } from './point.ts';
 import { legOverlap } from './overlap.ts';
+import { add, clamp, dot, minus, type Point, size, unit } from './point.ts';
 import { type Trunk, trunkAt } from './trunk.ts';
 
 /** A rounded piece of a body that narrows evenly from one end to the other. Sizes are metres. */
