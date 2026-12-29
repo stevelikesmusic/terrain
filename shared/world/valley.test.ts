@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type Ground, valley } from './valley.ts';
+import { type Ground, valley, type Zone } from './valley.ts';
 
 const { half, groundAt, waterAt, zoneAt } = valley;
 const depthAt = (x: number, z: number) => waterAt(x, z)?.depth ?? 0;
@@ -14,10 +14,20 @@ const across = (x: number) => mean(every(5).map((z) => groundAt(x, z).height));
  * The server and every device build the ground from the same file. This comes first because mutation testing stops
  * at the first failure, and this notices any change of height at once, sparing the slower sweeps below.
  */
-test('changing the shape of the valley needs a new map version', () => {
+test('changing the shape, water or zones of the valley needs a new map version', () => {
   let sum = 0;
-  for (const height of valley.heights) sum = (Math.imul(sum, 31) + Math.round(height * 100)) | 0;
-  expect([valley.version, sum]).toEqual([1, 1472155971]);
+  const count = (value: number) => {
+    sum = (Math.imul(sum, 31) + value) | 0;
+  };
+  const zones: Zone[] = ['deep water', 'riverbank', 'forest floor', 'ridge'];
+  const { half, spacing, heights, waterAt, zoneAt } = valley;
+  for (const height of heights) count(Math.round(height * 100));
+  for (let z = -half; z <= half; z += spacing)
+    for (let x = -half; x <= half; x += spacing) {
+      count(Math.round((waterAt(x, z)?.level ?? -1) * 100));
+      count(zones.indexOf(zoneAt(x, z)));
+    }
+  expect([valley.version, sum]).toEqual([1, 0]);
 });
 
 describe('the shape of the valley', () => {
@@ -137,6 +147,27 @@ describe('water', () => {
         const water = waterAt(x, z);
         if (water) expect(water.depth).toBeGreaterThan(0);
       }
+  });
+
+  test('the stream has no steps in its surface, even round its bends', () => {
+    let biggest = 0;
+    const level = (x: number, z: number) => waterAt(x, z)?.level;
+    // From the spring to where the river begins.
+    for (let x = -152; x < 18; x += 0.25)
+      for (let z = -140; z < 20; z += 0.25) {
+        const here = level(x, z);
+        if (here === undefined) continue;
+        for (const beside of [level(x + 0.25, z), level(x, z + 0.25)])
+          if (beside !== undefined) biggest = Math.max(biggest, Math.abs(beside - here));
+      }
+    expect(biggest).toBeLessThan(0.12);
+  });
+
+  test('a pond is shallow all over', () => {
+    for (const { x, z } of valley.ponds)
+      for (let u = -12; u <= 12; u += 0.5)
+        for (let w = -12; w <= 12; w += 0.5)
+          expect(waterAt(x + u, z + w)?.depth ?? 0).toBeLessThan(1.15);
   });
 
   test('there is water within 110 metres of everywhere', () => {

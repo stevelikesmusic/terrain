@@ -228,6 +228,7 @@ export const valley = {
   heights,
   /** The stream from its spring to the river. */
   stream: { points: course },
+  ponds: map.ponds,
   groundAt,
   waterAt,
   zoneAt,
