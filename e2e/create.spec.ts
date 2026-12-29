@@ -10,7 +10,10 @@ test.beforeEach(({ page }, running) => signIn(page, running));
 
 /** What the page keeps on this device, which is what a player gets back after opening it again. */
 const kept = (page: Page): Promise<Design> =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('design') ?? 'null'));
+  page.evaluate(() => {
+    const name = Object.keys(localStorage).find((key) => key.startsWith('design of '));
+    return JSON.parse((name && localStorage.getItem(name)) ?? 'null');
+  });
 const starterLegs = starter.parts.find(({ type }) => type === 'leg')?.length;
 const legs = (design: Design) => design.parts.filter(({ type }) => type === 'leg');
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();

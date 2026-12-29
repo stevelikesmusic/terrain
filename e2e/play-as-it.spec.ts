@@ -67,6 +67,34 @@ test('a player walks in the valley as the creature they made, also on another de
   }
 });
 
+test('an unsaved creature stays with the player who made it when others use the same device', async ({
+  browser,
+}, running) => {
+  running.setTimeout(90_000);
+  const server = await realServer();
+  try {
+    const page = await device(browser, running, await linkFor(server.data, 'Fern'));
+    const isPurple = async () => {
+      await page.goto(new URL('/create', page.url()).href);
+      await drawn(page);
+      await press(page, 'Color');
+      const purple = page.getByRole('button', { name: 'Purple' });
+      return (await purple.getAttribute('aria-pressed')) === 'true';
+    };
+    expect(await isPurple()).toBe(false);
+    await press(page, 'Purple');
+    expect(await isPurple()).toBe(true);
+    await openWithLink(page, await linkFor(server.data, 'Moss'), running);
+    expect(await isPurple()).toBe(false);
+    await press(page, 'Blue');
+    await openWithLink(page, await linkFor(server.data, 'Fern', false), running);
+    expect(await isPurple()).toBe(true);
+  } finally {
+    await Promise.all(browser.contexts().map((context) => context.close()));
+    await server.close();
+  }
+});
+
 test.describe('while shaping', () => {
   test.beforeEach(async ({ page }, running) => {
     await signIn(page, running);
