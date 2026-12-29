@@ -60,7 +60,8 @@ test('two children see each other walk', async ({ browser }, running) => {
   expect(Math.abs(((await whereIs(fern, 'you'))?.x ?? 0) - 150)).toBeLessThan(10);
 
   // Now the other way round. Fern looks back to where they came from.
-  await lookRight(fern, Math.PI);
+  // Not quite straight back, or Moss would be hidden right behind Fern.
+  await lookRight(fern, Math.PI - 0.15);
   const before = await seenBy(fern);
   expect(before).toBeGreaterThan(0);
   await moss.keyboard.down('KeyW');

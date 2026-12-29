@@ -1,4 +1,5 @@
 import type { Pace, Place, Push } from '../movement/walk.ts';
+import type { SkyLengths } from '../world/sky.ts';
 
 /** One tick of a player's movement. Steps are numbered from 1 so repeats can be ignored. */
 export interface Step extends Push {
@@ -17,6 +18,8 @@ export interface WelcomeMessage extends PlaceInWorld {
   turn: number;
   /** Others are drawn as they were this long ago, so that the next word about them has usually arrived. */
   friendsBehindSeconds: number;
+  /** How long this server's days and nights are, to light the valley by. */
+  sky: SkyLengths;
 }
 
 /** What the world itself says to someone who joins. */
