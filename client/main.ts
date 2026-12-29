@@ -1,15 +1,16 @@
 import type { Sky } from '@terrain/shared/world/sky.ts';
+import { theValley } from '@terrain/shared/world/valley.ts';
 import { log } from './log.ts';
 import { recall, recallOnce, remember } from './memory.ts';
 import { skyWords } from './sky-words.ts';
 import { openAgainButton, tell } from './ui/message.ts';
 import { capsules } from './view/capsules.ts';
 import { frameRatePanel } from './view/frame-rate-panel.ts';
-import { groundAt, plainHill } from './view/plain-hill.ts';
 import { reopening } from './view/reopening.ts';
 import { type Quality, viewSettings } from './view/settings.ts';
 import { openView } from './view/view.ts';
 import { startWalking } from './walk.ts';
+import { valleyView } from './world/valley-view.ts';
 
 const QUALITY = 'quality';
 const LOST = 'graphics lost';
@@ -35,9 +36,10 @@ async function openGame() {
     location.reload();
   };
   let showFrame = (_now: number) => {};
-  const creatures = capsules(groundAt);
-  const walking = startWalking(creatures, groundAt, recallOnce('sessionStorage', TURN));
-  const { drawnWith } = await openView(settings, [plainHill(), creatures], {
+  const valley = theValley();
+  const creatures = capsules(valley.groundAt);
+  const walking = startWalking(creatures, valley.groundAt, recallOnce('sessionStorage', TURN));
+  const { drawnWith } = await openView(settings, [valleyView(valley), creatures], {
     beforeFrame: walking.beforeFrame,
     onFrame: (now) => showFrame(now),
     onLost() {
