@@ -52,6 +52,9 @@ export function drawnAt(away: number, { near, far, blend = 0, fade = 0 }: Reach)
 /** What is in sight is chosen again after the eye has moved this far. */
 export const AGAIN_METRES = 2;
 
+/** Where models blend, how far the eye moves before each plant's share of each is worked out again. */
+const STEP_METRES = 0.05;
+
 /** A plant this close is drawn whichever way the eye looks, since its leaves reach far from its trunk. */
 const BESIDE_METRES = 10;
 
@@ -108,4 +111,16 @@ export function modelled(
     if (drawn.far) far.push({ plant, window: drawn.far });
   }
   return { near, far };
+}
+
+/**
+ * Whether the models have to be handed their plants again. Each time costs the graphics card a copy of them all, so
+ * where nothing blends or fades it waits until what is in sight is chosen again.
+ */
+export function refills(
+  { chose, moved }: { chose: boolean; moved: number },
+  reaches: readonly Reach[],
+): boolean {
+  if (chose) return true;
+  return moved >= STEP_METRES && reaches.some(({ blend, fade }) => blend || fade);
 }

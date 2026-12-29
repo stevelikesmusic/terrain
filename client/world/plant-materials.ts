@@ -113,7 +113,7 @@ export function woodMaterial(scene: Scene, bark: Texture): MeshLambertNodeMateri
   wood.colorNode = texture(bark, uv().mul(vec2(1.5, 0.55))).rgb.mul(
     varying(attribute('color', 'vec3')).y,
   );
-  wood.maskNode = outOfTheWay(scene);
+  wood.maskNode = outOfTheWay(scene).and(covered());
   return wood;
 }
 

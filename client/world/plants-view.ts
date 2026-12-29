@@ -48,6 +48,7 @@ import {
   type Entry,
   modelled,
   type Reach,
+  refills,
   type View,
   worthDrawing,
 } from './plant-choice.ts';
@@ -60,8 +61,6 @@ type Models = Map<string, BufferGeometry>;
 
 /** What is in sight is also chosen again after the eye has turned this much. */
 const AGAIN_TURN = Math.cos(0.15);
-/** How far the eye moves before each plant's share of each model is worked out again. */
-const STEP_METRES = 0.05;
 const GRASS_SPARE_ANGLE = 0.2;
 /** How much wider than the screen the plants are chosen, so that none appear at its edges while turning. */
 const SPARE_ANGLE = 0.5;
@@ -227,6 +226,8 @@ interface Grown {
   choose(view: View): void;
   /** Gives each model its plants, with the eye here. */
   draw(eye: { x: number; z: number }): void;
+  /** How far each kind of plant is drawn, and how it blends. */
+  reaches: readonly Reach[];
   /** Leaves out the grass out of sight, which is gathered about your creature. */
   grass(around: { x: number; z: number }, view: View): void;
 }
@@ -347,6 +348,7 @@ async function grow(
   };
 
   return {
+    reaches: Object.values(reach),
     grass(around, view) {
       for (const field of fields) field.look(around, view);
     },
@@ -434,8 +436,9 @@ export function plantsView(
       if (!same) {
         grown.choose(view);
         last = view;
-      } else if (drawnFrom && Math.hypot(view.x - drawnFrom.x, view.z - drawnFrom.z) < STEP_METRES)
-        return;
+      }
+      const moved = drawnFrom ? Math.hypot(view.x - drawnFrom.x, view.z - drawnFrom.z) : 0;
+      if (!refills({ chose: !same, moved }, grown.reaches)) return;
       grown.draw(view);
       drawnFrom = view;
     },
