@@ -50,7 +50,12 @@ export class BodyView {
     if (!this.#design || (this.#isDrawn && this.#volumes === this.#goal)) return;
     this.#volumes = easeTo(this.#volumes, this.#goal, seconds, this.#pace);
     this.#isDrawn = true;
-    const shape = bodyShape(this.#design, this.#volumes, this.#detail, this.#chosen);
+    this.draw(this.#design, this.#volumes);
+  }
+
+  /** Draws these pieces at once. For a body that moves in every frame, which needs neither `show` nor `update`. */
+  draw(design: Design, volumes: Volume[]) {
+    const shape = bodyShape(design, volumes, this.#detail, this.#chosen);
     const { geometry } = this.object;
     const isSameSize =
       geometry.getAttribute('position')?.count === shape.positions.length / 3 &&
@@ -73,5 +78,10 @@ export class BodyView {
       next.setAttribute(name, new BufferAttribute(values.slice(), 3));
     this.object.geometry = next;
     geometry.dispose();
+  }
+
+  /** Frees what it holds on the graphics card. Take it out of the picture first. All bodies share the material. */
+  dispose() {
+    this.object.geometry.dispose();
   }
 }

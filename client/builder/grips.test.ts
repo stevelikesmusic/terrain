@@ -5,7 +5,7 @@ import { partsOf } from '@terrain/shared/testing/bodies.ts';
 import { describe, expect, test } from 'vitest';
 import { quickStanding } from '../creature/standing.ts';
 import { type Grip, gripAt, gripsOf, type Look, pull } from './grips.ts';
-import { starter } from './starter.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 
 const PER_METRE = 200;
 /** From the creature's left, far away: its head is on the left of the screen. */

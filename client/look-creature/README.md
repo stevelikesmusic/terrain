@@ -3,13 +3,12 @@
 A stand-in for the player's own creature, so that the way a whole body moves can be judged in the valley. **Delete this
 folder when A1's own skin arrives.** It belongs to nothing else in the game:
 
-- `client/main.ts` chooses it instead of the plain shapes.
+- `client/main.ts` chooses it when the page's address asks for it.
 - `server/testing/sign-in-page.ts` keeps the plain shapes in browser tests (`showPlainShapes`).
 - `e2e/look-creature.spec.ts` checks that it appears.
-- `FollowCamera` takes a place for the camera, which only this uses so far.
 
-Four legs is what everyone sees. Add `?body=none` to the page's address for a body without legs. Other players are still
-plain shapes. The server decides where the creature is, and this only follows.
+Since December 29, 2026, players see the creature they made themselves. Add `?body=four` to the page's address for this
+one, or `?body=none` for the one without legs. Other players are still plain shapes. The server decides where the creature is, and this only follows.
 
 ## Known and accepted
 

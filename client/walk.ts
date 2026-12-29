@@ -30,7 +30,11 @@ export function startWalking(
   let playing = false;
   const connection = joinWorld(
     {
-      onMessage: (message) => company.hear(message, seconds()),
+      onMessage(message) {
+        company.hear(message, seconds());
+        const size = message.type === 'welcome' && creatures.become?.(message.creature);
+        if (size) follow.fit(size);
+      },
       onState(state) {
         playing = state === 'playing';
         news(state);

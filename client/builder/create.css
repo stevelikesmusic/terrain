@@ -103,6 +103,17 @@
   gap: 0.5rem;
 }
 
+.play {
+  position: fixed;
+  /* In the middle between the buttons for zoom and the tools. */
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  left: max(0.75rem, env(safe-area-inset-left));
+  justify-content: center;
+  width: max-content;
+  margin: auto;
+}
+
 .card {
   display: flex;
   align-items: center;
@@ -123,6 +134,14 @@
   justify-content: center;
   width: 48px;
   padding: 0;
+}
+
+.play.card {
+  min-height: 56px;
+  padding: 0 1rem 0 1.5rem;
+  border-radius: 1.75rem;
+  background: var(--sun);
+  font-size: 1.25rem;
 }
 
 .tools .card {
@@ -228,6 +247,20 @@
   .colors {
     right: calc(max(0.75rem, env(safe-area-inset-right)) + 12.25rem);
   }
+  .play.card {
+    min-height: 48px;
+    font-size: 1.05rem;
+  }
+}
+
+/* And the smallest of them has less room between the buttons for zoom and the tools. */
+@media (max-height: 500px) and (max-width: 700px) {
+  .play.card {
+    right: calc(max(0.75rem, env(safe-area-inset-right)) + 12rem);
+    left: calc(max(0.75rem, env(safe-area-inset-left)) + 10.5rem);
+    width: auto;
+    padding: 0 0.5rem 0 0.75rem;
+  }
 }
 
 @media (orientation: portrait) {
@@ -241,6 +274,16 @@
   .zoom {
     inset: auto max(0.75rem, env(safe-area-inset-right))
       calc(max(0.75rem, env(safe-area-inset-bottom)) + 10.5rem) auto;
+  }
+  .play.card {
+    inset: auto calc(max(0.75rem, env(safe-area-inset-right)) + 10.75rem)
+      calc(max(0.75rem, env(safe-area-inset-bottom)) + 10.5rem)
+      max(0.75rem, env(safe-area-inset-left));
+    width: auto;
+    margin: 0;
+    padding: 0 0.5rem 0 0.75rem;
+    min-height: 48px;
+    font-size: 1.05rem;
   }
   .colors {
     inset: auto 50% calc(max(0.75rem, env(safe-area-inset-bottom)) + 10.5rem) auto;

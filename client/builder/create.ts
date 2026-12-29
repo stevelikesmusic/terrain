@@ -1,9 +1,12 @@
+import { isAllowed, toAllowed } from '@terrain/shared/biology/allowance.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { PARTS } from '@terrain/shared/design/limits.ts';
 import { legsFromRumpToHead } from '@terrain/shared/design/rules.ts';
 import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 import { stanceOf } from '@terrain/shared/movement/stance.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
+import type { CreatureAnswer } from '@terrain/shared/protocol/messages.ts';
 import { PerspectiveCamera } from 'three/webgpu';
 import { BodyView } from '../creature/body-view.ts';
 import { recall, remember } from '../memory.ts';
@@ -12,15 +15,17 @@ import { frameRatePanel } from '../view/frame-rate-panel.ts';
 import { type Quality, viewSettings } from '../view/settings.ts';
 import { openView } from '../view/view.ts';
 import { type Grip, gripAt, gripsOf, type Look, pull, type Spot } from './grips.ts';
+import { openedWith, pullWithin } from './growing.ts';
 import { History } from './history.ts';
 import { Poses } from './poses.ts';
-import { settling } from './settle.ts';
+import { settling } from '../creature/settle.ts';
 import { addLegs, paint, reachAgain, removeLegs, type Stopped, standsOn } from './shaping.ts';
 import { Stage } from './stage.ts';
-import { starter } from './starter.ts';
 import { CLOSEST, FARTHEST, type Free } from './zoom.ts';
 
 const DESIGN = 'design';
+/** What was saved on the server when that design was made. */
+const BEGUN_FROM = 'design begun from';
 const QUALITY = 'quality';
 
 const COLORS = {
@@ -45,7 +50,10 @@ const WORDS: Record<Stopped, string> = {
   thinnest: "That's as thin as it goes.",
   'next to legs': 'The other legs are in the way.',
   'end of body': "That's the end of its body.",
+  'all grown': "That's all it can grow.",
 };
+const NO_MORE_LEGS = "It can't grow more legs. Make something smaller first.";
+const NOT_SAVED = "Terrain can't be reached. Press again in a moment.";
 const LIES_DOWN = "Its legs can't hold it up. Try moving them.";
 
 // How eagerly a body follows, for each second: a finger nearly at once, and its best pose in a soft movement.
@@ -75,6 +83,7 @@ const stageElement = find<HTMLElement>('.stage');
 const says = find<HTMLElement>('.says');
 const tools = find<HTMLElement>('.tools');
 const colors = find<HTMLElement>('.colors');
+const play = find<HTMLButtonElement>('.play');
 const zoomTools = find<HTMLElement>('.zoom');
 const tool = (does: string) => find<HTMLButtonElement>(`[data-does=${does}]`);
 const zoomTool = (does: string) => find<HTMLButtonElement>(`[data-zoom=${does}]`);
@@ -90,7 +99,15 @@ const pace = (usual: number) => (isCalm ? AT_ONCE : usual);
 
 const body = new BodyView(settings.quality);
 const stage = new Stage(body);
-const history = new History(keptDesign());
+const { saved, allowance } = await askServer();
+/** What is saved on the server, as far as this page knows. */
+let begunFrom = saved ? saveDesign(saved) : '';
+const kept = {
+  saved,
+  draft: recall('localStorage', DESIGN),
+  begunFrom: recall('localStorage', BEGUN_FROM),
+};
+const history = new History(openedWith(kept, allowance));
 /** What is shown: the latest change, or a pull that isn't finished yet. */
 let shown = history.now;
 let chosen = legsFromRumpToHead(shown.parts).at(-1)?.id;
@@ -114,10 +131,14 @@ interface Pull {
 }
 let pulling: Pull | undefined;
 
-function keptDesign(): Design {
-  const kept = recall('localStorage', DESIGN);
-  const loaded = kept === null ? undefined : loadDesign(kept);
-  return loaded?.ok ? loaded.design : starter;
+/** The player's creature, and what decides how much it may grow. Without an answer, there is nothing to do here. */
+async function askServer(): Promise<CreatureAnswer> {
+  const answer = await fetch('/creature').catch(() => undefined);
+  if (answer?.ok) return answer.json();
+  // Then the page for signing in takes the place of this one.
+  if (answer?.status === 401) location.reload();
+  else tell("Terrain can't be reached. Your creature is safe.", openAgainButton('Try again'));
+  return new Promise(() => {});
 }
 
 /** Returns whether it already stands at its best. */
@@ -133,6 +154,7 @@ function show(design: Design, follow: number): boolean {
 function finish(design: Design) {
   if (!show(design, SETTLES)) settle(design);
   remember('localStorage', DESIGN, saveDesign(design));
+  remember('localStorage', BEGUN_FROM, begunFrom);
   const legs = legsFromRumpToHead(design.parts);
   if (!legs.some(({ id }) => id === chosen)) choose(legs.at(-1)?.id);
   tool('add').disabled = (legs.length + 1) * 2 > PARTS.leg.most;
@@ -144,8 +166,10 @@ function finish(design: Design) {
   if (legs.length > 0 && stanceOf(design).carriedBy === 'belly') say(LIES_DOWN);
 }
 
-function change(design: Design) {
+function change(wish: Design) {
   stopPulling();
+  // Only a creature saved when more was allowed can still be too big here.
+  const design = toAllowed(wish, allowance);
   history.add(design);
   finish(design);
 }
@@ -179,8 +203,10 @@ function startPulling(grip: Grip) {
 function followFinger() {
   if (!pulling?.isNew) return;
   pulling.isNew = false;
-  const { grip, from, look, said } = pulling;
-  const { design, stopped } = pull(from, grip, pulling, look);
+  const { grip, from, look, said, right, down } = pulling;
+  const pullBy = (share: number) =>
+    pull(from, grip, { right: right * share, down: down * share }, look);
+  const { design, stopped } = pullWithin(from, pullBy, allowance);
   show(design, FOLLOWS);
   if (!stopped) {
     said.clear();
@@ -205,7 +231,8 @@ function stopPulling() {
   stageElement.classList.remove('holding');
   const { leg } = grip;
   const slid = grip.does === 'slide' && leg !== undefined && standsOn(from, leg);
-  const design = slid ? reachAgain(shown, leg) : shown;
+  const reaching = slid ? reachAgain(shown, leg) : shown;
+  const design = isAllowed(reaching, allowance) ? reaching : shown;
   history.add(design);
   finish(design);
 }
@@ -437,6 +464,10 @@ const DOES: Record<string, () => void> = {
   add() {
     const added = addLegs(history.now);
     if (!added) return;
+    if (isAllowed(history.now, allowance) && !isAllowed(added.design, allowance)) {
+      say(NO_MORE_LEGS);
+      return;
+    }
     choose(added.id);
     change(added.design);
   },
@@ -455,6 +486,29 @@ tools.addEventListener('click', ({ target }) => {
   const does = (target as Element).closest('button')?.dataset.does ?? '';
   if (does !== 'color') closeColors();
   DOES[does]?.();
+});
+
+play.addEventListener('click', async () => {
+  stopPulling();
+  play.disabled = true;
+  const body = saveDesign(history.now);
+  const answer = await fetch('/creature', { method: 'PUT', body }).catch(() => undefined);
+  if (answer?.ok) {
+    // This page may be shown again as it was left. The server keeps what it read, which has its properties in the usual
+    // order, so the text differs from what was sent.
+    const kept = loadDesign(body);
+    if (kept.ok) begunFrom = saveDesign(kept.design);
+    location.assign('/');
+    return;
+  }
+  // Signed out, or the server was started again with other numbers. Opening the page again sorts out both.
+  if (answer && answer.status < 500) location.reload();
+  play.disabled = false;
+  say(NOT_SAVED);
+});
+// A browser that comes back to this page shows it as it was left.
+addEventListener('pageshow', () => {
+  play.disabled = false;
 });
 
 function closeColors() {
@@ -478,9 +532,10 @@ function freePart(): Free {
   // The style sheet puts them there by the same rule.
   const isBeside = matchMedia('(orientation: landscape)').matches;
   const top = 56;
+  const bottom = play.getBoundingClientRect().top;
   return isBeside
-    ? { left: 0, top: top / 2, width: buttons.left, height: innerHeight - top / 2 }
-    : { left: 0, top, width: innerWidth, height: zoomTools.getBoundingClientRect().top - top };
+    ? { left: 0, top: top / 2, width: buttons.left, height: bottom - top / 2 }
+    : { left: 0, top, width: innerWidth, height: bottom - top };
 }
 let free = freePart();
 addEventListener('resize', () => {

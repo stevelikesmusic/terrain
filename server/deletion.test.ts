@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { starter } from '@terrain/shared/design/starter.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { deletePlayer, finishDeletions } from './deletion.ts';
 import { openSaves, type Saves } from './saves.ts';
@@ -106,6 +107,18 @@ describe('deleting a player', () => {
         moss: elsewhere,
         name: 'Moss',
       });
+  });
+
+  test('leaves their creature nowhere either, and everyone else keeps theirs', async () => {
+    const painted = (base: string) => ({ ...starter, color: { ...starter.color, base } });
+    saves.saveCreature(fern, painted('#123abc'));
+    saves.saveCreature(moss, painted('#456def'));
+    saves.backUpIfDue(hours(0));
+    expect(await filesNaming('#123abc')).not.toEqual([]);
+    deletePlayer({ saves, signIn }, fern);
+    expect(await filesNaming('#123abc')).toEqual([]);
+    expect(saves.creatureOf(moss)).toEqual(painted('#456def'));
+    expect(await filesNaming('#456def')).toEqual(expect.arrayContaining(await backups()));
   });
 
   test('frees the nickname, but whoever has it next is someone else', () => {

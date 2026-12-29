@@ -3,6 +3,8 @@ import { type IncomingHttpHeaders, type Server, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import type { AllowanceTuning } from '@terrain/shared/biology/allowance.ts';
+import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { createApp } from '../app.ts';
 import { Connections } from '../connections.ts';
 import { Gate } from '../gate.ts';
@@ -21,7 +23,9 @@ export async function startGame({
   overHttps = false,
   limits = {},
   home,
+  allowance = tuning,
 }: {
+  allowance?: AllowanceTuning;
   overHttps?: boolean;
   limits?: object;
   home?: string;
@@ -57,6 +61,7 @@ export async function startGame({
     saves,
     connections,
     limits: allLimits,
+    allowance,
   });
   return {
     server,

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { Duplex } from 'node:stream';
+import type { Design } from '@terrain/shared/design/format.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import {
   CLOSED_BECAUSE,
@@ -123,9 +125,13 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     connection.on('error', () => connection.destroy());
     let device: Device | undefined;
     let place: Place | undefined;
+    let creature: Design = starter;
     try {
       if (gate.isFromOurPage(request)) device = gate.deviceOf(request);
-      if (device) place = saves.placeOf(device.player);
+      if (device) {
+        place = saves.placeOf(device.player);
+        creature = saves.creatureOf(device.player) ?? starter;
+      }
     } catch (error) {
       complain(error);
       refuse(connection, '500 Internal Server Error');
@@ -154,7 +160,8 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
         return;
       }
       const { friendsBehindSeconds, sky } = options;
-      send(socket, { ...letIn(socket, device, place), turn, friendsBehindSeconds, sky });
+      const welcome = letIn(socket, device, place);
+      send(socket, { ...welcome, turn, friendsBehindSeconds, sky, creature });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
         if (!playing) return;
