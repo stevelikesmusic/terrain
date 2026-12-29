@@ -93,6 +93,21 @@ describe('legs', () => {
     });
   });
 
+  test('a foot is as long and as wide as the player made it, even when it is wider than long', () => {
+    let wide = 0;
+    everyBody(({ volumes }, design) => {
+      for (const { from, to, fromRadius, of, limb } of volumes) {
+        const leg = partsOf(design, 'leg').find(({ id }) => limb?.startsWith(`${id} `));
+        const foot = of === 'foot' && partsOf(design, 'foot').find(({ on }) => on === leg?.id);
+        if (!foot) continue;
+        if (foot.width > foot.length) wide++;
+        expect(Math.abs(to.x - from.x) + 2 * fromRadius).toBeCloseTo(foot.width / 1000, 6);
+        expect(Math.abs(to.z - from.z) + 2 * fromRadius).toBeCloseTo(foot.length / 1000, 6);
+      }
+    });
+    expect(wide).toBeGreaterThan(0);
+  });
+
   test('a body leans so that legs of different lengths all stand on the ground', () => {
     const { legs } = standing(withoutPair(legLengths([700, 0, 450]), 1));
     expect(legs.map(({ onGround }) => onGround)).toEqual([true, true, true, true]);
