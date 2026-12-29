@@ -32,5 +32,5 @@ test('the game can be played with `pnpm dev`', async ({ page }, running) => {
   link.host = `localhost:${port}`;
   await openWithLink(page, link.href, running);
   await drawn(page);
-  await expect(page.getByRole('button', { name: 'Look at the sky' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Shape a creature' })).toBeVisible();
 });

@@ -48,6 +48,9 @@ export const ROUTES: Record<string, Route> = {
   },
 };
 
+/** The game's pages, by address. */
+const PAGES: Record<string, string> = { '/': 'index.html', '/create': 'create.html' };
+
 const SIGN_IN = '/sign-in';
 /** A request to use a link is far shorter than this. */
 const MOST_SIGN_IN_BYTES = 1024;
@@ -115,7 +118,8 @@ export function createApp({
       sendJson(response, route.answer(world));
       return;
     }
-    const file = path && (await readInside(root, path === '/' ? 'index.html' : path));
+    const page = path && Object.hasOwn(PAGES, path) ? PAGES[path] : undefined;
+    const file = path && (await readInside(root, page ?? path));
     if (!file) {
       send(response, 404, 'Not found');
       return;

@@ -26,9 +26,9 @@ test('a link asks first, says who is playing only afterwards, and stays signed i
   await page.getByRole('button', { name: 'Yes' }).click();
   await expect(page.getByRole('status')).toHaveText("You're playing as Fern.");
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByRole('button', { name: 'Look at the sky' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Shape a creature' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Look at the sky' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Shape a creature' })).toBeVisible();
   // No script on the page can read the cookie and pass it on.
   expect(await page.evaluate('document.cookie')).toBe('');
 });

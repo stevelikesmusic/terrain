@@ -70,6 +70,16 @@ test('a visitor receives the game page as a web page', async () => {
   expect(await response.text()).toBe('<title>Terrain</title>');
 });
 
+test('a player gets the page for shaping a creature at /create, and a stranger does not', async () => {
+  await writeFile(join(outside, 'client', 'create.html'), '<title>Shape</title>');
+  const response = await fetch(`${address}/create`);
+  expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+  expect(await response.text()).toBe('<title>Shape</title>');
+  const stranger = await globalThis.fetch(`${address}/create`);
+  expect(stranger.status).toBe(401);
+  expect(await stranger.text()).not.toContain('Shape');
+});
+
 test.each([
   ['above the game folder', '..%2fprivate.txt'],
   ['in a folder whose name starts the same', '..%2fclient-old%2fprivate.txt'],
