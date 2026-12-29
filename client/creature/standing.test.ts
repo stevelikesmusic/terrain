@@ -5,8 +5,9 @@ import { crowdedLegs, randomDesign } from '@terrain/shared/testing/random-design
 import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { overlap } from '../testing/overlap.ts';
-import { type Point, type StandingBody, standing, type Volume } from './standing.ts';
+import { overlap } from './overlap.ts';
+import type { Point } from './point.ts';
+import { type StandingBody, standing, type Volume } from './standing.ts';
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const lowest = ({ from, to, fromRadius, toRadius, tall }: Volume) =>
