@@ -40,13 +40,22 @@ export interface Limb {
   foot: { length: number; width: number; radius: number; tall: number };
 }
 
-// How a body likes to stand. These are looks, not play: the server knows nothing of them.
-/** Distance from hip to ankle, as a share of the leg's length. */
-export const COMFORTABLE = 0.88;
+// These four decide which bodies can stand and how far they step, so they also affect how fast a creature is on the
+// server and in every browser. They describe how a body is built. Speed itself is tuned in the tuning file.
+/** The furthest an ankle can be from its hip, as a share of the leg's length. */
 export const FURTHEST = 0.96;
-export const LEAST = 0.5;
 /** How far a foot may stand ahead of or behind its hip, as a share of the leg's length. */
 const MOST_SHIFT = 0.45;
+/** A leg this much shorter than its furthest reach, as a share of its length, is sure to reach the ground. */
+const SURE_REACH = 0.1;
+/** Feet that can stand this much beyond the weight, as a share of the leg's length, are sure to hold it. */
+const SURE_BALANCE = 0.2;
+
+// How a body likes to stand.
+/** Distance from hip to ankle, as a share of the leg's length. */
+export const COMFORTABLE = 0.88;
+/** The same for a leg folded as far as it goes. */
+export const LEAST = 0.5;
 export const TILTS = Array.from({ length: 61 }, (_, i) => ((i - 25) * 2 * Math.PI) / 180);
 /** How bad a tilt of one radian is. */
 const TILT_COST = 4;
@@ -54,10 +63,6 @@ const TILT_COST = 4;
 const EASY_FOLD = 0.35;
 /** How bad it is to leave a leg hanging, on the same scale. */
 const HANGING = 3;
-/** A leg this much shorter than its furthest reach, as a share of its length, is sure to reach the ground. */
-const SURE_REACH = 0.1;
-/** Feet that can stand this much beyond the weight, as a share of the leg's length, are sure to hold it. */
-const SURE_BALANCE = 0.2;
 const LEAST_CLEARANCE = 0.01;
 /** Legs keep at least this far from each other and the body. */
 export const CLEAR_BY = 0.005;
