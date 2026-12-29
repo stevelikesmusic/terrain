@@ -49,6 +49,15 @@ describe('how far a body goes with one step of every leg', () => {
     );
   });
 
+  test('a shorter leg close to a long one leaves it more room, the less it walks', () => {
+    // 70 mm apart, so with equal legs a foot sweeps 140 mm. A leg of 75% walks half as much, and one of 50% not at all.
+    const pair = (length: number) =>
+      stride(withLegs({ along: 45, length: 800 }, { along: 55, length }));
+    expect(pair(800)).toBeCloseTo(0.35, 6);
+    expect(pair(600)).toBeCloseTo(0.7, 6);
+    expect(pair(400)).toBeCloseTo(1.6, 6);
+  });
+
   test('legs close together take shorter steps, and the closest two decide', () => {
     // 20% of 700 mm is 140 mm, so a foot sweeps 280 mm.
     const crowded = withLegs(

@@ -55,10 +55,19 @@ describe('the back', () => {
     );
   });
 
+  test('belongs to the segment ahead where two of them meet', () => {
+    const bent = change(straight, (d) => Object.assign(d.spine[1] ?? {}, { bend: 30, depth: 60 }));
+    const { up, tall } = trunkAt(bent, 0, 0).along(1 / 3);
+    expect(tall).toBe(0.6);
+    expect(up.z).toBeCloseTo(-0.5, 9);
+  });
+
   test('is widest where its widest segment is, and nowhere beyond its ends', () => {
     const { widest } = trunkAt(widened(2), 0, 0);
     expect(widest(0.1, 0.2)).toBeCloseTo(0.1, 9);
     expect(widest(0.1, 0.9)).toBeCloseTo(0.15, 9);
+    expect(widest(-1, 0)).toBeCloseTo(0.1, 9);
+    expect(widest(1.2, 2)).toBeCloseTo(0.15, 9);
     expect(widest(2, 3)).toBe(0);
     expect(widest(-3, -2)).toBe(0);
   });
@@ -71,6 +80,28 @@ describe('the lowest place', () => {
       for (const segment of d.spine) segment.depth = 60;
     });
     expect(trunkAt(flat, 0, 0.5).lowest).toBeCloseTo(0.44, 9);
+  });
+
+  test('is the front of a body that points down', () => {
+    const { lowest, along } = trunkAt(straight, -0.5, 1);
+    expect(lowest).toBeCloseTo(along(1).at.y - 0.07, 9);
+  });
+
+  test('is the base of a thick tail on a flat body, but not of a thin one', () => {
+    const flatWithTail = (width: number) => {
+      const design = change(strider, (d) => {
+        d.spine = straight.spine.map((segment) => ({ ...segment, width: 200, depth: 60 }));
+        const [first] = d.spine;
+        if (first) first.width = 100;
+        for (const head of partsOf(d, 'head')) Object.assign(head, { length: 60, width: 60 });
+        for (const tail of partsOf(d, 'tail')) Object.assign(tail, { width, length: 600 });
+      });
+      return trunkAt(design, 0.6, 0);
+    };
+    // The rump is 35 mm in radius and 21 mm high. A tail is round, and no thicker than the rump.
+    expect(flatWithTail(200).lowest).toBeCloseTo(-0.035, 9);
+    expect(flatWithTail(20).lowest).toBeCloseTo(-0.021, 9);
+    expect(flatWithTail(20).volumes.find(({ of }) => of === 'tail')?.fromRadius).toBe(0.01);
   });
 
   test('is the chin of a creature with a big head', () => {
@@ -88,6 +119,31 @@ describe('the head and the tail', () => {
     const { from, to, fromRadius } = skull as NonNullable<typeof skull>;
     expect(to.y).toBe(from.y);
     expect(to.z - from.z + fromRadius).toBeCloseTo((head?.length ?? 0) / 1000, 9);
+  });
+
+  test('a tail hangs down behind a body that points up, and levels out towards its tip', () => {
+    const long = change(strider, (d) => {
+      for (const tail of partsOf(d, 'tail')) Object.assign(tail, { length: 1200, width: 40 });
+    });
+    const bend = ((long.spine[0]?.bend ?? 0) * Math.PI) / 180;
+    const drops = (height: number) =>
+      trunkAt(long, 0.6 - bend, height)
+        .volumes.filter(({ of }) => of === 'tail')
+        .map(({ from, to }) => to.y - from.y);
+    // Six pieces of 200 mm, each a sixth of the way closer to level.
+    expect(drops(2)).toEqual(
+      [5, 4, 3, 2, 1, 0].map((sixths) => expect.closeTo(-0.2 * Math.sin((0.6 * sixths) / 6), 9)),
+    );
+  });
+
+  test('a tail that would sink into the ground lies on it', () => {
+    const long = change(strider, (d) => {
+      for (const tail of partsOf(d, 'tail')) Object.assign(tail, { length: 1200, width: 40 });
+    });
+    const { volumes, lowest } = trunkAt(long, 0.6, 0.3);
+    const tail = volumes.filter(({ of }) => of === 'tail');
+    expect(lowest).toBeGreaterThan(0);
+    expect(Math.min(...tail.map(({ to, toRadius }) => to.y - toRadius))).toBeCloseTo(0, 9);
   });
 
   test('a tail keeps its length, goes back from the rump, narrows, and stays out of the ground', async () => {
@@ -118,6 +174,11 @@ describe('where the weight is', () => {
     expect(weight(straight).z).toBeCloseTo(0.6, 1);
     expect(weight(widened(0)).z).toBeLessThan(0.5);
     expect(weight(widened(2)).z).toBeGreaterThan(0.7);
+  });
+
+  test('further from a flat part than from a round one', () => {
+    const flatFront = change(straight, (d) => Object.assign(d.spine[2] ?? {}, { depth: 40 }));
+    expect(weight(flatFront).z).toBeLessThan(weight(straight).z - 0.05);
   });
 
   test('a tail moves it back, and a heavy head moves it forward', () => {

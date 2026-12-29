@@ -46,14 +46,14 @@ export const COMFORTABLE = 0.88;
 export const FURTHEST = 0.96;
 export const LEAST = 0.5;
 /** How far a foot may stand ahead of or behind its hip, as a share of the leg's length. */
-export const MOST_SHIFT = 0.45;
+const MOST_SHIFT = 0.45;
 export const TILTS = Array.from({ length: 61 }, (_, i) => ((i - 25) * 2 * Math.PI) / 180);
-/** Radians of tilt, and share of folding, that feel as bad as each other. */
-export const EASY_TILT = 0.5;
-export const EASY_FOLD = 0.35;
+/** How bad a tilt of one radian is. */
+const TILT_COST = 4;
+/** A leg folded by this share of its length is as bad as 1 on the same scale. */
+const EASY_FOLD = 0.35;
 /** How bad it is to leave a leg hanging, on the same scale. */
-export const HANGING = 3;
-export const HEIGHTS = 8;
+const HANGING = 3;
 /** A leg this much shorter than its furthest reach, as a share of its length, is sure to reach the ground. */
 const SURE_REACH = 0.1;
 /** Feet that can stand this much beyond the weight, as a share of the leg's length, are sure to hold it. */
@@ -97,7 +97,7 @@ export function stanceOf(design: Design): Stance {
 /** How far this is from standing at ease, on which legs, and whether they can hold the weight between them. */
 function tryPose(limbs: Limb[], trunk: Trunk, tilt: number) {
   const weightAt = trunk.weightAt.z;
-  let cost = (tilt / EASY_TILT) ** 2;
+  let cost = TILT_COST * tilt ** 2;
   let [behind, ahead] = [0, 0];
   const legs: number[] = [];
   const reach = limbs.map((limb) => {
@@ -182,7 +182,6 @@ export function besideHip(limb: Limb, hip: Hip): Point {
   const beside = Math.max(
     hip.x + limb.length * 0.04,
     hip.bulge + Math.max(limb.radius, limb.foot.width / 2),
-    limb.foot.width / 2 + CLEAR_BY,
   );
   // A leg too long to stand straight goes out to the side.
   const sideways = Math.sqrt(Math.max(0, (LEAST * limb.length) ** 2 - (hip.y - y) ** 2));

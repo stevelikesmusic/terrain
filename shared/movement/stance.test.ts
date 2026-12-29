@@ -6,7 +6,7 @@ import { change, partsOf, tuning } from '../testing/bodies.ts';
 import { ribbon, strider, trundler } from '../testing/examples.ts';
 import { crowdedLegs, randomDesign } from '../testing/random-designs.ts';
 import { randomRuns } from '../testing/random-runs.ts';
-import { besideHip, hipOf, limbsOf, roomAhead, stanceOf } from './stance.ts';
+import { ankleHeight, besideHip, canReach, hipOf, limbsOf, roomAhead, stanceOf } from './stance.ts';
 import { strideMetres } from './stride.ts';
 import { trunkAt } from './trunk.ts';
 
@@ -56,17 +56,20 @@ const evenBody = (...legs: Parameters<typeof withLegs>) =>
   });
 
 describe('the ways to stand', () => {
-  test('level and with a slight bend in the knees, when all legs are alike', () => {
-    const design = evenBody(
-      { along: 0, length: 600, around: 90 },
-      { along: 100, length: 600, around: 90 },
-    );
+  test.each([
+    ['half way down its sides', 90, 0],
+    // The rump is 70 mm in radius. Legs start at 80% of that, here 30 degrees below its middle.
+    ['lower down', 120, 0.028],
+  ])('level and with a slight bend in the knees, with equal legs %s', (_, around, higher) => {
+    const design = evenBody({ along: 0, length: 600, around }, { along: 100, length: 600, around });
     const stance = stanceOf(design);
-    const [pose] = stance.carriedBy === 'legs' ? stance.poses : [];
+    const poses = stance.carriedBy === 'legs' ? stance.poses : [];
     // A leg without a foot ends in a round tip as high as half its own radius.
     const tip = (partsOf(design, 'leg')[0]?.width ?? 0) / 4000;
-    expect(pose?.tilt).toBeCloseTo(0, 9);
-    expect(pose?.height).toBeCloseTo(0.6 * 0.88 + tip, 9);
+    expect(poses[0]?.tilt).toBeCloseTo(0, 9);
+    expect(poses[0]?.height).toBeCloseTo(0.6 * 0.88 + tip + higher, 9);
+    // There is more than one to choose from, for when legs touch in the first.
+    expect(poses.length).toBeGreaterThan(5);
   });
 
   test('in every one the body is off the ground, its legs reach it, and its weight is between them', async () => {
@@ -143,6 +146,58 @@ describe('legs under a body', () => {
     }
   });
 
+  test('are not pushed out by a part of the body that is far from them', () => {
+    const wideFront = change(evenBody({ along: 0, length: 200, around: 90 }), (d) => {
+      for (const segment of d.spine.slice(-1)) segment.width = 400;
+    });
+    const [limb] = limbsOf(wideFront) as [ReturnType<typeof limbsOf>[number]];
+    expect(hipOf(trunkAt(wideFront, 0, 0.3), limb).bulge).toBeLessThanOrEqual(0.1);
+  });
+
+  test('start less high or low on a flat body', () => {
+    const flat = change(evenBody({ along: 50, length: 600, around: 120 }), (d) => {
+      for (const segment of d.spine) segment.depth = 50;
+    });
+    const [limb] = limbsOf(flat) as [ReturnType<typeof limbsOf>[number]];
+    expect(hipOf(trunkAt(flat, 0, 0.5), limb).y).toBeCloseTo(0.48, 9);
+  });
+
+  test('stand a little wider when they are long', () => {
+    const thin = change(evenBody({ along: 50, length: 1500, around: 90 }), (d) => {
+      for (const segment of d.spine) segment.width = 60;
+      for (const leg of partsOf(d, 'leg')) leg.width = 30;
+    });
+    const [limb] = limbsOf(thin) as [ReturnType<typeof limbsOf>[number]];
+    const hip = hipOf(trunkAt(thin, 0, 1.3), limb);
+    // 4% of their length.
+    expect(besideHip(limb, hip).x - hip.x).toBeCloseTo(0.06, 9);
+  });
+
+  test('reach 96% of their length, and further ahead the lower the hip is', () => {
+    const [limb] = limbsOf(evenBody({ along: 50, length: 1000 })) as [
+      ReturnType<typeof limbsOf>[number],
+    ];
+    const ankle = { x: 0, y: 0.2, z: 0 };
+    expect(canReach(limb, { x: 0, y: 1.159, z: 0 }, ankle)).toBe(true);
+    expect(canReach(limb, { x: 0, y: 1.161, z: 0 }, ankle)).toBe(false);
+    // 576, 768 and 960 mm make a right angle.
+    expect(roomAhead(limb, { x: 0, y: 0.776, z: 0 }, ankle)).toBeCloseTo(0.768, 9);
+  });
+
+  test('end in feet as long and wide as the player made them, and half as high as their shorter side', () => {
+    for (const [length, width] of [
+      [200, 100],
+      [100, 200],
+    ]) {
+      const design = change(strider, (d) => {
+        for (const foot of partsOf(d, 'foot')) Object.assign(foot, { length, width });
+      });
+      const [limb] = limbsOf(design) as [ReturnType<typeof limbsOf>[number]];
+      expect(limb.foot).toMatchObject({ length: (length ?? 0) / 1000, width: (width ?? 0) / 1000 });
+      expect(ankleHeight(limb)).toBe(0.025);
+    }
+  });
+
   test('go out to the side when they are too long for a low body', () => {
     const design = evenBody({ along: 50, length: 1000, around: 90 });
     const [limb] = limbsOf(design) as [ReturnType<typeof limbsOf>[number]];
@@ -150,6 +205,27 @@ describe('legs under a body', () => {
     const ankle = besideHip(limb, hip);
     // Folded no further than to half its length.
     expect(Math.hypot(ankle.x - hip.x, ankle.y - hip.y)).toBeCloseTo(0.5, 9);
+  });
+});
+
+describe('a body that can only just stand takes tiny steps', () => {
+  /** The first of these strides that is not 0, and the last. */
+  const firstAndLast = (designs: Design[]) => {
+    const strides = designs.map((design) => strideMetres(design, tuning));
+    return [strides.find((stride) => stride > 0), strides.at(-1)] as [number, number];
+  };
+  const steps = Array.from({ length: 501 }, (_, i) => i);
+
+  test('when its legs can only just reach the ground', () => {
+    const [first, last] = firstAndLast(
+      steps.map((i) => evenBody({ along: 50, length: 80 + i / 5 })),
+    );
+    expect(first).toBeLessThan(last * 0.2);
+  });
+
+  test('when it can only just keep its balance', () => {
+    const [first, last] = firstAndLast(steps.map((i) => evenBody({ along: i / 10, length: 250 })));
+    expect(first).toBeLessThan(last * 0.2);
   });
 });
 
