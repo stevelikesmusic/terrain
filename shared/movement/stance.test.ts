@@ -72,6 +72,16 @@ describe('the ways to stand', () => {
     expect(poses.length).toBeGreaterThan(5);
   });
 
+  test('head up, with every leg on the ground, when the front legs are far longer', () => {
+    const stance = stanceOf(withLegs({ along: 0, length: 200 }, { along: 100, length: 800 }));
+    const [pose] = stance.carriedBy === 'legs' ? stance.poses : [];
+    expect(stance).toMatchObject({ carriedBy: 'legs', legs: [100, 101] });
+    // It takes about this much, in degrees.
+    const tilt = ((pose?.tilt ?? 0) * 180) / Math.PI;
+    expect(tilt).toBeGreaterThan(20);
+    expect(tilt).toBeLessThan(45);
+  });
+
   test('in every one the body is off the ground, its legs reach it, and its weight is between them', async () => {
     const stands = (design: Design) => {
       const stance = stanceOf(design);
@@ -146,6 +156,15 @@ describe('legs under a body', () => {
         expect(inner).toBeGreaterThanOrEqual(radius - 1e-9);
       }
     }
+  });
+
+  test('put a wide foot no further out than right beside the body', () => {
+    const wideFeet = change(strider, (d) => {
+      for (const foot of partsOf(d, 'foot')) Object.assign(foot, { length: 100, width: 400 });
+    });
+    const [limb] = limbsOf(wideFeet) as [ReturnType<typeof limbsOf>[number]];
+    const hip = hipOf(trunkAt(wideFeet, 0, 0.5), limb);
+    expect(besideHip(limb, hip).x - 0.2).toBeCloseTo(hip.bulge, 9);
   });
 
   test('are not pushed out by a part of the body that is far from them', () => {
