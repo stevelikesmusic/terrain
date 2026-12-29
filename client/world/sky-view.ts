@@ -28,22 +28,11 @@ const PUFFS = 6;
 const CLOUD_SPAN = 800;
 const CLOUD_DRIFT = 2;
 
-/** The lengths the game was built with, in case the server cannot be asked. */
+/** Until the server says otherwise. */
 const BUILT_WITH: SkyLengths = {
   dayLightSeconds: tuning.sky.dayLightSeconds.value,
   nightSeconds: tuning.sky.nightSeconds.value,
 };
-
-/** How long the server's days and nights are. */
-export async function skyLengths(): Promise<SkyLengths> {
-  try {
-    const answer = await fetch('/sky/lengths');
-    if (answer.ok) return await answer.json();
-  } catch {
-    // Without the server there is nobody to keep time with either.
-  }
-  return BUILT_WITH;
-}
 
 const paint = (color: Color, [r, g, b]: Triple) => color.setRGB(r, g, b, SRGBColorSpace);
 
@@ -98,7 +87,7 @@ function drift(clouds: InstancedMesh, seconds: number) {
 }
 
 /** The sun, moon, stars and clouds, and the light they give, by the server's time unless it is held still. */
-export function skyView(heldAt: number | undefined, lengths: SkyLengths): ScenePart {
+export function skyView(heldAt: number | undefined, told: () => SkyLengths | undefined): ScenePart {
   const lamp = new DirectionalLight();
   const fill = new HemisphereLight(0xffffff, 0x6b7a4a);
   const background = new Color();
@@ -118,7 +107,7 @@ export function skyView(heldAt: number | undefined, lengths: SkyLengths): SceneP
   const faraway = new Group().add(sun, moon, stars);
   const object = new Group().add(lamp, fill, faraway, clouds);
 
-  const show = (seconds: number) => {
+  const show = (seconds: number, lengths: SkyLengths) => {
     const light = lightAt(seconds, lengths);
     paint(background, light.sky);
     paint(cloudColor.color, light.cloud);
@@ -133,7 +122,9 @@ export function skyView(heldAt: number | undefined, lengths: SkyLengths): SceneP
     stars.visible = light.stars > 0;
     drift(clouds, seconds);
   };
-  show(heldAt ?? 0);
+  /** Plain daylight, until the time is known. */
+  const midday = BUILT_WITH.dayLightSeconds / 2;
+  show(heldAt ?? midday, BUILT_WITH);
 
   return {
     object,
@@ -141,7 +132,8 @@ export function skyView(heldAt: number | undefined, lengths: SkyLengths): SceneP
       scene.background = background;
     },
     update({ serverSeconds, camera }) {
-      show(heldAt ?? serverSeconds);
+      const lengths = told();
+      show(heldAt ?? (lengths ? serverSeconds : midday), lengths ?? BUILT_WITH);
       faraway.position.copy(camera.position);
     },
   };
