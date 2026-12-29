@@ -288,12 +288,42 @@ function backbone(trunk: Volume[], steps: Fineness['trunk']): Ring[] {
     },
     { at: head.to, radius: head.toRadius, tall: head.tall, steps: steps.head },
   );
+  const line = throughKnots(knots);
+  const ways = sharedWays(line);
   let side: Point | undefined;
-  return throughKnots(knots).map(({ at, radius, tall }, i, all) => {
-    const [behind, ahead] = [all[i - 1] ?? all[i], all[i + 1] ?? all[i]] as [Knot, Knot];
-    const way = unit(minus(ahead.at, behind.at));
+  return line.map(({ at, radius, tall }, i) => {
+    const way = ways[i] as Point;
     side = levelSide(way, side);
     return { at, radius, tall, side, up: cross(way, side) };
+  });
+}
+
+/** How much of the line around it decides which way a ring faces, for each metre of its radius. */
+const SHARES = 1;
+
+/**
+ * Which way the skin's rings face. The wider a ring is, the more of the line around it counts. If each only looked at
+ * its own spot, wide rings close together would cut through each other in every bend, and leave holes in the skin.
+ */
+function sharedWays(line: Knot[]): Point[] {
+  const steps = line.slice(1).map(({ at }, i) => minus(at, (line[i] as Knot).at));
+  let far = 0;
+  const middles = steps.map((step) => {
+    const long = size(step);
+    far += long;
+    return far - long / 2;
+  });
+  let along = 0;
+  return line.map(({ radius }, i) => {
+    const [behind, ahead] = [line[i - 1] ?? line[i], line[i + 1] ?? line[i]] as [Knot, Knot];
+    if (i > 0) along += size(steps[i - 1] as Point);
+    // Its own spot always counts a little, also where the ring has hardly any size.
+    let sum = add({ x: 0, y: 0, z: 0 }, minus(ahead.at, behind.at), 0.001);
+    steps.forEach((step, n) => {
+      const share = 1 - Math.abs((middles[n] as number) - along) / (radius * SHARES);
+      if (share > 0) sum = add(sum, step, share);
+    });
+    return unit(sum);
   });
 }
 

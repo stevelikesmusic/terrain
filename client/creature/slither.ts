@@ -18,8 +18,85 @@ const FRONT_SPEED = 2;
 const LEAST_STEP = 0.015;
 /** How fast a stretch of it swings round on the ground at most, in radians a second. */
 const SWING_SPEED = 20;
-/** How far one joint bends at most, in radians. A thick body with short pieces bends less. */
+/**
+ * How far one joint bends at most, in radians. A thick body with short pieces bends less, or the inside of the bend
+ * would fold through itself.
+ */
 const MOST_BEND = 1.1;
+/** How much one joint bends at most, in radians, when its piece is as long as its skin is wide from the middle. */
+const TIGHTEST_CURVE = 0.6;
+
+/** How steeply a lying body goes from a thick part down to a thin one, or up to its head, as a share of its length. */
+const STEEPEST = { back: 0.3, tail: 0.4 };
+/** How far it holds its head up, as a share of the head's own size. */
+const HEAD_UP = 0.5;
+
+interface Joint {
+  name: string;
+  /** The skin around it reaches this far. A thick part also stiffens the joints beside it, which lie within its skin. */
+  radius: number;
+  z: number;
+  /** Above the ground. */
+  y: number;
+}
+
+/**
+ * The joints of a body that lies down, from the neck to the tip of its tail. Standing still in one piece, only its
+ * lowest spot would touch the ground. A body that lies there is soft, so every part sinks until it does. Only what its
+ * legs hang from stays as it is, since they lie under it.
+ */
+function lying(rest: Rest, held: number[]): Joint[] {
+  const { trunk, thick, tail, headThick } = rest;
+  const neck = trunk.length - 1;
+  const isHeld = (joint: number) => held.some((piece) => piece === joint || piece === joint - 1);
+  const joints = trunk.map(({ y, z }, i) => ({
+    name: `trunk ${i}`,
+    radius: at(thick, i),
+    z,
+    y: isHeld(i) ? y : at(thick, i),
+    rests: { y, z },
+    isHeld: isHeld(i),
+  }));
+  const front = at(joints, neck);
+  if (!front.isHeld) front.y = Math.max(front.y, headThick * (1 + HEAD_UP));
+  joints.reverse();
+  let behind = at(trunk, 0);
+  tail.forEach(({ along, drops, long, radius }, i) => {
+    behind = { x: 0, y: behind.y - Math.sin(drops) * long, z: behind.z - along };
+    joints.push({
+      ...{ name: `tail ${i}`, radius, z: behind.z, y: radius },
+      ...{ rests: { y: behind.y, z: behind.z }, isHeld: false },
+    });
+  });
+  const longs = joints.slice(1).map(({ rests }, i) => {
+    const before = at(joints, i).rests;
+    return Math.hypot(rests.y - before.y, rests.z - before.z);
+  });
+  // A thin part beside a thick one hangs between it and the ground.
+  const lift = (joint: number, beside: number, long: number) => {
+    const one = at(joints, joint);
+    const steepest = Math.max(joint, beside) > neck ? STEEPEST.tail : STEEPEST.back;
+    if (!one.isHeld) one.y = Math.max(one.y, at(joints, beside).y - long * steepest);
+  };
+  longs.forEach((long, i) => {
+    lift(i + 1, i, long);
+  });
+  for (let i = longs.length - 1; i >= 0; i--) lift(i, i + 1, at(longs, i));
+
+  // Flat on the ground it reaches further. The joint at its weight stays where it is.
+  const middle = neck - rest.middle;
+  const place = (joint: number, beside: number, long: number, way: number) => {
+    const [one, other] = [at(joints, joint), at(joints, beside)];
+    const across = Math.sqrt(Math.max(0, long ** 2 - (one.y - other.y) ** 2));
+    one.z = other.z + (one.isHeld && other.isHeld ? one.rests.z - other.rests.z : way * across);
+  };
+  for (let i = middle; i > 0; i--) place(i - 1, i, at(longs, i - 1), 1);
+  for (let i = middle; i < longs.length; i++) place(i + 1, i, at(longs, i), -1);
+  return joints.map(({ name, z, y }) => ({
+    ...{ name, z, y },
+    radius: Math.max(...joints.map((other) => other.radius - Math.abs(other.z - z))),
+  }));
+}
 
 interface Spot {
   x: number;
@@ -35,7 +112,7 @@ export class Slither {
   readonly #rest: Rest;
   readonly #wide: number;
   /** Every joint of the trunk and the tail, from the front to the tip of the tail, with its height above the ground. */
-  readonly #chain: { name: string; z: number; y: number }[];
+  readonly #chain: Joint[];
   /** Metres from the creature's place to its front, and how much of the way is always kept. */
   readonly #reach: number;
   readonly #kept: number;
@@ -47,19 +124,11 @@ export class Slither {
   readonly #swung: { bend: number; facing: number }[] = [];
   #spots: Spot[] = [];
 
-  /** `wide` is the share of its usual winding. */
-  constructor(rest: Rest, going: Going, wide: number) {
+  /** `wide` is the share of its usual winding, and `held` the pieces of its trunk that legs hang from. */
+  constructor(rest: Rest, going: Going, wide: number, held: number[]) {
     this.#rest = rest;
     this.#wide = wide;
-    let behind = at(rest.trunk, 0);
-    const tail = rest.tail.map(({ along, drops, long }, i) => {
-      behind = { x: 0, y: behind.y - Math.sin(drops) * long, z: behind.z - along };
-      return { name: `tail ${i}`, z: behind.z, y: behind.y };
-    });
-    this.#chain = rest.trunk
-      .map(({ y, z }, i) => ({ name: `trunk ${i}`, y, z }))
-      .concat(tail)
-      .sort((a, b) => b.z - a.z);
+    this.#chain = lying(rest, held).sort((a, b) => b.z - a.z);
     this.#reach = at(this.#chain, 0).z;
     this.#size = this.#reach - at(this.#chain, this.#chain.length - 1).z;
     this.#kept = this.#size * 1.5 + 1;
@@ -197,7 +266,7 @@ export class Slither {
     let facing = yaw;
     const spots: Spot[] = [];
     let along = end;
-    chain.forEach(({ z }, i) => {
+    chain.forEach(({ z, radius }, i) => {
       const before = spots[i - 1];
       if (!before) {
         spots.push(this.#onWay(end));
@@ -215,7 +284,7 @@ export class Slither {
       const wanted = Math.atan2(before.x - spot.x, before.z - spot.z);
       const last = this.#swung[i];
       const was = last ? last.bend : wrap(wanted - facing);
-      const most = i === 1 ? Math.PI : clamp((1.2 * long) / this.#rest.widest, 0.15, MOST_BEND);
+      const most = i === 1 ? Math.PI : clamp((TIGHTEST_CURVE * long) / radius, 0.05, MOST_BEND);
       // Folded double, left and right are the same to it, so it stays on the side where it is.
       const bend = clamp(was + wrap(wanted - facing - was), -most, most);
       const swing = last ? wrap(facing + bend - last.facing) : 0;

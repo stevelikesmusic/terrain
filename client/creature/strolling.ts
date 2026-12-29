@@ -195,7 +195,14 @@ export class Stroll {
       back: isCarried
         ? new Back(rest, this.#legLength, hips, lively * amounts.back.value)
         : undefined,
-      slither: isCarried ? undefined : new Slither(rest, going, winds),
+      slither: isCarried
+        ? undefined
+        : new Slither(
+            rest,
+            going,
+            winds,
+            this.#legs.map(({ piece }) => piece),
+          ),
       tail: new Tail(rest, going.yaw, lively * amounts.tail.value),
       head: new Head(rest, this.#random, amounts.head.value * (this.#calm ? CALM.head : 1)),
       seconds: 0,
