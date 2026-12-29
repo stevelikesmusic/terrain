@@ -25,7 +25,7 @@ export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
   const ground = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
   const water = new MeshStandardNodeMaterial({
     vertexColors: true,
-    roughness: 0.3,
+    roughness: 0.65,
     transparent: true,
     opacity: 0.8,
   });
