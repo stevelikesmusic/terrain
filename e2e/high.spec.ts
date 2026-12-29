@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { isPlainShape } from '../client/testing/see.ts';
+import { expect, type Page, test } from '@playwright/test';
+import { colorsAt, isPlainShape, type Spot } from '../client/testing/see.ts';
 import { letPlantsArrive, letTheGameChoose, signIn } from '../server/testing/sign-in-page.ts';
 
 // The other tests draw Low. This one shows that what only High draws still works. How it looks is for people to judge.
@@ -28,4 +28,56 @@ test('High draws the valley with its plants and a body, and nothing goes wrong',
   // A part that cannot be drawn shows up with the first frame that has it.
   await page.waitForTimeout(2000);
   expect(problems).toEqual([]);
+});
+
+/** Close together on the ground round your creature, where the grass is thickest. */
+const NEAR_SPOTS: Spot[] = Array.from({ length: 240 }, (_, i) => [
+  20 + (i % 24) * 33,
+  290 + Math.floor(i / 24) * 11,
+]);
+/** High on the screen, where nothing that grows low can be seen. */
+const HIGH_SPOTS: Spot[] = Array.from({ length: 80 }, (_, i) => [
+  20 + (i % 16) * 50,
+  30 + Math.floor(i / 16) * 25,
+]);
+
+/** How many of these points of the screen differ clearly between the two. */
+const changed = async (page: Page, before: Awaited<ReturnType<typeof colorsAt>>, spots: Spot[]) =>
+  (await colorsAt(page, ...spots)).filter((now, i) => {
+    const was = before[i];
+    return (['red', 'green', 'blue'] as const).some(
+      (part) => Math.abs(now[part] - (was?.[part] ?? 0)) > 24,
+    );
+  }).length;
+
+async function faceTheForest(page: Page) {
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.mouse.move(560, 300, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(3000);
+}
+
+test('High grows trees, and thick grass round your creature', async ({ page }, running) => {
+  running.setTimeout(400_000);
+  const patient = { timeout: 90_000 };
+  // Grass that sways changes which points it covers from one moment to the next, so it is held still.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signIn(page, running);
+  await page.addInitScript(() => localStorage.setItem('quality', 'high'));
+  await page.goto('/?body=four');
+  await page.locator('canvas[data-textured]').waitFor(patient);
+  await page.waitForTimeout(3000);
+  const bareNear = await colorsAt(page, ...NEAR_SPOTS);
+  await faceTheForest(page);
+  const bareForest = await colorsAt(page, ...HIGH_SPOTS);
+
+  await letPlantsArrive(page);
+  await page.goto('/?body=four');
+  await page.locator('canvas[data-planted]').waitFor(patient);
+  await page.locator('canvas[data-textured]').waitFor(patient);
+  // Most of the near ground is covered. With only the grass further out, far less of it would be.
+  await expect.poll(() => changed(page, bareNear, NEAR_SPOTS), patient).toBeGreaterThan(130);
+  await faceTheForest(page);
+  await expect.poll(() => changed(page, bareForest, HIGH_SPOTS), patient).toBeGreaterThan(8);
 });
