@@ -156,7 +156,7 @@ function herd(): ScenePart {
 }
 
 const [first] = bodies;
-const wide = bodies.length > 1 ? 11 : 1.8 + (first?.long ?? 1) + (first?.high ?? 1);
+const wide = bodies.length > 1 ? 11 : 0.4 + (first?.long ?? 1) + (first?.high ?? 1);
 let angle = Number(settings.get('angle') ?? 0.9);
 let height = 0.35;
 let away = wide;
