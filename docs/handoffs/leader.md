@@ -23,28 +23,21 @@ December 29, 2026, late morning. Read `CLAUDE.md`, this, and section 5 or 6 of t
 
 ## In progress
 
-Everything up to 47 is merged, including even running, the faster pace and the plants. All sessions were
-cleared, and both builders are on the tasks below. Their last handoffs: [`builder`](https://github.com/stevelikesmusic/terrain/pull/45#issuecomment-8178153616),
-[`reviewer`](https://github.com/stevelikesmusic/terrain/pull/42#issuecomment-8178136185), and `builder-2` on
-[46](https://github.com/stevelikesmusic/terrain/pull/46).
+Everything up to 52, and 54, is merged: denser grass, browser tests in three parts, and both demos in `demos/`. Open:
+[53](https://github.com/stevelikesmusic/terrain/pull/53), the page where you shape a creature, now with zoom, waiting for `reviewer`. The briefs in
+`docs/next/` say what each session does.
 
 Before other players get bodies: a friend who stops soon after a network hiccup glides up to 27 cm over 8 seconds. See the
 suggestions on [45](https://github.com/stevelikesmusic/terrain/pull/45).
 
 ## Next, in this order
 
-- `builder`: working on the look-test creature in the valley, branch `look-creature`. Next, decided by the user, the first
-  version of the creature builder (A2 in the plan), one pull request per numbered step. Then
+- `builder`: finishing 53, then [playing as your creature](../next/builder.md), then friends' creatures. Then
   [how bodies move](../superpowers/specs/2026-12-29-body-movement.md), then skin. The walk is saved on `a1-walk`, in
   `client/creature/WALKING.md`.
-- `builder-2`: working on plants that don't visibly change with distance, and denser grass on High. Then the demo's
-  look on High, since the user misses it (textured ground, real shadows, rocks, moss, flowers, mushrooms, vines, warm light;
-  `~/dev/terrain-spike-biped` is the target), then tree trunks that stop creatures, the rest of the look pass (glowing sun and moon,
+- `builder-2`: working on [the demo's look on High](../next/builder-2.md), since the user misses it (textured ground, real shadows, rocks, moss, flowers, mushrooms, vines, warm light;
+  `demos/bodies` is the target), then tree trunks that stop creatures, the rest of the look pass (glowing sun and moon,
   soft shining stars, stream edges, stars behind clouds, far hills), the legs' balance now that 38 is in, rain.
-- **First in the brief for the demo's look:** CI has no graphics card and draws some browser tests on High, which nearly
-  hit the 10-minute limit and cost [50](https://github.com/stevelikesmusic/terrain/pull/50) its ground grain. High's looks must not depend on that. Draw browser tests on Low unless they
-  test High, split the Browser job into parts, then bring textured ground back. The target is the opening view of
-  `demos/bodies` ([51](https://github.com/stevelikesmusic/terrain/pull/51)), shown side by side: paths, flowers, mushrooms, big leaves, spreading trees, haze, shadows.
 - Measuring the real game on the Pixel 6: held. The user may try an open-weight model on it, from a GitHub issue. See
   [the phone results](../look-tests/pixel-6-forest.md).
 
