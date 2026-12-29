@@ -13,7 +13,7 @@ declare global {
 test.use({ viewport: { width: 400, height: 300 } });
 
 /** Draws one large block, made of this material, with this share of the screen's speckle. */
-async function block(page: Page, kind: 'wood' | 'leaves', share: [number, number]) {
+async function block(page: Page, kind: 'wood' | 'leaves' | 'crown', share: [number, number]) {
   const built = (await build({
     configFile: false,
     logLevel: 'silent',
@@ -39,7 +39,8 @@ async function block(page: Page, kind: 'wood' | 'leaves', share: [number, number
       const material =
         kind === 'wood'
           ? m.woodMaterial(scene, white)
-          : m.leafMaterial(scene, 0xffffff, 0xffffff, 0);
+          : // A crown's leaves are cut out of a picture, which is done by another rule.
+            m.leafMaterial(scene, 0xffffff, 0xffffff, 0, kind === 'crown' ? white : undefined);
       const model = new m.BoxGeometry(20, 20, 1);
       const points = model.getAttribute('position').count;
       // The plants' models carry their occlusion in the second part of each color.
@@ -81,5 +82,14 @@ test('leaves are drawn with a whole share of the screen, and not at all with non
   await block(page, 'leaves', [0, 1]);
   await expect.poll(() => bare(page)).toBe(0);
   await block(page, 'leaves', [0, 0]);
+  await expect.poll(() => bare(page)).toBe(SPOTS.length);
+});
+
+test('leaves cut from a picture are drawn with a whole share, and not at all with none', async ({
+  page,
+}) => {
+  await block(page, 'crown', [0, 1]);
+  await expect.poll(() => bare(page)).toBe(0);
+  await block(page, 'crown', [0, 0]);
   await expect.poll(() => bare(page)).toBe(SPOTS.length);
 });
