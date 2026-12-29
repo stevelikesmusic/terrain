@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, type TestInfo, test } from '@playwright/test';
-import { drawn } from '../client/testing/see.ts';
+import { changed, drawn } from '../client/testing/see.ts';
 import { askForAdministratorLink } from '../server/commands.ts';
 import { type RealServer, realServer } from '../server/testing/real-server.ts';
 import { openWithLink } from '../server/testing/sign-in-page.ts';
@@ -131,12 +131,23 @@ test('while the connection is lost, your creature stands still', async ({ browse
     await fern.waitForTimeout(200);
     expect(before.equals(await fern.screenshot())).toBe(false);
   }).toPass();
+  // After a stall the server refuses some steps, and the creature glides back to where the server has it.
+  await server.stall(1000);
+  await fern.waitForTimeout(100);
   await server.kill();
   await expect(fern.getByRole('alert')).toBeVisible();
-  // Nothing in the picture moves any more, though the key is still down.
-  const before = await fern.screenshot();
-  await fern.waitForTimeout(500);
-  expect(before.equals(await fern.screenshot())).toBe(true);
+  // It goes no further, though the key is still down. The end of a glide can still change a few points, about 0.02% of
+  // them. Walking on changes 11% or more in the first second, and sliding at 3 cm a second 0.15% in the two after it.
+  const first = await fern.screenshot();
+  await fern.waitForTimeout(1000);
+  const second = await fern.screenshot();
+  await fern.waitForTimeout(2000);
+  const third = await fern.screenshot();
+  // Kept with a failure, to see what moved.
+  for (const [name, body] of Object.entries({ first, second, third }))
+    await running.attach(name, { body, contentType: 'image/png' });
+  expect(await changed(fern, first, second)).toBeLessThan(0.01);
+  expect(await changed(fern, second, third)).toBeLessThan(0.001);
 });
 
 test('the longer the server is away, the less often a device tries', async ({

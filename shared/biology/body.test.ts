@@ -353,6 +353,14 @@ describe('swimming', () => {
     expect(traits(withoutParts(ribbon, type)).swimSpeed).toBeLessThan(traits(ribbon).swimSpeed);
   });
 
+  test('wet fur catches the water, and the thicker the more', () => {
+    const inFur = (thickness: number) =>
+      traits(change(ribbon, (d) => (d.covering = { type: 'fur', thickness }))).swimSpeed;
+    const bare = traits(change(ribbon, (d) => (d.covering = { type: 'skin', thickness: 0 })));
+    expect(inFur(50)).toBeLessThan(bare.swimSpeed);
+    expect(inFur(100)).toBeLessThan(inFur(50));
+  });
+
   test('a fin pushes better than the same size added to the tail', () => {
     const bigFin = compare(ribbon, (d) => {
       for (const fin of partsOf(d, 'fin')) fin.length += 100;
@@ -627,6 +635,7 @@ describe('a plain body worked out by hand', () => {
       stiffRunLoss: 0.5,
       swimSpeed: 1,
       finPush: 2,
+      furDrag: 0.5,
       bodyPush: 0.2,
       turnSpeed: 200,
       stiffTurnLoss: 0.5,
@@ -764,6 +773,14 @@ describe('a plain body worked out by hand', () => {
       for (const s of d.spine) s.depth = 50;
     });
     expect(at(flat).swimSpeed / at(legless).swimSpeed).toBeCloseTo(Math.SQRT2, 5);
+  });
+
+  test('the thickest fur takes its share of swimming speed, and scales take none', () => {
+    const covered = (type: 'fur' | 'scales', thickness: number) =>
+      at(change(legless, (d) => (d.covering = { type, thickness }))).swimSpeed;
+    expect(covered('fur', 100) / covered('fur', 0)).toBeCloseTo(0.5, 5);
+    expect(covered('fur', 50) / covered('fur', 0)).toBeCloseTo(0.75, 5);
+    expect(covered('scales', 100) / covered('scales', 0)).toBeCloseTo(1, 5);
   });
 
   describe('fins', () => {

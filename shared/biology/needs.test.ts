@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Design } from '../design/format.ts';
-import { change, tuning } from '../testing/bodies.ts';
+import { change, partsOf, tuning } from '../testing/bodies.ts';
 import { ribbon, strider, trundler } from '../testing/examples.ts';
 import { bodyTraits } from './body.ts';
 import { type NeedsTuning, needsOf, type Weather } from './needs.ts';
@@ -190,6 +190,7 @@ describe('a 16 kilogram creature worked out by hand', () => {
   const simple: NeedsTuning = {
     // Room for anything, and nothing extra for legs, lungs or senses: these are worked out further down.
     organs: { chestRoom: 400 },
+    legs: { tallFrom: 1, tallBurn: 0 },
     heat: {
       warmLow: 10,
       warmHigh: 30,
@@ -347,6 +348,17 @@ describe('what a body costs to keep', () => {
   test('and watered', () => {
     const water = (design: Design) => needsOf(design, bodyOf(bare), day, tuning).waterPerMinute;
     expect(water(withLegs(3))).toBeGreaterThan(water(withLegs(2)));
+  });
+
+  test('so do legs too tall for the body, in food and water', () => {
+    const legged = (length: number) =>
+      change(bare, (d) => {
+        for (const leg of partsOf(d, 'leg')) leg.length = length;
+      });
+    const water = (design: Design) => needsOf(design, bodyOf(bare), day, tuning).waterPerMinute;
+    expect(upkeep(legged(2000))).toBeGreaterThan(upkeep(legged(300)));
+    expect(water(legged(2000))).toBeGreaterThan(water(legged(300)));
+    expect(upkeep(legged(300))).toBe(upkeep(legged(200)));
   });
 
   test('so do big lungs, eyes and ears', () => {

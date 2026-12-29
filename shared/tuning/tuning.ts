@@ -31,6 +31,7 @@ export const SETTINGS = {
     'stiffRunLoss',
     'swimSpeed',
     'finPush',
+    'furDrag',
     'bodyPush',
     'turnSpeed',
     'stiffTurnLoss',
@@ -149,7 +150,8 @@ export const SETTINGS = {
     'senseBurn',
   ],
   organs: ['chestRoom'],
-  growth: ['budget', 'perKilo', 'perLeg', 'perSense', 'perOrgan'],
+  legs: ['tallFrom', 'tallBurn'],
+  growth: ['budget', 'perKilo', 'perLeg', 'perLegMetre', 'perSense', 'perOrgan'],
   food: [
     'stomachSize',
     'meat',
@@ -196,6 +198,7 @@ export const SETTINGS = {
     'ridgeMeat',
   ],
   saving: ['saveEverySeconds', 'backUpEveryMinutes', 'latestBackupsToKeep', 'daysOfBackupsToKeep'],
+  stride: ['sweep', 'onGround', 'crowdedSweep', 'leastReach'],
 } as const;
 
 type SettingNames = Record<string, readonly string[]>;

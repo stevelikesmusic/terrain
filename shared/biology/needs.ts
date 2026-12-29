@@ -1,7 +1,7 @@
 import type { Design, Organs } from '../design/format.ts';
 import type { Tuning } from '../tuning/tuning.ts';
 import type { BodyTraits } from './body.ts';
-import { legCount } from './growth.ts';
+import { legCount, tallness } from './legs.ts';
 import { workingOrgans } from './organs.ts';
 import { partSizes } from './senses.ts';
 
@@ -42,7 +42,7 @@ export interface Needs {
   drinkMinutes: number;
 }
 
-export type NeedsTuning = Pick<Tuning, 'heat' | 'needs' | 'food' | 'organs'>;
+export type NeedsTuning = Pick<Tuning, 'heat' | 'needs' | 'food' | 'organs' | 'legs'>;
 
 export function needsOf(
   design: Design,
@@ -59,9 +59,9 @@ export function needsOf(
   const tooCold = Math.max(0, comfort.low - feels);
   const tooHot = Math.max(0, feels - comfort.high);
 
-  const energyPerMinute = energyUse(design, dryWeightKg, tooCold, tuning.needs);
+  const energyPerMinute = energyUse(design, dryWeightKg, tooCold, tuning);
   const waterPerMinute =
-    waterUse(design, dryWeightKg, tooHot, tuning.needs) * legUpkeep(design, tuning.needs);
+    waterUse(design, dryWeightKg, tooHot, tuning.needs) * legUpkeep(design, tuning);
   const energyFrom = mealsOf(organs, dryWeightKg, tuning.food);
   const mostEnergy = Math.max(...Object.values(energyFrom));
   const mostWater = tuning.needs.waterHeld * dryWeightKg;
@@ -103,16 +103,16 @@ function paceOf({ blood, organs }: Design, degreesOff: number, { heat, food }: N
 /** Big bodies need more in all, but less for each kilogram. */
 const bodyNeed = (weightKg: number) => weightKg ** 0.75;
 
-/** Two legs are what a body is kept for. Every one more has to be fed and watered too. */
-const legUpkeep = (design: Design, { legBurn }: NeedsTuning['needs']) =>
-  1 + legBurn * Math.max(0, legCount(design) - 2);
+/**
+ * Two legs no taller than suits the body are what it is kept for. Every leg beyond two has to be fed and watered
+ * too, and so does height.
+ */
+const legUpkeep = (design: Design, { needs, legs }: NeedsTuning) =>
+  (1 + needs.legBurn * Math.max(0, legCount(design) - 2)) *
+  (1 + legs.tallBurn * tallness(design, { legs }));
 
-function energyUse(
-  design: Design,
-  weightKg: number,
-  tooCold: number,
-  tuning: NeedsTuning['needs'],
-): number {
+function energyUse(design: Design, weightKg: number, tooCold: number, all: NeedsTuning): number {
+  const { needs: tuning } = all;
   const { blood, organs } = design;
   const forOrgans =
     1 +
@@ -122,7 +122,7 @@ function energyUse(
       100;
   // Eyes and ears have to be fed, as every leg beyond two does.
   const forParts =
-    legUpkeep(design, tuning) *
+    legUpkeep(design, all) *
     (1 + tuning.senseBurn * (partSizes(design, 'eye').total + partSizes(design, 'ear').total));
   // Only warm blood shivers. Cold blood just slows down.
   const forBlood = blood === 'warm' ? tuning.warmBurn * (1 + tuning.shiver * tooCold) : 1;
