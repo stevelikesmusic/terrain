@@ -22,7 +22,7 @@ beforeEach(async () => {
     mostTicksToCatchUp: 10,
     stepsKeptWaiting: 4,
     waitsLessAfterSeconds: 2,
-    pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
+    paceOf: () => ({ walkMetresPerSecond: 2, runMetresPerSecond: 6 }),
     silentAfterSeconds: 10,
     saveEverySeconds: 10,
     ...game,
