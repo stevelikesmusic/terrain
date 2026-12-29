@@ -83,3 +83,14 @@ test('the game is played without plants when their files never arrive', async ({
   await expect.poll(() => asked).toContain('/plants/plants_low.glb');
   await expect.poll(() => picture(page)).toEqual(wholePicture);
 });
+
+test('Low downloads none of what only High draws', async ({ page }, running) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  await signIn(page, running);
+  await letPlantsArrive(page);
+  await page.goto('/');
+  await planted(page);
+  expect(asked).toContain('/plants/plants_low.glb');
+  expect(asked.filter((path) => path.startsWith('/ground/'))).toEqual([]);
+});

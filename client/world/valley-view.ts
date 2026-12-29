@@ -7,6 +7,7 @@ import {
   MeshStandardNodeMaterial,
 } from 'three/webgpu';
 import type { ScenePart } from '../view/view.ts';
+import { groundMaterial } from './ground-material.ts';
 import { groundMesh, type Patch, type Mesh as Triangles, waterMesh } from './meshes.ts';
 
 /** Squares of the grid along one side of a patch: 100 metres, small enough to leave out most of the valley. */
@@ -37,10 +38,31 @@ export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
   }));
 
   const object = new Group();
+  const grounds: Mesh[] = [];
   for (const patch of patches) {
-    object.add(new Mesh(geometryOf(groundMesh(valley, patch)), ground));
+    const mesh = new Mesh(geometryOf(groundMesh(valley, patch)), ground);
+    grounds.push(mesh);
+    object.add(mesh);
     const surface = waterMesh(valley, patch);
     if (surface.index.length > 0) object.add(new Mesh(geometryOf(surface), water));
   }
-  return { object };
+  return {
+    object,
+    setup({ quality, renderer }) {
+      if (quality !== 'high') return;
+      // Plain or textured, it lies in the shadows.
+      for (const mesh of grounds) mesh.receiveShadow = true;
+      // The game does not wait for the pictures of the ground, and goes on with plain colors without them.
+      groundMaterial(valley).then(
+        (textured) => {
+          for (const mesh of grounds) {
+            mesh.material = textured;
+          }
+          // Says on the page that it is there, as `data-planted` does for the plants.
+          renderer.domElement.dataset.textured = '';
+        },
+        (error: unknown) => console.warn('the ground stays plain', error),
+      );
+    },
+  };
 }

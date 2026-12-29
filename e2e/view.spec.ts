@@ -92,6 +92,8 @@ test('with ?fps, the screen shows a frame rate, what draws it and the quality', 
 });
 
 test('switching to Low draws fewer pixels, and is remembered', async ({ page }) => {
+  // Without a graphics card High takes half a minute to draw its first picture, with its shadows and its ground.
+  test.slow();
   // As sharp as a phone's screen.
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setDeviceMetricsOverride', {

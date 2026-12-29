@@ -1,5 +1,6 @@
 import {
   attribute,
+  bool,
   cameraPosition,
   dot,
   float,
@@ -31,6 +32,7 @@ import {
   type Texture,
   type Vector3,
 } from 'three/webgpu';
+import { shining } from './shine.ts';
 
 /** How far round the line from the eye to your creature leaves and bark are cleared away, in metres. */
 const CLEAR_METRES = 1.7;
@@ -87,6 +89,8 @@ export function leafMaterial(
   to: number,
   wind: number,
   spray?: Texture,
+  /** Whether the sun shines through the leaves, as on High. */
+  translucent = false,
 ): MeshLambertNodeMaterial {
   const material = new MeshLambertNodeMaterial({ side: DoubleSide });
   const painted = varying(attribute('color', 'vec3'));
@@ -95,12 +99,16 @@ export function leafMaterial(
   const stem = smoothstep(0.3, 0.45, painted.z);
   color = mix(color, linear(0x5a4a30), stem);
   material.maskNode = outOfTheWay(scene).and(covered());
+  // A shadow is of the whole leaf, however much of it is cleared from the eye's view.
+  material.maskShadowNode = bool(true);
   if (spray) {
     const card = texture(spray, uv());
     material.maskNode = outOfTheWay(scene).and(covered()).and(card.a.greaterThan(0.35));
+    material.maskShadowNode = card.a.greaterThan(0.35);
     color = mix(color, linear(to), card.g.mul(0.4)).mul(card.r.mul(1.7).max(0.25));
   }
   material.colorNode = color.mul(painted.y.mul(0.75).add(0.3));
+  if (translucent) material.emissiveNode = shining(color);
   // Light comes from the shape of the crown, the same from either side of a leaf.
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
   // The position as already placed in the world, so that each plant stays where it is.
@@ -114,6 +122,7 @@ export function woodMaterial(scene: Scene, bark: Texture): MeshLambertNodeMateri
     varying(attribute('color', 'vec3')).y,
   );
   wood.maskNode = outOfTheWay(scene).and(covered());
+  wood.maskShadowNode = bool(true);
   return wood;
 }
 

@@ -33,6 +33,7 @@ export function capsules(groundAt: (x: number, z: number) => { height: number })
   const newOne = (material: MeshStandardNodeMaterial) => {
     const one = new Group();
     one.add(new Mesh(body, material), new Mesh(nose, material));
+    for (const part of one.children) part.castShadow = part.receiveShadow = true;
     object.add(one);
     return one;
   };
