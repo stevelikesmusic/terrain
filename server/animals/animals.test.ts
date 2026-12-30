@@ -304,6 +304,16 @@ describe('animals are solid', () => {
     }
   });
 
+  test('and slow down in time for each other, instead of stopping dead', () => {
+    const step = pace.walkMetresPerSecond * TICK;
+    for (const seed of [3, 4])
+      for (const places of watch(crowded(seed), 5 * MINUTE)) {
+        const moves = steps(places);
+        const changes = moves.slice(1).map((metres, i) => Math.abs(metres - (moves[i] as number)));
+        expect(Math.max(...changes)).toBeLessThan(step * 0.1);
+      }
+  });
+
   test('to a player who stands among them: none walks into them or turns its head into them', () => {
     for (const seed of [1, 2, 3, 4]) {
       const animals = crowded(seed);
