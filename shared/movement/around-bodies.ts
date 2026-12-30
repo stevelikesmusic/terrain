@@ -13,7 +13,7 @@ interface Way {
 }
 
 /** The sine of the angle by which a push has to lean to one side of what is ahead, to go round that side. */
-const LEANS = 0.28;
+const LEANS = 0.35;
 /** The same for the way that a creature is already going. */
 const GOES = 0.1;
 /** A creature this deep in a body, in metres, walks out of it as much as round it. */
@@ -53,7 +53,8 @@ function outwards(from: Place, way: Way, part: Trunk): Way {
   const gap = far(from, part);
   const share = clamp((part.keep - gap) / DEEP, 0, 1) / (gap || 1);
   const [x, z] = [way.x + (from.x - part.x) * share, way.z + (from.z - part.z) * share];
-  const size = Math.hypot(x, z);
+  // Straight in against straight out leaves no way at all, and it stands.
+  const size = Math.hypot(x, z) || 1;
   return { x: x / size, z: z / size };
 }
 

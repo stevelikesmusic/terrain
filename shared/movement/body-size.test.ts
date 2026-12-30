@@ -3,6 +3,7 @@ import type { Design } from '../design/format.ts';
 import { starter } from '../design/starter.ts';
 import { change, partsOf, tuning, withoutParts } from '../testing/bodies.ts';
 import { type BodySize, sizeOf } from './body-size.ts';
+import { trundler } from '../testing/examples.ts';
 import { roomOf } from './room.ts';
 
 describe('the ground that a body takes up', () => {
@@ -26,11 +27,17 @@ describe('the ground that a body takes up', () => {
   });
 
   test('is shorter for one that stands with its front held high than for the same one lying down', () => {
-    const upright = change(starter, (copy) => {
-      const [rear, front] = partsOf(copy, 'leg');
-      if (rear && front) [rear.length, front.length] = [400, 900];
+    // Long legs in front and short ones behind.
+    const upright = change(trundler, (copy) => {
+      const [leg] = partsOf(copy, 'leg');
+      copy.parts = copy.parts.filter(({ type }) => type !== 'leg' && type !== 'foot');
+      if (leg)
+        copy.parts.push(
+          { ...leg, id: 100, along: 0, length: 200 },
+          { ...leg, id: 101, along: 100, length: 800 },
+        );
     });
-    const lying = withoutParts(upright, 'leg', 'foot');
+    const lying = withoutParts(upright, 'leg');
     const whole = (design: Design) => long(ground(design)) + 2 * ground(design).room;
     expect(whole(upright)).toBeLessThan(whole(lying) - 0.02);
   });

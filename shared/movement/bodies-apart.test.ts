@@ -25,8 +25,8 @@ const along = ({ x, z, heading, behind, ahead }: Body) =>
 const distance = (a: { x: number; z: number }, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z);
 
-test('the gap between two bodies is that between the nearest spots of them, however they stand', () => {
-  fc.assert(
+test('the gap between two bodies is that between the nearest spots of them, however they stand', async () => {
+  await fc.assert(
     fc.property(someBody, someBody, (one, other) => {
       let least = Number.POSITIVE_INFINITY;
       for (const a of along(one))
@@ -40,8 +40,8 @@ test('the gap between two bodies is that between the nearest spots of them, howe
   );
 });
 
-test('a body that goes the way it is told gets that much further from the other', () => {
-  fc.assert(
+test('a body that goes the way it is told gets that much further from the other', async () => {
+  await fc.assert(
     fc.property(someBody, someBody, (one, other) => {
       const { gap, x, z } = between(one, other);
       expect(Math.hypot(x, z)).toBeCloseTo(1, 9);
