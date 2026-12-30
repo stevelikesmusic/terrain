@@ -3,7 +3,8 @@ import { starter } from '../design/starter.ts';
 import { tuning } from '../testing/bodies.ts';
 import { strider } from '../testing/examples.ts';
 import { nearestTrunk } from '../world/trunks.ts';
-import { type Body, gapBetween, sizeOf } from './body-size.ts';
+import { type Body, gapBetween } from './bodies-apart.ts';
+import { sizeOf } from './body-size.ts';
 import { roomOf } from './room.ts';
 import { type Pace, type Place, type Push, walk } from './walk.ts';
 

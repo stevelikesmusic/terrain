@@ -1,4 +1,5 @@
-import type { Body, BodySize } from '@terrain/shared/movement/body-size.ts';
+import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
+import type { BodySize } from '@terrain/shared/movement/body-size.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import type { Footing } from './footing.ts';
 import type { Temper } from './kinds.ts';

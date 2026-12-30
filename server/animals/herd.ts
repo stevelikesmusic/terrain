@@ -1,4 +1,5 @@
-import { type Body, NO_SIZE } from '@terrain/shared/movement/body-size.ts';
+import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
+import { NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import type { Pace } from '@terrain/shared/movement/walk.ts';
 import {
   type Activity,

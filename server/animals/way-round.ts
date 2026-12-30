@@ -1,4 +1,4 @@
-import { between } from '@terrain/shared/movement/body-size.ts';
+import { between } from '@terrain/shared/movement/bodies-apart.ts';
 import { type Animal, type Around, apart, type Spot } from './animal.ts';
 
 /** So far ahead it sees who is in its way, in metres. */

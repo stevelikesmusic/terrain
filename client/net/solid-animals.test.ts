@@ -1,5 +1,5 @@
 import { starter } from '@terrain/shared/design/starter.ts';
-import { type Body, gapBetween } from '@terrain/shared/movement/body-size.ts';
+import { type Body, gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { describe, expect, test } from 'vitest';
@@ -71,8 +71,7 @@ function chase({ delay, uneven }: Link, run: boolean, seed: number, seconds: num
     down.deliver();
     if (frame % 2 === 0) {
       world.tick();
-      const place = world.placeOf(welcome.you) as Place;
-      animals.tick(TICK, [place]);
+      animals.tick(TICK, world.bodies());
       const seen = world.seenBy(welcome.you);
       animals.remember(seen.tick);
       const message = { ...seen, animals: animals.seen() };

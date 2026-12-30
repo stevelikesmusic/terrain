@@ -1,4 +1,5 @@
-import type { Body, BodySize } from '@terrain/shared/movement/body-size.ts';
+import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
+import type { BodySize } from '@terrain/shared/movement/body-size.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { besideAll, gapAhead } from './make-room.ts';
 import { type Animal, type Around, apart, type Wish } from './animal.ts';

@@ -3,7 +3,8 @@
  * it takes more than a trunk does: which end to go round, and what happens once two are in each other after all.
  */
 import { leanOf, outOfTrunk, roundTrunk, type Trunk } from './around-trunks.ts';
-import { type Body, nearestSpot } from './body-size.ts';
+import { type Body, nearestSpot } from './bodies-apart.ts';
+import { clamp } from './point.ts';
 import type { Place } from './walk.ts';
 
 interface Way {
@@ -12,13 +13,13 @@ interface Way {
 }
 
 /** The sine of the angle by which a push has to lean to one side of what is ahead, to go round that side. */
-const LEANS = 0.35;
+const LEANS = 0.28;
 /** The same for the way that a creature is already going. */
 const GOES = 0.1;
 /** A creature this deep in a body, in metres, walks out of it as much as round it. */
 const DEEP = 0.15;
-/** Metres. No computer adds up places more exactly than this needs. */
-const HARDLY = 1e-9;
+/** Metres. Less than this is only what is lost in adding up places. */
+const HARDLY = 1e-6;
 
 /** The nearest part of each body that a creature with this much room could touch within so many metres. */
 export function bodiesNear(place: Place, bodies: readonly Body[], room: number, metres: number) {
@@ -37,7 +38,7 @@ export function roundBodies(
     part: partOf(from, body, room),
     side: sideOf(from, asked, partOf(from, body, room), body),
   }));
-  if (trunk) things.push({ part: trunk, side: sideOf(from, asked, trunk, trunk) });
+  if (trunk) things.push({ part: trunk, side: leanOf(from, asked, trunk) });
   // What is nearest has the last word.
   const gap = ({ part }: { part: Trunk }) => far(from, part) - part.keep;
   things.sort((a, b) => gap(b) - gap(a));
@@ -50,12 +51,10 @@ export function roundBodies(
 /** Leads a creature that is in a body out of it, by its own steps and no faster than it goes. */
 function outwards(from: Place, way: Way, part: Trunk): Way {
   const gap = far(from, part);
-  if (gap >= part.keep - HARDLY || gap === 0) return way;
-  const share = Math.min(1, (part.keep - gap) / DEEP) / gap;
+  const share = clamp((part.keep - gap) / DEEP, 0, 1) / (gap || 1);
   const [x, z] = [way.x + (from.x - part.x) * share, way.z + (from.z - part.z) * share];
   const size = Math.hypot(x, z);
-  // Straight in against straight out leaves no way at all.
-  return size > HARDLY ? { x: x / size, z: z / size } : way;
+  return { x: x / size, z: z / size };
 }
 
 /** Along something long and straight, a push leans to neither side. Then it goes on as it goes, or to the nearer end. */
@@ -85,9 +84,10 @@ export function besideBodies(
 
 /** Whether a step from one place to another goes into one of these bodies, or deeper into it. */
 export const entersBody = (from: Place, to: Place, bodies: readonly Body[], room: number) =>
-  bodies.some(
-    (body) => far(to, partOf(to, body, room)) < nearestAllowed(from, body, room) - HARDLY,
-  );
+  bodies.some((body) => {
+    const deeper = nearestAllowed(from, body, room) - far(to, partOf(to, body, room));
+    return Math.round(deeper / HARDLY) > 0;
+  });
 
 const nearestAllowed = (from: Place, body: Body, room: number) =>
   Math.min(body.room + room, far(from, partOf(from, body, room)));

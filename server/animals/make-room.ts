@@ -1,9 +1,5 @@
-import {
-  type Body,
-  type BodySize,
-  between,
-  gapBetween,
-} from '@terrain/shared/movement/body-size.ts';
+import { type Body, between, gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
+import type { BodySize } from '@terrain/shared/movement/body-size.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 
 /** Out of one, it can get into the next, so it looks this often. */

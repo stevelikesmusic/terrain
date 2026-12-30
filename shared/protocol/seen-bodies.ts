@@ -1,4 +1,4 @@
-import type { Body } from '../movement/body-size.ts';
+import type { Body } from '../movement/bodies-apart.ts';
 import type { Look, Seen } from './messages.ts';
 
 /**
