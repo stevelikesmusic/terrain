@@ -12,11 +12,13 @@ import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
 import { gettingAbout } from '../getting-about.ts';
 import { Animals } from './animals.ts';
-import { type Kind, kinds } from './kinds.ts';
+import { type Kind, kinds as everyKind } from './kinds.ts';
 
 const TICK = 1 / 30;
 const MINUTE = 60 / TICK;
 const valley = theValley();
+/** The grazers alone. */
+const kinds = everyKind.filter(({ temper }) => temper === 'grazers');
 const [grazer] = kinds as [Kind];
 const { home } = grazer;
 const paceOf = gettingAbout(tuning);
@@ -253,21 +255,30 @@ describe('a player among them', () => {
     expect(wet).toEqual([]);
   });
 
-  test('who has driven one to the water and left leaves it free to walk away', () => {
-    const wentAway = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
-      const animals = valleyWithAnimals(seed);
-      const one = () => animals.seen()[0] as Place;
-      watch(animals, 40 / TICK, () => {
-        // Behind it, with the water ahead of it.
-        const { x, z } = one();
-        const way = wayToWater(one());
-        return [{ x: x - Math.sin(way), z: z - Math.cos(way), heading: way }];
+  // Two at a time, so that no test takes too long.
+  test.each([
+    [1, 2],
+    [3, 4],
+    [5, 6],
+    [7, 8],
+  ])(
+    'who has driven one to the water and left leaves it free to walk away (%i and %i)',
+    (...seeds) => {
+      const wentAway = seeds.map((seed) => {
+        const animals = valleyWithAnimals(seed);
+        const one = () => animals.seen()[0] as Place;
+        watch(animals, 40 / TICK, () => {
+          // Behind it, with the water ahead of it.
+          const { x, z } = one();
+          const way = wayToWater(one());
+          return [{ x: x - Math.sin(way), z: z - Math.cos(way), heading: way }];
+        });
+        const [places = []] = watch(animals, 3 * MINUTE);
+        return Math.max(...farFrom(places[0] as Place, places));
       });
-      const [places = []] = watch(animals, 3 * MINUTE);
-      return Math.max(...farFrom(places[0] as Place, places));
-    });
-    expect(Math.min(...wentAway)).toBeGreaterThan(2);
-  });
+      expect(Math.min(...wentAway)).toBeGreaterThan(2);
+    },
+  );
 
   test('who walks right into one does not make it tremble', () => {
     const walker = paceOf(starter);
@@ -372,42 +383,51 @@ describe('animals are solid', () => {
     expect(times.reduce((sum, time) => sum + time, 0) / times.length).toBeLessThan(0.25);
   });
 
-  test('and yet a player always gets by, also where water, trees and several of them are in the way', () => {
-    const waits: number[] = [];
-    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      const animals = crowded(seed);
-      watch(animals, MINUTE / 2);
-      // To each of them in turn, driving it to the water, and on to the other side of it.
-      let you: Place = { ...home, heading: 0 };
-      for (let n = 0; n < 6; n++) {
-        const one = () => animals.seen()[n] as Place;
-        for (let i = 0; i < 8 / TICK; i++) {
-          const push = { x: one().x - you.x, z: one().z - you.z, run: false };
-          you = walk(you, push, walker, TICK, bodies(animals));
-          tick(animals, [{ ...you, ...size }]);
+  // Two at a time, so that no test takes too long.
+  test.each([
+    [1, 2],
+    [3, 4],
+    [5, 6],
+    [7, 8],
+  ])(
+    'and yet a player always gets by, also where water, trees and several of them are in the way (%i and %i)',
+    (...seeds) => {
+      const waits: number[] = [];
+      for (const seed of seeds) {
+        const animals = crowded(seed);
+        watch(animals, MINUTE / 2);
+        // To each of them in turn, driving it to the water, and on to the other side of it.
+        let you: Place = { ...home, heading: 0 };
+        for (let n = 0; n < 6; n++) {
+          const one = () => animals.seen()[n] as Place;
+          for (let i = 0; i < 8 / TICK; i++) {
+            const push = { x: one().x - you.x, z: one().z - you.z, run: false };
+            you = walk(you, push, walker, TICK, bodies(animals));
+            tick(animals, [{ ...you, ...size }]);
+          }
+          const way = seed + n * 1.7;
+          const goal = { x: home.x + 20 * Math.sin(way), z: home.z + 20 * Math.cos(way) };
+          const straight = apart(you, goal) / walker.walkMetresPerSecond;
+          let ticks = 0;
+          for (; ticks < MINUTE && apart(you, goal) > 0.3; ticks++) {
+            const push = { x: goal.x - you.x, z: goal.z - you.z, run: false };
+            const long = Math.max(1, Math.hypot(push.x, push.z));
+            you = walk(
+              you,
+              { x: push.x / long, z: push.z / long, run: false },
+              walker,
+              TICK,
+              bodies(animals),
+            );
+            tick(animals, [{ ...you, ...size }]);
+          }
+          waits.push(ticks * TICK - straight);
         }
-        const way = seed + n * 1.7;
-        const goal = { x: home.x + 20 * Math.sin(way), z: home.z + 20 * Math.cos(way) };
-        const straight = apart(you, goal) / walker.walkMetresPerSecond;
-        let ticks = 0;
-        for (; ticks < MINUTE && apart(you, goal) > 0.3; ticks++) {
-          const push = { x: goal.x - you.x, z: goal.z - you.z, run: false };
-          const long = Math.max(1, Math.hypot(push.x, push.z));
-          you = walk(
-            you,
-            { x: push.x / long, z: push.z / long, run: false },
-            walker,
-            TICK,
-            bodies(animals),
-          );
-          tick(animals, [{ ...you, ...size }]);
-        }
-        waits.push(ticks * TICK - straight);
       }
-    }
-    // Beyond the time of the straight way, with a second for slowing down at its end.
-    expect(Math.max(...waits)).toBeLessThan(5);
-  });
+      // Beyond the time of the straight way, with a second for slowing down at its end.
+      expect(Math.max(...waits)).toBeLessThan(5);
+    },
+  );
 
   test('and one that is held between a player and the water, trees or others gets away in the end', () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {

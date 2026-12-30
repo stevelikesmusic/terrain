@@ -1,52 +1,55 @@
-# Next task for `builder`: animals that notice you, of three kinds
+# Next task for `builder`: creatures that wade, float and swim
 
-You build the creatures of Terrain. Your worktree is `terrain-own-walk`. In the game so far: four grazers that wander, graze and rest,
-are solid, and slow down in time ([85](https://github.com/stevelikesmusic/terrain/pull/85)). Read your handoff first:
-[in the comments of 86](https://github.com/stevelikesmusic/terrain/pull/86#issuecomment-8231109183).
+You build the creatures of Terrain. Your worktree is `terrain-own-walk`. Your last pull request is
+[91](https://github.com/stevelikesmusic/terrain/pull/91), two legs that run or hop. Your handoff is in its comments: read it first. If
+`reviewer` or a failing check needs something on 91, that goes first. `leader` merges it.
 
-**First, [86](https://github.com/stevelikesmusic/terrain/pull/86):** nobody is held still in an animal while there is a way out. `leader` has read it
-and approves. If `reviewer` asks for changes, make them before anything else, because the solid saplings and swimming wait for it. `leader`
-merges it. Until then, start the new work from `main` on a branch of its own.
+**Why:** the user asked for "water collisions, the underwater view, and swimming". Today a creature walks along the riverbed as if the
+water weren't there. It's in J1 of the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). `builder-2` makes how the water
+looks, above and below, in [87](https://github.com/stevelikesmusic/terrain/pull/87). You make how creatures get about in it. Two pull
+requests, in this order.
 
-**Why:** the user wants animals in the valley before friends' creatures, and liked the first four: "This is looking good."
+## First: the rules
+- **Wading:** the deeper the water on this body, the slower it goes. A tall creature wades where a small one swims.
+- **Floating and swimming:** once the water would carry it, the body floats at the surface and moves at its own `swimSpeed`
+  (`shared/biology/body.ts`). Any body can swim. From wading to swimming and back is gradual, with no jump in height or speed.
+- **The server decides**, by one shared rule that the device foresees with, as on land (`shared/movement/walk.ts`, and `waterAt` in
+  `shared/world/valley.ts`). Trunks, saplings, animals and the edge of the valley go on stopping a swimmer.
+- **Nobody gets stuck in the water.** Every body can get out again on some side of the river, the stream and each pond.
+- **How high a floating body lies** (your question): one shared function works it out from the place, the body and the water there, so the
+  server and every device get the same answer, and nothing new is sent or saved. A place stays `x`, `z` and heading. The bob and the lean
+  are only on the screen.
+- A saved creature that wakes on the riverbed comes up to the surface.
+- Animals go on staying out of the water. Their rules don't change, and one that runs away still never runs into it.
+- Numbers for balance go in the tuning files.
+- Until the second pull request, a swimmer simply floats along: its legs mustn't run on the spot.
 
-**Done when** a player who walks through the valley meets animals that seem alive: small groups that graze, look up when you come
-close, let you near if you're slow and calm, and trot off if you run at them. They come back when it's quiet.
+It changes the server's rules, so say so in the pull request: `leader` reads it too.
+
+## Then: how bodies swim
+Beside the gaits in `client/creature/gaits/`, each way to swim a small piece of its own:
+- With a long body or a tail that can push: a wave through the back and tail, faster with speed.
+- With legs: paddling, in turn. With no legs: the slither goes on, in the water.
+- In shallows the feet still walk on the ground, and lift off when the water carries the body. Change over smoothly, both ways.
+- Standing still, it floats: a slow bob, and small strokes. The head stays above the surface.
+- It's only what the screen shows.
+
+## Checks
+- Tests first, for **real use cases** (rule 7 in CLAUDE.md): a small, a tall and a legless creature going into the river, the stream and a pond,
+  across, and out again, walking and running. Add a few named edge cases a player could reach: joining in the water, stopping halfway,
+  swimming along a steep bank, meeting another player in the water. A slow link once: the device and the server agree, and nobody is
+  pulled back.
+- No sweeps over thousands of cases, and no test over 30 seconds on GitHub, which is four to five times slower than here.
+- Look at it in the game yourself, on High and Low. No exact speed tests until `leader` says the Mac is quiet.
+- Short films on a branch of its own, and steps with which the user can try it.
+
+## Not in this task
+Diving down, running out of air, drowning, currents, fins as a part, splashes and ripples, fish, and sounds. Swimmers stay at the surface.
 
 ## Left over from 75, only when `leader` writes "measure now"
-Start with the new kinds below. When the Mac is quiet, `leader` asks for these, and [your handoff on 75](https://github.com/stevelikesmusic/terrain/pull/75#issuecomment-8218148404) has the commands:
-- Frame times in fixed places, old and new. Put them in the description of 75 in place of the rough ones, also where there's no gain.
-- Whether the slow frames of 40 to 60 ms, seen with no animals on High, also come at the normal frame rate. Tell `leader`.
-- The herd at full speed for a few minutes. Anything wrong becomes a small pull request of its own.
-Keep `dist-before` and `dist-after` in `tmp-look/` until then. Making bodies cheaper still waits for the test on the Pixel 6.
-
-## The pull request: they notice you, and there are three kinds
-- Heads down to graze, heads up when a creature comes near, eyes and head turned towards it. Then they stay, step away or run, by how
-  near and how fast you come. One that runs sets off the others. They calm down after a while.
-- A frightened one never gets stuck at water, at trees or behind another animal.
-  That includes an animal between a tree and a player who stays there: today it can be held until the player leaves
-  ([numbers](https://github.com/stevelikesmusic/terrain/pull/85#issuecomment-8231028892), and `reviewer` has a test).
-- Solid saplings come in soon ([82](https://github.com/stevelikesmusic/terrain/pull/82)). Check running away with that branch too.
-- Three kinds that differ at a glance in shape, size, pace and temper: for example a shy, quick one in small herds, a large slow one that
-  hardly cares, and a small curious one that comes a little closer if you stand still. Each lives in another zone. About 12 in all.
-- Following an animal closely at a walk, a player can't quite catch it. The user is happy with that, so the grazers keep their pace. Pace and
-  temper are numbers for each kind.
-- Show the user pictures of the three kinds in the pull request, since taste decides here.
-
-## For all of them
-- **Modular, a rule from the user:** a kind of animal is data (its design, home, group size and temper), and a new one needs no new code.
-  Each thing an animal can do is a small piece of its own, tested alone. Feeding, thirst, sleep at night, fear of predators and skills
-  come later and must fit in beside them. Don't build those now.
-- The server decides, and a device only draws. Numbers live in the tuning file. Chance comes from outside.
-- **Child safety:** nobody is hurt, chased to exhaustion or eaten, and nothing hints at breeding. Animals don't follow a child who
-  walks away.
-- Grass parts for animals as it does for players, by the `{ object, volumes }` of `BodyView`. Keep that for the new kinds.
-- An animal that can't be drawn never stops the game.
-
-Not in this task: friends' creatures, predators, food that runs out, health, sound, names, fish, insects.
+[Your handoff on 75](https://github.com/stevelikesmusic/terrain/pull/75#issuecomment-8218148404) has the commands: frame times in fixed
+places, the slow frames of 40 to 60 ms on High, and the herd at full speed. Keep `dist-before` and `dist-after` in `tmp-look/` until then.
 
 ## How
-Tests first. **Watch them in motion yourself, for several minutes**, before asking for a review. Put a short film in the description of
-each pull request, kept on a branch of its own. The repository is public: no names of children, invites, addresses or personal folder
-paths in anything you post. Ask `leader` for a quiet Mac before you measure. Ask `reviewer` for each review, and message `leader` when a
-pull request is approved and green, with the steps for the user to try it.
+Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in
+anything you post. Ask `reviewer` for each review, and message `leader` when a pull request is approved and green, or when you're blocked.

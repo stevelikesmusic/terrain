@@ -3,11 +3,12 @@ import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
 import { type BodySize, NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import { Past } from '@terrain/shared/movement/past.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
-import type { Look, Seen } from '@terrain/shared/protocol/messages.ts';
+import type { Look, SeenAnimal } from '@terrain/shared/protocol/messages.ts';
 import { bodiesSeen } from '@terrain/shared/protocol/seen-bodies.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
 import { groundOf, Herd } from './herd.ts';
-import type { Kind } from './kinds.ts';
+import { type Kind, temperOf } from './kinds.ts';
+import { Players } from './players.ts';
 
 interface AnimalOptions {
   tuning: Tuning;
@@ -25,6 +26,7 @@ export class Animals {
   /** What they look like. It never changes. */
   readonly looks: Look[] = [];
   readonly #herds: Herd[];
+  readonly #players: Players;
   /** Where they were, as devices were told. */
   readonly #past: Past;
 
@@ -32,11 +34,12 @@ export class Animals {
     let id = 0;
     const { ticksPerSecond, animalsRememberedSeconds } = tuning.connection;
     this.#past = new Past(Math.ceil(ticksPerSecond * animalsRememberedSeconds));
-    this.#herds = kinds.map(({ design, ...kind }) => {
+    this.#players = new Players(tuning.animals.stillMetresPerSecond);
+    this.#herds = kinds.map((kind) => {
+      const { design } = kind;
       const pace = paceOf(design);
       const { size = NO_SIZE } = pace;
-      const temper = { ...tuning.animals, ...tuning[kind.temper] };
-      const herd = new Herd({ design, ...kind }, temper, pace, chance);
+      const herd = new Herd(kind, temperOf(tuning, kind), pace, chance);
       // Players count up from 1, and animals down from -1.
       this.looks.push({
         ids: herd.animals.map(() => --id),
@@ -48,8 +51,11 @@ export class Animals {
   }
 
   /** A player whose size isn't known takes up no ground, but is still given room. */
-  tick(seconds: number, players: readonly (Place & Partial<BodySize>)[]) {
-    const all = players.map((player) => ({ ...NO_SIZE, ...player }));
+  tick(seconds: number, players: readonly (Place & Partial<BodySize> & { id?: number })[]) {
+    const all = this.#players.see(
+      players.map((player, i) => ({ id: i + 1, ...NO_SIZE, ...player })),
+      seconds,
+    );
     for (const herd of this.#herds) {
       const others = this.#herds.filter((one) => one !== herd);
       const strangers = others.flatMap(({ animals }) => animals.flatMap(groundOf));
@@ -67,14 +73,17 @@ export class Animals {
     return this.#past.at(tick)?.bodies ?? [];
   }
 
-  /** Where each of them is, by its number. */
-  seen(): Seen[] {
+  /** Where each of them is and what it looks at, by its number. */
+  seen(): SeenAnimal[] {
     return this.#herds.flatMap(({ animals }, kind) =>
-      animals.map(({ place: { x, z, heading } }, i) => ({
+      animals.map(({ place: { x, z, heading }, mind: { eats, watches } }, i) => ({
         id: this.looks[kind]?.ids[i] as number,
         x: short(x),
         z: short(z),
         heading: short(heading),
+        // Left out where there is nothing to say, since this goes to everyone in every tick.
+        ...(eats && { eats }),
+        ...(watches !== undefined && { watches }),
       })),
     );
   }

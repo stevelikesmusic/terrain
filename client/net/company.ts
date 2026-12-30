@@ -4,6 +4,7 @@ import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import type { Place, Push } from '@terrain/shared/movement/walk.ts';
 import type {
   Seen,
+  SeenAnimal,
   ServerMessage,
   StepsMessage,
   WelcomeMessage,
@@ -27,6 +28,8 @@ export class Company {
   #you: Walker | undefined;
   #others: Followers = new Map();
   #animals: Followers = new Map();
+  /** What each animal does with its head, by the last word. */
+  #minds = new Map<number, Partial<SeenAnimal>>();
   /** What each animal looks like. */
   #looks = new Map<number, Design>();
   /** Where the animals were in the last moments, to go round them where they are seen. */
@@ -63,6 +66,7 @@ export class Company {
     this.#others = followed(this.#others, others, seconds);
     const { animals = [] } = message;
     this.#animals = followed(this.#animals, animals, seconds);
+    this.#minds = new Map(animals.map((animal) => [animal.id, animal]));
     this.#past.add(message.tick, bodiesSeen(this.#welcome.animals ?? [], animals));
   }
 
@@ -93,9 +97,15 @@ export class Company {
   /** Where the animals are and what they look like, by their number in the world. */
   animals(now: number): Map<number, Living> {
     const all = new Map<number, Living>();
+    const you = this.you();
+    const friends: Map<number | undefined, Place> = this.others(now);
     for (const [id, place] of this.#placesOf(this.#animals, now)) {
       const creature = this.#looks.get(id);
-      if (creature) all.set(id, { place, creature });
+      const { eats, watches } = this.#minds.get(id) ?? {};
+      // It looks at where this device draws them.
+      const watched = watches === this.#welcome?.you ? you : friends.get(watches);
+      const mind = (eats || watched) && { eats, watches: watched };
+      if (creature) all.set(id, { place, creature, ...(mind && { mind }) });
     }
     return all;
   }

@@ -104,6 +104,12 @@ export class World {
     }));
   }
 
+  /** The same with their numbers, for those who tell players apart. */
+  numberedBodies(): (Body & { id: number })[] {
+    const bodies = this.bodies();
+    return [...this.#players.keys()].map((id, i) => ({ id, ...(bodies[i] as Body) }));
+  }
+
   receive(id: number, { steps }: StepsMessage) {
     const player = this.#players.get(id);
     if (!player) return;

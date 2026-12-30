@@ -10,6 +10,8 @@ export interface Footing {
   isFirm(spot: Spot): boolean;
   /** Whether all of the straight way there is dry. It can go round what is in between. */
   isDryTo(from: Spot, to: Spot): boolean;
+  /** How many metres it can go this way, up to so many, before water or the edge of the valley. Trees can be passed. */
+  dryMetres(from: Spot, way: Spot, metres: number): number;
   /** The tree trunks that are closest to the first few metres of this way. */
   trunksBy(from: Spot, way: Spot, metres: number): Trunk[];
 }
@@ -30,6 +32,7 @@ const ROUND = [
 
 export function footingFor(pace: Pace): Footing {
   const valley = theValley();
+  const { roomMetres: _, ...unhindered } = pace;
   const isDry = ({ x, z }: Spot) =>
     ROUND.every((foot) => valley.waterAt(x + foot.x, z + foot.z) === undefined);
   return {
@@ -42,6 +45,14 @@ export function footingFor(pace: Pace): Footing {
       return Array.from({ length: pieces }, (_, i) => (i + 1) / pieces).every((share) =>
         isDry({ x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share }),
       );
+    },
+    dryMetres(from, way, metres) {
+      for (let far = LOOKS_EVERY; far <= metres; far += LOOKS_EVERY) {
+        const spot = { x: from.x + way.x * far, z: from.z + way.z * far, heading: 0 };
+        const held = inside(spot, unhindered);
+        if (held.x !== spot.x || held.z !== spot.z || !isDry(spot)) return far - LOOKS_EVERY;
+      }
+      return metres;
     },
     trunksBy(from, way, metres) {
       const found = new Map<string, Trunk>();

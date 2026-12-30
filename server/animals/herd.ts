@@ -10,16 +10,20 @@ import {
   type Deed,
   type Spot,
 } from './animal.ts';
+import { flee } from './flee.ts';
 import { type Footing, footingFor } from './footing.ts';
 import { go } from './going.ts';
 import { graze } from './graze.ts';
 import type { Kind, Temper } from './kinds.ts';
+import type { Player } from './players.ts';
 import { rest } from './rest.ts';
 import { stepAside } from './step-aside.ts';
+import { visit } from './visit.ts';
 import { wander } from './wander.ts';
+import { watch } from './watch.ts';
 
 /** Everything that animals can do. What can't wait comes first. */
-const ACTIVITIES: readonly Activity[] = [stepAside, graze, wander, rest];
+const ACTIVITIES: readonly Activity[] = [flee, stepAside, watch, visit, graze, wander, rest];
 /** An animal that has just come to be has done nothing yet, and so it is done with it. */
 const NOTHING: Deed = { next: () => undefined };
 const TRIES = 200;
@@ -43,6 +47,7 @@ export class Herd {
   readonly #temper: Temper;
   readonly #footing: Footing;
   readonly #chance: () => number;
+  #now = 0;
   #spot: Spot;
   #staysFor: number;
 
@@ -66,13 +71,16 @@ export class Herd {
         covered: 0,
         turning: 0,
         slant: 0,
+        briskness: 1,
+        mind: {},
         deed: NOTHING,
       });
     }
   }
 
   /** Lets time pass among these players, and those of other groups. */
-  tick(seconds: number, players: readonly Body[], strangers: readonly Body[]) {
+  tick(seconds: number, players: readonly (Body & Player)[], strangers: readonly Body[]) {
+    this.#now += seconds;
     this.#staysFor -= seconds;
     if (this.#staysFor < 0) {
       this.#spot = this.#newSpot();
@@ -82,22 +90,28 @@ export class Herd {
       const mates = this.animals.filter((one) => one !== animal);
       const around: Around = {
         temper: this.#temper,
+        now: this.#now,
+        seconds,
         spot: this.#spot,
+        home: this.#home,
         mates: mates.map(({ place }) => place),
         taken: mates.flatMap(({ deed }) => deed.goal ?? []),
         players,
+        alarms: mates.flatMap(({ deed }) => deed.alarm ?? []),
         bodies: [...mates.flatMap(groundOf), ...players, ...strangers],
         footing: this.#footing,
         chance: this.#chance,
       };
-      const urgent = ACTIVITIES.find((one) => one.isUrgent?.(animal, around));
-      // Already at it, it goes on with it, and doesn't forget what it had in mind.
-      if (urgent && urgent !== animal.activity) begin(animal, urgent, around);
+      // Only something that comes before what it does now can interrupt it. So it goes on with what it had in mind.
+      const before = animal.activity ? ACTIVITIES.indexOf(animal.activity) : ACTIVITIES.length;
+      const urgent = ACTIVITIES.slice(0, before).find((one) => one.isUrgent?.(animal, around));
+      if (urgent) begin(animal, urgent, around);
       let wish = animal.deed.next(animal, around, seconds);
       if (!wish) {
         begin(animal, this.#choose(animal, around), around);
         wish = animal.deed.next(animal, around, seconds);
       }
+      animal.mind = wish?.mind ?? {};
       go(animal, wish ?? { share: 0 }, around, seconds);
     }
   }

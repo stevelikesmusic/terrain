@@ -1,0 +1,245 @@
+import type { Design } from '@terrain/shared/design/format.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
+import { change, partsOf } from '@terrain/shared/testing/bodies.ts';
+import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
+import { describe, expect, test } from 'vitest';
+import { grazer } from '../../server/animals/designs/grazer.ts';
+import { plodder } from '../../server/animals/designs/plodder.ts';
+import {
+  DOWN,
+  landings,
+  onTheMove,
+  type SeenBody,
+  type SeenFoot,
+  slides,
+} from '../testing/on-the-move.ts';
+
+/** The first creature with every piece of its back this long, and this hard. */
+const backed = (length: number, hardness = 30) =>
+  change(starter, (d) => {
+    for (const segment of d.spine) Object.assign(segment, { length, hardness });
+  });
+const legged = (length: number) =>
+  change(starter, (d) => {
+    for (const leg of partsOf(d, 'leg')) leg.length = length;
+  });
+const longBacked = backed(210);
+
+const gallopers: [string, Design][] = [
+  ['the first creature with a long back', longBacked],
+  ['the first creature with long legs', legged(800)],
+  ['a grazer', grazer],
+];
+const trotters: [string, Design][] = [
+  ['the first creature', starter],
+  ['one with short legs', legged(330)],
+  ['one with a long, stiff back', backed(210, 95)],
+  ['a plodder', plodder],
+];
+const all: [string, Design][] = [
+  ...gallopers,
+  ...trotters,
+  ['two legs', strider],
+  ['six legs', trundler],
+];
+
+const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
+const middle = (values: number[]) =>
+  values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] as number;
+
+/**
+ * How much later each foot comes down than the left one at the rear, as a share of the time between two of its steps:
+ * from 0, together, to 0.5, in turn.
+ */
+function apart(seen: SeenBody[]) {
+  const down = landings(seen);
+  const { feet } = seen[0] as SeenBody;
+  const at = (end: SeenFoot['end'], side: SeenFoot['side']) =>
+    down[feet.findIndex((foot) => foot.end === end && foot.side === side)] as number[];
+  const between = (one: number[], other: number[]) => {
+    const cycle = middle(one.slice(1).map((frame, i) => frame - (one[i] as number)));
+    const shares = one.map((frame) => Math.min(...other.map((o) => Math.abs(o - frame))) / cycle);
+    // A film begins and ends in the middle of a step.
+    return middle(shares);
+  };
+  return {
+    rear: between(at('rear', 'left'), at('rear', 'right')),
+    front: between(at('front', 'left'), at('front', 'right')),
+    left: between(at('rear', 'left'), at('front', 'left')),
+    across: between(at('rear', 'left'), at('front', 'right')),
+  };
+}
+
+const flying = (seen: SeenBody[]) =>
+  seen.filter(({ feet }) => feet.every(({ up }) => up >= DOWN)).length / seen.length;
+
+/** How much the back between its first and its last piece in front of the neck bends up and down, in radians. */
+function bending(seen: SeenBody[]) {
+  return spread(
+    seen.map(({ back }) => {
+      const pitch = (i: number) => {
+        const [a, b] = [back[i], back[i + 1]] as [SeenBody['head'], SeenBody['head']];
+        return Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z));
+      };
+      return pitch(Math.floor(back.length / 2)) - pitch(0);
+    }),
+  );
+}
+
+const film = (design: Design, run: boolean) => {
+  const { go } = onTheMove(design, { frame: 1 / 120 });
+  go(2, 0, run);
+  return go(2, 0, run);
+};
+
+describe.each(gallopers)('%s gallops', (_, design) => {
+  const seen = film(design, true);
+
+  test('its rear feet come down one just after the other, then its front feet', () => {
+    const { rear, front, left } = apart(seen);
+    for (const share of [rear, front]) {
+      expect(share).toBeGreaterThan(0.04);
+      expect(share).toBeLessThan(0.25);
+    }
+    expect(left).toBeGreaterThan(0.3);
+  });
+
+  test('there is a moment with no foot on the ground, and one with some', () => {
+    expect(flying(seen)).toBeGreaterThan(0.1);
+    expect(flying(seen)).toBeLessThan(0.75);
+  });
+
+  test('its back bends and stretches much more than at a walk', () => {
+    expect(bending(seen)).toBeGreaterThan(0.25);
+    expect(bending(seen)).toBeGreaterThan(bending(film(design, false)) * 2);
+  });
+
+  test('its head stays steadier than its shoulders and its rump', () => {
+    const rises = (at: (one: SeenBody) => { y: number }) => spread(seen.map((one) => at(one).y));
+    const rump = rises(({ back }) => back[0] as SeenBody['head']);
+    expect(rump).toBeGreaterThan(0.04);
+    expect(rises(({ head }) => head)).toBeLessThan(rump * 0.7);
+  });
+});
+
+describe.each(trotters)('%s trots', (_, design) => {
+  const seen = film(design, true);
+
+  test('opposite legs come down together, and those of a pair in turn', () => {
+    const { rear, front, across } = apart(seen);
+    expect(rear).toBeGreaterThan(0.4);
+    expect(front).toBeGreaterThan(0.4);
+    expect(across).toBeLessThan(0.1);
+  });
+
+  test('it springs from step to step with a level back', () => {
+    expect(flying(seen)).toBeGreaterThan(0.1);
+    expect(bending(seen)).toBeLessThan(0.2);
+  });
+});
+
+test.each([...gallopers, ...trotters])(
+  'at a walk, %s puts down opposite legs together',
+  (_, design) => {
+    const { rear, front, across } = apart(film(design, false));
+    expect(rear).toBeGreaterThan(0.2);
+    expect(front).toBeGreaterThan(0.2);
+    expect(across).toBeLessThan(0.15);
+  },
+);
+
+describe.each(all)('%s, going from one rhythm to another', (_, design) => {
+  /** What a child does with the run key, and the way the ground lies. */
+  const outings: [string, (go: ReturnType<typeof onTheMove>['go']) => SeenBody[]][] = [
+    ['from standing to a run, and to a stop', (go) => [...go(0.5), ...go(1.5, 0, true), ...go(1)]],
+    ['from a walk to a run, and back', (go) => [...go(1, 0), ...go(1.5, 0, true), ...go(1.5, 0)]],
+    [
+      'tapping the run key',
+      (go) => [0.1, 0.2, 0.3, 0.15, 0.25].flatMap((s) => [...go(s, 0, true), ...go(s, 0)]),
+    ],
+    [
+      'running in curves, and right round',
+      (go) => [
+        ...go(1, 0, true),
+        ...go(0.6, 0.8, true),
+        ...go(0.6, -0.3, true),
+        ...go(1, 2.8, true),
+      ],
+    ],
+  ];
+  const grounds: [string, (x: number, z: number) => { height: number }][] = [
+    ['level ground', () => ({ height: 0 })],
+    ['a slope up', (_x, z) => ({ height: 0.3 * z })],
+    ['a slope down', (_x, z) => ({ height: -0.3 * z })],
+  ];
+
+  describe.each(outings)('%s', (_, outing) => {
+    test.each(grounds)('no foot slides over %s, jumps, or sinks into it', (_, groundAt) => {
+      const { go, pace } = onTheMove(design, { groundAt });
+      const seen = outing(go);
+      // Nobody sees half a centimetre at this speed.
+      expect(Math.max(...slides(seen))).toBeLessThan(0.005);
+      expect(Math.min(...seen.flatMap(({ feet }) => feet.map(({ up }) => up)))).toBeGreaterThan(
+        -0.01,
+      );
+      const speeds = seen.slice(1).flatMap(({ feet }, i) =>
+        feet.map(({ x, z }, n) => {
+          const before = seen[i]?.feet[n] as SeenFoot;
+          return Math.hypot(x - before.x, z - before.z) * 60;
+        }),
+      );
+      expect(Math.max(...speeds)).toBeLessThan(pace.runMetresPerSecond * 3.5);
+    });
+
+    test('its back moves on without a jerk, and stays off the ground', () => {
+      const { go } = onTheMove(design);
+      const [{ clear: stands }] = go(1 / 60) as [SeenBody];
+      // Longer legs lift it higher.
+      const legs = Math.max(...partsOf(design, 'leg').map(({ length }) => length)) / 1000;
+      const seen = outing(go);
+      const heights = seen.map(({ back }) => back.map(({ y }) => y));
+      const jumps = heights
+        .slice(1)
+        .flatMap((now, i) => now.map((y, n) => Math.abs(y - (heights[i]?.[n] as number))));
+      expect(Math.max(...jumps)).toBeLessThan(0.05 + 0.03 * legs);
+      // Very short legs hold it only a centimetre up.
+      expect(Math.min(...seen.map(({ clear }) => clear))).toBeGreaterThan(
+        Math.min(0.02, stands - 0.025),
+      );
+    });
+  });
+
+  test('no leg steps twice in a hurry while the rhythm changes', () => {
+    const { go } = onTheMove(design, { frame: 1 / 120 });
+    go(1, 0);
+    const steady = (seen: SeenBody[]) => {
+      const gaps = landings(seen).flatMap((at) => at.slice(1).map((f, i) => f - (at[i] as number)));
+      return { least: Math.min(...gaps), most: Math.max(...gaps) };
+    };
+    const change = steady([...go(1.2, 0, true), ...go(1.2, 0)]);
+    const run = steady(film(design, true));
+    const walk = steady(film(design, false));
+    expect(change.least).toBeGreaterThan(Math.min(run.least, walk.least) * 0.6);
+    expect(change.most).toBeLessThan(Math.max(run.most, walk.most) * 1.7);
+  });
+
+  test('it moves the same at 30, 60 and 120 frames a second', () => {
+    const after = (frame: number) => {
+      const { go } = onTheMove(design, { frame });
+      go(1, 0);
+      return go(0.7, 0, true).at(-1) as SeenBody;
+    };
+    const usual = after(1 / 60);
+    for (const one of [after(1 / 30), after(1 / 120)])
+      [...one.back, ...one.tail].forEach((joint, i) => {
+        expect(
+          joint.distanceTo([...usual.back, ...usual.tail][i] as SeenBody['head']),
+        ).toBeLessThan(0.08);
+      });
+  });
+});
+
+test('a body without legs winds on at a run as it does at a walk, on the ground', () => {
+  const seen = [...onTheMove(ribbon).go(1, 0), ...onTheMove(ribbon).go(2, 0, true)];
+  expect(Math.max(...seen.map(({ clear }) => clear))).toBeLessThan(0.05);
+});
