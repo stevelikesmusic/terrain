@@ -6,6 +6,7 @@ interface Point {
   z: number;
 }
 
+// Only sums and square roots, which give the same answer on every device.
 /** Metres from a place to the nearest point of a line through these. */
 function awayFrom(x: number, z: number, line: readonly Point[]): number {
   return Math.min(
@@ -14,7 +15,7 @@ function awayFrom(x: number, z: number, line: readonly Point[]): number {
       const [east, south] = [b.x - a.x, b.z - a.z];
       const along = ((x - a.x) * east + (z - a.z) * south) / (east * east + south * south);
       const share = Math.min(1, Math.max(0, along));
-      return Math.hypot(x - a.x - east * share, z - a.z - south * share);
+      return Math.sqrt((x - a.x - east * share) ** 2 + (z - a.z - south * share) ** 2);
     }),
   );
 }
@@ -28,6 +29,6 @@ export function bedWithin(x: number, z: number, reach: number): boolean {
   return (
     some(river.halfWidth + reach - awayFrom(x, z, river.course)) ||
     some(stream.halfWidth + reach - awayFrom(x, z, stream.points)) ||
-    ponds.some((pond) => some(pond.radius + reach - Math.hypot(x - pond.x, z - pond.z)))
+    ponds.some((pond) => some((pond.radius + reach) ** 2 - (x - pond.x) ** 2 - (z - pond.z) ** 2))
   );
 }
