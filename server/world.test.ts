@@ -158,6 +158,24 @@ test('joining again and again does not get a player further than time allows', (
   expect(moved()).toBeGreaterThan(0);
 });
 
+test('each creature goes at its own pace, and at once at the new one when it joins again as another', () => {
+  const { world, you, send, moved } = joined();
+  const quick = { walkMetresPerSecond: 4, runMetresPerSecond: 9 };
+  const start = { x: 5, z: 0, heading: 0 };
+  const friend = world.join(start, quick);
+  expect(friend.pace).toEqual(quick);
+  send(forward(1, 1));
+  world.receive(friend.you, { type: 'steps', steps: forward(1, 1) });
+  world.tick();
+  expect(moved()).toBeCloseTo(0.2);
+  expect(world.placeOf(friend.you)?.z).toBeCloseTo(0.4);
+
+  expect(world.joinAgain(you, quick).pace).toEqual(quick);
+  send(forward(1, 1));
+  world.tick();
+  expect(moved()).toBeCloseTo(0.6);
+});
+
 test('a creature saved outside the valley comes back inside before anyone sees it', () => {
   const short = { ...settings, pace: { ...settings.pace, stopShortOfEdgeMetres: 8 } };
   const world = new World(short);

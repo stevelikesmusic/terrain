@@ -79,6 +79,13 @@ describe('pulling a dot', () => {
     },
   );
 
+  test('of the head width follows the finger to a wide head too, though that is flatter', () => {
+    const { design } = pull(starter, dot('head width'), { right: 0, down: -8 }, fromLeft);
+    const after = gripsOf(quickStanding(design).volumes, 'left');
+    const { at } = after.find(({ name }) => name === 'head width') as Grip;
+    expect(fromLeft(at).y - fromLeft(dot('head width').at).y).toBeCloseTo(-8, 0);
+  });
+
   test('never makes the body leap when the way to pull points straight at the player', () => {
     const { design } = pull(starter, dot('neck'), { right: 30, down: 30 }, fromFront);
     const more = spineLength(design.spine) - spineLength(starter.spine);

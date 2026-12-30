@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messages.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
+import { paceOf } from '@terrain/shared/biology/pace.ts';
+import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { strider } from '@terrain/shared/testing/examples.ts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
@@ -16,6 +18,8 @@ import { openSignIn, type SignIn } from './sign-in.ts';
 import { openWorld, PLAYING_ELSEWHERE, SIGNED_OUT, WORLD_FULL } from './sockets.ts';
 import { NO_LIMITS } from './testing/no-limits.ts';
 
+/** How fast the first creature is. */
+const movement = { walkMetresPerSecond: 2, runMetresPerSecond: 6, stopShortOfEdgeMetres: 0 };
 let server: Server;
 let host: string;
 let folder: string;
@@ -44,7 +48,7 @@ beforeEach(async () => {
     mostTicksToCatchUp: 10,
     stepsKeptWaiting: 4,
     waitsLessAfterSeconds: 2,
-    pace: { walkMetresPerSecond: 2, runMetresPerSecond: 6 },
+    paceOf: (design) => paceOf(design, { ...tuning, movement }),
     silentAfterSeconds: 0.3,
     saveEverySeconds: 0.05,
     saves,
@@ -666,4 +670,23 @@ describe('a device is told which creature its player is', () => {
     const after = await join({ headers: { cookie } });
     expect(after.messages[0]).toMatchObject({ creature: strider });
   });
+});
+
+test('the server moves a creature at the pace of the body that was saved, whatever its device says', async () => {
+  const { player, cookie } = newDevice();
+  const before = await join({ headers: { cookie } });
+  expect(before.messages[0]).toMatchObject({ pace: movement });
+  saves.saveCreature(player, strider);
+  const after = await join({ headers: { cookie } });
+  const pace = paceOf(strider, { ...tuning, movement });
+  expect(pace.walkMetresPerSecond).toBeGreaterThan(2.2);
+  expect(after.messages[0]).toMatchObject({ pace });
+  const start = after.sees(after.you)?.z ?? Number.NaN;
+  const { steps } = JSON.parse(walkForward);
+  after.socket.send(JSON.stringify({ type: 'steps', steps, pace: movement, creature: starter }));
+  const moved = await after.until(() => {
+    const place = after.sees(after.you);
+    return place && place.z !== start && place;
+  });
+  expect(moved.z - start).toBeCloseTo(pace.walkMetresPerSecond / 100, 6);
 });

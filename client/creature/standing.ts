@@ -287,7 +287,7 @@ function kneeOf(limb: Limb, hip: Point, ankle: Point, { forward, out }: Hold): P
 }
 
 /** This way for a knee to point, square to its leg, or the nearest one that goes up by so much. */
-function atLeastUp(bend: Point, leg: Point, up: number): Point {
+export function atLeastUp(bend: Point, leg: Point, up: number): Point {
   if (bend.y >= up) return bend;
   const highest = unit(add({ x: 0, y: 1, z: 0 }, leg, -leg.y));
   if (highest.y <= up) return highest;
