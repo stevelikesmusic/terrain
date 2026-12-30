@@ -146,7 +146,11 @@ describe('left alone for ten minutes, animals', () => {
 
   test('never jump, spin on the spot, or start or stop suddenly', () => {
     const walk = pace.walkMetresPerSecond * TICK;
-    for (const places of all) {
+    // It takes rare moments to be held, such as with a trunk ahead and another behind, so it looks at more valleys.
+    const more = [5, 6, 7, 8, 9, 10, 11, 12, 15, 20, 23, 40].flatMap((seed) =>
+      watch(valleyWithAnimals(seed), 10 * MINUTE),
+    );
+    for (const places of [...all, ...more]) {
       const moves = steps(places);
       const turns = places.slice(1).map((place, i) => turnOf(place, places[i] as Place));
       const changes = moves.slice(1).map((metres, i) => Math.abs(metres - (moves[i] as number)));
