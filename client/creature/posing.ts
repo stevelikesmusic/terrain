@@ -22,11 +22,15 @@ export interface Pose {
 export interface Rest {
   volumes: Volume[];
   trunk: Point[];
+  /** How far the skin reaches below each of those. */
+  thick: number[];
   /** The joint nearest to its weight. Everything bends from here. */
   middle: number;
   /** From the neck to the front of the head, in metres. */
   headLong: number;
   headRadius: number;
+  /** How far it reaches below the neck. */
+  headThick: number;
   tail: { long: number; along: number; drops: number; radius: number }[];
   tailLong: number;
   widest: number;
@@ -35,6 +39,13 @@ export interface Rest {
 export function restOf(volumes: Volume[]): Rest {
   const back = volumes.filter(({ of }) => of === 'trunk');
   const trunk = [(back[0] as Volume).from, ...back.map(({ to }) => to)];
+  const thick = trunk.map((_, i) => {
+    const [behind, ahead] = [back[i - 1], back[i]];
+    return Math.max(
+      behind ? behind.toRadius * behind.tall : 0,
+      ahead ? ahead.fromRadius * ahead.tall : 0,
+    );
+  });
   const head = volumes.find(({ of }) => of === 'head') as Volume;
   const tail = volumes
     .filter(({ of }) => of === 'tail')
@@ -48,9 +59,11 @@ export function restOf(volumes: Volume[]): Rest {
   return {
     volumes,
     trunk,
+    thick,
     middle: trunk.reduce((best, joint, i) => (isNearer(joint, at(trunk, best)) ? i : best), 0),
     headLong: head.to.z - head.from.z,
     headRadius: head.fromRadius,
+    headThick: head.fromRadius * head.tall,
     tail,
     tailLong: tail.reduce((sum, { long }) => sum + long, 0),
     widest: Math.max(...back.map(({ fromRadius }) => fromRadius)),

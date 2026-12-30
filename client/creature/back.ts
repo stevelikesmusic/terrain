@@ -110,7 +110,10 @@ export class Back {
       const calm = at(steady.joints, i);
       return add(joint, add(calm, joint, -1), share(at(trunk, i).z));
     });
-    return { turns: lively.turns, trunk: this.#asLongAsAtRest(joints) };
+    const kept = this.#asLongAsAtRest(joints);
+    // A heavy body has little room below it, so it rides higher when it would sink into the ground.
+    const sinks = Math.max(0, ...kept.map(({ y }, i) => at(this.#rest.thick, i) - y));
+    return { turns: lively.turns, trunk: kept.map((joint) => ({ ...joint, y: joint.y + sinks })) };
   }
 
   /** Moves joints toward or away from the middle until each piece between them is as long as it is at rest. */
