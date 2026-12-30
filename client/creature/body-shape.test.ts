@@ -9,8 +9,9 @@ import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
 import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { bodyShape, type Shape } from './body-shape.ts';
+import { bodyShape, type Detail, type Shape } from './body-shape.ts';
 import { quickStanding } from './standing.ts';
+import { Surface } from './surface.ts';
 
 const shapeOf = (design: Design) => bodyShape(design, quickStanding(design).volumes, 'low');
 const axis = ({ positions }: Shape, at: 0 | 1 | 2) => positions.filter((_, i) => i % 3 === at);
@@ -196,6 +197,25 @@ describe('the drawing of a body', () => {
       expect(shapeOf(full).index.length / 3).toBeLessThanOrEqual(12_000);
     },
   );
+
+  test('looks the same on a surface that other bodies were drawn on before', () => {
+    const used = new Surface();
+    const draw = (design: Design, detail: Detail, surface?: Surface) => {
+      const { volumes } = quickStanding(design);
+      const { positions, normals, colors, index } = bodyShape(
+        design,
+        volumes,
+        detail,
+        undefined,
+        undefined,
+        surface,
+      );
+      return [positions, normals, colors, index].map((values) => [...values]);
+    };
+    for (const design of [starter, ribbon, strider, strider])
+      for (const detail of ['high', 'far'] as const)
+        expect(draw(design, detail, used)).toEqual(draw(design, detail));
+  });
 
   test('has no gaps, faces outward, and is never too much for a phone, whatever the body', async () => {
     const isSound = (design: Design) => {
