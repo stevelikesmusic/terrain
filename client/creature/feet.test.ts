@@ -227,6 +227,48 @@ test('any body that stops has every foot down again within a second, and leaves 
   await fc.assert(fc.property(randomDesign, stops), randomRuns(30));
 });
 
+/** Six legs, of which two are very short, and long thighs that bring its knees close to the ground. */
+const lowKnees: Design = {
+  ...starter,
+  spine: [
+    { length: 293, width: 266, depth: 147, bend: -14, hardness: 94 },
+    { length: 255, width: 342, depth: 67, bend: -14, hardness: 86 },
+    { length: 181, width: 263, depth: 101, bend: 1, hardness: 79 },
+    { length: 142, width: 194, depth: 130, bend: -10, hardness: 15 },
+    { length: 173, width: 365, depth: 140, bend: 15, hardness: 99 },
+    { length: 259, width: 291, depth: 98, bend: -23, hardness: 29 },
+    { length: 155, width: 259, depth: 119, bend: 2, hardness: 67 },
+    { length: 280, width: 280, depth: 126, bend: -4, hardness: 77 },
+    { length: 307, width: 330, depth: 77, bend: -33, hardness: 47 },
+  ],
+  // biome-ignore format: one part per line reads as a table
+  parts: [
+    { type: 'head', style: 'round', along: 0, around: 1, mirrored: false, hardness: 0, length: 80, width: 60, id: 1, on: 'spine' },
+    { type: 'mouth', style: 'snout', along: 0, around: 1, mirrored: false, hardness: 0, length: 20, width: 20, id: 2, on: 1 },
+    { type: 'eye', style: 'round', along: 0, around: 1, mirrored: false, hardness: 0, length: 10, width: 10, id: 3, on: 1 },
+    { type: 'leg', style: 'plain', along: 0, around: 60, mirrored: true, hardness: 0, width: 30, length: 100, knee: 30, id: 4, on: 'spine' },
+    { type: 'leg', style: 'plain', along: 25, around: 60, mirrored: true, hardness: 0, width: 76, length: 350, knee: 30, id: 5, on: 'spine' },
+    { type: 'leg', style: 'plain', along: 50, around: 60, mirrored: true, hardness: 0, width: 264, length: 871, knee: 67, id: 6, on: 'spine' },
+    { type: 'foot', style: 'paw', along: 0, around: 1, mirrored: false, hardness: 0, length: 30, width: 30, id: 7, on: 6 },
+  ],
+};
+
+test('a foot that makes room for its knee goes no further than it has to, so that it never snaps back', () => {
+  const { go } = creature(lowKnees);
+  go(1.5, 0.5, true);
+  const rests = go(2).slice(60);
+  const down = quickStanding(lowKnees).legs.map(({ onGround }) => onGround);
+  const snaps = rests.slice(1).flatMap((feet, i) =>
+    feet
+      .filter((_, n) => down[n])
+      .map(({ x, z }, n) => {
+        const before = rests[i]?.filter((_, n) => down[n])[n] as Seen;
+        return Math.hypot(x - before.x, z - before.z);
+      }),
+  );
+  expect(Math.max(...snaps)).toBeLessThan(0.001);
+});
+
 test('nearly no body drops to the ground, or puts a leg into it, however suddenly it goes', async () => {
   const bodies = await fc.sample(randomDesign, { numRuns: 100, seed: 5 });
   const seen = bodies.flatMap((design) => {
