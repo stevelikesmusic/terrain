@@ -166,6 +166,19 @@ test.each([
   expect(short).toBeGreaterThan(usual * 1.1);
 });
 
+test('a leg that stands almost straight keeps its rhythm, and never hops up again as soon as it is down', () => {
+  const { go } = creature(withLegs(500));
+  go(1, 0, true);
+  const frames = go(3, 0, true);
+  const first = frames[0] as Seen[];
+  const shortest = first.map((_, n) => {
+    const downs = frames.map((feet) => ((feet[n] as Seen).up < DOWN ? 'v' : '^')).join('');
+    // What is cut off at both ends says nothing.
+    return Math.min(...[...downs.matchAll(/(?<=\^)v+(?=\^)/g)].map(([down]) => down.length));
+  });
+  expect(Math.min(...shortest)).toBeGreaterThan(1);
+});
+
 test('any body that stops has every foot down again within a second, and leaves it there', async () => {
   const stops = (design: Design) => {
     const standing = quickStanding(design);
