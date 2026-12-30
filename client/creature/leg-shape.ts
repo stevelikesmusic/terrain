@@ -77,15 +77,31 @@ function drawFoot(
   surface.tube(capped(rings, fine.cap), fine.leg.around, () => color);
 }
 
-/** How far a place is outside the body, and which way is out there. */
-function nearest(place: Point, trunk: Volume[]) {
-  let best = { away: Number.POSITIVE_INFINITY, outward: { x: 0, y: 1, z: 0 } as Point };
+/**
+ * How far a place is outside the body, and which way is out there. Every point near the top of a leg asks this about
+ * every piece of the body, in every frame, so it makes no objects on the way.
+ */
+function nearest({ x, y, z }: Point, trunk: Volume[]) {
+  let away = Number.POSITIVE_INFINITY;
+  let [outX, outY, outZ, far] = [0, 1, 0, 1];
   for (const { from, to, fromRadius, toRadius } of trunk) {
-    const line = minus(to, from);
-    const share = clamp(dot(minus(place, from), line) / (dot(line, line) || 1), 0, 1);
-    const off = minus(place, mixPoints(from, to, share));
-    const away = size(off) - (fromRadius + (toRadius - fromRadius) * share);
-    if (away < best.away && size(off) > 0) best = { away, outward: unit(off) };
+    const lineX = to.x - from.x;
+    const lineY = to.y - from.y;
+    const lineZ = to.z - from.z;
+    const along = (x - from.x) * lineX + (y - from.y) * lineY + (z - from.z) * lineZ;
+    const long = lineX * lineX + lineY * lineY + lineZ * lineZ;
+    const share = clamp(along / (long || 1), 0, 1);
+    const offX = x - (from.x + lineX * share);
+    const offY = y - (from.y + lineY * share);
+    const offZ = z - (from.z + lineZ * share);
+    const off = Math.sqrt(offX * offX + offY * offY + offZ * offZ);
+    const outside = off - (fromRadius + (toRadius - fromRadius) * share);
+    if (outside >= away || off === 0) continue;
+    away = outside;
+    outX = offX;
+    outY = offY;
+    outZ = offZ;
+    far = off;
   }
-  return best;
+  return { away, outward: { x: outX / far, y: outY / far, z: outZ / far } };
 }
