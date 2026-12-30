@@ -21,7 +21,7 @@ const SHUFFLES = 0.3;
 const FACES = 0.1;
 const SIDEWAYS = [0, 0.6, -0.6, 1.2, -1.2];
 /** Slower than this is standing. */
-const HARDLY = 0.01;
+const HARDLY = 0.02;
 
 /**
  * Takes an animal a little of the way it wants to go. It starts, stops and turns gently, and turns by walking

@@ -50,10 +50,13 @@ export function between(one: Body, other: Body): Point & { gap: number } {
   const [a, b] = [lineOf(one), lineOf(other)];
   const rooms = one.room + other.room;
   // Lines that don't cross are nearest at one of their ends.
-  const [from, to] = [
-    ...a.map((end) => [nearestOn(b, end), end] as const),
-    ...b.map((end) => [end, nearestOn(a, end)] as const),
-  ].reduce((best, pair) => (distance(...pair) < distance(...best) ? pair : best));
+  const pairs = [
+    ...a.map((end) => ({ from: nearestOn(b, end), to: end })),
+    ...b.map((end) => ({ from: end, to: nearestOn(a, end) })),
+  ];
+  const { from, to } = pairs.reduce((best, pair) =>
+    distance(pair.from, pair.to) < distance(best.from, best.to) ? pair : best,
+  );
   const far = distance(from, to);
   if (far > 0 && !isCrossing(a, b))
     return { x: (to.x - from.x) / far, z: (to.z - from.z) / far, gap: far - rooms };

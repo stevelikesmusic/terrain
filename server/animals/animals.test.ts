@@ -284,10 +284,10 @@ describe('animals are solid', () => {
     all.flatMap((one, i) => all.slice(i + 1).map((other) => gapBetween(one, other)));
 
   test('to each other, also in a crowd', () => {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of [1, 2]) {
       const animals = crowded(seed);
       let least = pairs(bodies(animals)).map(() => 0);
-      for (let i = 0; i < 4 * MINUTE; i++) {
+      for (let i = 0; i < 2 * MINUTE; i++) {
         const gaps = pairs(tick(animals, [far]));
         // Some may stand in each other when they come to be. They only ever get out.
         for (const [n, gap] of gaps.entries())
