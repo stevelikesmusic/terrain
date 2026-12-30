@@ -1,7 +1,8 @@
 /**
  * A page for watching very different bodies move side by side: standing, walking, turning, running, turning round and
  * stopping, each at its own pace. It is only there in `pnpm dev`, and never part of the built game. `?body=2` shows only
- * the second, `?body=1,12` those two, `?slope` is on a hillside, and `?calm` is with reduced motion. With `?film`, time stands still until `window.film(seconds)` is called.
+ * the second, `?body=1,12` those two, `?slope` is on a hillside, and `?calm` is with reduced motion.
+ * With `?film`, time stands still until `window.film(seconds)` is called.
  */
 import { starter } from '@terrain/shared/design/starter.ts';
 import { paceOf } from '@terrain/shared/biology/pace.ts';
@@ -115,10 +116,12 @@ function herd(): ScenePart {
   const [light, dark] = [0x9dbb7d, 0x8fae70].map(
     (color) => new MeshStandardNodeMaterial({ color, roughness: 1 }),
   );
+  const long = isSloping ? 1.06 : 1;
   for (let x = -20; x < 20; x++)
     for (let z = -20; z < 20; z++) {
       const check = new Mesh(
-        new PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+        // On a slope, a square is longer than it looks from above.
+        new PlaneGeometry(2 * long, 2 * long).rotateX(-Math.PI / 2),
         (x + z) % 2 === 0 ? light : dark,
       );
       check.position.set(x * 2, groundAt(x * 2, z * 2).height, z * 2);
