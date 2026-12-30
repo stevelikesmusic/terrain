@@ -18,6 +18,11 @@ A 3D creature-building survival game for children aged 7 to 13. Design:
 5. Not wanted: tests that repeat the code, only check that something was called, snapshot large output,
    assert nothing meaningful, or exist to raise a coverage number.
 6. Look and feel cannot be proved by a unit test. Use a browser check plus human eyes, and say so.
+7. **Test real use cases** (user, December 30, 2026). Start from what a player will really do in the valley, with bodies the builder
+   allows and the number of players and animals the game has. Edge cases are welcome when a player could reach them: pick a few
+   and name them. Don't test or measure thousands of made-up situations by default. Do that only to find the cause of a fault
+   that is hard to catch, or where a rare fault does real harm (child safety, sign-in, saved games, a player stuck for good),
+   and say why. A fault that shows up only in improbable situations doesn't hold up a pull request: note it.
 
 ## Working rules
 
