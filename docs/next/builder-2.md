@@ -1,8 +1,9 @@
 # Next task for `builder-2`: saplings that stop creatures
 
-You build the world of Terrain. Your worktree is `terrain-plants`. Your last pull request is
-[78](https://github.com/stevelikesmusic/terrain/pull/78): grass that parts and lies flat where creatures go. Your handoff is in its
-comments.
+You build the world of Terrain. Your worktree for this is `terrain-saplings`, new and already on branch `b2-solid-saplings`. Leave
+`terrain-plants` as it is: the user runs the grass from there. Your last pull request is
+[78](https://github.com/stevelikesmusic/terrain/pull/78): grass that parts and lies flat where creatures go. Your handoff is
+[in its comments](https://github.com/stevelikesmusic/terrain/pull/78#issuecomment-8223906262).
 
 **Why:** the user tried 78 and liked the grass, but not the saplings: "i don't like the saplings tipping at all. let's give them the same
 behavior as colliding with trees for now. lets not move the plants or flowers either. we'll have to design something else entirely."
