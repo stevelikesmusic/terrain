@@ -27,7 +27,17 @@ export const heavy = painted(
 );
 export const heavyWithoutLegs = painted(withoutParts(heavy, 'leg', 'foot'), '#2aa198');
 
-/** Bodies as different as the builder can make them. Three have no legs, and two a very large rear end. */
+/** The first creature with a head and a tail of other sizes. */
+const withEnds = (head: object, tail: object) =>
+  change(starter, (d) => {
+    for (const part of partsOf(d, 'head')) Object.assign(part, head);
+    for (const part of partsOf(d, 'tail')) Object.assign(part, tail);
+  });
+
+/**
+ * Bodies as different as the builder can make them. Three have no legs, and two a very large rear end. The last three
+ * have the longest tail, the biggest head, and a long, thin head.
+ */
 export const different = [
   starter,
   painted(long, '#5fae4b'),
@@ -37,4 +47,7 @@ export const different = [
   painted(withoutParts(starter, 'leg', 'foot'), '#e8604c'),
   heavy,
   heavyWithoutLegs,
+  painted(withEnds({}, { length: 2500, width: 230 }), '#5cc3e8'),
+  painted(withEnds({ length: 600, width: 500 }, {}), '#b5cf3f'),
+  painted(withEnds({ style: 'long', length: 600, width: 260 }, {}), '#9a6a42'),
 ];

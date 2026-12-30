@@ -16,7 +16,7 @@ import {
   limbsOf,
   stanceOf,
 } from '@terrain/shared/movement/stance.ts';
-import { trunkAt } from '@terrain/shared/movement/trunk.ts';
+import { mostTailWidth, trunkAt } from '@terrain/shared/movement/trunk.ts';
 
 // Everything a player can do to a body. Each gives a new, valid design, and leaves the one it was given alone. Sizes
 // are millimetres. A pull always starts from the design it began with, so pulling back undoes it exactly.
@@ -29,6 +29,8 @@ export type Stopped =
   | 'thinnest'
   | 'next to legs'
   | 'end of body'
+  /** A tail that would be thicker than where it grows from. */
+  | 'as thick as its body'
   /** It takes all the growth a new creature may use. */
   | 'all grown';
 
@@ -102,6 +104,39 @@ export function fatten(design: Design, share: number, by: number): Shaped {
   const stopped = Math.abs(got - wish) > 1 ? (got < wish ? 'widest' : 'thinnest') : undefined;
   return { design: after, stopped };
 }
+
+/** One size of the head or the tail. */
+export type Size = ['head' | 'tail', 'length' | 'width'];
+
+/** Makes the head or the tail longer, shorter, wider or thinner, and nothing else. */
+export function resize(design: Design, [type, field]: Size, by: number): Shaped {
+  const part = design.parts.find((one) => one.type === type);
+  if (!part) return { design };
+  const { min, max } = PARTS[type][field];
+  // A thicker tail would not be seen, and a pull has to show from its first pixel on.
+  const seen = type === 'tail' && field === 'width' ? mostTailWidth(design) : max;
+  const most = Math.max(min, Math.min(max, seen));
+  const wish = Math.round(Math.min(part[field], most) + by);
+  const size = clamp(wish, min, most);
+  const parts = design.parts.map((one) => (one === part ? { ...one, [field]: size } : one));
+  return { design: valid({ ...design, parts }), stopped: whyNot() };
+
+  function whyNot(): Stopped | undefined {
+    if (size === wish) return undefined;
+    if (size < wish && most < max) return 'as thick as its body';
+    if (field === 'length') return size < wish ? 'longest' : 'shortest';
+    return size < wish ? 'widest' : 'thinnest';
+  }
+}
+
+export type HeadStyle = PartOf<'head'>['style'];
+
+/** Gives the head another style. It keeps its size. */
+export const withHead = (design: Design, style: HeadStyle): Design =>
+  valid({
+    ...design,
+    parts: design.parts.map((part) => (part.type === 'head' ? { ...part, style } : part)),
+  });
 
 /** Moves a pair of legs towards the head, or back. It stops at the next pair rather than push it along. */
 export function slideLegs(design: Design, id: number, by: number): Shaped {

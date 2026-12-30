@@ -31,6 +31,9 @@ export function easeTo(now: Volume[], to: Volume[], seconds: number, pace: numbe
       fromRadius: mix(from.fromRadius, target.fromRadius),
       toRadius: mix(from.toRadius, target.toRadius),
       tall: mix(from.tall, target.tall),
+      ...(target.snout === undefined
+        ? {}
+        : { snout: mix(from.snout ?? target.snout, target.snout) }),
     };
   });
   return farthest < TINY ? to : eased;

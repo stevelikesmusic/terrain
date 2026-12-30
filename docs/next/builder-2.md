@@ -37,6 +37,10 @@ Mac once, for before and after together.
 - The demo's `skirt` in `demos/bodies/src/creature.ts` walks round a trunk instead of being pushed sideways: use the idea.
 - `builder` is changing how creatures move at the same time: agree with `builder` before you touch `shared/movement`.
 
+## Later, in a task of its own: the world responds to creatures
+The user: "as a snake like creature the grass goes through the body. We can have the grass and environment respond to the creature in a
+separate slice of work." Don't start on it here, but don't make it harder either.
+
 ## How
 Tests first. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Ask
 `reviewer` for each review. Message `leader` when a pull request is approved and green, or when you're blocked.

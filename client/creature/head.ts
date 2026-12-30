@@ -2,7 +2,7 @@ import type { Going } from './going.ts';
 import { clamp, mix, Spring, soft, wrap } from './numbers.ts';
 import type { Rest, Turn } from './posing.ts';
 
-/** How eagerly a head of this size turns. A bigger one is slower. */
+/** How eagerly a head of this size turns. A bigger one is heavier, so it is slower and nods deeper. */
 const EAGER = { value: 9, atMetres: 0.18 };
 /** How far it looks around, to the side and up or down, in radians. */
 const GLANCE = { aside: 0.8, up: 0.3 };
@@ -27,7 +27,9 @@ export class Head {
   constructor(rest: Rest, random: () => number, far: number) {
     this.#random = random;
     this.#far = far;
-    const eager = EAGER.value * clamp(Math.sqrt(EAGER.atMetres / rest.headRadius), 0.6, 1.4);
+    // As if it were a ball of the same weight.
+    const size = Math.cbrt((rest.headRadius ** 2 * (rest.headLong + rest.headRadius)) / 2);
+    const eager = EAGER.value * clamp(EAGER.atMetres / size, 0.55, 1.4);
     this.#aside = new Spring(eager, 0.9);
     this.#up = new Spring(eager, 0.9);
     this.#nod = new Spring(eager * 1.3, 0.45);

@@ -1,25 +1,14 @@
-# Next task for `builder`: the head, the tail and what there is to grow
+# Next task for `builder`: every body walks its own way
 
 You build the creatures of Terrain. Your last handoff is the newest comment on
-[60](https://github.com/stevelikesmusic/terrain/pull/60). Pull request 1, whole-body movement
-([59](https://github.com/stevelikesmusic/terrain/pull/59)), is on main, and the user finds it "looking very decent". 60 fixes the two
-faults they found in it. **If `reviewer` asks for changes on 60, make them first**, on its branch. Start pull request 2 from main if 60
-has merged, and otherwise from 60's branch.
+[61](https://github.com/stevelikesmusic/terrain/pull/61): the growth bar, the tail and the head. Start from main once it is merged. Your
+worktree is `terrain-own-walk`.
 
-## Pull request 2: the head, the tail and what there is to grow
-The user: "It'd be helpful to see what the growth budget is so we know what we can work with. It'd also be fun to stretch the tail
-length or modify the head shape. Right now, we stretch the whole body by the head or tail but can't adjust those body parts."
-- A growth bar, always in sight in the creature builder: how much is used and how much is left. It moves while you pull, and shows
-  what a change will take before you let go. A child of 7 understands it without reading. The total stays 100 and in the tuning file.
-- The tail has its own dots for length and thickness; the head for length and width, and a choice of its style. Pulling them changes
-  only that part, and it's clear which dots pull the body and which pull the head or tail. Undo works for all of it.
-- The saved design already has these lengths, widths and styles, so no new format is needed. The limits stay as they are.
-- The new sizes change how the creature moves: a long tail swings longer, a big head is heavier.
-- A body without legs lies down in the creature builder as it does in the valley.
+**Done when** a long body, a round one, a tall one and one without legs each move in a way that fits them, at a pace of their own,
+and the user can feel the difference between two creatures they made.
 
-When it is approved, write your handoff and stop: you're cleared before pull request 3.
-
-## Pull request 3: every body walks its own way
+- Branch `a2-own-pace` has the pace, worked out on the server, with tests. It starts from an old main: take only `c0f6549` and
+  `1fe4fb5`. The mutation check hasn't run on it.
 - Bring the legs' walk from `a1-walk` (`client/creature/WALKING.md`), so bodies with 1 to 4 pairs of legs all move believably and
   feet don't slide: walking, running, starting, stopping, turning and slopes.
 - The pace comes from the biology rules, on the server too, worked out from the saved creature and never from what a browser says.
@@ -27,6 +16,9 @@ When it is approved, write your handoff and stop: you're cleared before pull req
   fastest. Numbers stay configurable.
 - The user is happy with the tall body's legs as they are, although they cross. Keep that look.
 - Bumping legs are paused (the plan says until before J4). Don't work on them here.
+
+- `reviewer` found two small gaps in the tests of [61](https://github.com/stevelikesmusic/terrain/pull/61#issuecomment-8209381872). Close
+  them here: the line that overshoots beside a short piece, and the width dot on a head that gets wider.
 
 ## Not in this task
 Friends' creatures, sound, names, new parts, skin. Friends' creatures come right

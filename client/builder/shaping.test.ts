@@ -15,8 +15,11 @@ import {
   paint,
   reachAgain,
   removeLegs,
+  resize,
+  type Size,
   slideLegs,
   stretch,
+  withHead,
 } from './shaping.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 
@@ -66,6 +69,59 @@ describe('fattening', () => {
   test('stops at the widest and the thinnest, and says so', () => {
     expect(fatten(starter, 0.5, 50_000).stopped).toBe('widest');
     expect(fatten(starter, 0.5, -50_000).stopped).toBe('thinnest');
+  });
+});
+
+describe('the head and the tail', () => {
+  const sizeOf = (design: Design, [type, field]: Size) => partsOf(design, type)[0]?.[field] ?? 0;
+  const SIZES: Size[] = [
+    ['head', 'length'],
+    ['head', 'width'],
+    ['tail', 'length'],
+    ['tail', 'width'],
+  ];
+
+  test.each(SIZES)('%s %s changes by as much as it is pulled, and nothing else does', (...size) => {
+    for (const by of [-60, 30]) {
+      const { design, stopped } = resize(starter, size, by);
+      expect(sizeOf(design, size)).toBe(sizeOf(starter, size) + by);
+      expect(stopped).toBeUndefined();
+      expect(resize(design, size, -by).design).toEqual(starter);
+    }
+  });
+
+  test.each([
+    [['head', 'length'], 600, 'longest', 80, 'shortest'],
+    [['head', 'width'], 500, 'widest', 60, 'thinnest'],
+    [['tail', 'length'], 2500, 'longest', 100, 'shortest'],
+  ] as const)('%s stops at %d mm, and says so', (size, most, whyMost, least, whyLeast) => {
+    const long = resize(starter, [...size], 100_000);
+    expect([sizeOf(long.design, [...size]), long.stopped]).toEqual([most, whyMost]);
+    const short = resize(starter, [...size], -100_000);
+    expect([sizeOf(short.design, [...size]), short.stopped]).toEqual([least, whyLeast]);
+  });
+
+  test('a tail gets no thicker than the body it grows from, which can be made wider first', () => {
+    const { design, stopped } = resize(starter, ['tail', 'width'], 1000);
+    expect(stopped).toBe('as thick as its body');
+    const rounder = fatten(design, 0, 300).design;
+    const more = resize(rounder, ['tail', 'width'], 1000).design;
+    expect(sizeOf(more, ['tail', 'width'])).toBeGreaterThan(
+      sizeOf(design, ['tail', 'width']) + 100,
+    );
+  });
+
+  test('a tail thicker than it can be shown gets thinner from the first pull on', () => {
+    const slim = fatten(starter, 0, -5000).design;
+    const shown = resize(slim, ['tail', 'width'], 0).design;
+    const thinner = resize(slim, ['tail', 'width'], -5).design;
+    expect(sizeOf(thinner, ['tail', 'width'])).toBe(sizeOf(shown, ['tail', 'width']) - 5);
+  });
+
+  test('a head can have another style, and keeps its size', () => {
+    const long = withHead(starter, 'long');
+    expect(partsOf(long, 'head')[0]).toEqual({ ...partsOf(starter, 'head')[0], style: 'long' });
+    expect(withHead(long, 'round')).toEqual(starter);
   });
 });
 
@@ -183,6 +239,12 @@ test('whatever a player does, in any order, the creature can always be saved and
         (design: Design) =>
           fatten(design, share, mm).design,
     ),
+    fc.tuple(fc.constantFrom('head', 'tail'), fc.constantFrom('length', 'width'), by).map(
+      ([type, field, mm]) =>
+        (design: Design) =>
+          resize(design, [type, field], mm).design,
+    ),
+    fc.constantFrom('round', 'long').map((style) => (design: Design) => withHead(design, style)),
     pull((design, id, mm) => slideLegs(design, id, mm).design),
     pull((design, id, mm) => lengthenLegs(design, id, mm).design),
     pull((design, id) => removeLegs(design, id)),

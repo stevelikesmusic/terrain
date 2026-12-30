@@ -44,6 +44,108 @@ describe('the drawing of a body', () => {
     expect(right - left).toBeLessThan(0.53);
   });
 
+  describe('its head', () => {
+    const headed = (head: object) =>
+      change(starter, (d) => {
+        for (const part of partsOf(d, 'head')) Object.assign(part, head);
+      });
+    /** The skin in front of the neck, without the eyes. */
+    const skull = (head: object) => {
+      const design = headed(head);
+      const { volumes } = quickStanding(design);
+      const neck = volumes.find(({ of }) => of === 'head') as Volume;
+      const eyeless = { ...design, parts: design.parts.filter(({ type }) => type !== 'eye') };
+      const { positions } = bodyShape(eyeless, volumes, 'low');
+      const points = Array.from({ length: positions.length / 3 }, (_, i) => ({
+        x: Math.abs(positions[i * 3] as number),
+        ahead: (positions[i * 3 + 2] as number) - neck.from.z,
+      })).filter(({ ahead }) => ahead > 0);
+      const long = Math.max(...points.map(({ ahead }) => ahead));
+      /** How wide it is between these two shares of its length. */
+      const wide = (from: number, to: number) =>
+        2 *
+        Math.max(
+          ...points
+            .filter(({ ahead }) => ahead >= from * long && ahead <= to * long)
+            .map(({ x }) => x),
+        );
+      return { long, wide };
+    };
+
+    test.each([
+      [360, 360],
+      [360, 500],
+      [200, 500],
+      [600, 200],
+    ])('is as long and as wide as its player made it: %d by %d mm', (length, width) => {
+      for (const style of ['round', 'long']) {
+        const { long, wide } = skull({ length, width, style });
+        expect(Math.abs(long * 1000 - length)).toBeLessThan(length * 0.2);
+        expect(Math.abs(wide(0, 1) * 1000 - width)).toBeLessThan(width * 0.08);
+      }
+    });
+
+    test('narrows to a snout when its style is long, and stays round otherwise', () => {
+      const narrows = (style: string) => {
+        const { wide } = skull({ style });
+        return wide(0.7, 0.85) / wide(0, 1);
+      };
+      expect(narrows('long')).toBeLessThan(narrows('round') * 0.8);
+    });
+
+    test('has its smile at the end of its snout', () => {
+      const design = headed({ style: 'long', length: 600, width: 260 });
+      const { volumes } = quickStanding(design);
+      const neck = volumes.find(({ of }) => of === 'head') as Volume;
+      const { positions, colors } = bodyShape(design, volumes, 'low');
+      const ahead: number[] = [];
+      // Darker than the skin, and not as black as the pupils.
+      for (let i = 0; i < colors.length; i += 3) {
+        const red = colors[i] as number;
+        if (red > 0.1 && red < 0.3) ahead.push((positions[i + 2] as number) - neck.from.z);
+      }
+      expect(ahead.length).toBeGreaterThan(0);
+      expect(Math.max(...ahead)).toBeGreaterThan(0.545);
+    });
+
+    test('never gets smaller than its eyes', () => {
+      const design = headed({ length: 80, width: 60 });
+      const { volumes } = quickStanding(design);
+      const neck = volumes.find(({ of }) => of === 'head') as Volume;
+      const { positions, colors } = bodyShape(design, volumes, 'low');
+      const eyes = Array.from({ length: positions.length / 3 }, (_, i) => i * 3)
+        .filter((i) => Math.min(...colors.subarray(i, i + 3)) > 0.9)
+        .map((i) => [...positions.subarray(i, i + 3)] as [number, number, number]);
+      expect(eyes.length).toBeGreaterThan(0);
+      // On its left and on its right, none of them reaches over the middle.
+      const right = eyes.slice(0, eyes.length / 2).map(([x]) => x);
+      expect(Math.max(...right)).toBeLessThan(0.005);
+      for (const [, y] of eyes) expect(y - neck.from.y).toBeGreaterThan(-0.03);
+    });
+  });
+
+  test('lights up the part that is pulled, and only that', () => {
+    const { volumes } = quickStanding(starter);
+    const plain = bodyShape(starter, volumes, 'low');
+    const [rump, neck] = [
+      volumes.find(({ of }) => of === 'trunk'),
+      volumes.find(({ of }) => of === 'head'),
+    ];
+    const lit = (part: 'head' | 'tail' | 'body') => {
+      const { colors, positions } = bodyShape(starter, volumes, 'low', undefined, part);
+      const places: number[] = [];
+      for (let i = 0; i < colors.length; i += 3)
+        if (colors[i + 2] !== plain.colors[i + 2]) places.push(positions[i + 2] as number);
+      return [Math.min(...places), Math.max(...places)] as const;
+    };
+    expect(lit('tail')[0]).toBeLessThan(-0.25);
+    expect(lit('tail')[1]).toBeLessThan((rump?.from.z ?? 0) + 0.05);
+    // The rings of the neck are tilted, so these two overlap a little.
+    expect(lit('head')[0]).toBeGreaterThan((neck?.from.z ?? 0) - 0.1);
+    expect(lit('body')[0]).toBeGreaterThan(-0.05);
+    expect(lit('body')[1]).toBeLessThan((neck?.from.z ?? 0) + 0.1);
+  });
+
   test.each([
     ['two legs', strider],
     ['six legs', trundler],

@@ -3,7 +3,7 @@ import { nearestValid } from '@terrain/shared/design/nearest.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
-import { change, withoutParts } from '@terrain/shared/testing/bodies.ts';
+import { change, partsOf, withoutParts } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
 import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
@@ -205,6 +205,56 @@ describe('in a turn', () => {
   });
 });
 
+describe('the size of a part shows in how it moves', () => {
+  const sized = (type: 'head' | 'tail', length: number, width: number) =>
+    change(starter, (d) => {
+      for (const part of partsOf(d, type)) Object.assign(part, { length, width });
+    });
+
+  test('a long tail swings to and fro more slowly than a short one', () => {
+    /** How often its first piece changes the way it swings, in half a minute of standing. */
+    const turns = (length: number) => {
+      const swings = creature(sized('tail', length, 190))
+        .go(30)
+        .map(({ back, tail }) =>
+          wrap(endsToward(tail.slice(0, 2)) + Math.PI - endsToward(back.slice(0, 2))),
+        );
+      const ways = swings.slice(1).map((swing, i) => Math.sign(swing - (swings[i] ?? 0)));
+      return ways.slice(1).filter((way, i) => way !== ways[i]).length;
+    };
+    expect(turns(2400)).toBeLessThan(turns(300) * 0.7);
+  });
+
+  test('a long tail takes longer to come round after a turn', () => {
+    /** Frames until the tip points the way the body has turned, for good. */
+    const late = (length: number) => {
+      const { go } = creature(sized('tail', length, 190), { calm: true });
+      go(1.5, { heading: 0 });
+      const seen = go(4, { heading: Math.PI / 2 });
+      return seen.findLastIndex(({ tail }) => {
+        const tip = wrap(endsToward(tail) + Math.PI);
+        return Math.abs(wrap(tip - Math.PI / 2)) > 0.15;
+      });
+    };
+    expect(late(2400)).toBeGreaterThan(late(300) * 1.3);
+  });
+
+  test('a big head is heavier: it turns later than a small one', () => {
+    /** How far it looks into a turn that has just begun, seen from its body. */
+    const ahead = (length: number, width: number) => {
+      const { go } = creature(sized('head', length, width));
+      go(2, { heading: 0 });
+      const { head, place } = last(go(0.15, { heading: Math.PI / 2 }));
+      return wrap(head.faces - place.heading);
+    };
+    // In radians. This early, all of them are still behind the way the body will face.
+    const usual = ahead(360, 360);
+    expect(ahead(600, 500)).toBeLessThan(usual - 0.06);
+    expect(ahead(600, 360)).toBeLessThan(usual - 0.02);
+    expect(ahead(120, 120)).toBeGreaterThan(usual + 0.06);
+  });
+});
+
 describe('a body without legs', () => {
   const long: [string, Design][] = [
     ['a long one', ribbon],
@@ -402,6 +452,31 @@ test.each([
   const torn = seen.filter((_, i) => i % 3 === 0).map((one) => tornSkin(design, one.volumes));
   // A fold as large as a coin, where the whole skin is over a square metre.
   expect(Math.max(...torn)).toBeLessThan(5);
+});
+
+test.each(
+  [
+    [200, 360],
+    [300, 500],
+    [200, 500],
+    [80, 500],
+    [80, 360],
+    [600, 500],
+    [600, 60],
+    [80, 60],
+  ].flatMap(([length, width]) =>
+    (['round', 'long'] as const).map((style) => ({ length, width, style })),
+  ),
+)('the skin of a $style head of $length by $width mm is whole, also while it moves', (size) => {
+  for (const body of [starter, legless]) {
+    const design = change(body, (d) => {
+      for (const head of partsOf(d, 'head')) Object.assign(head, size);
+    });
+    const { go } = creature(design);
+    const seen = [...go(0.5), ...go(0.7, { heading: 1.2 })].filter((_, i) => i % 6 === 0);
+    const torn = seen.map((one) => tornSkin(design, one.volumes));
+    expect(Math.max(...torn)).toBeLessThan(5);
+  }
 });
 
 const SLOPES: [string, NonNullable<Life['groundAt']>][] = [
