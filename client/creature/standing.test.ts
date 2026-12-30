@@ -1,4 +1,5 @@
-import type { Design } from '@terrain/shared/design/format.ts';
+import type { Design, Part } from '@terrain/shared/design/format.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 import { stanceOf } from '@terrain/shared/movement/stance.ts';
 import { change, partsOf, withoutParts } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
@@ -8,7 +9,7 @@ import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { touching } from './overlap.ts';
 import type { Point } from '@terrain/shared/movement/point.ts';
-import { type StandingBody, standing } from './standing.ts';
+import { quickStanding, type StandingBody, standing } from './standing.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -21,6 +22,51 @@ const legLengths = (lengths: number[]) =>
       leg.length = lengths[i] ?? leg.length;
     });
   });
+
+/** A body that lies on its belly with four pairs of weak legs. A knee of one used to reach into the ground. */
+function lyingOnWeakLegs(): Design {
+  const [leg] = partsOf(trundler, 'leg');
+  const [foot] = partsOf(trundler, 'foot');
+  // Length, width, depth and bend.
+  const spine = [
+    [125, 315, 100, 13],
+    [266, 150, 148, -4],
+    [282, 322, 75, 0],
+    [261, 189, 111, -40],
+    [209, 375, 64, -5],
+    [127, 284, 68, -8],
+    [188, 185, 66, -39],
+    [166, 157, 136, 7],
+    [189, 211, 83, 24],
+    [259, 281, 60, -28],
+    [125, 265, 60, -5],
+  ] as const;
+  // Along, around, length, width and knee, and then the length and width of its foot.
+  const legs = [
+    [0, 141, 918, 304, 36, 54, 235],
+    [14, 63, 707, 174, 68, 36, 106],
+    [25, 62, 634, 210, 33, 302, 357],
+    [37, 84, 719, 211, 34, 100, 136],
+  ] as const;
+  return change(withoutParts(starter, 'leg', 'foot'), (d) => {
+    for (const head of partsOf(d, 'head')) Object.assign(head, { length: 600, width: 245 });
+    for (const tail of partsOf(d, 'tail')) Object.assign(tail, { length: 598, width: 374 });
+    d.spine = spine.map(([length, width, depth, bend]) => ({
+      length,
+      width,
+      depth,
+      bend,
+      hardness: 30,
+    }));
+    legs.forEach(([along, around, length, width, knee, footLength, footWidth], i) => {
+      const id = 50 + i;
+      d.parts.push(
+        { ...leg, id, along, around, length, width, knee } as Part,
+        { ...foot, id: id + 10, on: id, length: footLength, width: footWidth } as Part,
+      );
+    });
+  });
+}
 
 /** Random designs, and how they stand. */
 async function some(designs: fc.Arbitrary<Design>, runs: fc.Parameters<[Design]>) {
@@ -150,6 +196,20 @@ describe('legs', () => {
 });
 
 describe('parts of a body', () => {
+  test('a knee of a weak leg does not reach into the ground', () => {
+    const body = standing(lyingOnWeakLegs());
+    expect(body.carriedBy).toBe('belly');
+    expect(Math.min(...body.volumes.map(lowest))).toBeCloseTo(0, 3);
+  });
+
+  test('nothing sinks into the ground while a body is being shaped either', async () => {
+    const isAbove = (design: Design) => {
+      expect(Math.min(...quickStanding(design).volumes.map(lowest))).toBeGreaterThan(-0.0005);
+    };
+    await fc.assert(fc.property(randomDesign, isAbove), randomRuns(1000));
+    await fc.assert(fc.property(crowdedLegs, isAbove), randomRuns(1000));
+  });
+
   test('nothing sinks into the ground', () => {
     everyBody(({ volumes }) => {
       expect(Math.min(...volumes.map(lowest))).toBeGreaterThan(-0.002);
