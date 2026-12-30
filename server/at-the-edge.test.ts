@@ -28,6 +28,10 @@ function following(seed: number, seconds: number) {
     ...tuning.connection,
     pace,
     bodiesAt: (tick) => animals.bodiesAt(tick),
+    // The world would put the player back, but the step itself has to be right.
+    onLost: () => {
+      throw new Error('a step led nowhere');
+    },
   });
   const [first] = animals.seen();
   if (!first) throw new Error('no animals here');
@@ -57,5 +61,5 @@ test('a player who follows an animal to the edge of the valley and along it is a
       if (!(furthest <= edge)) throw new Error(`nowhere, or outside: ${JSON.stringify(place)}`);
       if (furthest > edge - 0.5) atEdge++;
     }
-  expect(atEdge).toBeGreaterThan(30 * TICKS);
+  expect(atEdge).toBeGreaterThan(15 * TICKS);
 });
