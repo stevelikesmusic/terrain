@@ -41,14 +41,27 @@ export function readyTrunks(): number {
   return [...squares.values()].reduce((total, things) => total + things.length, 0);
 }
 
+/** The trees and saplings in every square that is at most this far away. */
+function thingsBy(x: number, z: number, metres: number) {
+  squares ??= sorted();
+  const square = (value: number) => Math.floor(value / cell);
+  const close: Thing[] = [];
+  for (let east = square(x - metres); east <= square(x + metres); east++)
+    for (let south = square(z - metres); south <= square(z + metres); south++)
+      close.push(...(squares.get(`${east},${south}`) ?? []));
+  return close;
+}
+
+/** Every trunk that a creature could touch which reaches this far from here. */
+export const trunksNear = (x: number, z: number, metres: number): Trunk[] =>
+  // Trunks are far thinner than a square is wide.
+  thingsBy(x, z, metres + cell)
+    .map((one) => ({ x: one.x, z: one.z, keep: one.radius }))
+    .filter((trunk) => Math.hypot(trunk.x - x, trunk.z - z) - trunk.keep < metres);
+
 /** The trunk that is nearest to touching a creature of this width here, if one is close by. */
 export function nearestTrunk(x: number, z: number, room: number): Trunk | undefined {
-  squares ??= sorted();
-  const [column, row] = [Math.floor(x / cell), Math.floor(z / cell)];
-  const close: Thing[] = [];
-  for (let east = column - 1; east <= column + 1; east++)
-    for (let south = row - 1; south <= row + 1; south++)
-      close.push(...(squares.get(`${east},${south}`) ?? []));
+  const close = thingsBy(x, z, cell);
   // How wide the creature is does not change which is nearest.
   const gaps = close.map((one) => Math.hypot(x - one.x, z - one.z) - one.radius);
   const one = close[gaps.indexOf(Math.min(...gaps))];

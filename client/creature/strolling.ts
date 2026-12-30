@@ -1,3 +1,4 @@
+import type { Trunk as TreeTrunk } from '@terrain/shared/movement/around-trunks.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { add, clamp, type Point } from '@terrain/shared/movement/point.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
@@ -20,6 +21,7 @@ import {
   type Turn,
   turned,
 } from './posing.ts';
+import { type Bender, benderFor } from './round-trunks.ts';
 import { Slither } from './slither.ts';
 import { atLeastUp, type StandingBody, type StandingLeg } from './standing.ts';
 import { Tail } from './tail.ts';
@@ -61,6 +63,8 @@ export interface StrollOptions {
   calm?: boolean;
   /** From 0 to 1. Decides where it looks. */
   random?: () => number;
+  /** The tree trunks within so many metres, for its rear and its tail to bend round. Without it, there are none. */
+  trunksNear?: (x: number, z: number, metres: number) => readonly TreeTrunk[];
 }
 
 interface Leg extends WalkingLeg {
@@ -88,6 +92,8 @@ interface Life {
   tail: Tail;
   head: Head;
   slither: Slither | undefined;
+  /** Bends its rear and its tail round trunks. */
+  round: Bender;
   seconds: number;
   breaths: number;
   effort: number;
@@ -111,6 +117,7 @@ export class Stroll {
   volumes: Volume[] = [];
   readonly #calm: boolean;
   readonly #random: () => number;
+  readonly #trunksNear: NonNullable<StrollOptions['trunksNear']>;
   #rest!: Rest;
   #legs: Leg[] = [];
   /** The legs that it stands on, in the order of their feet. */
@@ -122,7 +129,11 @@ export class Stroll {
   #last: Place | undefined;
   #life: Life | undefined;
 
-  constructor(body: StandingBody, { calm = false, random = Math.random }: StrollOptions = {}) {
+  constructor(
+    body: StandingBody,
+    { calm = false, random = Math.random, trunksNear = () => [] }: StrollOptions = {},
+  ) {
+    this.#trunksNear = trunksNear;
     this.#calm = calm;
     this.#random = random;
     this.take(body);
@@ -214,6 +225,7 @@ export class Stroll {
             winds,
             this.#legs.map(({ piece }) => piece),
           ),
+      round: benderFor(rest, isCarried),
       tail: new Tail(rest, going.yaw, lively * amounts.tail.value),
       head: new Head(rest, this.#random, amounts.head.value * (this.#calm ? CALM.head : 1)),
       seconds: 0,
@@ -321,6 +333,7 @@ export class Stroll {
         tail: tail.joints(at(standing.trunk, 0), root, going.yaw),
       };
     }
+    pose = life.round.bend(pose, this.#trunksBy(life, groundAt), seconds, going.yawRate);
     const deep = mix(BREATHS.resting, BREATHS.running, life.effort) * amounts.breath.value;
     const breath = deep * (0.5 - 0.5 * Math.cos(life.breaths * 2 * Math.PI));
     this.volumes = posed(rest, pose, under, breath).concat(
@@ -331,6 +344,14 @@ export class Stroll {
         const foot = { at: ankle, twist: wrap(yaw - going.yaw) };
         return this.#reach(leg, this.#hip(leg, back, pose, under), foot, under);
       }),
+    );
+  }
+
+  /** The trunks that its rear could reach, in its own space. */
+  #trunksBy({ going: { x, z }, round }: Life, groundAt: GroundAt) {
+    const near = this.#trunksNear(x, z, round.reach);
+    return new Map(
+      near.map((one) => [`${one.x},${one.z}`, { ...one, ...this.#inOwnSpace(one, 0, groundAt) }]),
     );
   }
 

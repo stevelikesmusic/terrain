@@ -1,42 +1,46 @@
-# Next task for `builder-2`: saplings that stop creatures
+# Next task for `builder-2`: water
 
-You build the world of Terrain. Your worktree for this is `terrain-saplings`, new and already on branch `b2-solid-saplings`. Leave
-`terrain-plants` as it is: the user runs the grass from there. Your last pull request is
-[78](https://github.com/stevelikesmusic/terrain/pull/78): grass that parts and lies flat where creatures go. Your handoff is
-[in its comments](https://github.com/stevelikesmusic/terrain/pull/78#issuecomment-8223906262).
+You build the world of Terrain. Two things, in this order of importance:
 
-**Why:** the user tried 78 and liked the grass, but not the saplings: "i don't like the saplings tipping at all. let's give them the same
-behavior as colliding with trees for now. lets not move the plants or flowers either. we'll have to design something else entirely."
+1. **[82](https://github.com/stevelikesmusic/terrain/pull/82), solid saplings, comes first whenever it can move.** It waits for
+   [80](https://github.com/stevelikesmusic/terrain/pull/80) (tails) and two fixes by `builder`. `leader` writes when each is in. Then
+   merge `main` into it, check tails against saplings, and ask `reviewer` for the full review. Worktree `terrain-saplings`.
+2. **Water, while 82 waits.** New worktree and branch, from today's `main`:
+   `git -C ~/dev/terrain worktree add ~/dev/terrain-water -b b2-water-look origin/main`, then `pnpm install` there.
 
-[77](https://github.com/stevelikesmusic/terrain/pull/77) (solid animals) is merged, so start from today's `main`. 78 is approved and waits
-for the user's last look at the grass. `leader` merges it, and you bring it in afterwards. If the user wants the trail changed, `leader`
-tells you.
+**Why:** the user asked for "water collisions, the underwater view, and swimming". Today a creature walks along the riverbed as if the
+water weren't there. The plan has it in J1 of the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md).
 
-## What to make
-- A creature goes round a sapling as it goes round a tree trunk: same rules, same feel. Animals do too. Use what trunks use
-  (`shared/world/trunks.ts`, `shared/movement/around-trunks.ts`), without a special case for saplings.
-- **The server has to know where they are.** Today only a device on High places and draws saplings (`client/world/undergrowth.ts`,
-  `plant-counts.json`). Their places move to the shared valley, beside trees, shrubs and ferns.
-- **Nobody bumps into something they can't see.** Every setting draws every sapling that can stop a creature, Low too, with the simple
-  models. A sapling that's near is never faded out completely.
-- **Nobody gets stuck.** Saplings stand in groups of 2 to 4 now, close together, and there are more of them than trees. Keep enough room
-  between saplings, trees and water for the widest creature the builder allows. Use fewer of them if that's needed, and keep the woods
-  looking full with bushes and ferns, which still stop nobody.
-- None grows where players start. A saved creature that wakes up inside a sapling is moved clear of it, as with trunks.
-- Saplings that hide your creature go on fading as they do now.
+## Part 1: how water looks, above and below (start here)
+This touches only the client, so it doesn't clash with `builder`'s changes in `shared/movement/walk.ts`.
+- With the camera under the surface: murky light in the water's colour that swallows what's far, darker with depth, following the time of
+  day. The surface is seen from below. Passing through the surface is clean: no flicker, and no half-dry picture.
+- With the camera above: you can still make out a creature in the shallows, and less of it the deeper it is.
+- The follow camera works on both sides of the surface, and doesn't bob in and out of it when the creature is near the top.
+- Low gets a simpler version that still reads as water. It works in the river, the stream and the ponds.
+- What's there now: `client/world/valley-view.ts`, `waterMesh` in `client/world/meshes.ts`, and `waterAt` in `shared/world/valley.ts`.
 
-## Checks
-- Tests first. Test with random bodies that nobody is trapped among saplings, trees and water, and that a device foresees the same way
-  round as the server takes.
-- This changes the server's rules, so say so in the pull request: `leader` reads it too.
-- Look at it in the game on High and Low: a small, a large and a legless creature, in thick woods, at a run.
-- Frame times on High and Low need a quiet Mac. Ask `leader` first.
-- A short film on a branch of its own, and how the user can try it.
+## Part 2: wading, floating and swimming (own branch and pull request)
+Start when `builder`'s fix for a creature held still at a sapling is in `main`, because both change `walk.ts`. `leader` tells you.
+- **Wading:** the deeper the water on this body, the slower it goes. A tall creature wades where a small one swims.
+- **Floating and swimming:** once the water would carry it, the body floats at the surface and moves at its own `swimSpeed`
+  (`shared/biology/body.ts`). Any body can swim. From wading to swimming and back is gradual, with no jump in height or speed.
+- **The server decides**, by one shared rule that the device foresees with, as on land. Banks and trunks still stop a swimmer, and it can
+  always get out again: no bank traps it.
+- A saved creature that wakes on the riverbed comes up to the surface.
+- Animals go on staying out of the water. Their rules don't change.
+- Numbers for balance go in the tuning files. Tests first, with random bodies: nobody is stuck, no place is ever not a number, and the
+  device and the server agree.
+- It changes the server's rules, so say so in the pull request: `leader` reads it too.
 
 ## Not in this task
-Bushes, flowers, ferns and big leaves stay still and stop nobody. How they respond will be designed anew with the user first.
+- The body's own swimming movement (strokes, tail beats). `leader` decides who makes it after part 2. Until then the body floats, and must
+  not run on the spot.
+- Diving down, running out of air, drowning, currents, fish, and water plants. Swimmers stay at the surface for now.
 
 ## How
-The Mac is often busy: run the tests that touch your change, and let GitHub run the full suites. Commit and push after each working step.
-The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Ask `reviewer` for each
-review. Message `leader` when a pull request is approved and green, or when you're blocked.
+- **No speed tests until `leader` says the Mac is free.** Keep old and new builds so they can be compared later.
+- Run the tests that touch your change, and let GitHub run the full suites. Commit and push after each working step.
+- Stills or a short film on a branch of its own, and how the user can try it.
+- The repository is public: no names of children, invites, addresses or personal folder paths in anything you post.
+- Ask `reviewer` for each review. Message `leader` when a pull request is approved and green, or when you're blocked.
