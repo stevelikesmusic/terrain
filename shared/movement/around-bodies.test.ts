@@ -20,8 +20,7 @@ const across: Body = { x: 0, z: 0, heading: Math.PI / 2, behind: 0.3, ahead: 0.6
 const COMPASS = [0, 1, 2, 3, 4, 5, 6, 7].map((eighth) => (eighth * Math.PI) / 4);
 
 /** How far a creature that is only as long as it is wide is from touching this body. Below nothing, it is in it. */
-const gap = (place: Place, body: Body) =>
-  gapBetween({ ...place, behind: 0, ahead: 0, room }, body);
+const gap = (place: Place, body: Body) => gapBetween({ ...place, behind: 0, ahead: 0, room }, body);
 
 function pushing(from: Place, push: Push, bodies: Body[], ticks: number) {
   const places = [from];
@@ -76,17 +75,45 @@ test('nobody is shoved: a creature that a body has walked into stays where it is
   }
 });
 
-test('a creature between bodies that leave no way through waits, without trembling or getting into one', () => {
-  const wall = [-1.2, 0, 1.2].map((x) => ({ ...across, x }));
-  const places = pushing({ x: 0.1, z: -2, heading: 0 }, { x: 0, z: 1, run: false }, wall, 150);
-  for (const place of places)
-    for (const body of wall) expect(gap(place, body)).toBeGreaterThan(-0.001);
+/** How often it turned one way and then back the other way. */
+function wavers(places: Place[]) {
   const turns = places
     .slice(1)
     .map(({ heading }, i) => heading - (places[i] as Place).heading)
-    .filter((turn) => Math.abs(turn) > 0.001);
-  const back = turns.filter((turn, i) => turn * (turns[i - 1] ?? turn) < 0);
-  expect(back.length).toBeLessThan(3);
+    .filter((turn) => Math.abs(turn) > 0.02);
+  return turns.filter((turn, i) => turn * (turns[i - 1] ?? turn) < 0).length;
+}
+
+test('a creature goes round a whole row of bodies that stand too close to pass between', () => {
+  const row = [-1.2, 0, 1.2].map((x) => ({ ...across, x }));
+  for (const x of [-0.4, 0.1, 0.3, 0.9]) {
+    const places = pushing({ x, z: -2, heading: 0 }, { x: 0, z: 1, run: false }, row, 150);
+    for (const place of places)
+      for (const body of row) expect(gap(place, body)).toBeGreaterThan(-0.001);
+    expect(places.at(-1)?.z).toBeGreaterThan(1.5);
+    // Aside, a little in and out at each of the two gaps, and back again behind them.
+    expect(wavers(places)).toBeLessThanOrEqual(5);
+  }
+});
+
+test('a creature that pushes into a dead end waits in it, without trembling or getting into a body', () => {
+  const pocket = [
+    { ...across, x: -0.15, z: 1 },
+    { ...across, x: -1, z: 0.4, heading: 0 },
+    { ...across, x: 1, z: 0.4, heading: 0 },
+  ];
+  for (const lean of [-0.3, 0, 0.3])
+    for (const run of [false, true]) {
+      const push = { x: lean, z: 1, run };
+      const places = pushing({ x: 0, z: -1, heading: 0 }, push, pocket, 150);
+      for (const place of places)
+        for (const body of pocket) expect(gap(place, body)).toBeGreaterThan(-0.001);
+      const end = places.slice(-90);
+      expect(Math.max(...steps(end))).toBeLessThan(0.001);
+      expect(wavers(end)).toBe(0);
+      const back = pushing(places.at(-1) as Place, { x: 0, z: -1, run }, pocket, 60);
+      expect(back.at(-1)?.z).toBeLessThan(-1);
+    }
 });
 
 test('a body beside a tree pushes nobody into the trunk', () => {
