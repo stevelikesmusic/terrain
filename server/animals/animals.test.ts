@@ -1,6 +1,7 @@
 import { isAllowed } from '@terrain/shared/biology/allowance.ts';
 import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
+import { type Body, gapBetween, sizeOf } from '@terrain/shared/movement/body-size.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { nearestTrunk } from '@terrain/shared/world/trunks.ts';
@@ -257,5 +258,120 @@ describe('a player among them', () => {
       return turns.filter(isBack).length / turns.length;
     });
     expect(Math.max(...days)).toBeLessThan(0.02);
+  });
+});
+
+describe('animals are solid', () => {
+  const size = sizeOf(starter, tuning.trunks);
+  const walker = paceOf(starter);
+  /** A valley with this many of them, closer together than usual, so that they are in each other's way. */
+  const crowded = (seed: number, groupSize = 10) =>
+    new Animals(kinds, {
+      tuning: { ...tuning, grazers: { ...tuning.grazers, groupSize, togetherMetres: 3 } },
+      paceOf,
+      chance: chances(seed),
+    });
+  const bodies = (animals: Animals): readonly Body[] => {
+    animals.remember(0);
+    return animals.bodiesAt(undefined);
+  };
+  /** Lets a tick pass, and says how close the two closest bodies are and who was entered further than before. */
+  const tick = (animals: Animals, players: (Place | Body)[]) => {
+    animals.tick(TICK, players);
+    return bodies(animals);
+  };
+  const pairs = (all: readonly Body[]) =>
+    all.flatMap((one, i) => all.slice(i + 1).map((other) => gapBetween(one, other)));
+
+  test('to each other, also in a crowd', () => {
+    for (const seed of [1, 2, 3]) {
+      const animals = crowded(seed);
+      let least = pairs(bodies(animals)).map(() => 0);
+      for (let i = 0; i < 4 * MINUTE; i++) {
+        const gaps = pairs(tick(animals, [far]));
+        // Some may stand in each other when they come to be. They only ever get out.
+        for (const [n, gap] of gaps.entries())
+          expect(gap).toBeGreaterThan(Math.min(0, least[n] as number) - 0.005);
+        least = i === 0 ? gaps : gaps.map((gap, n) => Math.max(gap, least[n] as number));
+      }
+    }
+  });
+
+  test('to a player who stands among them: none walks into them or turns its head into them', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const animals = crowded(seed);
+      watch(animals, MINUTE / 2);
+      const { x, z } = animals.seen()[0] as Place;
+      // Half a turn on, so that some are in the way and some come by.
+      const you: Body = { x: x + 0.9, z: z + 0.5, heading: seed, ...size };
+      let least = bodies(animals).map((one) => gapBetween(one, you));
+      for (let i = 0; i < MINUTE; i++) {
+        const gaps = tick(animals, [you]).map((one) => gapBetween(one, you));
+        for (const [n, gap] of gaps.entries())
+          expect(gap).toBeGreaterThan(Math.min(0, least[n] as number) - 0.005);
+        least = gaps.map((gap, n) => Math.max(gap, least[n] as number));
+      }
+    }
+  });
+
+  test('and yet a player always gets by, also where water, trees and several of them are in the way', () => {
+    const waits: number[] = [];
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const animals = crowded(seed);
+      watch(animals, MINUTE / 2);
+      // To each of them in turn, driving it to the water, and on to the other side of it.
+      let you: Place = { ...home, heading: 0 };
+      for (let n = 0; n < 6; n++) {
+        const one = () => animals.seen()[n] as Place;
+        for (let i = 0; i < 8 / TICK; i++) {
+          const push = { x: one().x - you.x, z: one().z - you.z, run: false };
+          you = walk(you, push, walker, TICK, bodies(animals));
+          tick(animals, [{ ...you, ...size }]);
+        }
+        const way = seed + n * 1.7;
+        const goal = { x: home.x + 20 * Math.sin(way), z: home.z + 20 * Math.cos(way) };
+        const straight = apart(you, goal) / walker.walkMetresPerSecond;
+        let ticks = 0;
+        for (; ticks < MINUTE && apart(you, goal) > 0.3; ticks++) {
+          const push = { x: goal.x - you.x, z: goal.z - you.z, run: false };
+          const long = Math.max(1, Math.hypot(push.x, push.z));
+          you = walk(
+            you,
+            { x: push.x / long, z: push.z / long, run: false },
+            walker,
+            TICK,
+            bodies(animals),
+          );
+          tick(animals, [{ ...you, ...size }]);
+        }
+        waits.push(ticks * TICK - straight);
+      }
+    }
+    // Beyond the time of the straight way, with a second for slowing down at its end.
+    expect(Math.max(...waits)).toBeLessThan(5);
+  });
+
+  test('and one that is held between a player and the water, trees or others gets away in the end', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const animals = crowded(seed, 6);
+      const one = () => animals.seen()[0] as Place;
+      let you: Place = { ...home, heading: 0 };
+      // Someone who keeps pushing it towards the water for half a minute.
+      for (let i = 0; i < MINUTE / 2; i++) {
+        const way = wayToWater(one());
+        const behind = { x: one().x - Math.sin(way), z: one().z - Math.cos(way) };
+        const push = { x: behind.x - you.x, z: behind.z - you.z, run: false };
+        you = walk(you, push, walker, TICK, bodies(animals));
+        tick(animals, [{ ...you, ...size }]);
+      }
+      const from = one();
+      // They stay where they are now, close to it, and it still finds its way out.
+      let most = 0;
+      for (let i = 0; i < MINUTE && most < tuning.animals.asideMetres; i++) {
+        tick(animals, [{ ...you, ...size }]);
+        most = Math.max(most, apart(one(), you), apart(one(), from));
+      }
+      expect(most).toBeGreaterThanOrEqual(tuning.animals.asideMetres);
+    }
   });
 });
