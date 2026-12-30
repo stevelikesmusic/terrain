@@ -17,6 +17,7 @@ import { openSaves, type Saves } from './saves.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
 import { openWorld, PLAYING_ELSEWHERE, SIGNED_OUT, WORLD_FULL } from './sockets.ts';
 import { NO_LIMITS } from './testing/no-limits.ts';
+import { World } from './world.ts';
 
 /** How fast the first creature is. */
 const movement = { walkMetresPerSecond: 2, runMetresPerSecond: 6, stopShortOfEdgeMetres: 0 };
@@ -321,6 +322,61 @@ test.each(['//', '/world?turn=%', 'http://', '*'])(
   },
 );
 
+/** What a device says that walks these steps towards +z. */
+const walk = (from: number, to: number) =>
+  JSON.stringify({
+    type: 'steps',
+    steps: Array.from({ length: to - from + 1 }, (_, i) => ({
+      number: from + i,
+      x: 0,
+      z: 1,
+      run: false,
+    })),
+  });
+
+describe('a player who would be nowhere', () => {
+  const told = [expect.stringContaining('keeps their last good place')];
+  /** Lets a new player walk a little way, and waits until the place they reached is saved. */
+  const walksAndIsSaved = async () => {
+    const { player, cookie } = newDevice();
+    const device = await join({ headers: { cookie } });
+    const from = device.sees(device.you)?.z ?? Number.NaN;
+    device.socket.send(walk(1, 10));
+    await device.until(() => device.latest()?.confirmed === 10);
+    await expect.poll(() => saves.placeOf(player)?.z).toBeGreaterThan(from);
+  };
+
+  test('stays where they were when a step leads nowhere, and the others are saved', async () => {
+    const { player, cookie } = newDevice();
+    const usual = movement.walkMetresPerSecond;
+    movement.walkMetresPerSecond = Number.NaN;
+    const lost = await join({ headers: { cookie } }).finally(() => {
+      movement.walkMetresPerSecond = usual;
+    });
+    const from = lost.sees(lost.you);
+    lost.socket.send(walk(1, 10));
+    await lost.until(() => lost.latest()?.confirmed === 10);
+    expect(lost.sees(lost.you)).toEqual(from);
+    await walksAndIsSaved();
+    expect(saves.placeOf(player)?.z).toBe(from?.z);
+    expect(complaints.splice(0)).toEqual(told);
+  });
+
+  test('keeps nobody else from being saved, even if the world has lost them', async () => {
+    const { player, cookie } = newDevice();
+    const lost = await join({ headers: { cookie } });
+    await expect.poll(() => saves.placeOf(player)).toBeDefined();
+    const good = saves.placeOf(player);
+    const { placeOf } = World.prototype;
+    vi.spyOn(World.prototype, 'placeOf').mockImplementation(function (this: World, id) {
+      return id === lost.you ? { x: Number.NaN, z: 0, heading: 0 } : placeOf.call(this, id);
+    });
+    await walksAndIsSaved();
+    expect(saves.placeOf(player)).toEqual(good);
+    expect(complaints.splice(0)).toEqual(told);
+  });
+});
+
 test('when saving fails, the game goes on and says so once each time it starts failing', async () => {
   const device = await join();
   const { savePlaces } = saves;
@@ -384,17 +440,6 @@ test.each([
 });
 
 describe('a player who joins again', () => {
-  const walk = (from: number, to: number) =>
-    JSON.stringify({
-      type: 'steps',
-      steps: Array.from({ length: to - from + 1 }, (_, i) => ({
-        number: from + i,
-        x: 0,
-        z: 1,
-        run: false,
-      })),
-    });
-
   test('goes on from where they are, as the same one player, and the old connection closes', async () => {
     const { player, cookie } = newDevice();
     const other = await join();

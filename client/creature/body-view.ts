@@ -67,6 +67,7 @@ export class BodyView {
 
   /** Draws these pieces at once. For a body that moves in every frame, which needs neither `show` nor `update`. */
   draw(design: Design, volumes: Volume[]) {
+    this.#volumes = volumes;
     const { detail } = this;
     const shape = bodyShape(design, volumes, detail, this.#chosen, this.#lit, this.#surface);
     const { geometry } = this.object;

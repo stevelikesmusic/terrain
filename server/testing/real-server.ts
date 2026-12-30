@@ -8,15 +8,19 @@ import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 const main = fileURLToPath(new URL('../main.ts', import.meta.url));
 
 /** A real server with a folder of its own, which a test can stop and start again at the same address. */
-export async function realServer({ mostPlayers = file.connection.mostPlayers.value } = {}) {
+export async function realServer({
+  mostPlayers = file.connection.mostPlayers.value,
+  homeMetres = file.grazers.homeMetres.value,
+} = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'terrain-'));
   const tuning = join(folder, 'tuning.json');
-  const { connection } = file;
+  const { connection, grazers } = file;
   await writeFile(
     tuning,
     JSON.stringify({
       ...file,
       connection: { ...connection, mostPlayers: { ...connection.mostPlayers, value: mostPlayers } },
+      grazers: { ...grazers, homeMetres: { ...grazers.homeMetres, value: homeMetres } },
     }),
   );
   let running: ChildProcess | undefined;

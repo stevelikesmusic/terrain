@@ -1,3 +1,4 @@
+import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { between } from './between.ts';
 
@@ -10,6 +11,7 @@ export class Follower {
 
   /** The server's word for where the creature was at `seconds`. */
   add(seconds: number, { x, z, heading }: Place) {
+    if (!isRealPlace({ x, z, heading })) return;
     if (seconds <= (this.#known.at(-1)?.seconds ?? Number.NEGATIVE_INFINITY)) return;
     this.#known.push({ seconds, place: { x, z, heading } });
     if (this.#known.length > MOST_REMEMBERED) this.#known.shift();

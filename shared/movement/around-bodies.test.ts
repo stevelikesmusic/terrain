@@ -3,7 +3,7 @@ import { starter } from '../design/starter.ts';
 import { tuning } from '../testing/bodies.ts';
 import { strider } from '../testing/examples.ts';
 import { nearestTrunk } from '../world/trunks.ts';
-import { bodiesNear, entersBody, roundBodies, wayOut } from './around-bodies.ts';
+import { besideBodies, bodiesNear, entersBody, roundBodies, wayOut } from './around-bodies.ts';
 import { type Body, gapBetween } from './bodies-apart.ts';
 import { sizeOf } from './body-size.ts';
 import { roomOf } from './room.ts';
@@ -359,4 +359,20 @@ describe('the ground that a body takes up', () => {
     expect(gapBetween(across, other(0, -1.5, 0))).toBeCloseTo(0.3, 9);
     expect(gapBetween(across, other(0, -0.2, 0))).toBeCloseTo(-0.6, 9);
   });
+});
+
+describe('at the edge of the valley', () => {
+  const EDGE = 100;
+
+  test.each(COMPASS.filter((_, i) => i % 2 === 0))(
+    'a step beyond it goes to the edge and no further, with a body nearby (%s)',
+    (way) => {
+      const [east, south] = [Math.round(Math.sin(way)), Math.round(Math.cos(way))];
+      const at = (far: number): Place => ({ x: east * far, z: south * far, heading: way });
+      // The body stands inside, clear of the creature.
+      const body = round(east * (EDGE - 0.85), south * (EDGE - 0.85));
+      const to = besideBodies(at(EDGE), at(EDGE + 0.1), [body], 0.5, EDGE);
+      expect(to).toEqual(at(EDGE));
+    },
+  );
 });
