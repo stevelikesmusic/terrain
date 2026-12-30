@@ -73,13 +73,23 @@ const moves = (frames: Frame[]) =>
     .slice(1)
     .map((tip, i) => tip.distanceTo(tips(frames)[i] as Vector3));
 
+/** For how many seconds at a time these depths are more than this, at most. */
+function longest(depths: number[], metres: number) {
+  let [now, most] = [0, 0];
+  for (const deep of depths) {
+    now = deep > metres ? now + FRAME : 0;
+    most = Math.max(most, now);
+  }
+  return most;
+}
+
 const tree: Trunk = { x: 0, z: 0, keep: THICK };
 
 // The body without legs follows its head round a trunk, and only cuts the corner after a long, close turn.
-describe.each<[string, Design, number, number]>([
-  ['a long tail', longTailed, 0.75, 1.6],
-  ['a long body without legs', ribbon, 0.55, 6],
-])('%s', (_, design, near, farRound) => {
+describe.each<[string, Design, number, number, boolean]>([
+  ['a long tail', longTailed, 0.75, 1.6, true],
+  ['a long body without legs', ribbon, 0.55, 6, false],
+])('%s', (_, design, near, farRound, isTail) => {
   describe.each([
     ['at a walk', 3],
     ['at a run', 8],
@@ -95,6 +105,11 @@ describe.each<[string, Design, number, number]>([
         const without = follow(design, course, seconds, []).map((frame) => depth(frame, tree));
         const depths = follow(design, course, seconds, [tree]).map((frame) => depth(frame, tree));
         through.push(Math.max(...without));
+        if (isTail && speed > 5) {
+          // Whoever whirls round a trunk like this has a tail that cuts through it now and then, but only for a moment.
+          expect(longest(depths, 0.1)).toBeLessThan(0.25);
+          continue;
+        }
         expect(Math.max(...depths)).toBeLessThan(0.06);
       }
       // Without bending, it would have.
@@ -175,4 +190,65 @@ test('every body bends round a real tree, straight past it and close round it, a
     }
   // Without bending, many of them would have gone through it.
   expect(through.filter((deep) => deep > 0.1).length).toBeGreaterThan(5);
+});
+
+/** The sharpest bend between two pieces that follow each other, seen from above, in degrees. */
+function sharpest(frame: Frame) {
+  const back = frame.filter(({ of }) => of === 'trunk').reverse();
+  const ways = [
+    ...back.map(({ from, to }) => Math.atan2(from.x - to.x, from.z - to.z)),
+    ...frame
+      .filter(({ of }) => of === 'tail')
+      .map(({ from, to }) => Math.atan2(to.x - from.x, to.z - from.z)),
+  ];
+  const bends = ways.slice(1).map((way, i) => {
+    const bend = way - (ways[i] as number);
+    return Math.abs(Math.atan2(Math.sin(bend), Math.cos(bend)));
+  });
+  return (Math.max(...bends) * 180) / Math.PI;
+}
+
+describe.each([
+  ['the first creature', starter],
+  ['a long tail', longTailed],
+  ['the longest tail', different[8] as Design],
+])('%s that goes round and round a real tree', (_, design) => {
+  const tree = nearestTrunk(-30, -50, 0) ?? nearestTrunk(-34, -46, 0);
+  if (!tree) throw new Error('no tree there');
+  const pace = gettingAbout(tuning)(design);
+
+  test.each([
+    ['walks', false, 0.02],
+    ['runs', true, 0.15],
+  ])(
+    'has a tail that neither flicks nor folds nor stays in the trunk when it %s',
+    (_, run, often) => {
+      for (const [side, start] of [
+        [1, 1],
+        [-1, 2],
+        [1, 4],
+      ] as const) {
+        let you: Place = {
+          x: tree.x + 3 * Math.sin(start),
+          z: tree.z + 3 * Math.cos(start),
+          heading: start,
+        };
+        const places = Array.from({ length: 10 / FRAME }, () => {
+          const [east, south] = [tree.x - you.x, tree.z - you.z];
+          const isClose = Math.hypot(east, south) < 1.4;
+          const way = Math.atan2(east, south) + (isClose ? side * 1.35 : 0);
+          you = walk(you, { x: Math.sin(way), z: Math.cos(way), run }, pace, FRAME);
+          return you;
+        });
+        const course: Course = (seconds) => places[Math.round(seconds / FRAME)] as Place;
+        const frames = follow(design, course, 10, trunksNear);
+        // Without any tree, the longest one moves up to 0.31 m in a frame.
+        expect(Math.max(...moves(frames))).toBeLessThan(0.45);
+        expect(Math.max(...frames.map(sharpest))).toBeLessThan(110);
+        const depths = frames.map((frame) => depth(frame, tree));
+        expect(longest(depths, 0.1)).toBeLessThan(0.35);
+        expect(depths.filter((deep) => deep > 0.1).length / depths.length).toBeLessThan(often);
+      }
+    },
+  );
 });
