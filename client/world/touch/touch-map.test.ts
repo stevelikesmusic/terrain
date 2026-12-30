@@ -62,6 +62,17 @@ describe('what the ground remembers of where creatures have been', () => {
     expect(map.at(2, 3, 'ground').strength).toBeCloseTo(1, 1);
   });
 
+  test('what is stood on stays down, however lightly it is pressed now', () => {
+    const map = fresh();
+    map.press(step(2, 3, 1));
+    for (let i = 0; i < 10; i++) {
+      map.pass(0.3, HERE);
+      map.press(step(2, 3, 0.4));
+    }
+    expect(map.at(2, 3, 'ground').age).toBeCloseTo(0, 1);
+    expect(map.at(2, 3, 'ground').strength).toBeGreaterThan(0.39);
+  });
+
   test('a mark left far behind does not turn up again further on', () => {
     const map = fresh();
     map.press(step(2, 3));
