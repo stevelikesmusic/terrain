@@ -1,13 +1,22 @@
 import type { Trunk } from '@terrain/shared/movement/around-trunks.ts';
 import type { Point } from '@terrain/shared/movement/point.ts';
 import { TO_SPARE } from './clear-of-trunks.ts';
-import { clamp, damp, wrap } from './numbers.ts';
+import { clamp, damp, smooth, wrap } from './numbers.ts';
 import { at, type Pose, type Rest } from './posing.ts';
 import type { Bender } from './round-trunks.ts';
 
 /** How quickly it goes aside, and how gently it comes back, for each second. */
 const ASIDE = 80;
 const BACK = 5;
+/** A piece never turns aside faster than this, in radians a second, or a long tail would flick. */
+const FASTEST = 12;
+/**
+ * The tail of a creature that whirls round trails clear of a trunk by itself, and swinging aside would only throw it
+ * about. So it swings less from the first of these on, in radians a second, and not at all from the second.
+ */
+const WHIRLS = { from: 5, to: 7 };
+/** One that would have to bend round a trunk by more than this, in radians, lets go of it. */
+const LETS_GO = 1.4;
 /** How far a piece turns aside at most, in radians: of a tail, and of a back, which stands on its legs. */
 const MOST = { tail: 2.6, back: 0.8 };
 /** How much further it turns to get out, for a joint that is in the very middle of a trunk. */
@@ -48,7 +57,7 @@ export class SwingAside implements Bender {
   }
 
   /** Lets a short time pass. The trunks are where the creature sees them, each by a name of its own. */
-  bend(pose: Pose, trunks: ReadonlyMap<string, Trunk>, seconds: number): Pose {
+  bend(pose: Pose, trunks: ReadonlyMap<string, Trunk>, seconds: number, turnRate: number): Pose {
     for (const name of this.#sides.keys()) if (!trunks.has(name)) this.#sides.delete(name);
     if (trunks.size === 0 && this.#turned.every((turn) => Math.abs(turn) < 1e-4)) return pose;
     const { middle } = this.#rest;
@@ -59,7 +68,8 @@ export class SwingAside implements Bender {
         .reverse(),
       ...pose.tail.map((spot, i) => ({ spot, radius: at(this.#radii.tail, i), most: MOST.tail })),
     ];
-    const spots = this.#follow(links, trunks, seconds);
+    const calm = 1 - smooth(WHIRLS.from, WHIRLS.to, Math.abs(turnRate));
+    const spots = this.#follow(links, trunks, seconds, calm);
     return {
       ...pose,
       trunk: pose.trunk.map((joint, i) => spots[middle - i] ?? joint),
@@ -70,8 +80,13 @@ export class SwingAside implements Bender {
     };
   }
 
-  /** Puts one joint after another, each piece as long as it was. */
-  #follow(links: Link[], trunks: ReadonlyMap<string, Trunk>, seconds: number): Point[] {
+  /** Puts one joint after another, each piece as long as it was. `calm` is the share by which it swings aside. */
+  #follow(
+    links: Link[],
+    trunks: ReadonlyMap<string, Trunk>,
+    seconds: number,
+    calm: number,
+  ): Point[] {
     const pieces = links.slice(1).map((link, i) => {
       const before = at(links, i);
       const [x, z] = [link.spot.x - before.spot.x, link.spot.z - before.spot.z];
@@ -92,9 +107,10 @@ export class SwingAside implements Bender {
         const turn = this.#past(name, trunk, { from, way, was, left, radius }, asked);
         if (Math.abs(turn) > Math.abs(wanted)) wanted = turn;
       }
-      wanted = clamp(wanted, -most, most);
+      wanted = clamp(wanted, -most, most) * calm;
       const isBack = Math.abs(wanted) < Math.abs(was) && wanted * was >= 0;
-      let turned = damp(was, wanted, isBack ? BACK : ASIDE, seconds);
+      const goal = damp(was, wanted, isBack ? BACK : ASIDE, seconds);
+      let turned = was + clamp(goal - was, -FASTEST * seconds, FASTEST * seconds);
       if (facing !== undefined) {
         // How far it bends here anyway doesn't count.
         const bend = wrap(way + turned - facing);
@@ -134,12 +150,12 @@ export class SwingAside implements Bender {
     const isFirst = !asked.has(name);
     asked.add(name);
     let side = this.#sides.get(name);
-    if (isFirst && (!side || side * off < -MOST.tail)) {
+    if (isFirst && (!side || side * off < -LETS_GO)) {
       // Where it lies now. One that would have to bend right round the trunk lets go of it instead.
       side = wrap(way + was - to) < 0 ? -1 : 1;
       this.#sides.set(name, side);
     }
-    if (!side || side * off < -MOST.tail) return 0;
+    if (!side || side * off < -LETS_GO) return 0;
     return side * Math.max(0, shadow(far, clear, left) - side * off);
   }
 }

@@ -333,7 +333,7 @@ export class Stroll {
         tail: tail.joints(at(standing.trunk, 0), root, going.yaw),
       };
     }
-    pose = life.round.bend(pose, this.#trunksBy(life, groundAt), seconds);
+    pose = life.round.bend(pose, this.#trunksBy(life, groundAt), seconds, going.yawRate);
     const deep = mix(BREATHS.resting, BREATHS.running, life.effort) * amounts.breath.value;
     const breath = deep * (0.5 - 0.5 * Math.cos(life.breaths * 2 * Math.PI));
     this.volumes = posed(rest, pose, under, breath).concat(

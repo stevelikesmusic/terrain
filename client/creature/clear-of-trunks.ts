@@ -14,41 +14,37 @@ const LOOKS = 6;
 const HARDLY = 1e-4;
 
 /**
- * Moves the joints of a body out of trunks, by the shortest way. Each starts from where it lay a moment ago, so that it
- * stays on its side of a trunk. All of a body that lies on the ground can move, but only the tail of one on legs.
+ * Moves the joints of a body that lies on the ground out of trunks, by the shortest way. Each starts from where it lay a
+ * moment ago, so that it stays on its side of a trunk.
  */
 export class ClearOfTrunks implements Bender {
   readonly reach: number;
   readonly #radii: number[];
-  readonly #onlyTail: boolean;
   /** How far each joint is moved aside now, from the front to the tip of the tail. */
   #moved: Point[] = [];
 
-  constructor({ trunk, tail, tailLong, volumes }: Rest, onlyTail: boolean) {
-    this.#onlyTail = onlyTail;
+  constructor({ trunk, tail, tailLong, volumes }: Rest) {
     const back = volumes.filter(({ of }) => of === 'trunk');
     const neck = back.at(-1)?.toRadius ?? 0;
     const radii = [...back.map(({ fromRadius }) => fromRadius), neck].reverse();
-    this.#radii = (onlyTail ? radii.slice(-1) : radii).concat(tail.map(({ radius }) => radius));
+    this.#radii = radii.concat(tail.map(({ radius }) => radius));
     this.reach = Math.max(...trunk.map(({ z }) => Math.abs(z))) + tailLong + 1;
   }
 
   /** Lets a short time pass. The trunks are where the creature sees them, each by a name of its own. */
   bend(pose: Pose, trunks: ReadonlyMap<string, Trunk>, seconds: number): Pose {
-    const front = this.#onlyTail ? pose.trunk.slice(0, 1) : [...pose.trunk].reverse();
+    const front = [...pose.trunk].reverse();
     const joints = front.concat(pose.tail);
     const stays = Math.exp(-BACK * seconds);
     let spots = joints.map((joint, i) => {
       const moved = this.#moved[i];
       return moved ? add(joint, moved, stays) : joint;
     });
-    const clear = (spot: Point, i: number) =>
-      this.#onlyTail && i === 0 ? spot : outOf(spot, at(this.#radii, i), trunks);
+    const clear = (spot: Point, i: number) => outOf(spot, at(this.#radii, i), trunks);
     for (let look = 0; look < LOOKS; look++) spots = asLong(joints, spots.map(clear));
     this.#moved = spots.map((spot, i) => add(spot, at(joints, i), -1));
     if (this.#moved.every((moved) => size(moved) < HARDLY)) return pose;
     const tail = spots.slice(front.length);
-    if (this.#onlyTail) return { ...pose, tail };
     return { ...pose, trunk: spots.slice(0, front.length).reverse(), tail };
   }
 }
