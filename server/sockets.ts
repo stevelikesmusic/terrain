@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
-import type { Place } from '@terrain/shared/movement/walk.ts';
+import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import {
   CLOSED_BECAUSE,
   MOST_MESSAGE_BYTES,
@@ -19,7 +19,9 @@ import type { Device, SignIn } from './sign-in.ts';
 import { Turns } from './turns.ts';
 import { World, type WorldSettings } from './world.ts';
 
-export interface SocketOptions extends WorldSettings {
+export interface SocketOptions extends Omit<WorldSettings, 'pace'> {
+  /** How fast a body is. */
+  paceOf: (design: Design) => Pace;
   /** A device that has not answered for this long is taken out of the world. */
   silentAfterSeconds: number;
   saveEverySeconds: number;
@@ -48,6 +50,8 @@ export const {
   worldFull: WORLD_FULL,
   signedOut: SIGNED_OUT,
 } = CLOSED_BECAUSE;
+/** What a page calls itself is remembered, so it can't be long. */
+const MOST_PAGE_NAME = 64;
 /** The standard code for closing on a message that breaks the rules. */
 const BROKE_THE_RULES = 1008;
 
@@ -56,8 +60,8 @@ const BROKE_THE_RULES = 1008;
  * Returns a function that saves everyone now.
  */
 export function openWorld(server: Server, options: SocketOptions): () => void {
-  const { saves, signIn, gate } = options;
-  const world = new World(options);
+  const { saves, signIn, gate, paceOf } = options;
+  const world = new World({ ...options, pace: paceOf(starter) });
   const turns = new Turns(Date.now);
   const sockets = new WebSocketServer({
     noServer: true,
@@ -98,15 +102,15 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
-  const letIn = (socket: WebSocket, device: Device, place: Place | undefined) => {
+  const letIn = (socket: WebSocket, device: Device, pace: Pace, place: Place | undefined) => {
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
       connections.delete(old);
       connections.set(socket, { id: connection.id, device });
       sendAway(old, PLAYING_ELSEWHERE);
-      return world.joinAgain(connection.id);
+      return world.joinAgain(connection.id, pace);
     }
-    const welcome = world.join(place);
+    const welcome = world.join(place, pace);
     connections.set(socket, { id: welcome.you, device });
     return welcome;
   };
@@ -145,9 +149,12 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     }
     const { player } = device;
     const isPlaying = [...connections.values()].some((playing) => playing.device.player === player);
-    const shown = new URLSearchParams(query).get('turn');
-    const turn = shown === null ? turns.open(player) : Number(shown);
-    const isOld = shown !== null && !turns.mayComeBack(player, turn);
+    const { page, turn: shown, openedMsAgo } = readTicket(query);
+    const isAgain = shown !== undefined || openedMsAgo !== undefined;
+    const turn = isAgain
+      ? (shown ?? turns.missedBy(player, page, openedMsAgo ?? Number.NaN))
+      : turns.open(player, page);
+    const isOld = isAgain && !turns.mayComeBack(player, turn, page);
     sockets.handleUpgrade(request, connection, head, (socket) => {
       if (isOld) {
         socket.on('error', () => socket.terminate());
@@ -160,7 +167,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
         return;
       }
       const { friendsBehindSeconds, sky } = options;
-      const welcome = letIn(socket, device, place);
+      const welcome = letIn(socket, device, paceOf(creature), place);
       send(socket, { ...welcome, turn, friendsBehindSeconds, sky, creature });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
@@ -207,6 +214,20 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     clearInterval(listening);
   });
   return saveAll;
+}
+
+/** What a page says about itself when it joins. It shows a turn, or how long ago it was opened, only when it joins again. */
+function readTicket(query: string | undefined) {
+  const asked = new URLSearchParams(query);
+  const number = (name: string) => {
+    const text = asked.get(name);
+    return text === null ? undefined : text === '' ? Number.NaN : Number(text);
+  };
+  return {
+    page: asked.get('page')?.slice(0, MOST_PAGE_NAME) || undefined,
+    turn: number('turn'),
+    openedMsAgo: number('again'),
+  };
 }
 
 /** Answers a visitor who may not join, and cuts them off soon after, since they may never hang up themselves. */

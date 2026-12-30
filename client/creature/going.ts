@@ -43,6 +43,10 @@ export class Going {
   get yawRate() {
     return this.#yaw.speed;
   }
+  /** Where the server has it. */
+  get goal() {
+    return { x: this.#goal.x, z: this.#goal.z };
+  }
   /** The way that it is changing to, as near to `yaw` as can be. */
   get goalYaw() {
     return this.#goal.heading;
