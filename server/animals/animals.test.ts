@@ -56,6 +56,9 @@ const farFrom = (spot: { x: number; z: number }, places: Place[]) =>
   places.reduce<number[]>(([most = 0], place) => [Math.max(most, apart(place, spot))], []);
 const steps = (places: Place[]) =>
   places.slice(1).map((place, i) => apart(place, places[i] as Place));
+/** How much further, or less far, it goes in one tick than in the one before, at most. */
+const mostChange = (moves: number[]) =>
+  Math.max(...moves.slice(1).map((metres, i) => Math.abs(metres - (moves[i] as number))));
 const signedTurn = (a: Place, b: Place) =>
   Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading));
 const turnOf = (a: Place, b: Place) => Math.abs(signedTurn(a, b));
@@ -146,11 +149,7 @@ describe('left alone for ten minutes, animals', () => {
 
   test('never jump, spin on the spot, or start or stop suddenly', () => {
     const walk = pace.walkMetresPerSecond * TICK;
-    // It takes rare moments to be held, such as with a trunk ahead and another behind, so it looks at more valleys.
-    const more = [5, 6, 7, 8, 9, 10, 11, 12, 15, 20, 23, 40].flatMap((seed) =>
-      watch(valleyWithAnimals(seed), 10 * MINUTE),
-    );
-    for (const places of [...all, ...more]) {
+    for (const places of all) {
       const moves = steps(places);
       const turns = places.slice(1).map((place, i) => turnOf(place, places[i] as Place));
       const changes = moves.slice(1).map((metres, i) => Math.abs(metres - (moves[i] as number)));
@@ -161,6 +160,29 @@ describe('left alone for ten minutes, animals', () => {
       expect(onTheSpot).toEqual([]);
     }
   });
+
+  // It takes rare moments to be held, such as with a trunk ahead and another animal behind. Some of these have them.
+  test.each([
+    [5, 6],
+    [7, 8],
+    [9, 10],
+    [11, 12],
+    [15, 20],
+    [23, 40],
+  ])(
+    'go just as gently in other valleys, where something is in their way (%i and %i)',
+    (...seeds) => {
+      const walk = pace.walkMetresPerSecond * TICK;
+      for (const places of seeds.flatMap((seed) => watch(valleyWithAnimals(seed), 10 * MINUTE))) {
+        const moves = steps(places);
+        const turns = places.slice(1).map((place, i) => turnOf(place, places[i] as Place));
+        expect(Math.max(...moves)).toBeLessThan(walk * 1.05);
+        expect(Math.max(...turns)).toBeLessThan(tuning.animals.turnSpeed * TICK * 1.05);
+        expect(mostChange(moves)).toBeLessThan(walk * 0.1);
+        expect(turns.filter((turn, i) => turn > 0.002 && (moves[i] as number) < 0.001)).toEqual([]);
+      }
+    },
+  );
 
   test('stay loosely together, without standing in each other', () => {
     for (const herd of days) {
@@ -307,11 +329,8 @@ describe('animals are solid', () => {
   test('and slow down in time for each other, instead of stopping dead', () => {
     const step = pace.walkMetresPerSecond * TICK;
     for (const seed of [3, 4])
-      for (const places of watch(crowded(seed), 5 * MINUTE)) {
-        const moves = steps(places);
-        const changes = moves.slice(1).map((metres, i) => Math.abs(metres - (moves[i] as number)));
-        expect(Math.max(...changes)).toBeLessThan(step * 0.1);
-      }
+      for (const places of watch(crowded(seed), 5 * MINUTE))
+        expect(mostChange(steps(places))).toBeLessThan(step * 0.1);
   });
 
   test('to a player who stands among them: none walks into them or turns its head into them', () => {
