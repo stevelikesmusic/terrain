@@ -55,8 +55,9 @@ export function fill(
   const shares = mesh.geometry.getAttribute('window') as InstancedBufferAttribute;
   mesh.count = entries.length;
   for (const [i, { plant, window }] of entries.entries()) {
-    mesh.setMatrixAt(i, (plants[plant] as Placed)[part]);
-    shares.setXY(i, ...window);
+    const placed = plants[plant] as Placed;
+    mesh.setMatrixAt(i, placed[part]);
+    shares.setXYZW(i, ...window, placed.x, placed.z);
   }
   mesh.instanceMatrix.needsUpdate = true;
   shares.needsUpdate = true;

@@ -1,4 +1,4 @@
-import { plantsOf } from '@terrain/shared/world/plants.ts';
+import { type Plant, plantsOf } from '@terrain/shared/world/plants.ts';
 import type { theValley } from '@terrain/shared/world/valley.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { attribute, length, positionGeometry, smoothstep, uniform, varying } from 'three/tsl';
@@ -21,8 +21,11 @@ import {
   TextureLoader,
   Vector3,
 } from 'three/webgpu';
+import type { Shape } from '../view/capsules.ts';
 import type { Frame, ScenePart } from '../view/view.ts';
+import { lookThrough, newSight } from './clearance.ts';
 import { theCover } from './cover-texture.ts';
+import { outlineOf } from './covering.ts';
 import { distanceView } from './distance-view.ts';
 import { grassGround } from './grass-ground.ts';
 import { grass } from './grass-view.ts';
@@ -39,6 +42,7 @@ import {
 import counts from './plant-counts.json' with { type: 'json' };
 import { leafMaterial, many, type Scene, woodMaterial } from './plant-materials.ts';
 import { SHADOWS_ONLY } from './shadow-place.ts';
+import { TrunkFades } from './trunk-fades.ts';
 import { undergrowthView } from './undergrowth-view.ts';
 
 type Valley = ReturnType<typeof theValley>;
@@ -61,6 +65,8 @@ async function loadModels(file: string): Promise<Models> {
 
 /** How the plants are drawn, once their files are here. */
 interface Grown {
+  /** Where the trees stand, and how thick they are. */
+  trunks: readonly Plant[];
   /** Chooses what is in sight. */
   choose(view: View): void;
   /** Gives each model its plants, with the eye here. */
@@ -98,7 +104,8 @@ async function grow(
   };
   const amounts = counts[quality];
 
-  const wood = woodMaterial(scene, bark);
+  const wood = woodMaterial(scene, bark, true);
+  const twigs = woodMaterial(scene, bark);
   if (rock) {
     rock.wrapS = rock.wrapT = RepeatWrapping;
     rock.colorSpace = SRGBColorSpace;
@@ -108,7 +115,7 @@ async function grow(
     leafMaterial(scene, 0x215c34, 0x57984a, 0.05, spray, thin),
   ] as const;
   const bush = leafMaterial(scene, 0x2c5a1c, 0x6c9438, 0.04, spray, thin);
-  const frond = leafMaterial(scene, 0x2f6a1c, 0x7fae35, 0.05, undefined, thin);
+  const frond = leafMaterial(scene, 0x2f6a1c, 0x7fae35, 0.05, undefined, thin, { low: true });
 
   const offPaths = ({ x, z }: { x: number; z: number }) =>
     quality !== 'high' || theCover(valley).at(x, z).dirt === 0;
@@ -184,7 +191,7 @@ async function grow(
   const low =
     rock &&
     undergrowthView(valley, scene, model, rock, grownTrees, {
-      wood,
+      wood: twigs,
       leaves: leaves[0],
       bush,
     });
@@ -300,6 +307,7 @@ async function grow(
   };
 
   return {
+    trunks: grownTrees,
     reaches: [...Object.values(reach), ...(low?.reaches ?? [])],
     shade(around) {
       casters?.about(around);
@@ -351,7 +359,9 @@ export function plantsView(
   { calm = false, folder = 'plants/' } = {},
 ): ScenePart {
   const object = new Group();
-  const scene: Scene = { focus: uniform(new Vector3()), time: uniform(0) };
+  const sight = newSight();
+  const scene: Scene = { focus: uniform(new Vector3()), time: uniform(0), sight };
+  let fades: TrunkFades | undefined;
   let grown: Grown | undefined;
   let last: View | undefined;
   let drawnFrom: View | undefined;
@@ -363,19 +373,24 @@ export function plantsView(
       grow(object, valley, quality, scene, folder).then(
         (plants) => {
           grown = plants;
+          fades = new TrunkFades(plants.trunks);
           // Says on the page that they are there, as `data-drawn` does for the first picture.
           renderer.domElement.dataset.planted = '';
         },
         (error: unknown) => console.warn('playing without plants', error),
       );
     },
-    update({ camera, serverSeconds }) {
+    update({ camera, seconds, serverSeconds }) {
       const { x, y, z } = your.position;
       // With no creature of your own yet, nothing needs clearing, and the grass is under the eye.
       if (your.visible) scene.focus.value.set(x, y + 0.9, z);
       else scene.focus.value.set(camera.position.x, -1000, camera.position.z);
       scene.time.value = calm ? 0 : serverSeconds % 3600;
-      if (!grown) return;
+      if (!grown || !fades) return;
+      const shape = your.userData.shape as Shape | undefined;
+      const creature =
+        your.visible && shape ? outlineOf(your.position, your.rotation.y, shape) : undefined;
+      lookThrough(sight, creature, fades.pass(seconds, camera.position, creature));
       camera.getWorldDirection(ahead);
       const flat = Math.hypot(ahead.x, ahead.z) || 1;
       const view = {

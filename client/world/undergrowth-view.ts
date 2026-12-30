@@ -31,7 +31,7 @@ export function undergrowthView(
   model: (name: string) => BufferGeometry,
   rock: Texture,
   trees: readonly Plant[],
-  /** What the trees and shrubs are made of. */
+  /** What the trees and shrubs are made of. A sapling's wood thins like its leaves. */
   { wood, leaves, bush }: Record<'wood' | 'leaves' | 'bush', MeshLambertNodeMaterial>,
 ) {
   const { open, kinds } = counts.high.undergrowth;
@@ -42,8 +42,11 @@ export function undergrowthView(
   });
 
   const flowers = (from: number, to: number) =>
-    leafMaterial(scene, 0x3f7a2a, 0x8abc44, 0.1, undefined, true, { accent: [from, to] });
-  const stone = rockMaterial(scene, rock);
+    leafMaterial(scene, 0x3f7a2a, 0x8abc44, 0.1, undefined, true, {
+      accent: [from, to],
+      low: true,
+    });
+  const stone = rockMaterial(rock);
   /** For each kind, its looks: the parts of each, which are a model and what it is made of. */
   type Part = [string, MeshLambertNodeMaterial];
   const looks: Record<Kind, Part[][]> = {
@@ -58,6 +61,7 @@ export function undergrowthView(
           leafMaterial(scene, 0x2f8a48, 0x86d65c, 0.05, undefined, true, {
             stem: 0x8a3a4a,
             veins: true,
+            low: true,
           }),
         ],
       ],
@@ -69,6 +73,7 @@ export function undergrowthView(
           leafMaterial(scene, 0xd8703a, 0xe89a58, 0, undefined, false, {
             stem: 0xe9d8b8,
             accent: [0xc4461f, 0xffb04c],
+            low: true,
           }),
         ],
       ],
@@ -77,7 +82,10 @@ export function undergrowthView(
       [
         [
           'clover',
-          leafMaterial(scene, 0x41902a, 0x93cc44, 0.012, undefined, true, { stem: 0x4d7a2a }),
+          leafMaterial(scene, 0x41902a, 0x93cc44, 0.012, undefined, true, {
+            stem: 0x4d7a2a,
+            low: true,
+          }),
         ],
       ],
     ],

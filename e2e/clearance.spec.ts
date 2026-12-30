@@ -17,9 +17,9 @@ interface Look {
   /** How far ahead of the eye the block stands. */
   block?: number;
   /** Where the middle of a large creature is, to the side and ahead. */
-  creature?: [aside: number, ahead: number];
+  creature?: [aside: number, ahead: number] | undefined;
   /** A see-through trunk on the spot this far to the side of the block's own. */
-  faded?: number;
+  faded?: number | undefined;
 }
 
 /** Draws one large block of this material, seen from the middle of the world, with what the plants are told. */
@@ -39,45 +39,43 @@ async function block(page: Page, look: Look) {
     content: `${built[0]?.output[0].code}\nwindow.materials = { AmbientLight, Group, BoxGeometry, BufferAttribute, DataTexture, leafMaterial, lookThrough, Matrix4, many, newSight, openView, outlineOf, uniform, Vector3, woodMaterial };`,
   });
   await page.waitForFunction(() => window.materials, undefined, { timeout: 10_000 });
-  await page.evaluate(
-    async ({ kind, block = 10, creature, faded }) => {
-      const m = window.materials;
-      const white = new m.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-      white.needsUpdate = true;
-      const sight = m.newSight();
-      const scene = {
-        focus: m.uniform(new m.Vector3(0, -1000, 0)),
-        time: m.uniform(0),
-        sight,
-      };
-      m.lookThrough(
-        sight,
-        creature &&
-          m.outlineOf({ x: creature[0], y: -4, z: -creature[1] }, 0, {
-            back: -3,
-            front: 3,
-            side: 3,
-            top: 8,
-          }),
-        faded === undefined ? [] : [{ x: faded, z: -block, kept: 0.3 }],
-      );
-      const material =
-        kind === 'trunk'
-          ? m.woodMaterial(scene, white, true)
-          : m.leafMaterial(scene, 0xffffff, 0xffffff, 0, undefined, false, { low: kind === 'low' });
-      const model = new m.BoxGeometry(20, 20, 0.2);
-      const points = model.getAttribute('position').count;
-      model.setAttribute('color', new m.BufferAttribute(new Float32Array(points * 3).fill(1), 3));
-      const mesh = m.many(model, material, 1);
-      mesh.setMatrixAt(0, new m.Matrix4().makeTranslation(0, 0, -block));
-      mesh.geometry.getAttribute('window').array.set([0, 1, 0, -block]);
-      mesh.count = 1;
-      const part = { object: new m.Group().add(mesh, new m.AmbientLight(0xffffff, 3)) };
-      const settings = { quality: 'low', showFrameRate: false, forceWebGL: true } as const;
-      await m.openView(settings, [part], { onFrame() {}, onLost() {}, onError() {} });
-    },
-    look,
-  );
+  await page.evaluate(async ({ kind, block = 10, creature, faded }) => {
+    const m = window.materials;
+    const white = new m.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    white.needsUpdate = true;
+    const sight = m.newSight();
+    const scene = {
+      focus: m.uniform(new m.Vector3(0, -1000, 0)),
+      time: m.uniform(0),
+      sight,
+    };
+    m.lookThrough(
+      sight,
+      creature &&
+        m.outlineOf({ x: creature[0], y: -4, z: -creature[1] }, 0, {
+          back: -3,
+          front: 3,
+          // Wider than all the spots that are looked at.
+          side: 8,
+          top: 8,
+        }),
+      faded === undefined ? [] : [{ x: faded, z: -block, kept: 0.3 }],
+    );
+    const material =
+      kind === 'trunk'
+        ? m.woodMaterial(scene, white, true)
+        : m.leafMaterial(scene, 0xffffff, 0xffffff, 0, undefined, false, { low: kind === 'low' });
+    const model = new m.BoxGeometry(20, 20, 0.2);
+    const points = model.getAttribute('position').count;
+    model.setAttribute('color', new m.BufferAttribute(new Float32Array(points * 3).fill(1), 3));
+    const mesh = m.many(model, material, 1);
+    mesh.setMatrixAt(0, new m.Matrix4().makeTranslation(0, 0, -block));
+    mesh.geometry.getAttribute('window').array.set([0, 1, 0, -block]);
+    mesh.count = 1;
+    const part = { object: new m.Group().add(mesh, new m.AmbientLight(0xffffff, 3)) };
+    const settings = { quality: 'low', showFrameRate: false, forceWebGL: true } as const;
+    await m.openView(settings, [part], { onFrame() {}, onLost() {}, onError() {} });
+  }, look);
   await drawn(page);
 }
 
