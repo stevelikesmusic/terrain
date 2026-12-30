@@ -302,9 +302,12 @@ Then come natural movement and the skin, and the rest of this list.
 - One map in `shared/world` holds ground height, water and zone. The server and every device read the same map,
   and nearby ground is drawn exactly as the rules see it. Its version stops an old device using the wrong map.
 - Trees come here. Walking along high branches comes with climbing in J3.
-- **The world responds to creatures** (asked for by the user, December 30, 2026), in a piece of its own after the full forest
-  and the tree trunks. Grass and small plants part and lie down under a body or a foot, and rise again after it. A legless body
-  leaves a trail for a moment, and no grass shows through it. Leaves and bushes stir when a creature brushes past, and water ripples.
+- **Plants stay when you reach them** (approved by the user, December 30, 2026), right after the tree trunks. Nothing beside or
+  behind your creature is cleared, and low plants never are. A tree that hides your creature fades to partly see-through, and the
+  camera never moves because of a plant. The user tries this before the next part starts.
+- **The world responds to creatures** (approved by the user, December 30, 2026), right after that. Grass and small plants part and lie down under a body or a foot, and rise again after it. A legless body
+  leaves a trail for a moment, and no grass shows through it. Leaves and bushes stir when a creature brushes past, and saplings
+  spring back. Ripples in water, falling leaves and rustling come later.
   It is only what the screen shows, for every creature in sight. Low gets a simpler version.
 - **Later: the far woods** (user, December 30, 2026: "The angular boulders look a little odd in that they disappear as we get
   closer"). The simple crowns seen from far off give way to the real trees at 90 to 140 metres. In the look pass, give them a

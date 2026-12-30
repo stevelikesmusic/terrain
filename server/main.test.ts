@@ -16,6 +16,8 @@ import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { starter } from '@terrain/shared/design/starter.ts';
+import { roomOf } from '@terrain/shared/movement/room.ts';
 import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
@@ -116,6 +118,30 @@ test('changed numbers reach the running game', async () => {
     socket.terminate();
     expect(welcome).toMatchObject({
       pace: { walkMetresPerSecond: 7, runMetresPerSecond: 9, stopShortOfEdgeMetres: 8 },
+    });
+  });
+});
+
+test('the server says how much room a body needs between the trees', async () => {
+  await start(JSON.stringify(file), async (address) => {
+    const cookie = await signInAt(address, join(folder, 'data'), 'Fern');
+    const socket = new WebSocket(`${address.replace('http', 'ws')}/world`, {
+      origin: address,
+      headers: { cookie },
+    });
+    const welcome = await new Promise((arrived, failed) => {
+      socket.on('message', (data) => arrived(JSON.parse(String(data))));
+      socket.on('error', failed);
+    });
+    socket.terminate();
+    expect(welcome).toMatchObject({
+      pace: {
+        roomMetres: roomOf(starter, {
+          leastRoomMetres: file.trunks.leastRoomMetres.value,
+          mostRoomMetres: file.trunks.mostRoomMetres.value,
+        }),
+        turnAsideMetres: file.trunks.turnAsideMetres.value,
+      },
     });
   });
 });

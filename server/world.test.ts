@@ -1,4 +1,7 @@
+import type { Place } from '@terrain/shared/movement/walk.ts';
 import type { Step } from '@terrain/shared/protocol/messages.ts';
+import { type Plant, plantsOf } from '@terrain/shared/world/plants.ts';
+import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
 import map from '../shared/world/valley.json' with { type: 'json' };
 import { World } from './world.ts';
@@ -183,6 +186,41 @@ test('a creature saved outside the valley comes back inside before anyone sees i
   expect(world.placeOf(you)).toEqual({ x: map.half - 8, z: -(map.half - 8), heading: 1 });
 });
 
+describe('tree trunks', () => {
+  const tree = plantsOf(theValley(), 'tree').find(
+    ({ x, z }) => Math.abs(x) < 100 && Math.abs(z) < 100,
+  ) as Plant;
+  const body = (roomMetres: number) => ({ ...settings.pace, roomMetres, turnAsideMetres: 0.5 });
+  const fromTrunk = (world: World, id: number) => {
+    const { x, z } = world.placeOf(id) as Place;
+    return Math.hypot(x - tree.x, z - tree.z) - map.plants.tree.stops * tree.size;
+  };
+
+  test('stop a player who walks into one, whatever the device says', () => {
+    const world = new World(settings);
+    const { you } = world.join({ x: tree.x, z: tree.z - 3, heading: 0 }, body(0.4));
+    for (let number = 1; number <= 30; number++) {
+      world.receive(you, { type: 'steps', steps: forward(number, number) });
+      world.tick();
+      expect(fromTrunk(world, you)).toBeGreaterThan(0.399);
+    }
+  });
+
+  test('are not stood in by a player who comes back', () => {
+    const world = new World(settings);
+    const { you } = world.join({ x: tree.x, z: tree.z, heading: 0 }, body(0.4));
+    expect(fromTrunk(world, you)).toBeGreaterThan(0.399);
+  });
+
+  test('let out a creature that was made wider beside one', () => {
+    const world = new World(settings);
+    const stops = map.plants.tree.stops * tree.size;
+    const { you } = world.join({ x: tree.x + stops + 0.3, z: tree.z, heading: 0 }, body(0.25));
+    world.joinAgain(you, body(1));
+    expect(fromTrunk(world, you)).toBeGreaterThan(0.999);
+  });
+});
+
 describe('when steps may wait for the next ticks', () => {
   const waiting = () => joined({ ...settings, stepsKeptWaiting: 2 });
 
@@ -251,6 +289,50 @@ describe('when steps may wait for the next ticks', () => {
 
     test('the player is always told exactly where the last confirmed step led', () => {
       for (const { own, confirmed: steps } of ticks) expect(own).toBeCloseTo(0.2 * steps);
+    });
+
+    // Whether the player stops by letting go, or pushes on into the edge of the valley.
+    test.each([
+      { how: 'stops', edge: false },
+      { how: 'comes to the edge of the valley', edge: true },
+    ])('a friend sees a player who $how stand still at once', ({ edge }) => {
+      const world = new World({ ...settings, stepsKeptWaiting: 2 });
+      const start = edge ? { x: map.half - 1.7, z: map.half - 1.7, heading: 0 } : undefined;
+      const { you } = world.join(start);
+      const { you: friend } = world.join();
+      const seen = () => {
+        const place = world.seenBy(friend).players.find((player) => player.id === you);
+        return { x: place?.x ?? Number.NaN, z: place?.z ?? Number.NaN };
+      };
+      const slant = (number: number) => ({ number, x: Math.SQRT1_2, z: Math.SQRT1_2, run: false });
+      for (let tick = 0; tick < 3; tick++) world.tick();
+      // Two steps too many at once, and then evenly until the server has just taken one of them extra.
+      world.receive(you, { type: 'steps', steps: [1, 2, 3].map(slant) });
+      world.tick();
+      let number = 3;
+      const behind = () => Math.hypot(...offset());
+      const offset = (): [number, number] => {
+        const real = world.placeOf(you) ?? { x: Number.NaN, z: Number.NaN };
+        return [real.x - seen().x, real.z - seen().z];
+      };
+      while (behind() < 0.1) {
+        expect(number).toBeLessThan(30);
+        world.receive(you, { type: 'steps', steps: [slant(++number)] });
+        world.tick();
+      }
+      const places = [seen()];
+      for (let tick = 0; tick < 8; tick++) {
+        if (edge) world.receive(you, { type: 'steps', steps: [slant(++number)] });
+        world.tick();
+        places.push(seen());
+      }
+      const moves = places
+        .slice(1)
+        .map(({ x, z }, i) => Math.hypot(x - (places[i]?.x ?? 0), z - (places[i]?.z ?? 0)));
+      // Never faster than a walk, and then not at all.
+      expect(Math.max(...moves)).toBeLessThan(0.2 * 1.11);
+      expect(Math.max(...moves.slice(4))).toBeLessThan(1e-9);
+      expect(behind()).toBeLessThan(1e-9);
     });
   });
 });
