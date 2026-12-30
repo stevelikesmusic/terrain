@@ -1,12 +1,17 @@
+import type { Design } from '@terrain/shared/design/format.ts';
 import type { Place, Push } from '@terrain/shared/movement/walk.ts';
 import type {
+  Seen,
   ServerMessage,
   StepsMessage,
   WelcomeMessage,
 } from '@terrain/shared/protocol/messages.ts';
+import type { Living } from '../creature/bodies.ts';
 import { Follower } from './follower.ts';
 import { ServerClock } from './server-clock.ts';
 import { Walker } from './walker.ts';
+
+type Followers = Map<number, Follower>;
 
 /** Everyone in the world, as this device sees them. Times are in seconds by this device's clock. */
 export class Company {
@@ -14,7 +19,10 @@ export class Company {
   /** Until the first word about the world, everyone stays in the picture as they were. */
   #isNew = false;
   #you: Walker | undefined;
-  #others = new Map<number, Follower>();
+  #others: Followers = new Map();
+  #animals: Followers = new Map();
+  /** What each animal looks like. */
+  #looks = new Map<number, Design>();
   #clock = new ServerClock();
 
   hear(message: ServerMessage, now: number) {
@@ -29,21 +37,22 @@ export class Company {
       this.#isNew = false;
       this.#you = undefined;
       this.#others = new Map();
+      this.#animals = new Map();
+      this.#looks = looksIn(this.#welcome);
       this.#clock = new ServerClock();
     }
     const { you, pace, tickSeconds } = this.#welcome;
     const seconds = message.tick * tickSeconds;
     this.#clock.hear(seconds, now);
-    const others = new Map<number, Follower>();
-    for (const { id, ...place } of message.players) {
-      if (id !== you) {
-        const follower = this.#others.get(id) ?? new Follower();
-        follower.add(seconds, place);
-        others.set(id, follower);
-      } else if (this.#you) this.#you.correct(place, message.confirmed);
+    const own = message.players.find(({ id }) => id === you);
+    if (own) {
+      const { id, ...place } = own;
+      if (this.#you) this.#you.correct(place, message.confirmed);
       else this.#you = new Walker({ start: place, pace, tickSeconds });
     }
-    this.#others = others;
+    const others = message.players.filter((player) => player !== own);
+    this.#others = followed(this.#others, others, seconds);
+    this.#animals = followed(this.#animals, message.animals ?? [], seconds);
   }
 
   /** Lets time pass while the player pushes this way. Returns a message for the server when there is something to say. */
@@ -56,11 +65,25 @@ export class Company {
     return this.#you?.shown();
   }
 
-  /** Where everyone else is, by their number in the world. */
+  /** Where all other players are, by their number in the world. */
   others(now: number): Map<number, Place> {
+    return this.#placesOf(this.#others, now);
+  }
+
+  /** Where the animals are and what they look like, by their number in the world. */
+  animals(now: number): Map<number, Living> {
+    const all = new Map<number, Living>();
+    for (const [id, place] of this.#placesOf(this.#animals, now)) {
+      const creature = this.#looks.get(id);
+      if (creature) all.set(id, { place, creature });
+    }
+    return all;
+  }
+
+  #placesOf(followers: Followers, now: number) {
     const places = new Map<number, Place>();
     const then = this.serverSeconds(now) - (this.#welcome?.friendsBehindSeconds ?? 0);
-    for (const [id, follower] of this.#others) {
+    for (const [id, follower] of followers) {
       const place = follower.at(then);
       if (place) places.set(id, place);
     }
@@ -77,3 +100,17 @@ export class Company {
     return this.#clock.at(now);
   }
 }
+
+/** Those who are here now, each going on from where they were known to be. */
+function followed(known: Followers, seen: readonly Seen[], seconds: number): Followers {
+  return new Map(
+    seen.map(({ id, ...place }) => {
+      const follower = known.get(id) ?? new Follower();
+      follower.add(seconds, place);
+      return [id, follower];
+    }),
+  );
+}
+
+const looksIn = ({ animals = [] }: WelcomeMessage) =>
+  new Map(animals.flatMap(({ ids, creature }) => ids.map((id) => [id, creature] as const)));

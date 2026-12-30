@@ -1,6 +1,7 @@
 import { starter } from '@terrain/shared/design/starter.ts';
 import type { ServerMessage, StepsMessage } from '@terrain/shared/protocol/messages.ts';
-import { expect, test } from 'vitest';
+import { strider } from '@terrain/shared/testing/examples.ts';
+import { describe, expect, test } from 'vitest';
 import { World } from '../../server/world.ts';
 import { Company } from './company.ts';
 
@@ -158,4 +159,29 @@ test("says how long the server's days are only once it knows the server's time",
   expect(company.sky()).toBeUndefined();
   company.hear({ type: 'world', tick: 9, confirmed: 0, players: [] }, 100.1);
   expect(company.sky()).toEqual(sky);
+});
+
+describe('animals', () => {
+  const company = new Company();
+  const looks = [{ ids: [-1, -2], creature: strider }];
+  const welcome = { ...new World(settings).join(), ...opened, animals: looks };
+  company.hear(welcome, 100);
+  for (let tick = 1; tick <= 30; tick++) {
+    const animals = [
+      { id: -1, x: tick, z: 0, heading: 0 },
+      { id: -2, x: 0, z: 5, heading: 1 },
+    ];
+    company.hear({ type: 'world', tick, confirmed: 0, players: [], animals }, 100 + tick / 30);
+  }
+
+  test('are seen as the bodies they have, moving evenly between the places the server says', () => {
+    // A tenth of a second ago, which is 3 ticks, and half a tick more.
+    const seen = company.animals(101 - 0.5 / 30);
+    expect(seen.get(-1)?.place.x).toBeCloseTo(26.5);
+    expect(seen.get(-2)).toEqual({ place: { x: 0, z: 5, heading: 1 }, creature: strider });
+  });
+
+  test('are never taken for other players', () => {
+    expect(company.others(101).size).toBe(0);
+  });
 });

@@ -1,10 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
-import { paceOf } from '@terrain/shared/biology/pace.ts';
-import { roomOf } from '@terrain/shared/movement/room.ts';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
 import { createAdministrator } from './administrator.ts';
+import { Animals } from './animals/animals.ts';
+import { kinds } from './animals/kinds.ts';
 import { createApp, listen } from './app.ts';
 import { keepBackingUp } from './backups.ts';
 import { checkFolderForCommands, listenForCommands } from './commands.ts';
@@ -12,6 +12,7 @@ import { Connections } from './connections.ts';
 import { finishDeletions } from './deletion.ts';
 import { dataFolder, inRepository, makePrivate } from './folders.ts';
 import { Gate } from './gate.ts';
+import { gettingAbout } from './getting-about.ts';
 import { homeAddress } from './home.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
@@ -71,15 +72,12 @@ const app = createApp({
   limits: tuning.connection,
   allowance: tuning,
 });
+const howItMoves = gettingAbout(tuning);
 const saveAll = openWorld(app, {
   ...tuning.connection,
   ...tuning.saving,
-  // How a creature gets about: how fast, and how much room it needs between the trees.
-  paceOf: (design) => ({
-    ...paceOf(design, tuning),
-    roomMetres: roomOf(design, tuning.trunks),
-    turnAsideMetres: tuning.trunks.turnAsideMetres,
-  }),
+  paceOf: howItMoves,
+  animals: new Animals(kinds, { tuning, paceOf: howItMoves, chance: Math.random }),
   sky: tuning.sky,
   saves,
   signIn,

@@ -24,6 +24,15 @@ export interface WelcomeMessage extends PlaceInWorld {
   sky: SkyLengths;
   /** The body this player is in the world as. */
   creature: Design;
+  /** What the animals here look like. */
+  animals?: Look[];
+}
+
+/** One body that several creatures have. */
+export interface Look {
+  /** Their numbers in the world. */
+  ids: number[];
+  creature: Design;
 }
 
 /** What the page for shaping a creature gets when it opens. */
@@ -50,8 +59,12 @@ export interface WorldMessage {
   tick: number;
   /** The last of this player's steps that the server has dealt with. */
   confirmed: number;
-  players: ({ id: number } & Place)[];
+  players: Seen[];
+  animals?: Seen[];
 }
+
+/** A creature's number in the world, and where it is. */
+export type Seen = { id: number } & Place;
 
 export type ServerMessage = WelcomeMessage | WorldMessage;
 
