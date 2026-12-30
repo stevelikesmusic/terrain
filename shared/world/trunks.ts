@@ -23,6 +23,14 @@ function sorted() {
   return found;
 }
 
+/**
+ * Sorts the trees, which takes a moment, so that the first step need not. Returns how many there are.
+ */
+export function readyTrunks(): number {
+  squares ??= sorted();
+  return [...squares.values()].reduce((total, trees) => total + trees.length, 0);
+}
+
 /** The trunk that is nearest to touching a creature of this width here, if one is close by. */
 export function nearestTrunk(x: number, z: number, room: number): Trunk | undefined {
   squares ??= sorted();
