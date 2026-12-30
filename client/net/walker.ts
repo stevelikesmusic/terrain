@@ -1,4 +1,5 @@
 import type { Moment } from '@terrain/shared/movement/past.ts';
+import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import { type Pace, type Place, type Push, walk } from '@terrain/shared/movement/walk.ts';
 import { MOST_STEPS, type Step, type StepsMessage } from '@terrain/shared/protocol/messages.ts';
 import { between } from './between.ts';
@@ -57,8 +58,12 @@ export class Walker {
       : undefined;
   }
 
-  /** Takes the server's word for where the creature was after its last confirmed step. */
+  /**
+   * Takes the server's word for where the creature was after its last confirmed step. If that is nowhere, it waits for
+   * the next word.
+   */
   correct(place: Place, confirmed: number) {
+    if (!isRealPlace(place)) return;
     const drawn = this.shown();
     this.#unconfirmed = this.#unconfirmed.filter(({ step }) => step.number > confirmed);
     const { x, z, heading } = this.#before;
@@ -99,6 +104,8 @@ export class Walker {
   #take({ step, around }: Taken) {
     const { pace, tickSeconds } = this.#options;
     this.#before = this.#now;
-    this.#now = walk(this.#now, step, pace, tickSeconds, around?.bodies);
+    const next = walk(this.#now, step, pace, tickSeconds, around?.bodies);
+    // The server decides anyway, and from nowhere there is no way back.
+    if (isRealPlace(next)) this.#now = next;
   }
 }

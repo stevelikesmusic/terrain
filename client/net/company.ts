@@ -1,5 +1,6 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { type Moment, Past } from '@terrain/shared/movement/past.ts';
+import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import type { Place, Push } from '@terrain/shared/movement/walk.ts';
 import type {
   Seen,
@@ -56,7 +57,7 @@ export class Company {
     if (own) {
       const { id, ...place } = own;
       if (this.#you) this.#you.correct(place, message.confirmed);
-      else this.#you = new Walker({ start: place, pace, tickSeconds });
+      else if (isRealPlace(place)) this.#you = new Walker({ start: place, pace, tickSeconds });
     }
     const others = message.players.filter((player) => player !== own);
     this.#others = followed(this.#others, others, seconds);

@@ -15,12 +15,13 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import type { Animals } from './animals/animals.ts';
 import { newComplaints } from './complaints.ts';
 import type { Gate } from './gate.ts';
+import { placesToSave } from './places-to-save.ts';
 import type { Saves } from './saves.ts';
 import type { Device, SignIn } from './sign-in.ts';
 import { Turns } from './turns.ts';
 import { World, type WorldSettings } from './world.ts';
 
-export interface SocketOptions extends Omit<WorldSettings, 'pace'> {
+export interface SocketOptions extends Omit<WorldSettings, 'pace' | 'onLost'> {
   /** How fast a body is. */
   paceOf: (design: Design) => Pace;
   /** A device that has not answered for this long is taken out of the world. */
@@ -64,8 +65,12 @@ const BROKE_THE_RULES = 1008;
  */
 export function openWorld(server: Server, options: SocketOptions): () => void {
   const { saves, signIn, gate, paceOf, animals } = options;
+  const complainOfLost = newComplaints('Someone keeps their last good place. The game goes on:');
+  // Never says who, or where.
+  const onLost = () => complainOfLost('a step led to a place that is not a number');
   const world = new World({
     ...options,
+    onLost,
     pace: paceOf(starter),
     ...(animals && { bodiesAt: (tick) => animals.bodiesAt(tick) }),
   });
@@ -80,11 +85,10 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
 
   let failing = false;
   const save = (playing: Iterable<Connection>) => {
-    const places = new Map<string, Place>();
-    for (const { id, device } of playing) {
-      const place = world.placeOf(id);
-      if (place) places.set(device.player, place);
-    }
+    const places = placesToSave(
+      [...playing].map(({ id, device }) => [device.player, world.placeOf(id)] as const),
+      onLost,
+    );
     if (places.size === 0) return;
     try {
       saves.savePlaces(places);

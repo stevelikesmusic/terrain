@@ -96,3 +96,19 @@ describe('a creature that stands in a trunk', () => {
     );
   });
 });
+
+test('a creature that asks for no way at all gets none, and not one that is no number', () => {
+  const place = { x: trunk.x, z: trunk.z - 1, heading: 0 };
+  expect(roundTrunk(place, { x: 0, z: 0 }, trunk, MARGIN)).toEqual({ x: 0, z: 0 });
+});
+
+test.each([
+  ['east', 11, 0],
+  ['west', -11, 0],
+  ['south', 0, 11],
+  ['north', 0, -11],
+])('a place beyond the %s edge, clear of a trunk, still leads to a real place', (_, x, z) => {
+  // The trunk reaches less far than the edge is from it.
+  const out = outOfTrunk({ x, z, heading: 0 }, { x: x * 0.8, z: z * 0.8, keep: 1 }, 10);
+  expect(Number.isFinite(out.x) && Number.isFinite(out.z)).toBe(true);
+});

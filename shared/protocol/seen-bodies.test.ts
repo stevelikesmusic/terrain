@@ -18,3 +18,13 @@ test('those who are seen take up the ground that their body needs, and one of un
     { x: -2, z: 5, heading: 1, ...small },
   ]);
 });
+
+test("one that is nowhere is in nobody's way", () => {
+  const size = { behind: 0.1, ahead: 0.2, room: 0.3 };
+  const seen = [
+    { id: -1, x: Number.NaN, z: 5, heading: 1 },
+    { id: -2, x: 4, z: 5, heading: 1 },
+  ];
+  const bodies = bodiesSeen([{ ids: [-1, -2], creature: starter, size }], seen);
+  expect(bodies).toEqual([{ x: 4, z: 5, heading: 1, ...size }]);
+});
