@@ -12,11 +12,15 @@ import { theValley } from './valley.ts';
 
 const { cell, stops } = map.plants.tree;
 
-/** A trunk or a stem: where it stands, and how far from there it stops a creature. */
+/**
+ * A trunk or a stem: where it stands, and how far from there it stops a creature. That is not called `radius`: a
+ * browser takes objects with an `x`, a `z` and a `radius` for ponds, and thousands of them with other kinds of numbers
+ * make it give up its fast code for the water.
+ */
 interface Thing {
   x: number;
   z: number;
-  radius: number;
+  thick: number;
 }
 
 /** All of them by the square of ground they stand on, so that only those close by are looked at. */
@@ -24,9 +28,10 @@ let squares: Map<string, Thing[]> | undefined;
 
 function sorted() {
   const valley = theValley();
-  const trees = plantsOf(valley, 'tree').map(({ x, z, size }) => ({ x, z, radius: stops * size }));
+  const trees = plantsOf(valley, 'tree').map(({ x, z, size }) => ({ x, z, thick: stops * size }));
+  const stems = saplingsOf(valley).map(({ x, z, radius }) => ({ x, z, thick: radius }));
   const found = new Map<string, Thing[]>();
-  for (const thing of [...trees, ...saplingsOf(valley)]) {
+  for (const thing of [...trees, ...stems]) {
     const key = `${Math.floor(thing.x / cell)},${Math.floor(thing.z / cell)}`;
     found.set(key, [...(found.get(key) ?? []), thing]);
   }
@@ -56,14 +61,14 @@ function thingsBy(x: number, z: number, metres: number) {
 export const trunksNear = (x: number, z: number, metres: number): Trunk[] =>
   // Trunks are far thinner than a square is wide.
   thingsBy(x, z, metres + cell)
-    .map((one) => ({ x: one.x, z: one.z, keep: one.radius }))
+    .map((one) => ({ x: one.x, z: one.z, keep: one.thick }))
     .filter((trunk) => Math.hypot(trunk.x - x, trunk.z - z) - trunk.keep < metres);
 
 /** The trunk that is nearest to touching a creature of this width here, if one is close by. */
 export function nearestTrunk(x: number, z: number, room: number): Trunk | undefined {
   const close = thingsBy(x, z, cell);
   // How wide the creature is does not change which is nearest.
-  const gaps = close.map((one) => Math.hypot(x - one.x, z - one.z) - one.radius);
+  const gaps = close.map((one) => Math.hypot(x - one.x, z - one.z) - one.thick);
   const one = close[gaps.indexOf(Math.min(...gaps))];
-  return one && { x: one.x, z: one.z, keep: one.radius + room };
+  return one && { x: one.x, z: one.z, keep: one.thick + room };
 }

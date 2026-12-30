@@ -32,13 +32,14 @@ const SQUARE = 4;
 
 /** What stands already, by the square of ground it stands on. */
 function standing() {
-  const squares = new Map<string, { x: number; z: number; radius: number }[]>();
+  // How thick a thing is is not called `radius`, for the same reason as in `trunks.ts`.
+  const squares = new Map<string, { x: number; z: number; thick: number }[]>();
   const [column, row] = [
     (x: number) => Math.floor(x / SQUARE),
     (z: number) => Math.floor(z / SQUARE),
   ];
   return {
-    add(thing: { x: number; z: number; radius: number }) {
+    add(thing: { x: number; z: number; thick: number }) {
       const key = `${column(thing.x)},${row(thing.z)}`;
       squares.set(key, [...(squares.get(key) ?? []), thing]);
     },
@@ -47,7 +48,7 @@ function standing() {
       for (let east = -1; east <= 1; east++)
         for (let south = -1; south <= 1; south++)
           for (const other of squares.get(`${column(x) + east},${row(z) + south}`) ?? []) {
-            const apart = radius + other.radius + kind.clear;
+            const apart = radius + other.thick + kind.clear;
             if ((x - other.x) ** 2 + (z - other.z) ** 2 < apart * apart) return false;
           }
       return true;
@@ -101,7 +102,7 @@ function grow(valley: Valley): Sapling[] {
   const { half, zoneAt } = valley;
   const trees = plantsOf(valley, 'tree');
   const taken = standing();
-  for (const { x, z, size } of trees) taken.add({ x, z, radius: map.plants.tree.stops * size });
+  for (const { x, z, size } of trees) taken.add({ x, z, thick: map.plants.tree.stops * size });
   const onPath = nearTo(pathSteps(trees, valley), kind.fromPath);
 
   const across = Math.floor((half * 2) / kind.cell);
@@ -129,7 +130,7 @@ function grow(valley: Valley): Sapling[] {
         if (bedWithin(px, pz, Math.max(size * kind.spread, radius + kind.clear))) continue;
         if (onPath(px, pz)) continue;
         const sapling = { x: px, z: pz, size, turn: own(3), shape, radius } as const;
-        taken.add(sapling);
+        taken.add({ x: px, z: pz, thick: radius });
         grown.push(sapling);
         placed++;
       }
