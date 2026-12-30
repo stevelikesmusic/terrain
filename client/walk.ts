@@ -2,7 +2,7 @@ import type { Camera } from 'three/webgpu';
 import { Controls } from './input/controls.ts';
 import { pushFrom } from './input/push.ts';
 import { Company } from './net/company.ts';
-import { type ConnectionState, joinWorld } from './net/connection.ts';
+import { type ConnectionState, joinWorld, type Ticket } from './net/connection.ts';
 import { openAgainButton, tell } from './ui/message.ts';
 import type { Capsules } from './view/capsules.ts';
 import { type CameraPlace, FollowCamera } from './view/follow-camera.ts';
@@ -12,11 +12,11 @@ const START = { x: 0, z: 0, heading: 0 };
 /** Shorter troubles than this pass before anyone could read about them. */
 const TELL_AFTER_MS = 1000;
 
-/** Lets the player walk among the others. `turn` is only for a page that opened itself again: the one it had before. */
+/** Lets the player walk among the others. `before` is only for a page that opened itself again: its ticket then. */
 export function startWalking(
   creatures: Capsules,
   groundAt: (x: number, z: number) => { height: number },
-  turn: string | null,
+  before?: Ticket,
   cameraPlace?: CameraPlace,
 ) {
   const surface = document.createElement('div');
@@ -40,7 +40,7 @@ export function startWalking(
         news(state);
       },
     },
-    turn,
+    before,
   );
 
   /** Returns the time on the server. */
@@ -60,7 +60,7 @@ export function startWalking(
     camera.lookAt(at.x, at.y, at.z);
     return company.serverSeconds(now);
   };
-  return { beforeFrame, turn: connection.turn, sky: () => company.sky() };
+  return { beforeFrame, ticket: connection.ticket, sky: () => company.sky() };
 }
 
 /** Tells the player about the connection when there is something to know. */
