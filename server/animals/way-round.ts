@@ -7,6 +7,8 @@ const ROUND = 2.5;
 const AWAY = 1.5;
 /** It passes a trunk with this much to spare, in metres. */
 const TO_SPARE = 0.4;
+/** Someone closer than this is on top of it, and then which side they are on changes all the time. */
+const ON_TOP = 0.4;
 
 /** The heading that leads to a place, and in good time round anyone and any tree on the way there. */
 export function wayRound(
@@ -26,8 +28,8 @@ export function wayRound(
     const [east, south] = [other.x - from.x, other.z - from.z];
     const gap = Math.hypot(east, south) || 1;
     const near = AWAY * Math.max(0, 1 - gap / other.room);
-    x -= (east / gap) * near;
-    z -= (south / gap) * near;
+    x -= (east / Math.max(gap, ON_TOP)) * near;
+    z -= (south / Math.max(gap, ON_TOP)) * near;
 
     const ahead = east * way.x + south * way.z;
     if (ahead <= 0 || ahead > Math.min(LOOKS_AHEAD, far)) continue;

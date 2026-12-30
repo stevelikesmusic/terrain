@@ -42,7 +42,7 @@ export class Herd {
     for (let i = 0; i < temper.groupSize; i++) {
       const { x, z } = this.#firmPlace(this.#spot, temper.togetherMetres);
       const place = { x, z, heading: 2 * Math.PI * chance() };
-      this.animals.push({ place, pace, speed: 0, deed: NOTHING });
+      this.animals.push({ place, pace, speed: 0, turning: 0, deed: NOTHING });
     }
   }
 

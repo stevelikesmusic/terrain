@@ -2,6 +2,8 @@ import { type Activity, type Animal, type Around, apart, type Spot } from './ani
 
 /** It goes on until it is this much further away than where it began to feel crowded. */
 const ENOUGH = 1.4;
+/** From a player this close to its middle, away is another way at every moment. It goes on ahead instead, in metres. */
+const INSIDE = 0.4;
 /** Ways to go, from straight away from the player to nearly back past them, in radians. */
 const WAYS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
 
@@ -32,7 +34,7 @@ export const stepAside: Activity = {
 
 /** A place to step to, as straight away from the player as the ground allows. */
 function roomBeyond({ place }: Animal, player: Spot, { temper, footing }: Around) {
-  const isOn = apart(place, player) < 0.01;
+  const isOn = apart(place, player) < INSIDE;
   const away = isOn ? place.heading : Math.atan2(place.x - player.x, place.z - player.z);
   for (const turn of WAYS) {
     const to = {

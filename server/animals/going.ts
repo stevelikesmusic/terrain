@@ -6,12 +6,16 @@ import { wayRound } from './way-round.ts';
 const ARRIVES_OVER = 1;
 /** While it still has to turn round, it goes this much slower at most. */
 const SLOWEST_TURN = 0.3;
+/** It turns this many times faster than the turn it still has to make, in each second, up to its fastest. */
+const TURNS_IN = 6;
+/** So long it takes until it turns as fast as it can, in seconds. */
+const TURN_GENTLENESS = 0.25;
 /** Slower than this is standing. */
 const HARDLY = 0.01;
 
 /**
- * Takes an animal a little of the way it wants to go. It starts, stops and turns gently, and always turns by walking
- * round. It never sets a foot in water.
+ * Takes an animal a little of the way it wants to go. It starts, stops and turns gently, and turns by walking
+ * round, except where there is no ground ahead. It never sets a foot in water.
  */
 export function go(animal: Animal, wish: Wish, around: Around, seconds: number) {
   const { temper, footing } = around;
@@ -23,9 +27,13 @@ export function go(animal: Animal, wish: Wish, around: Around, seconds: number) 
   animal.speed += limited(goal - animal.speed, change);
   if (animal.speed < HARDLY) {
     animal.speed = 0;
+    animal.turning = 0;
     return;
   }
-  const heading = place.heading + limited(turn, temper.turnSpeed * seconds);
+  const turning = limited(turn * TURNS_IN, temper.turnSpeed);
+  const harder = (temper.turnSpeed * seconds) / TURN_GENTLENESS;
+  animal.turning += limited(turning - animal.turning, harder);
+  const heading = place.heading + animal.turning * seconds;
   const push = {
     x: Math.sin(heading) * animal.speed,
     z: Math.cos(heading) * animal.speed,
@@ -34,7 +42,11 @@ export function go(animal: Animal, wish: Wish, around: Around, seconds: number) 
   const next = walk(place, push, pace, seconds);
   // At a trunk, `walk` turns a body at once. An animal has seen it coming, and turns no faster than it can.
   if (footing.isFirm(next)) animal.place = { ...next, heading };
-  else animal.speed = 0;
+  else {
+    // It still turns, or it would face the water for good.
+    animal.place = { ...place, heading };
+    animal.speed = 0;
+  }
 }
 
 const limited = (value: number, most: number) => Math.max(-most, Math.min(most, value));

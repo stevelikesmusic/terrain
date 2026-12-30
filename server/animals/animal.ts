@@ -12,6 +12,8 @@ export interface Animal {
   pace: Pace;
   /** How fast it walks now, as a share of its full walk. */
   speed: number;
+  /** How fast it turns now, to its left, in radians a second. */
+  turning: number;
   /** What it is doing. */
   deed: Deed;
 }
