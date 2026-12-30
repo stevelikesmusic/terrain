@@ -1,5 +1,5 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
-import { colorsAt, drawn } from '../client/testing/see.ts';
+import { colorsAt, drawn, type Spot } from '../client/testing/see.ts';
 import { letTheGameChoose, signIn } from '../server/testing/sign-in-page.ts';
 
 // How it looks is for people to judge. These show that going under works, in both qualities, with nothing going wrong.
@@ -62,5 +62,25 @@ test('in High, the camera goes under water with a creature that is deep in it', 
   const problems = await openInThePool(page, running, 'High');
   await expect(page.locator('canvas')).toHaveAttribute('data-underwater', 'true', PATIENT);
   await expect.poll(() => looksUnderWater(page), PATIENT).toBe(true);
+  expect(problems).toEqual([]);
+});
+
+test('where less motion is asked for, the surface seen from below holds still', async ({
+  page,
+}, running) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const problems = await openInThePool(page, running, 'Low');
+  await expect(page.locator('canvas')).toHaveAttribute('data-underwater', 'true', PATIENT);
+  await expect.poll(() => looksUnderWater(page), PATIENT).toBe(true);
+  // Points across the upper part of the picture, where only the surface and the water are.
+  const above: Spot[] = Array.from({ length: 60 }, (_, i) => [
+    220 + (i % 20) * 28,
+    15 + Math.floor(i / 20) * 45,
+  ]);
+  // The camera comes to rest first.
+  await page.waitForTimeout(3000);
+  const first = await colorsAt(page, ...above);
+  await page.waitForTimeout(1500);
+  expect(await colorsAt(page, ...above)).toEqual(first);
   expect(problems).toEqual([]);
 });
