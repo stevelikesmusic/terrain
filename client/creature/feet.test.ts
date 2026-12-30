@@ -285,6 +285,25 @@ test('long legs that are folded as far as they go stay where they stand while th
   expect(Math.max(...strayed)).toBeLessThan(0.002);
 });
 
+test.each([2122, 3069, 4016, 4053])(
+  'feet stay where they stand while a body leans, also when its hip comes above its foot: bodies %i',
+  async (seed) => {
+    for (const design of await fc.sample(randomDesign, { numRuns: 20, seed })) {
+      const standing = quickStanding(design);
+      if (standing.carriedBy === 'belly') continue;
+      const { go } = creature(design);
+      go(1.5, 0.5, true);
+      const rests = go(5).slice(60);
+      const strayed = standing.legs.flatMap(({ onGround }, n) => {
+        const first = rests[0]?.[n] as Seen;
+        const from = ({ x, z }: Seen) => Math.hypot(x - first.x, z - first.z);
+        return onGround ? rests.map((feet) => from(feet[n] as Seen)) : [];
+      });
+      expect(Math.max(0, ...strayed)).toBeLessThan(0.005);
+    }
+  },
+);
+
 test('nearly no body drops to the ground, or puts a leg into it, however suddenly it goes', async () => {
   const bodies = await fc.sample(randomDesign, { numRuns: 100, seed: 5 });
   const seen = bodies.flatMap((design) => {
