@@ -62,6 +62,47 @@ test('a player stretches a body with a mouse, takes it back and does it again', 
   expect(await kept(page)).toEqual(long);
 });
 
+const partOf = (design: Design, type: 'head' | 'tail') =>
+  design.parts.find((part) => part.type === type);
+const used = async (page: Page) =>
+  Number(await page.getByRole('meter', { name: 'Growth used' }).getAttribute('aria-valuenow'));
+
+test('a tail is pulled on its own, and the growth bar shows what that takes before letting go', async ({
+  page,
+}) => {
+  await open(page);
+  // Something to compare with, since nothing is kept before the first change.
+  await press(page, 'Remove legs');
+  const start = await kept(page);
+  const before = await used(page);
+  const tip = await middleOf(page, 'Tail length');
+  const rump = await middleOf(page, 'Stretch the back');
+  await page.mouse.move(tip.x, tip.y);
+  await page.mouse.down();
+  await page.mouse.move(tip.x + Math.sign(tip.x - rump.x) * 220, tip.y, { steps: 4 });
+  await expect.poll(() => used(page)).toBeGreaterThan(before);
+  await expect(page.locator('.growth .taking')).toHaveCSS('opacity', '1');
+  expect(await kept(page)).toEqual(start);
+  await page.mouse.up();
+  await expect
+    .poll(async () => partOf(await kept(page), 'tail')?.length)
+    .toBeGreaterThan((partOf(start, 'tail')?.length ?? 0) + 200);
+  expect((await kept(page)).spine).toEqual(start.spine);
+  await press(page, 'Undo');
+  expect(await kept(page)).toEqual(start);
+  expect(await used(page)).toBe(before);
+});
+
+test('a head gets another style, which can be undone', async ({ page }) => {
+  await open(page);
+  await press(page, 'Head');
+  await press(page, 'Long head');
+  expect(partOf(await kept(page), 'head')?.style).toBe('long');
+  await expect(dot(page, 'Long head')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, 'Undo');
+  expect(partOf(await kept(page), 'head')?.style).toBe('round');
+});
+
 test('a creature keeps its color and legs when the page is opened again', async ({ page }) => {
   await open(page);
   await press(page, 'Color');

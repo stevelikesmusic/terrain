@@ -1,10 +1,10 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { spineLength } from '@terrain/shared/design/rules.ts';
 import type { Point } from '@terrain/shared/movement/point.ts';
-import { partsOf } from '@terrain/shared/testing/bodies.ts';
+import { partsOf, withoutParts } from '@terrain/shared/testing/bodies.ts';
 import { describe, expect, test } from 'vitest';
 import { quickStanding } from '../creature/standing.ts';
-import { type Grip, gripAt, gripsOf, type Look, pull } from './grips.ts';
+import { dotAt, type Grip, gripAt, gripsOf, type Look, pull } from './grips.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 
 const PER_METRE = 200;
@@ -34,8 +34,8 @@ const middleOf = ({ from, to }: (typeof volumes)[number]): Point => ({
 const grab = (at: Point, look = fromLeft) => gripAt(look(at), volumes, look);
 
 describe('pulling a dot', () => {
-  test('at the nose away from the body stretches it by as much as the finger moved', () => {
-    const { design } = pull(starter, dot('nose'), { right: -100, down: 0 }, fromLeft);
+  test('at the neck away from the body stretches it by as much as the finger moved', () => {
+    const { design } = pull(starter, dot('neck'), { right: -100, down: 0 }, fromLeft);
     expect(spineLength(design.spine) - spineLength(starter.spine)).toBeCloseTo(500, -1);
   });
 
@@ -58,10 +58,54 @@ describe('pulling a dot', () => {
     expect(leg(long, hind)?.length).toBeCloseTo((leg(starter, hind)?.length ?? 0) + 100, 0);
   });
 
+  test.each([
+    ['head length', { right: -20, down: 0 }],
+    ['head width', { right: 0, down: -20 }],
+    ['tail length', { right: 20, down: 0 }],
+    ['tail width', { right: 0, down: -4 }],
+  ])(
+    'of the %s goes along with the finger, and leaves the rest of the body as it is',
+    (name, by) => {
+      const { design } = pull(starter, dot(name), by, fromLeft);
+      const after = gripsOf(quickStanding(design).volumes, 'left').find((one) => one.name === name);
+      const [from, to] = [fromLeft(dot(name).at), fromLeft((after as Grip).at)];
+      // On a head as wide as it is long, the curve at its front takes a little of the length.
+      expect(Math.abs(to.x - from.x - by.right)).toBeLessThan(4);
+      expect(Math.abs(to.y - from.y - by.down)).toBeLessThan(4);
+      const [type] = name.split(' ');
+      const others = (one: Design) => ({ ...one, parts: one.parts.filter((p) => p.type !== type) });
+      expect(others(design)).toEqual(others(starter));
+      expect(design).not.toEqual(starter);
+    },
+  );
+
   test('never makes the body leap when the way to pull points straight at the player', () => {
-    const { design } = pull(starter, dot('nose'), { right: 30, down: 30 }, fromFront);
+    const { design } = pull(starter, dot('neck'), { right: 30, down: 30 }, fromFront);
     const more = spineLength(design.spine) - spineLength(starter.spine);
     expect(Math.abs(more)).toBeLessThan(300);
+  });
+});
+
+describe('the dots', () => {
+  test('say which part they pull: the body, its head, its tail or a leg', () => {
+    const pulled = (part: Grip['part']) =>
+      dots.filter((one) => one.part === part).map(({ name }) => name);
+    expect(pulled('head').toSorted()).toEqual(['head length', 'head width']);
+    expect(pulled('tail').toSorted()).toEqual(['tail length', 'tail width']);
+    expect(pulled('body').toSorted()).toEqual(['back', 'front', 'middle', 'neck', 'rump']);
+  });
+
+  test('for a tail are only there when the body has one', () => {
+    const tailless = quickStanding(withoutParts(starter, 'tail')).volumes;
+    expect(gripsOf(tailless, 'left').some(({ part }) => part === 'tail')).toBe(false);
+  });
+
+  test('that lie close together each answer to a finger that is nearest to them', () => {
+    const look: Look = (at) => ({ ...fromLeft(at), x: fromLeft(at).x / 4, y: fromLeft(at).y / 4 });
+    for (const one of dots) expect(dotAt(look(one.at), dots, look)).toBe(one);
+    const { x, y } = fromLeft(dot('head length').at);
+    expect(dotAt({ x: x - 20, y }, dots, fromLeft)?.name).toBe('head length');
+    expect(dotAt({ x: x - 60, y }, dots, fromLeft)).toBeUndefined();
   });
 });
 
@@ -75,7 +119,8 @@ test('every pair of legs has its dots on the side that the player sees', () => {
 
 describe('grabbing the body itself', () => {
   test('works like the dot for that part', () => {
-    expect(grab(middleOf(piece('head')))?.does).toBe('stretch');
+    expect(grab(middleOf(piece('head')))?.name).toBe('head length');
+    expect(grab(middleOf(piece('tail')))?.name).toBe('tail length');
     expect(grab(middleOf(piece('thigh', `${front} left`)))).toMatchObject({
       ...{ does: 'slide', leg: front },
     });
