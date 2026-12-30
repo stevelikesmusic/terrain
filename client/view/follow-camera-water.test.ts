@@ -26,7 +26,8 @@ function cross(size: (typeof BODIES)['small'], { z, from, to }: (typeof WATERS)[
   camera.turn(0, { right: -Math.PI / 2, up: 0 }, undefined);
   return Array.from(
     { length: (to - from) * 20 },
-    (_, i) => camera.behind({ x: from + i / 20, z }, valley.groundAt, waterAt).from,
+    (_, i) =>
+      camera.behind({ x: from + i / 20, z, heading: Math.PI / 2 }, valley.groundAt, waterAt).from,
   );
 }
 
