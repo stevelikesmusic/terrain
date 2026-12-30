@@ -247,10 +247,11 @@ describe('the size of a part shows in how it moves', () => {
       const { head, place } = last(go(0.15, { heading: Math.PI / 2 }));
       return wrap(head.faces - place.heading);
     };
+    // In radians. This early, all of them are still behind the way the body will face.
     const usual = ahead(360, 360);
-    expect(ahead(600, 500)).toBeLessThan(usual * 0.85);
-    expect(ahead(600, 360)).toBeLessThan(usual * 0.95);
-    expect(ahead(120, 120)).toBeGreaterThan(usual * 1.1);
+    expect(ahead(600, 500)).toBeLessThan(usual - 0.06);
+    expect(ahead(600, 360)).toBeLessThan(usual - 0.02);
+    expect(ahead(120, 120)).toBeGreaterThan(usual + 0.06);
   });
 });
 
@@ -451,6 +452,31 @@ test.each([
   const torn = seen.filter((_, i) => i % 3 === 0).map((one) => tornSkin(design, one.volumes));
   // A fold as large as a coin, where the whole skin is over a square metre.
   expect(Math.max(...torn)).toBeLessThan(5);
+});
+
+test.each(
+  [
+    [200, 360],
+    [300, 500],
+    [200, 500],
+    [80, 500],
+    [80, 360],
+    [600, 500],
+    [600, 60],
+    [80, 60],
+  ].flatMap(([length, width]) =>
+    (['round', 'long'] as const).map((style) => ({ length, width, style })),
+  ),
+)('the skin of a $style head of $length by $width mm is whole, also while it moves', (size) => {
+  for (const body of [starter, legless]) {
+    const design = change(body, (d) => {
+      for (const head of partsOf(d, 'head')) Object.assign(head, size);
+    });
+    const { go } = creature(design);
+    const seen = [...go(0.5), ...go(0.7, { heading: 1.2 })].filter((_, i) => i % 6 === 0);
+    const torn = seen.map((one) => tornSkin(design, one.volumes));
+    expect(Math.max(...torn)).toBeLessThan(5);
+  }
 });
 
 const SLOPES: [string, NonNullable<Life['groundAt']>][] = [

@@ -60,9 +60,9 @@ describe('pulling a dot', () => {
 
   test.each([
     ['head length', { right: -20, down: 0 }],
-    ['head width', { right: 0, down: -10 }],
+    ['head width', { right: 0, down: 10 }],
     ['tail length', { right: 20, down: 0 }],
-    ['tail width', { right: 0, down: -4 }],
+    ['tail width', { right: 0, down: 10 }],
   ])(
     'of the %s goes along with the finger, and leaves the rest of the body as it is',
     (name, by) => {

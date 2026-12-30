@@ -38,6 +38,15 @@ const SNOUT = 0.35;
 /** The rump and the base of the neck are a little narrower than the segments beside them. */
 const END = 0.7;
 
+/**
+ * How wide a head of this length is when it is this high, in millimetres and metres. One that is wider than long gets
+ * flatter, or it would hang from the neck like a plate.
+ */
+export function headWidthFor(length: number, height: number) {
+  const usual = (height / HEAD_TALL) * 1000;
+  return usual * Math.sqrt(Math.max(1, usual / length));
+}
+
 /** A tail is never thicker than the end of the back that it grows from, in millimetres. */
 export const mostTailWidth = ({ spine }: Pick<Design, 'spine'>) =>
   Math.floor((spine[0] as Segment).width * END);
@@ -79,7 +88,7 @@ export function trunkAt(design: Design, tilt: number, height: number): Trunk {
     to: add(at, { x: 0, y: 0, z: 1 }, Math.max(0.001, head.length / 1000 - headSize / 2)),
     fromRadius: head.width / 2000,
     toRadius: noseRadius,
-    tall: HEAD_TALL,
+    tall: HEAD_TALL * Math.min(1, Math.cbrt(head.length / head.width)),
     snout: SNOUT * headSize,
   };
   const bottom = (volumes: Volume[]) =>

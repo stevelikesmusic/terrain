@@ -1,6 +1,6 @@
-import type { Design } from '@terrain/shared/design/format.ts';
+import type { Design, PartOf } from '@terrain/shared/design/format.ts';
 import { add, clamp, type Point } from '@terrain/shared/movement/point.ts';
-import type { Volume } from '@terrain/shared/movement/trunk.ts';
+import { headWidthFor, trunkAt, type Volume } from '@terrain/shared/movement/trunk.ts';
 import { minus, size, unit } from '../creature/point.ts';
 import {
   fatten,
@@ -34,8 +34,8 @@ export interface Grip {
   leg?: number;
   /** For a spot on the back, how far it is from the rump to the head, from 0 to 1. */
   share?: number;
-  /** For the head and the tail, which size, and how much of it goes with each metre of a pull. */
-  size?: { of: Size; times: number };
+  /** For the head and the tail, which size, and by how much a pull of so many millimetres changes it. */
+  size?: { of: Size; by: (pulled: number, design: Design) => number };
 }
 
 const AHEAD = { x: 0, y: 0, z: 1 };
@@ -89,7 +89,7 @@ function headLengthGrip(volumes: Volume[]): Grip {
   const way = unit(minus(to, from));
   return {
     ...{ name: 'head length', part: 'head', does: 'resize', at: add(to, way, snout), way },
-    size: { of: ['head', 'length'], times: 1 },
+    size: { of: ['head', 'length'], by: (pulled) => pulled },
   };
 }
 
@@ -99,9 +99,16 @@ function headWidthGrip(volumes: Volume[]): Grip {
   const at = add(mix(from, to, 0.1), UP, fromRadius * tall);
   return {
     ...{ name: 'head width', part: 'head', does: 'resize', at, way: UP },
-    // The width is on both sides, and only one is pulled.
-    size: { of: ['head', 'width'], times: 2 / tall },
+    size: { of: ['head', 'width'], by: widerFor },
   };
+}
+
+/** What it takes for the top of the head to go up by this much. The other half of its height is below. */
+function widerFor(pulled: number, design: Design) {
+  const head = design.parts.find((part) => part.type === 'head') as PartOf<'head'>;
+  const skull = headOf(trunkAt(design, 0, 0).volumes);
+  const height = 2 * (skull.fromRadius * skull.tall + pulled / 1000);
+  return headWidthFor(head.length, Math.max(0, height)) - head.width;
 }
 
 /** One at the tip, and one on top, a third of the way to it. */
@@ -118,7 +125,10 @@ function tailGrips(volumes: Volume[]): Grip[] {
       ...{ name: 'tail width', part: 'tail', does: 'resize', way: up },
       at: add(thick.to, up, thick.toRadius),
       // It gets thinner towards the tip, so its root changes more than this place does.
-      size: { of: ['tail', 'width'], times: (2 * root.fromRadius) / thick.toRadius },
+      size: {
+        of: ['tail', 'width'],
+        by: (pulled) => (pulled * 2 * root.fromRadius) / thick.toRadius,
+      },
     },
   ];
 }
@@ -127,7 +137,7 @@ function tailLengthGrip({ from, to, toRadius }: Volume): Grip {
   const way = unit(minus(to, from));
   return {
     ...{ name: 'tail length', part: 'tail', does: 'resize', at: add(to, way, toRadius), way },
-    size: { of: ['tail', 'length'], times: 1 },
+    size: { of: ['tail', 'length'], by: (pulled) => pulled },
   };
 }
 
@@ -236,7 +246,7 @@ export function pull(
   if (grip.does === 'stretch') return stretch(design, by);
   // The width is on both sides, and only one is pulled.
   if (grip.does === 'fatten') return fatten(design, grip.share ?? 0.5, by * 2);
-  if (grip.size) return resize(design, grip.size.of, by * grip.size.times);
+  if (grip.size) return resize(design, grip.size.of, grip.size.by(by, design));
   const leg = grip.leg ?? 0;
   return grip.does === 'slide' ? slideLegs(design, leg, by) : lengthenLegs(design, leg, by);
 }

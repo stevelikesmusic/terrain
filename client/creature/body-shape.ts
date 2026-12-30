@@ -312,7 +312,7 @@ function backbone(trunk: Volume[], steps: Fineness['trunk']): { rings: Ring[]; p
   if (snout > 0.01)
     knots.push({ at: muzzle, radius: head.toRadius, tall: head.tall, steps: 1, part: 'head' });
   const line = throughKnots(knots);
-  const ways = sharedWays(line);
+  const ways = keptApart(line, sharedWays(line));
   let side: Point | undefined;
   const rings = line.map(({ at, radius, tall }, i): Ring => {
     const way = ways[i] as Point;
@@ -346,14 +346,50 @@ function sharedWays(line: Knot[]): Point[] {
   return line.map(({ radius }, i) => {
     const [behind, ahead] = [line[i - 1] ?? line[i], line[i + 1] ?? line[i]] as [Knot, Knot];
     if (i > 0) along += size(steps[i - 1] as Point);
+    // As if the line went straight on beyond both ends. A short head would otherwise count for less than the neck.
+    const before = radius - along;
+    const beyond = radius - (far - along);
     // Its own spot always counts a little, also where the ring has hardly any size.
     let sum = add({ x: 0, y: 0, z: 0 }, minus(ahead.at, behind.at), 0.001);
     steps.forEach((step, n) => {
       const share = 1 - Math.abs((middles[n] as number) - along) / (radius * SHARES);
       if (share > 0) sum = add(sum, step, share);
     });
+    if (before > 0) sum = add(sum, unit(steps[0] as Point), before ** 2 / (2 * radius));
+    if (beyond > 0) sum = add(sum, unit(steps.at(-1) as Point), beyond ** 2 / (2 * radius));
     return unit(sum);
   });
+}
+
+/** The share of the room between two rings that a turn between them may take. */
+const ROOM = 0.8;
+/** How far a ring may be turned away from the line at its own spot to keep clear of others, in radians. */
+const MOST_ASKEW = 1;
+
+/**
+ * Turns each ring no further from the next one than leaves room between their edges. A wide head on a short piece of
+ * neck would otherwise cut through it. It goes from the nose back, so the turn moves to where the neck is thinner.
+ */
+function keptApart(line: Knot[], ways: Point[]): Point[] {
+  const kept = [...ways];
+  for (let i = line.length - 2; i >= 0; i--) {
+    const [here, next] = [line[i], line[i + 1]] as [Knot, Knot];
+    const [way, ahead] = [ways[i], kept[i + 1]] as [Point, Point];
+    const room = Math.max(0, dot(minus(next.at, here.at), ahead)) * ROOM;
+    const most = Math.asin(Math.min(1, room / Math.max(here.radius, next.radius)));
+    // Where a back folds over itself there is never enough room, and there its own way counts more.
+    kept[i] = turnedToward(way, turnedToward(ahead, way, most), MOST_ASKEW);
+  }
+  return kept;
+}
+
+/** This way, turned toward another one by at most so many radians. Both are of length 1. */
+function turnedToward(way: Point, other: Point, most: number): Point {
+  const aside = add(other, way, -dot(other, way));
+  const [far, straight] = [size(aside), dot(other, way)];
+  if (Math.atan2(far, straight) <= most) return other;
+  if (far < 1e-9) return way;
+  return add(add({ x: 0, y: 0, z: 0 }, way, Math.cos(most)), aside, Math.sin(most) / far);
 }
 
 /** Where a piece that goes this way is steeper than this, its sides can't be told from its way alone. */
@@ -376,15 +412,12 @@ function throughKnots(knots: Knot[]): Knot[] {
     const at = (n: number) => knots[clamp(n, 0, knots.length - 1)] as Knot;
     const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
     const { steps, part } = b;
+    const [atStart, atEnd] = [passing(a, b, c), passing(b, c, d)];
     for (let s = 0; s < steps; s++) {
       const t = s / steps;
       const curve = (value: (knot: Knot) => number) => through([a, b, c, d].map(value), t);
       smoothed.push({
-        at: {
-          x: curve((k) => k.at.x),
-          y: curve((k) => k.at.y),
-          z: curve((k) => k.at.z),
-        },
+        at: between(b.at, c.at, atStart, atEnd, t),
         // Where it gets thinner quickly, the curve would dip too far.
         radius: Math.max(
           curve((k) => k.radius),
@@ -397,6 +430,24 @@ function throughKnots(knots: Knot[]): Knot[] {
     }
   }
   return [...smoothed, knots.at(-1) as Knot];
+}
+
+/** Which way the line passes the middle one of three knots, and how fast. */
+function passing({ at: before }: Knot, { at }: Knot, { at: after }: Knot): Point {
+  const way = minus(after, before);
+  // Beside a very short piece, a line at full speed would shoot past its end and come back.
+  const [behind, ahead] = [size(minus(at, before)), size(minus(after, at))];
+  const shorter = Math.min(behind || ahead, ahead || behind);
+  return add({ x: 0, y: 0, z: 0 }, way, Math.min(0.5, (MOST_SPEED * shorter) / (size(way) || 1)));
+}
+/** As a share of the shorter piece beside a knot. From 3 on, a line can turn back. */
+const MOST_SPEED = 2.5;
+
+/** A curve from one place to another that leaves and arrives this way and this fast. */
+function between(from: Point, to: Point, leaves: Point, arrives: Point, t: number): Point {
+  const curved = t * t * (3 - 2 * t);
+  const along = add(mixPoints(from, to, curved), leaves, t * (1 - t) ** 2);
+  return add(along, arrives, -t * t * (1 - t));
 }
 
 /** A curve from the second of four numbers to the third, that has no corners where it meets the next one. */

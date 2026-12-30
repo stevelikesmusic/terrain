@@ -32,6 +32,14 @@ test('it lies as it does in the valley', () => {
   expect(atEase(quickStanding(legless)).map(({ to }) => to.y)).toEqual(heights(stroll.volumes));
 });
 
+test('its rump stays where it was, so that it does not jump when its last legs go', () => {
+  for (const design of [ribbon, legless]) {
+    const standing = quickStanding(design);
+    const rump = (volumes: Volume[]) => volumes.find(({ of }) => of === 'trunk')?.from.z ?? 9;
+    expect(Math.abs(rump(atEase(standing)) - rump(standing.volumes))).toBeLessThan(0.08);
+  }
+});
+
 test('a body that stands on its legs stays as it stands', () => {
   for (const design of [starter, strider])
     expect(atEase(quickStanding(design))).toEqual(quickStanding(design).volumes);

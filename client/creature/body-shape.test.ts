@@ -93,6 +93,21 @@ describe('the drawing of a body', () => {
       expect(narrows('long')).toBeLessThan(narrows('round') * 0.8);
     });
 
+    test('has its smile at the end of its snout', () => {
+      const design = headed({ style: 'long', length: 600, width: 260 });
+      const { volumes } = quickStanding(design);
+      const neck = volumes.find(({ of }) => of === 'head') as Volume;
+      const { positions, colors } = bodyShape(design, volumes, 'low');
+      const ahead: number[] = [];
+      // Darker than the skin, and not as black as the pupils.
+      for (let i = 0; i < colors.length; i += 3) {
+        const red = colors[i] as number;
+        if (red > 0.1 && red < 0.3) ahead.push((positions[i + 2] as number) - neck.from.z);
+      }
+      expect(ahead.length).toBeGreaterThan(0);
+      expect(Math.max(...ahead)).toBeGreaterThan(0.545);
+    });
+
     test('never gets smaller than its eyes', () => {
       const design = headed({ length: 80, width: 60 });
       const { volumes } = quickStanding(design);

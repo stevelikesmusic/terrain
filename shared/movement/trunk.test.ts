@@ -5,7 +5,7 @@ import { change, partsOf, withoutParts } from '../testing/bodies.ts';
 import { strider, trundler } from '../testing/examples.ts';
 import { randomDesign } from '../testing/random-designs.ts';
 import { randomRuns } from '../testing/random-runs.ts';
-import { mostTailWidth, trunkAt } from './trunk.ts';
+import { headWidthFor, mostTailWidth, trunkAt } from './trunk.ts';
 
 /** A straight round body without a tail: three segments, each 400 mm long and 200 mm wide, and a small head. */
 const straight = change(withoutParts(trundler, 'tail'), (d) => {
@@ -133,6 +133,18 @@ describe('the head and the tail', () => {
     test('is as wide as the player made it, also when that is wider than it is long', () => {
       expect(skull({ length: 300, width: 200 }).fromRadius).toBeCloseTo(0.1, 9);
       expect(skull({ length: 200, width: 500 }).fromRadius).toBeCloseTo(0.25, 9);
+    });
+
+    test('gets flatter as it gets wider than it is long, and never lower', () => {
+      const height = (length: number, width: number) => {
+        const { fromRadius, tall } = skull({ length, width });
+        return fromRadius * 2 * tall;
+      };
+      expect(height(200, 200)).toBeCloseTo(0.18, 9);
+      expect(height(500, 200)).toBeCloseTo(0.18, 9);
+      expect(height(54, 250)).toBeCloseTo(0.135, 9);
+      expect(headWidthFor(54, 0.135)).toBeCloseTo(250, 9);
+      expect(headWidthFor(200, 0.09)).toBeCloseTo(100, 9);
     });
 
     test('has a front as small as the shorter of its two sizes', () => {

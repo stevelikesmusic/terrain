@@ -103,12 +103,21 @@
   }
 }
 
-.growth {
+/* The way back to the game, and beside it the growth bar in whatever room that leaves. */
+.top {
   position: fixed;
   top: max(0.75rem, env(safe-area-inset-top));
-  /* Between the way back to the game and the tools. */
   right: calc(max(0.75rem, env(safe-area-inset-right)) + 7.5rem);
-  left: calc(max(0.75rem, env(safe-area-inset-left)) + 12.5rem);
+  left: max(0.75rem, env(safe-area-inset-left));
+  display: flex;
+  gap: 0.5rem;
+  /* The picture between them can be turned. */
+  pointer-events: none;
+}
+
+.growth {
+  position: relative;
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -121,7 +130,6 @@
   background: var(--card);
   box-shadow: 0 2px 0 rgb(36 64 44 / 0.2);
   font-weight: 700;
-  pointer-events: none;
 }
 
 /* The browser's own is only for screen readers, since it can't show what a pull will take. */
@@ -297,9 +305,8 @@
 }
 
 .back {
-  position: fixed;
-  top: max(0.75rem, env(safe-area-inset-top));
-  left: max(0.75rem, env(safe-area-inset-left));
+  flex: none;
+  pointer-events: auto;
   padding: 0 1rem 0 0.5rem;
 }
 
@@ -381,7 +388,7 @@
   .panel {
     right: calc(max(0.75rem, env(safe-area-inset-right)) + 12.25rem);
   }
-  .growth {
+  .top {
     right: calc(max(0.75rem, env(safe-area-inset-right)) + 12rem);
   }
   .play.card {
@@ -406,9 +413,6 @@
     position: absolute;
     clip-path: inset(50%);
   }
-  .growth {
-    left: calc(max(0.75rem, env(safe-area-inset-left)) + 6.25rem);
-  }
 }
 
 @media (orientation: portrait) {
@@ -423,7 +427,7 @@
     font-size: 0.85rem;
     text-align: center;
   }
-  .growth {
+  .top {
     right: max(0.75rem, env(safe-area-inset-right));
   }
   .zoom {
