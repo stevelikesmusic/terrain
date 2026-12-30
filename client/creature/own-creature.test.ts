@@ -89,3 +89,17 @@ test('it is drawn whole when its best pose is found before the first picture', (
   const highest = Math.max(...points.filter((_, i) => i % 3 === 1));
   expect(highest).toBeGreaterThan(0.5);
 });
+
+test('the plants are told how you lie and how big you are', () => {
+  const { become, show, yours } = creature();
+  become?.(starter);
+  show(you, new Map());
+  expect(yours.rotation.y).toBe(1);
+  const small = yours.userData.shape;
+  expect(small.front).toBeGreaterThan(0);
+  expect(small.back).toBeLessThan(0);
+  expect(small.side).toBeGreaterThan(0);
+  expect(small.top).toBeGreaterThan(0);
+  become?.(strider);
+  expect(yours.userData.shape).not.toEqual(small);
+});

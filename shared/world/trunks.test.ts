@@ -3,7 +3,7 @@ import { inside, type Pace, type Place, type Push, walk } from '../movement/walk
 import { tuning } from '../testing/bodies.ts';
 import { plantsOf } from './plants.ts';
 import map from './valley.json' with { type: 'json' };
-import { nearestTrunk } from './trunks.ts';
+import { nearestTrunk, readyTrunks } from './trunks.ts';
 import { theValley } from './valley.ts';
 
 const TICK = 1 / 30;
@@ -218,4 +218,8 @@ it('counts from the bark, so that a thick trunk can be nearer than a thin one wh
       pairs++;
     }
   expect(pairs).toBeGreaterThan(10);
+});
+
+it('has every tree ready to stop creatures before anyone takes a step', () => {
+  expect(readyTrunks()).toBe(plantsOf(theValley(), 'tree').length);
 });

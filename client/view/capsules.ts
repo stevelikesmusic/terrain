@@ -15,8 +15,19 @@ import type { ScenePart } from './view.ts';
 const RADIUS = 0.4;
 const HEIGHT = 1.6;
 
+/** How far a body reaches back, ahead, to each side and up, in metres. */
+export interface Shape {
+  back: number;
+  front: number;
+  side: number;
+  top: number;
+}
+
 export interface Capsules extends ScenePart {
-  /** Your own creature, which is hidden while you have none. */
+  /**
+   * Your own creature, which is hidden while you have none. It is turned the way you face, and `userData.shape` says
+   * how big it is, as a `Shape`.
+   */
   yours: Object3D;
   /** Says where everyone is now. Anyone who is not mentioned is gone. */
   show(you: Place | undefined, others: ReadonlyMap<number, Place>): void;
@@ -44,6 +55,7 @@ export function capsules(groundAt: (x: number, z: number) => { height: number })
 
   const own = newOne(yours);
   own.visible = false;
+  own.userData.shape = { back: -RADIUS, front: RADIUS, side: RADIUS, top: HEIGHT } satisfies Shape;
   // Everyone starts in the same place. Drawn last, yours is the one you see there.
   for (const part of own.children) part.renderOrder = 1;
   const friends = new Map<number, Group>();

@@ -1,3 +1,4 @@
+import { readyTrunks } from '@terrain/shared/world/trunks.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { livingBodies } from './creature/bodies.ts';
 import { ownCreature } from './creature/own-creature.ts';
@@ -42,6 +43,7 @@ async function openGame() {
   };
   let showFrame = (_now: number) => {};
   const valley = theValley();
+  readyTrunks();
   const shapes = capsules(valley.groundAt);
   const body = chosenBody(location.search, recall('localStorage', BODY));
   const isLookTest = body !== undefined && body !== 'own';

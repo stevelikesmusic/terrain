@@ -51,13 +51,18 @@ export function ownCreature(
         made = new Moving(design, standing, options);
         settle(design);
       }
-      const { back, front, top } = boundsOf(standing.volumes);
+      const shape = boundsOf(standing.volumes);
+      yours.userData.shape = shape;
+      const { back, front, top } = shape;
       return { long: front - back, high: top };
     },
     show(you, others) {
       own = you;
       yours.visible = you !== undefined;
-      if (you) yours.position.set(you.x, groundAt(you.x, you.z).height, you.z);
+      if (you) {
+        yours.position.set(you.x, groundAt(you.x, you.z).height, you.z);
+        yours.rotation.y = you.heading;
+      }
       shapes.show(undefined, others);
     },
     update({ seconds }) {

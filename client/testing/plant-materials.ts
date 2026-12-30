@@ -10,6 +10,8 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { openView } from '../view/view.ts';
+import { lookThrough, newSight } from '../world/clearance.ts';
+import { outlineOf } from '../world/covering.ts';
 import { leafMaterial, many, woodMaterial } from '../world/plant-materials.ts';
 
 export {
@@ -19,9 +21,12 @@ export {
   DataTexture,
   Group,
   leafMaterial,
+  lookThrough,
   Matrix4,
   many,
+  newSight,
   openView,
+  outlineOf,
   uniform,
   Vector3,
   woodMaterial,
