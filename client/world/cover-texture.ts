@@ -3,7 +3,7 @@ import type { theValley } from '@terrain/shared/world/valley.ts';
 import { texture, vec2 } from 'three/tsl';
 import { DataTexture, LinearFilter, type Node, RGFormat } from 'three/webgpu';
 import { groundCover } from './ground-cover.ts';
-import { pathsOf } from './paths.ts';
+import { pathsOf } from '@terrain/shared/world/paths.ts';
 
 type Valley = ReturnType<typeof theValley>;
 

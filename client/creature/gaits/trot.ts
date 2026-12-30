@@ -13,6 +13,8 @@ export const trot: Gait = {
     sags: 0.03,
     curls: 0,
     lifts: 0.27,
+    leaps: 0,
+    often: 1,
   },
   curl: () => 0,
 };

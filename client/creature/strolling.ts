@@ -58,6 +58,8 @@ const CROUCH = 0.08;
 /** The chest of a resting and of a running creature gets this much wider with each breath, as a share. */
 const BREATHS = { resting: 0.045, running: 0.075 };
 const BREATHS_PER_SECOND = { resting: 0.32, running: 2 };
+/** How much of a leap the neck takes away before it reaches the head. */
+const STEADIES_LEAP = 0.5;
 /** Without any of the extra sway, some of the winding and of the looking around stays. */
 const CALM = { slither: 0.4, head: 0.5 };
 
@@ -180,7 +182,7 @@ export class Stroll {
     this.#walking = this.#legs.filter(({ foot }) => foot >= 0);
     this.#stiff = stiff;
     const back = moved.filter(({ of }) => of === 'trunk');
-    this.#run = runOf(buildOf(back, this.#walking, stiff));
+    this.#run = runOf(buildOf(back, this.#walking, { stiff, tail: this.#rest.tailLong }));
     const ends = this.#rest.trunk.map(({ z }) => Math.abs(z));
     this.#half = {
       long: Math.max(0.1, ...ends),
@@ -366,9 +368,14 @@ export class Stroll {
       const yaw = ahead + soft(wrap(looks.yaw - ahead), 0.9);
       pose = { ...lying, head: { yaw, pitch: looks.pitch } };
     } else {
-      const upright = (back as Back).pose(neck, bow);
+      const leap = feet?.leap ?? 0;
+      // As the body goes up in a leap, the neck goes down a little, so that the head goes less far.
+      const dips = (leap * STEADIES_LEAP) / this.#half.long;
+      const held = (back as Back).pose({ ...neck, pitch: neck.pitch - dips }, bow);
+      const upright = { ...held, trunk: held.trunk.map((one) => ({ ...one, y: one.y + leap })) };
       life.sunk = Math.max(
-        damp(life.sunk, 0, COMES_UP, seconds),
+        // In a leap there was more room to sink than there is once it lands.
+        Math.min(damp(life.sunk, 0, COMES_UP, seconds), this.#roomBelow(upright.trunk)),
         this.#sinks(life, upright, ankles ?? [], under),
       );
       const trunk = upright.trunk.map((joint) => ({ ...joint, y: joint.y - life.sunk }));
@@ -456,9 +463,13 @@ export class Stroll {
       const down = Math.sqrt(Math.max(0, (leg.long * STRAIGHT) ** 2 - across ** 2));
       return hip.y - ankle.y - down;
     });
-    const room = pose.trunk.map(({ y }, i) => y - at(this.#rest.thick, i) - CLEAR);
     const most = Math.min(...this.#walking.map(({ sinks }) => sinks));
-    return Math.max(0, Math.min(Math.max(...wished), most, ...room));
+    return Math.max(0, Math.min(Math.max(...wished), most, this.#roomBelow(pose.trunk)));
+  }
+
+  /** How far a back that is held like this can go down before it is on the ground. */
+  #roomBelow(trunk: Point[]) {
+    return Math.max(0, Math.min(...trunk.map(({ y }, i) => y - at(this.#rest.thick, i) - CLEAR)));
   }
 
   /** A leg that hangs goes where the body goes. */

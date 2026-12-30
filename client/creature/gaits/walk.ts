@@ -13,6 +13,8 @@ export const walk: Gait = {
     sags: 0.05,
     curls: 0,
     lifts: 0.22,
+    leaps: 0,
+    often: 1,
   },
   curl: () => 0,
 };
