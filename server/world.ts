@@ -1,5 +1,6 @@
 import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
 import { NO_SIZE } from '@terrain/shared/movement/body-size.ts';
+import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import { inside, type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
 import type {
   PlaceInWorld,
@@ -23,6 +24,8 @@ export interface WorldSettings {
   pace: Pace;
   /** Those who players have to go round, where they were at this tick, or are now. */
   bodiesAt?: (tick: number | undefined) => readonly Body[];
+  /** Told when a player would have ended up nowhere, which is a mistake in the game. They stay where they were. */
+  onLost?: () => void;
 }
 
 interface Player {
@@ -59,7 +62,7 @@ export class World {
   join(place: Place = START, pace: Pace = this.#settings.pace): PlaceInWorld {
     const you = ++this.#lastId;
     // A creature saved outside, perhaps when the valley had no edge, comes back.
-    const within = inside(place, pace);
+    const within = inside(this.#orElse(place, START), pace);
     this.#players.set(you, {
       place: within,
       pace,
@@ -138,10 +141,18 @@ export class World {
   #take(player: Player, steps: number) {
     for (const step of player.waiting.splice(0, steps)) {
       const bodies = this.#settings.bodiesAt?.(step.sees);
-      player.place = walk(player.place, step, player.pace, this.#tickSeconds, bodies);
+      const next = walk(player.place, step, player.pace, this.#tickSeconds, bodies);
+      player.place = this.#orElse(next, player.place);
       player.confirmed = step.number;
       player.allowance--;
     }
+  }
+
+  /** This place, or the other one if it is nowhere. */
+  #orElse(place: Place, other: Place): Place {
+    if (isRealPlace(place)) return place;
+    this.#settings.onLost?.();
+    return other;
   }
 
   /**

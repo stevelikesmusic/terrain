@@ -2,6 +2,7 @@
  * How a creature gets about a round thing that stands in its way. It knows nothing of the valley or of what the thing
  * is: it is given where it is and how near to its middle the middle of the creature may come.
  */
+import { clamp } from './point.ts';
 import type { Place } from './walk.ts';
 
 export interface Trunk {
@@ -45,15 +46,17 @@ export function roundTrunk(
   const [tx, tz] = side < 0 ? [-oz, ox] : [oz, -ox];
   const x = way.x + (tx - way.x) * turned;
   const z = way.z + (tz - way.z) * turned;
-  const size = Math.hypot(x, z);
+  const size = Math.hypot(x, z) || 1;
   return { x: x / size, z: z / size };
 }
 
 /**
- * The nearest place clear of the trunk, for a creature that is at most `limit` metres from the middle of the valley
- * in each direction, and stays so.
+ * The nearest place clear of the trunk, for a creature that may be at most `limit` metres from the middle of the valley
+ * in each direction. A place beyond that is taken back to the edge first.
  */
-export function outOfTrunk(place: Place, trunk: Trunk, limit: number): Place {
+export function outOfTrunk(asked: Place, trunk: Trunk, limit: number): Place {
+  const held = (metres: number) => clamp(metres, -limit, limit);
+  const place = { ...asked, x: held(asked.x), z: held(asked.z) };
   const [east, south] = [place.x - trunk.x, place.z - trunk.z];
   const far = Math.hypot(east, south);
   // Straight out from the middle of the trunk, or back the way it faces from the very middle.
@@ -62,7 +65,8 @@ export function outOfTrunk(place: Place, trunk: Trunk, limit: number): Place {
   const deeper = Math.max(0, trunk.keep - far);
   const out = { ...place, x: place.x + ux * deeper, z: place.z + uz * deeper };
   // Where that is beyond the edge of the valley, it goes round the trunk along the edge instead.
-  const beside = (off: number) => Math.sqrt(trunk.keep ** 2 - off ** 2);
+  // Right at the edge, rounding can put the edge a hair further from the trunk than it keeps.
+  const beside = (off: number) => Math.sqrt(Math.max(0, trunk.keep ** 2 - off ** 2));
   if (Math.abs(out.x) > limit) {
     const x = Math.sign(out.x) * limit;
     return { ...out, x, z: trunk.z + (Math.sign(south) || 1) * beside(x - trunk.x) };

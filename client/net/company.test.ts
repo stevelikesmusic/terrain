@@ -185,3 +185,33 @@ describe('animals', () => {
     expect(company.others(101).size).toBe(0);
   });
 });
+
+test('someone who is told to be nowhere is left out until there is word of where they are', () => {
+  const company = new Company();
+  const at = (x: number | null) =>
+    ({ x, z: 1, heading: 0 }) as { x: number; z: number; heading: number };
+  const world = (tick: number, x: number | null): ServerMessage => ({
+    ...{ type: 'world', tick, confirmed: 0 },
+    players: [
+      { id: 1, ...at(x) },
+      { id: 2, ...at(x) },
+    ],
+    animals: [{ id: -1, ...at(x) }],
+  });
+  company.hear(
+    {
+      ...{ type: 'welcome', you: 1, tickSeconds: 1 / 30, pace: settings.pace, ...opened },
+      animals: [{ ids: [-1], creature: starter }],
+    },
+    100,
+  );
+  company.hear(world(1, null), 100);
+  expect(company.you()).toBeUndefined();
+  expect(company.others(100.2).size + company.animals(100.2).size).toBe(0);
+  company.hear(world(2, 9), 100.1);
+  company.hear(world(3, null), 100.2);
+  expect(company.you()?.x).toBe(9);
+  company.hear(world(4, 9), 100.3);
+  for (const seen of [company.others(101).get(2), company.animals(101).get(-1)?.place])
+    expect(seen?.x).toBe(9);
+});

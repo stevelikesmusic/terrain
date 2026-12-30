@@ -374,3 +374,30 @@ test('says how much ground each player takes up where they are, for those who go
   world.leave(long.you);
   expect(world.bodies()).toEqual([]);
 });
+
+describe('a step that leads nowhere', () => {
+  const lost: unknown[] = [];
+  const world = new World({ ...settings, onLost: () => lost.push('one') });
+  const nowhere = { ...settings.pace, walkMetresPerSecond: Number.NaN };
+  const from = { x: 3, z: 4, heading: 1 };
+
+  test('leaves the player at their last good place, and is told and dealt with', () => {
+    const { you } = world.join(from, nowhere);
+    world.receive(you, { type: 'steps', steps: forward(1, 1) });
+    world.tick();
+    expect(world.placeOf(you)).toEqual(from);
+    expect(world.seenBy(you).confirmed).toBe(1);
+    expect(lost).toHaveLength(1);
+    // They can go on as soon as steps lead somewhere again.
+    world.joinAgain(you, settings.pace);
+    world.receive(you, { type: 'steps', steps: forward(1, 1) });
+    world.tick();
+    expect(world.placeOf(you)?.z).toBeCloseTo(4.2);
+    expect(lost).toHaveLength(1);
+  });
+
+  test('someone who was nowhere last time starts where new players do', () => {
+    const { you } = world.join({ ...from, x: Number.NaN }, settings.pace);
+    expect(world.placeOf(you)).toEqual({ x: 0, z: 0, heading: 0 });
+  });
+});
