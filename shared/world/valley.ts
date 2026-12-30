@@ -179,6 +179,21 @@ function surfaceAt(x: number, z: number, { course, ponds }: Waters): number | un
   return some(stream.halfWidth - away) ? level : undefined;
 }
 
+/**
+ * Whether the bed of the river, the stream or a pond comes within this many metres of a place. Water lies nowhere
+ * else, so where none does, the ground is dry all round.
+ */
+function bedWithin(x: number, z: number, reach: number): boolean {
+  const { river, stream } = map;
+  return (
+    some(river.halfWidth + reach - awayFrom(x, z, river.course)) ||
+    some(stream.halfWidth + reach - awayFrom(x, z, stream.points)) ||
+    map.ponds.some((pond) =>
+      some((pond.radius + reach) ** 2 - (x - pond.x) ** 2 - (z - pond.z) ** 2),
+    )
+  );
+}
+
 function shaped(x: number, z: number, { course, ponds }: Waters): number {
   const { river, pool, stream } = map;
   let ground = hills(x, z);
@@ -267,6 +282,7 @@ export function buildValley() {
     ponds: map.ponds,
     groundAt,
     waterAt,
+    bedWithin,
     zoneAt,
   };
 }

@@ -13,10 +13,7 @@ const trees = plantsOf(valley, 'tree');
 const { stops } = map.plants.tree;
 const saplings = saplingsOf(valley);
 /** Everything that stops a creature, with how far out from its middle it does. */
-const things = [
-  ...trees.map(({ x, z, size }) => ({ x, z, radius: stops * size })),
-  ...saplings,
-];
+const things = [...trees.map(({ x, z, size }) => ({ x, z, radius: stops * size })), ...saplings];
 const { leastRoomMetres: thin, mostRoomMetres: wide, turnAsideMetres } = tuning.trunks;
 
 const pace = (roomMetres: number, run = 8): Pace => ({
@@ -164,7 +161,8 @@ it('lets a creature wander through the woods for a long time and always get on',
     return n / 2147483647;
   };
   for (const room of [thin, wide]) {
-    let from: Place = { x: tree.x + 2, z: tree.z + 2, heading: 0 };
+    // Moved clear first, as anyone is who comes into the world inside something.
+    let from = inside({ x: tree.x + 2, z: tree.z + 2, heading: 0 }, pace(room));
     for (let leg = 0; leg < 200; leg++) {
       const angle = roll() * 2 * Math.PI;
       const push = { x: Math.sin(angle), z: Math.cos(angle), run: roll() < 0.5 };

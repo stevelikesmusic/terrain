@@ -71,7 +71,7 @@
     "sapling": {
       "salt": 7,
       "cell": 10,
-      "radius": 3.6,
+      "radius": 3.2,
       "fewest": 2,
       "most": 4,
       "smallest": 0.22,

@@ -1,10 +1,11 @@
 import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
 import type { BodySize } from '@terrain/shared/movement/body-size.ts';
-import { type Place, walk } from '@terrain/shared/movement/walk.ts';
+import { inside, type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { besideAll, gapAhead } from './make-room.ts';
 import { type Animal, type Around, apart, type Wish } from './animal.ts';
 import { wayRound } from './way-round.ts';
 
+const LOOKS = 8;
 /** It slows down over the last of its way, in metres. */
 const ARRIVES_OVER = 1;
 /** While it still has to turn round, it goes this much slower at most. */
@@ -46,8 +47,15 @@ export function go(animal: Animal, wish: Wish, around: Around, seconds: number) 
   animal.speed += limited(goal - animal.speed, change);
   const most = temper.asideShare * pace.walkMetresPerSecond * seconds;
   const beside = (to: Place) => {
-    const there = besideAll(place, to, size, close, most);
-    return there && footing.isFirm(there) ? there : undefined;
+    // Stepping out of one's way can take it into a stem, and out of that back into them. A few turns of each find
+    // the way between, where there is one.
+    let want = to;
+    for (let look = 0; look < LOOKS; look++) {
+      const there = besideAll(place, want, size, close, most);
+      if (there && footing.isFirm(there)) return there;
+      want = inside(there ?? want, pace);
+    }
+    return undefined;
   };
   if (animal.speed < HARDLY) {
     animal.speed = 0;
