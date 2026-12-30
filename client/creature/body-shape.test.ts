@@ -176,6 +176,27 @@ describe('the drawing of a body', () => {
     expect(shapeOf(full).index.length / 3).toBeLessThanOrEqual(12_000);
   });
 
+  test.each(Array.from({ length: 11 }, (_, i) => i + 2))(
+    'is not too much for a phone with %i pieces in its back, a snout and as many parts as there can be',
+    (pieces) => {
+      const [eye] = partsOf(trundler, 'eye');
+      const [leg] = partsOf(trundler, 'leg');
+      const full = change(ribbon, (d) => {
+        const segment = { ...(d.spine[0] as Segment), length: 330 };
+        d.spine = Array.from({ length: pieces }, () => segment);
+        for (const head of partsOf(d, 'head'))
+          Object.assign(head, { style: 'long', length: 600, width: 200 });
+        d.parts = [
+          ...d.parts.filter(({ type }) => type !== 'eye'),
+          ...[21, 22, 23].map((id) => ({ ...(eye as Part), id, on: 1 })),
+          ...[31, 32, 33, 34].map((id, i) => ({ ...(leg as Part), id, along: 5 + i * 30 })),
+        ] as Part[];
+      });
+      expect(loadDesign(saveDesign(full)).ok).toBe(true);
+      expect(shapeOf(full).index.length / 3).toBeLessThanOrEqual(12_000);
+    },
+  );
+
   test('has no gaps, faces outward, and is never too much for a phone, whatever the body', async () => {
     const isSound = (design: Design) => {
       const shape = shapeOf(design);
