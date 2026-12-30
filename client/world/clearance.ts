@@ -102,6 +102,11 @@ export function leavesShow(sight: Sight | undefined) {
   return lowShows().and(speckle().lessThan(drawn));
 }
 
+/** A sapling's stem thins as leaves do, and never further, so that it can always be seen. */
+export function stemShows(sight: Sight | undefined) {
+  return speckle().lessThan(float(clearance.leaves.keeps)).or(leavesShow(sight));
+}
+
 /** A tree's trunk is see-through as a whole, or not at all. */
 export function trunkShows(sight: Sight | undefined) {
   const { woodFromMetres, woodToMetres } = clearance.near;

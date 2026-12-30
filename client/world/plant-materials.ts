@@ -31,7 +31,7 @@ import {
   type Texture,
   type Vector3,
 } from 'three/webgpu';
-import { leavesShow, lowShows, type Sight, trunkShows } from './clearance.ts';
+import { leavesShow, lowShows, type Sight, stemShows, trunkShows } from './clearance.ts';
 import { shining } from './shine.ts';
 import type { Touch } from './touch/trodden.ts';
 
@@ -140,6 +140,16 @@ export function woodMaterial(
   wood.maskNode = (isTrunk ? trunkShows(scene.sight) : leavesShow(scene.sight)).and(covered());
   wood.maskShadowNode = bool(true);
   return wood;
+}
+
+/**
+ * A sapling's stem. It stops creatures, so it thins only as far as leaves in front of your creature do, also right in
+ * front of the eye.
+ */
+export function stemMaterial(scene: Scene, bark: Texture): MeshLambertNodeMaterial {
+  const stem = woodMaterial(scene, bark);
+  stem.maskNode = stemShows(scene.sight).and(covered());
+  return stem;
 }
 
 /** Grey stone, with moss wherever it faces the sky. */

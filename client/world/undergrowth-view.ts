@@ -23,17 +23,17 @@ type Place = { x: number; z: number };
 type Kind = keyof typeof counts.high.undergrowth.kinds;
 
 /** What is tall enough to give shade. */
-const SHADING: Kind[] = ['flowers', 'bigleaves', 'mushrooms', 'rocks', 'bushes', 'saplings'];
+const SHADING: Kind[] = ['flowers', 'bigleaves', 'mushrooms', 'rocks', 'bushes'];
 
-/** Flowers, big-leaved plants, mushrooms, clover, rocks, bushes and saplings, which only High draws. */
+/** Flowers, big-leaved plants, mushrooms, clover, rocks and bushes, which only High draws. */
 export function undergrowthView(
   valley: Valley,
   scene: Scene,
   model: (name: string) => BufferGeometry,
   rock: Texture,
   trees: readonly Plant[],
-  /** What the trees and shrubs are made of. A sapling's wood thins like its leaves. */
-  { wood, leaves, bush }: Record<'wood' | 'leaves' | 'bush', MeshLambertNodeMaterial>,
+  /** What the shrubs are made of. */
+  bush: MeshLambertNodeMaterial,
 ) {
   const { open, kinds } = counts.high.undergrowth;
   const grown = undergrowthOf(valley, kinds as Record<Kind, Growth>, {
@@ -52,17 +52,6 @@ export function undergrowthView(
     mushrooms: [[['capshroom', made.capshroom]]],
     clover: [[['clover', made.clover]]],
     bushes: [[['shrubFar', bush]]],
-    // A tree in small, from the simple models.
-    saplings: [
-      [
-        ['trunkFar0', wood],
-        ['canopyFar0', leaves],
-      ],
-      [
-        ['trunkFar1', wood],
-        ['canopyFar1', leaves],
-      ],
-    ],
     rocks: [[['rock0', stone]], [['rock1', stone]]],
   };
 
