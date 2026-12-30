@@ -134,6 +134,12 @@
       "max": 1,
       "about": "Friends are drawn as they were this long ago. Higher keeps them moving smoothly when messages arrive late, but further behind."
     },
+    "animalsRememberedSeconds": {
+      "value": 1.5,
+      "min": 0.5,
+      "max": 5,
+      "about": "For how long the server remembers where the animals were. A player goes round an animal where they see it, which is a little later than where it is. Devices on a slower connection than this are put right now and then beside an animal."
+    },
     "wrongLinksEach": {
       "value": 10,
       "min": 1,

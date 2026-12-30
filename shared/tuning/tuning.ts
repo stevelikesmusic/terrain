@@ -15,6 +15,7 @@ export const SETTINGS = {
     'mostConnectionsEach',
     'slowestRequestSeconds',
     'friendsBehindSeconds',
+    'animalsRememberedSeconds',
     'wrongLinksEach',
     'wrongLinksInAll',
   ],

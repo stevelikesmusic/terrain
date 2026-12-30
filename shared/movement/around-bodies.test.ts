@@ -75,6 +75,19 @@ test('nobody is shoved: a creature that a body has walked into stays where it is
   }
 });
 
+test('a creature that goes on pushing at a body that has walked into it is soon out of it', () => {
+  for (const x of [-0.2, 0, 0.3]) {
+    // Half of its room deep, and always pushing at the middle.
+    let place: Place = { x, z: -0.35, heading: 0 };
+    for (let tick = 0; tick < 15; tick++) {
+      const far = Math.hypot(place.x, place.z);
+      const push = { x: -place.x / far, z: -place.z / far, run: false };
+      place = walk(place, push, pace, TICK, [across]);
+    }
+    expect(gap(place, across)).toBeGreaterThan(-0.02);
+  }
+});
+
 /** How often it turned one way and then back the other way. */
 function wavers(places: Place[]) {
   const turns = places

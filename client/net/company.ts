@@ -1,4 +1,5 @@
 import type { Design } from '@terrain/shared/design/format.ts';
+import { type Moment, Past } from '@terrain/shared/movement/past.ts';
 import type { Place, Push } from '@terrain/shared/movement/walk.ts';
 import type {
   Seen,
@@ -6,10 +7,14 @@ import type {
   StepsMessage,
   WelcomeMessage,
 } from '@terrain/shared/protocol/messages.ts';
+import { bodiesSeen } from '@terrain/shared/protocol/seen-bodies.ts';
 import type { Living } from '../creature/bodies.ts';
 import { Follower } from './follower.ts';
 import { ServerClock } from './server-clock.ts';
 import { Walker } from './walker.ts';
+
+/** Far more ticks than others are drawn behind. */
+const MOST_REMEMBERED = 60;
 
 type Followers = Map<number, Follower>;
 
@@ -23,6 +28,8 @@ export class Company {
   #animals: Followers = new Map();
   /** What each animal looks like. */
   #looks = new Map<number, Design>();
+  /** Where the animals were in the last moments, to go round them where they are seen. */
+  #past = new Past(MOST_REMEMBERED);
   #clock = new ServerClock();
 
   hear(message: ServerMessage, now: number) {
@@ -39,6 +46,7 @@ export class Company {
       this.#others = new Map();
       this.#animals = new Map();
       this.#looks = looksIn(this.#welcome);
+      this.#past = new Past(MOST_REMEMBERED);
       this.#clock = new ServerClock();
     }
     const { you, pace, tickSeconds } = this.#welcome;
@@ -52,12 +60,23 @@ export class Company {
     }
     const others = message.players.filter((player) => player !== own);
     this.#others = followed(this.#others, others, seconds);
-    this.#animals = followed(this.#animals, message.animals ?? [], seconds);
+    const { animals = [] } = message;
+    this.#animals = followed(this.#animals, animals, seconds);
+    this.#past.add(message.tick, bodiesSeen(this.#welcome.animals ?? [], animals));
   }
 
-  /** Lets time pass while the player pushes this way. Returns a message for the server when there is something to say. */
-  pass(seconds: number, push: Push): StepsMessage | undefined {
-    return this.#isNew ? undefined : this.#you?.pass(seconds, push);
+  /**
+   * Lets time pass until now, while the player pushes this way. Returns a message for the server when there is something
+   * to say. Without a time, the player sees the animals as they were last heard of.
+   */
+  pass(seconds: number, push: Push, now?: number): StepsMessage | undefined {
+    return this.#isNew ? undefined : this.#you?.pass(seconds, push, this.#seenAnimals(now));
+  }
+
+  /** The tick that is nearest to what is drawn now. */
+  #seenAnimals(now: number | undefined): Moment | undefined {
+    if (now === undefined || !this.#welcome) return this.#past.at();
+    return this.#past.at(Math.round(this.#drawnSeconds(now) / this.#welcome.tickSeconds));
   }
 
   /** Where the player's own creature is, once the server has said so. */
@@ -82,12 +101,17 @@ export class Company {
 
   #placesOf(followers: Followers, now: number) {
     const places = new Map<number, Place>();
-    const then = this.serverSeconds(now) - (this.#welcome?.friendsBehindSeconds ?? 0);
+    const then = this.#drawnSeconds(now);
     for (const [id, follower] of followers) {
       const place = follower.at(then);
       if (place) places.set(id, place);
     }
     return places;
+  }
+
+  /** The time on the server at which everyone else is drawn now. */
+  #drawnSeconds(now: number) {
+    return this.serverSeconds(now) - (this.#welcome?.friendsBehindSeconds ?? 0);
   }
 
   /** How long the server's days are. Undefined until its time is known too. */

@@ -1,3 +1,4 @@
+import type { Body } from '@terrain/shared/movement/body-size.ts';
 import { inside, type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
 import type {
   PlaceInWorld,
@@ -19,6 +20,8 @@ export interface WorldSettings {
   waitsLessAfterSeconds: number;
   /** For whoever joins without a pace of their own. */
   pace: Pace;
+  /** Those who players have to go round, where they were at this tick, or are now. */
+  bodiesAt?: (tick: number | undefined) => readonly Body[];
 }
 
 interface Player {
@@ -102,6 +105,11 @@ export class World {
     if (givenUp) player.confirmed = givenUp.number;
   }
 
+  /** The number of the last tick. */
+  get now(): number {
+    return this.#tick;
+  }
+
   /** Moves everyone on by one tick. */
   tick() {
     this.#tick++;
@@ -120,7 +128,8 @@ export class World {
 
   #take(player: Player, steps: number) {
     for (const step of player.waiting.splice(0, steps)) {
-      player.place = walk(player.place, step, player.pace, this.#tickSeconds);
+      const bodies = this.#settings.bodiesAt?.(step.sees);
+      player.place = walk(player.place, step, player.pace, this.#tickSeconds, bodies);
       player.confirmed = step.number;
       player.allowance--;
     }

@@ -15,6 +15,8 @@ interface Way {
 const LEANS = 0.35;
 /** The same for the way that a creature is already going. */
 const GOES = 0.1;
+/** A creature this deep in a body, in metres, walks out of it as much as round it. */
+const DEEP = 0.15;
 /** Metres. No computer adds up places more exactly than this needs. */
 const HARDLY = 1e-9;
 
@@ -39,10 +41,21 @@ export function roundBodies(
   // What is nearest has the last word.
   const gap = ({ part }: { part: Trunk }) => far(from, part) - part.keep;
   things.sort((a, b) => gap(b) - gap(a));
-  return things.reduce(
-    (way, { part, side }) => roundTrunk(from, way, part, turnAsideMetres, side),
-    asked,
-  );
+  return things.reduce((way, { part, side }) => {
+    const round = roundTrunk(from, way, part, turnAsideMetres, side);
+    return outwards(from, round, part);
+  }, asked);
+}
+
+/** Leads a creature that is in a body out of it, by its own steps and no faster than it goes. */
+function outwards(from: Place, way: Way, part: Trunk): Way {
+  const gap = far(from, part);
+  if (gap >= part.keep - HARDLY || gap === 0) return way;
+  const share = Math.min(1, (part.keep - gap) / DEEP) / gap;
+  const [x, z] = [way.x + (from.x - part.x) * share, way.z + (from.z - part.z) * share];
+  const size = Math.hypot(x, z);
+  // Straight in against straight out leaves no way at all.
+  return size > HARDLY ? { x: x / size, z: z / size } : way;
 }
 
 /** Along something long and straight, a push leans to neither side. Then it goes on as it goes, or to the nearer end. */

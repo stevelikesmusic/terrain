@@ -1,6 +1,9 @@
 import type { Design } from '@terrain/shared/design/format.ts';
+import { type Body, sizeOf } from '@terrain/shared/movement/body-size.ts';
+import { Past } from '@terrain/shared/movement/past.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import type { Look, Seen } from '@terrain/shared/protocol/messages.ts';
+import { bodiesSeen } from '@terrain/shared/protocol/seen-bodies.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
 import { Herd } from './herd.ts';
 import type { Kind } from './kinds.ts';
@@ -21,20 +24,38 @@ export class Animals {
   /** What they look like. It never changes. */
   readonly looks: Look[] = [];
   readonly #herds: Herd[];
+  /** Where they were, as devices were told. */
+  readonly #past: Past;
 
   constructor(kinds: readonly Kind[], { tuning, paceOf, chance }: AnimalOptions) {
     let id = 0;
+    const { ticksPerSecond, animalsRememberedSeconds } = tuning.connection;
+    this.#past = new Past(Math.ceil(ticksPerSecond * animalsRememberedSeconds));
     this.#herds = kinds.map(({ design, ...kind }) => {
       const temper = { ...tuning.animals, ...tuning[kind.temper] };
       const herd = new Herd({ design, ...kind }, temper, paceOf(design), chance);
       // Players count up from 1, and animals down from -1.
-      this.looks.push({ ids: herd.animals.map(() => --id), creature: design });
+      this.looks.push({
+        ids: herd.animals.map(() => --id),
+        creature: design,
+        size: sizeOf(design, tuning.trunks),
+      });
       return herd;
     });
   }
 
   tick(seconds: number, players: readonly Place[]) {
     for (const herd of this.#herds) herd.tick(seconds, players);
+  }
+
+  /** Keeps where they are now as what devices are told about this tick. */
+  remember(tick: number) {
+    this.#past.add(tick, bodiesSeen(this.looks, this.seen()));
+  }
+
+  /** Where they were at this tick, or are now. A tick too long ago counts as the oldest that is remembered. */
+  bodiesAt(tick: number | undefined): readonly Body[] {
+    return this.#past.at(tick)?.bodies ?? [];
   }
 
   /** Where each of them is, by its number. */

@@ -1,3 +1,4 @@
+import type { Moment } from '@terrain/shared/movement/past.ts';
 import { type Pace, type Place, type Push, walk } from '@terrain/shared/movement/walk.ts';
 import { MOST_STEPS, type Step, type StepsMessage } from '@terrain/shared/protocol/messages.ts';
 import { between } from './between.ts';
@@ -6,6 +7,12 @@ interface WalkerOptions {
   start: Place;
   pace: Pace;
   tickSeconds: number;
+}
+
+/** A step, and those who were in its way. */
+interface Taken {
+  step: Step;
+  around: Moment | undefined;
 }
 
 /** A correction bigger than this is a move, not a disagreement, and is shown at once. */
@@ -19,7 +26,7 @@ export class Walker {
   /** Where the creature was one tick ago and is now, as far as this device can tell. */
   #before: Place;
   #now: Place;
-  #unconfirmed: Step[] = [];
+  #unconfirmed: Taken[] = [];
   #lastStep = 0;
   #sinceTick = 0;
   /** How far the drawn creature still is from the predicted one, shrinking to nothing. */
@@ -31,8 +38,11 @@ export class Walker {
     this.#now = options.start;
   }
 
-  /** Lets time pass while the player pushes this way. Returns a message for the server when there is something to say. */
-  pass(seconds: number, push: Push): StepsMessage | undefined {
+  /**
+   * Lets time pass while the player pushes this way, and goes round those whom the player sees now. Returns a message for
+   * the server when there is something to say.
+   */
+  pass(seconds: number, push: Push, around?: Moment): StepsMessage | undefined {
     const left = 0.5 ** (seconds / HALVES_EVERY_SECONDS);
     this.#off = { x: this.#off.x * left, z: this.#off.z * left };
 
@@ -40,22 +50,22 @@ export class Walker {
     let ticked = false;
     for (this.#sinceTick += seconds; this.#sinceTick >= tickSeconds; ticked = true) {
       this.#sinceTick -= tickSeconds;
-      this.#tick(push);
+      this.#tick(push, around);
     }
     return ticked && this.#unconfirmed.length > 0
-      ? { type: 'steps', steps: this.#unconfirmed }
+      ? { type: 'steps', steps: this.#unconfirmed.map(({ step }) => step) }
       : undefined;
   }
 
   /** Takes the server's word for where the creature was after its last confirmed step. */
   correct(place: Place, confirmed: number) {
     const drawn = this.shown();
-    this.#unconfirmed = this.#unconfirmed.filter((step) => step.number > confirmed);
+    this.#unconfirmed = this.#unconfirmed.filter(({ step }) => step.number > confirmed);
     const { x, z, heading } = this.#before;
     // With every step confirmed, the last one may still be on its way across the screen. It goes on from there.
     this.#before = { x: x + place.x - this.#now.x, z: z + place.z - this.#now.z, heading };
     this.#now = place;
-    for (const step of this.#unconfirmed) this.#take(step);
+    for (const taken of this.#unconfirmed) this.#take(taken);
 
     this.#off = { x: 0, z: 0 };
     const agreed = this.shown();
@@ -69,18 +79,26 @@ export class Walker {
     return { ...place, x: place.x + this.#off.x, z: place.z + this.#off.z };
   }
 
-  #tick({ x, z, run }: Push) {
+  #tick({ x, z, run }: Push, around: Moment | undefined) {
     if (x === 0 && z === 0) {
       this.#before = this.#now;
       return;
     }
-    const step = { number: ++this.#lastStep, x, z, run };
-    this.#unconfirmed = [...this.#unconfirmed, step].slice(-MOST_STEPS);
-    this.#take(step);
+    const step = {
+      number: ++this.#lastStep,
+      x,
+      z,
+      run,
+      ...(around?.bodies.length && { sees: around.tick }),
+    };
+    const taken = { step, around };
+    this.#unconfirmed = [...this.#unconfirmed, taken].slice(-MOST_STEPS);
+    this.#take(taken);
   }
 
-  #take(step: Step) {
+  #take({ step, around }: Taken) {
+    const { pace, tickSeconds } = this.#options;
     this.#before = this.#now;
-    this.#now = walk(this.#now, step, this.#options.pace, this.#options.tickSeconds);
+    this.#now = walk(this.#now, step, pace, tickSeconds, around?.bodies);
   }
 }
