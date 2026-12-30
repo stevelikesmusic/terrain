@@ -319,7 +319,8 @@ export class Stroll {
       jolt = (speed - life.thrown.speed) / seconds;
       life.thrown = { height, speed };
       const pose = back.pose(head.neck, head.bow);
-      life.hips = this.#walking.map(({ hip, piece }) => carried(hip, piece, this.#rest, pose));
+      if (feet.rhythm.running > 0)
+        life.hips = this.#walking.map(({ hip, piece }) => carried(hip, piece, this.#rest, pose));
       tail.go(seconds, this.#tailRoot(life, pose.turns), moving);
     }
     slither?.go(seconds, going);

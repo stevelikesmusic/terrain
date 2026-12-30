@@ -54,6 +54,9 @@ export class Back {
   readonly #shifts: number;
   /** From 0 for a back that never curls to 1 for the softest. */
   readonly #soft: number;
+  /** How far each piece of it tips as it curls up, and how far its hips and shoulders go down with that. */
+  readonly #tips: number[];
+  readonly #dips: number;
   #idle = 0;
 
   /** `shifts` is how far it leans to each side as it stands, in metres, and `stiff` how hard it is, from 0 to 1. */
@@ -74,6 +77,10 @@ export class Back {
       side: new Spring(20, 0.6),
       twist: new Spring(28, 0.8),
     }));
+    this.#tips = rest.trunk
+      .slice(1)
+      .map((joint, i) => this.#curls((joint.z + at(rest.trunk, i).z) / 2));
+    this.#dips = this.#dipped();
   }
 
   /**
@@ -181,7 +188,7 @@ export class Back {
         pitch:
           this.#lead.value * LEADS +
           steps * this.#arch.value * this.#moves.sags * share -
-          curl * this.#curls(z) +
+          curl * at(this.#tips, i) +
           look.pitch * inNeck,
       };
     });
@@ -199,7 +206,7 @@ export class Back {
     for (let i = middle; i < trunk.length - 1; i++) step(i, i + 1);
     for (let i = middle; i > 0; i--) step(i, i - 1);
     const length = this.#legLength;
-    const raised = curl * this.#dips();
+    const raised = curl * this.#dips;
     return {
       turns,
       joints: joints.map(({ x, y, z }, i): Point => {
@@ -224,7 +231,7 @@ export class Back {
   }
 
   /** How far its hips and shoulders go down as its back curls up by one radian. It is held up by them, not by its middle. */
-  #dips() {
+  #dipped() {
     const { trunk, middle } = this.#rest;
     const dip = ({ z: hip }: Pair) => {
       const way = Math.sign(hip - at(trunk, middle).z);

@@ -133,7 +133,7 @@ export class Feet {
   }
 
   /** How far the back moves with the steps now, and how far it is curled up. */
-  get rhythm(): Pick<Rhythm, 'moves' | 'curl'> {
+  get rhythm(): Pick<Rhythm, 'moves' | 'curl' | 'running'> {
     return this.#rhythm;
   }
 
@@ -259,6 +259,7 @@ export class Feet {
   #hipOf(i: number, held: Point): Point {
     const { hip } = this.#legs[i] as WalkingLeg;
     const { running } = this.#rhythm;
+    if (running === 0) return hip;
     return { x: hip.x, y: mix(hip.y, held.y, running), z: mix(hip.z, held.z, running) };
   }
 
