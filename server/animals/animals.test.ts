@@ -240,16 +240,21 @@ describe('a player among them', () => {
   });
 
   test('who walks right into one does not make it tremble', () => {
-    const animals = valleyWithAnimals(3);
-    let player = { ...(animals.seen()[0] as Place), x: (animals.seen()[0] as Place).x - 3 };
-    const [places = []] = watch(animals, 20 / TICK, () => {
-      const { x, z } = animals.seen()[0] as Place;
-      const push = { x: x - player.x, z: z - player.z, run: false };
-      player = walk(player, push, paceOf(starter), TICK);
-      return [player];
+    const days = [1, 2, 3, 4, 5, 6].map((seed) => {
+      const animals = valleyWithAnimals(seed);
+      const one = () => animals.seen()[0] as Place;
+      let player = { ...one(), x: one().x - 3 };
+      const [places = []] = watch(animals, 40 / TICK, () => {
+        const push = { x: one().x - player.x, z: one().z - player.z, run: false };
+        player = walk(player, push, paceOf(starter), TICK);
+        return [player];
+      });
+      const turns = places.slice(1).map((place, i) => signedTurn(places[i] as Place, place));
+      // One way in this tick and the other way in the next, by more than a third of a degree.
+      const isBack = (turn: number, i: number) =>
+        turn * (turns[i - 1] ?? 0) < 0 && Math.abs(turn - (turns[i - 1] ?? 0)) > 0.006;
+      return turns.filter(isBack).length / turns.length;
     });
-    const turns = places.slice(1).map((place, i) => signedTurn(places[i] as Place, place));
-    const back = turns.filter((turn, i) => turn * (turns[i - 1] ?? 0) < -1e-6);
-    expect(back.length / turns.length).toBeLessThan(0.03);
+    expect(Math.max(...days)).toBeLessThan(0.02);
   });
 });
