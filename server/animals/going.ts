@@ -1,4 +1,4 @@
-import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
+import { type Body, gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
 import type { BodySize } from '@terrain/shared/movement/body-size.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { type Animal, type Around, apart, type Motion, type Wish } from './animal.ts';
@@ -21,6 +21,8 @@ const SLOWEST = 0.04;
 const SHUFFLES = 0.3;
 /** It faces its way when it has less than this left to turn, in radians. */
 const FACES = 0.1;
+/** Someone this deep in it is in its way, in metres. */
+const ENTERED = 0.01;
 const SIDEWAYS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, Math.PI];
 
 /**
@@ -84,7 +86,7 @@ function mildest({ covered }: Animal, strides: Motion[]): Going | undefined {
   return best && { ...best, stopsAt: best.place };
 }
 
-/** One that stands turns where it is if it has to, and makes room for someone who is in it. */
+/** One that stands turns where it is if it has to. It is moved over gently, except to get out of someone. */
 function stand(animal: Animal, turnsTo: number, around: Around, seconds: number) {
   const { place, pace, size } = animal;
   const { temper, footing, bodies } = around;
@@ -95,7 +97,10 @@ function stand(animal: Animal, turnsTo: number, around: Around, seconds: number)
   };
   const turning = turnsTo && turnsOn(animal.turning, turnsTo, temper, seconds);
   const heading = place.heading + turning * seconds;
-  const turned = turning ? beside({ ...place, heading }, seconds / temper.gentleness) : undefined;
+  const body = { ...place, ...size };
+  const isEntered = bodies.some((other) => gapBetween(body, other) < -ENTERED);
+  const share = isEntered ? temper.asideShare : seconds / temper.gentleness;
+  const turned = turning ? beside({ ...place, heading }, share) : undefined;
   const there = turned ?? beside(place, temper.asideShare) ?? place;
   Object.assign(animal, {
     ...{ place: there, stopsAt: there, covered: apart(there, place) / full },
