@@ -35,6 +35,8 @@ interface Connection {
   /** The player's number in the world. */
   id: number;
   device: Device;
+  /** What the page calls itself. */
+  page: string | undefined;
   /** Sent with the last check, and undefined once it has come back. Only a device that reads can send it back. */
   unanswered?: string | undefined;
 }
@@ -48,6 +50,8 @@ export const {
   worldFull: WORLD_FULL,
   signedOut: SIGNED_OUT,
 } = CLOSED_BECAUSE;
+/** What a page calls itself is remembered, so it can't be long. */
+const MOST_PAGE_NAME = 64;
 /** The standard code for closing on a message that breaks the rules. */
 const BROKE_THE_RULES = 1008;
 
@@ -98,16 +102,20 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
-  const letIn = (socket: WebSocket, device: Device, place: Place | undefined) => {
+  const letIn = (
+    socket: WebSocket,
+    { device, page }: Omit<Connection, 'id'>,
+    place: Place | undefined,
+  ) => {
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
       connections.delete(old);
-      connections.set(socket, { id: connection.id, device });
+      connections.set(socket, { id: connection.id, device, page });
       sendAway(old, PLAYING_ELSEWHERE);
       return world.joinAgain(connection.id);
     }
     const welcome = world.join(place);
-    connections.set(socket, { id: welcome.you, device });
+    connections.set(socket, { id: welcome.you, device, page });
     return welcome;
   };
   signIn.onRefused(() => {
@@ -144,10 +152,19 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       return;
     }
     const { player } = device;
-    const isPlaying = [...connections.values()].some((playing) => playing.device.player === player);
-    const shown = new URLSearchParams(query).get('turn');
-    const turn = shown === null ? turns.open(player) : Number(shown);
-    const isOld = shown !== null && !turns.mayComeBack(player, turn);
+    const { page, isAgain, shown } = readAsk(query);
+    const theirs = [...connections.values()].filter((playing) => playing.device.player === player);
+    const isPlaying = theirs.length > 0;
+    let turn: number | undefined;
+    let isOld = false;
+    if (!isAgain) turn = turns.open(player, page);
+    else {
+      turn = shown ?? turns.turnOf(player, page);
+      // Without a turn, nobody knows whether this page is the newest. It may play while no other one does, and goes on
+      // without a turn, so that any other one can come back.
+      if (turn === undefined) isOld = theirs.some((playing) => !page || playing.page !== page);
+      else isOld = !turns.mayComeBack(player, turn, page);
+    }
     sockets.handleUpgrade(request, connection, head, (socket) => {
       if (isOld) {
         socket.on('error', () => socket.terminate());
@@ -156,12 +173,15 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       }
       if (!isPlaying && connections.size >= options.mostPlayers) {
         socket.on('error', () => socket.terminate());
-        sendAway(socket, WORLD_FULL, String(turn));
+        sendAway(socket, WORLD_FULL, String(turn ?? ''));
         return;
       }
       const { friendsBehindSeconds, sky } = options;
-      const welcome = letIn(socket, device, place);
-      send(socket, { ...welcome, turn, friendsBehindSeconds, sky, creature });
+      const welcome = letIn(socket, { device, page }, place);
+      send(socket, {
+        ...{ ...welcome, friendsBehindSeconds, sky, creature },
+        ...(turn === undefined ? {} : { turn }),
+      });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
         if (!playing) return;
@@ -207,6 +227,18 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     clearInterval(listening);
   });
   return saveAll;
+}
+
+/** What a page says about itself when it joins. A page without a name is no other page. */
+function readAsk(query: string | undefined) {
+  const asked = new URLSearchParams(query);
+  const shown = asked.get('turn');
+  return {
+    page: asked.get('page')?.slice(0, MOST_PAGE_NAME) || undefined,
+    /** Whether it joins again by itself, and nobody just opened it. */
+    isAgain: asked.has('again') || shown !== null,
+    shown: shown === null ? undefined : Number(shown),
+  };
 }
 
 /** Answers a visitor who may not join, and cuts them off soon after, since they may never hang up themselves. */
