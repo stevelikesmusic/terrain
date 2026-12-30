@@ -39,9 +39,9 @@ function following(seed: number, seconds: number) {
   const { you } = world.join(from, pace);
   return Array.from({ length: seconds * TICKS }, (_, i) => {
     const me = world.placeOf(you);
-    const [it] = animals.seen();
-    if (!me || !it) throw new Error('somebody left');
-    const push = { x: it.x - me.x, z: it.z - me.z };
+    const [animal] = animals.seen();
+    if (!me || !animal) throw new Error('somebody left');
+    const push = { x: animal.x - me.x, z: animal.z - me.z };
     const far = Math.hypot(push.x, push.z) || 1;
     const step = { number: i + 1, x: push.x / far, z: push.z / far, run: false };
     world.receive(you, { type: 'steps', steps: [{ ...step, sees: Math.max(1, i - 4) }] });
