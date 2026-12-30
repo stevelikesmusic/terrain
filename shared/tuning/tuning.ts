@@ -210,6 +210,8 @@ export const SETTINGS = {
     'togetherMetres',
     'staySeconds',
     'grazeSeconds',
+    'mouthfulSeconds',
+    'stepMetres',
     'restSeconds',
     'strollShare',
   ],

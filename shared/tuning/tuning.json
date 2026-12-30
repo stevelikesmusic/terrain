@@ -1332,6 +1332,18 @@
       "max": 120,
       "about": "About how long one of them grazes at a time."
     },
+    "mouthfulSeconds": {
+      "value": 6,
+      "min": 1,
+      "max": 60,
+      "about": "About how long one eats in one place before it steps on."
+    },
+    "stepMetres": {
+      "value": 0.9,
+      "min": 0.2,
+      "max": 5,
+      "about": "How far it steps on to its next mouthful."
+    },
     "restSeconds": {
       "value": 20,
       "min": 3,
