@@ -148,7 +148,7 @@ test.describe('while shaping', () => {
         top < play.y + play.height &&
         bottom > play.y,
     );
-    expect(boxes).toHaveLength(9);
+    expect(boxes).toHaveLength(10);
     expect(covered).toEqual([]);
     expect(play.height).toBeGreaterThanOrEqual(44);
   });

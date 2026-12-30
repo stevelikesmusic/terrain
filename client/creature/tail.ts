@@ -14,6 +14,8 @@ const SWING_SPEED = { standing: 1.5, moving: 4 };
 export class Tail {
   readonly #rest: Rest;
   readonly #lively: number;
+  /** How quickly it swings by itself. A long tail takes its time. */
+  readonly #quick: number;
   readonly #links: { yaw: Spring; pitch: Spring }[];
   #phase = 0;
 
@@ -22,6 +24,7 @@ export class Tail {
     this.#rest = rest;
     this.#lively = lively;
     const quick = clamp(Math.sqrt(EAGER.atMetres / (rest.tailLong || 1)), 0.6, 1.5);
+    this.#quick = Math.min(1, quick);
     this.#links = rest.tail.map((_, i) => {
       const eager = quick * mix(EAGER.root, EAGER.tip, i / Math.max(1, rest.tail.length - 1));
       const link = { yaw: new Spring(eager, 0.5), pitch: new Spring(eager, 0.5) };
@@ -32,7 +35,7 @@ export class Tail {
 
   /** Lets a short time pass, with its root turned like this in the world. */
   go(seconds: number, root: Turn, moving: number) {
-    this.#phase += mix(SWING_SPEED.standing, SWING_SPEED.moving, moving) * seconds;
+    this.#phase += mix(SWING_SPEED.standing, SWING_SPEED.moving, moving) * this.#quick * seconds;
     let { yaw, pitch } = root;
     this.#links.forEach((link, i) => {
       // It begins in the middle, and grows softly from nothing.

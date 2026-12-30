@@ -1,8 +1,16 @@
-import type { Design } from '@terrain/shared/design/format.ts';
+import type { Design, PartOf } from '@terrain/shared/design/format.ts';
 import { add, clamp, type Point } from '@terrain/shared/movement/point.ts';
-import type { Volume } from '@terrain/shared/movement/trunk.ts';
+import { headWidthFor, trunkAt, type Volume } from '@terrain/shared/movement/trunk.ts';
 import { minus, size, unit } from '../creature/point.ts';
-import { fatten, lengthenLegs, type Shaped, slideLegs, stretch } from './shaping.ts';
+import {
+  fatten,
+  lengthenLegs,
+  resize,
+  type Shaped,
+  type Size,
+  slideLegs,
+  stretch,
+} from './shaping.ts';
 
 // Where a body can be taken hold of, and what pulling there does.
 
@@ -16,7 +24,9 @@ export type Look = (at: Point) => Spot & { depth: number; perMetre: number };
 
 export interface Grip {
   name: string;
-  does: 'stretch' | 'fatten' | 'slide' | 'lengthen';
+  /** What pulling here changes, and nothing else. */
+  part: 'body' | 'head' | 'tail' | 'leg';
+  does: 'stretch' | 'fatten' | 'slide' | 'lengthen' | 'resize';
   at: Point;
   /** The way to pull for more of it. */
   way: Point;
@@ -24,10 +34,13 @@ export interface Grip {
   leg?: number;
   /** For a spot on the back, how far it is from the rump to the head, from 0 to 1. */
   share?: number;
+  /** For the head and the tail, which size, and by how much a pull of so many millimetres changes it. */
+  size?: { of: Size; by: (pulled: number, design: Design) => number };
 }
 
 const AHEAD = { x: 0, y: 0, z: 1 };
 const DOWN = { x: 0, y: -1, z: 0 };
+const UP = { x: 0, y: 1, z: 0 };
 const mix = (a: Point, b: Point, share: number) => add(a, minus(b, a), share);
 const trunkOf = (volumes: Volume[]) => volumes.filter(({ of }) => of === 'trunk');
 
@@ -41,7 +54,10 @@ export function gripsOf(volumes: Volume[], seen: 'left' | 'right'): Grip[] {
   const dots = [
     rumpGrip(volumes),
     ...spots.map((one) => backGrip(volumes, one)),
-    noseGrip(volumes),
+    neckGrip(volumes),
+    headLengthGrip(volumes),
+    headWidthGrip(volumes),
+    ...tailGrips(volumes),
   ];
   const legs = volumes.filter(({ of, limb }) => of === 'thigh' && limb?.endsWith(seen));
   return [
@@ -50,15 +66,79 @@ export function gripsOf(volumes: Volume[], seen: 'left' | 'right'): Grip[] {
   ];
 }
 
-function noseGrip(volumes: Volume[]): Grip {
-  const head = volumes.find(({ of }) => of === 'head') as Volume;
-  return { name: 'nose', does: 'stretch', at: add(head.to, AHEAD, head.toRadius), way: AHEAD };
+// The two dots that stretch the body sit under its ends, clear of those for the head and the tail.
+
+function neckGrip(volumes: Volume[]): Grip {
+  const { to, toRadius, tall } = trunkOf(volumes).at(-1) as Volume;
+  const at = add(to, DOWN, toRadius * tall);
+  return { name: 'neck', part: 'body', does: 'stretch', at, way: AHEAD };
 }
 
 function rumpGrip(volumes: Volume[]): Grip {
-  const rump = trunkOf(volumes)[0] as Volume;
-  const back = unit(minus(rump.from, rump.to));
-  return { name: 'rump', does: 'stretch', at: add(rump.from, back, rump.fromRadius), way: back };
+  const { from, to, fromRadius, tall } = trunkOf(volumes)[0] as Volume;
+  const way = unit(minus(from, to));
+  // Half way round to the back, since the hips of its legs are often close by.
+  const at = add(from, unit(add(way, DOWN)), fromRadius * tall);
+  return { name: 'rump', part: 'body', does: 'stretch', at, way };
+}
+
+const headOf = (volumes: Volume[]) => volumes.find(({ of }) => of === 'head') as Volume;
+
+function headLengthGrip(volumes: Volume[]): Grip {
+  const { from, to, toRadius, snout = toRadius } = headOf(volumes);
+  const way = unit(minus(to, from));
+  return {
+    ...{ name: 'head length', part: 'head', does: 'resize', at: add(to, way, snout), way },
+    size: { of: ['head', 'length'], by: (pulled) => pulled },
+  };
+}
+
+/** On top of the head, where it is widest. */
+function headWidthGrip(volumes: Volume[]): Grip {
+  const { from, to, fromRadius, tall } = headOf(volumes);
+  const at = add(mix(from, to, 0.1), UP, fromRadius * tall);
+  return {
+    ...{ name: 'head width', part: 'head', does: 'resize', at, way: UP },
+    size: { of: ['head', 'width'], by: widerFor },
+  };
+}
+
+/** What it takes for the top of the head to go up by this much. The other half of its height is below. */
+function widerFor(pulled: number, design: Design) {
+  const head = design.parts.find((part) => part.type === 'head') as PartOf<'head'>;
+  const skull = headOf(trunkAt(design, 0, 0).volumes);
+  const height = 2 * (skull.fromRadius * skull.tall + pulled / 1000);
+  return headWidthFor(head.length, Math.max(0, height)) - head.width;
+}
+
+/** One at the tip, and one on top, a third of the way to it. */
+function tailGrips(volumes: Volume[]): Grip[] {
+  const tail = volumes.filter(({ of }) => of === 'tail');
+  const [root, tip] = [tail[0], tail.at(-1)];
+  if (!root || !tip) return [];
+  const thick = tail[Math.floor(tail.length / 3) - 1] as Volume;
+  const line = unit(minus(thick.from, thick.to));
+  const up = { x: 0, y: line.z, z: -line.y };
+  return [
+    tailLengthGrip(tip),
+    {
+      ...{ name: 'tail width', part: 'tail', does: 'resize', way: up },
+      at: add(thick.to, up, thick.toRadius),
+      // It gets thinner towards the tip, so its root changes more than this place does.
+      size: {
+        of: ['tail', 'width'],
+        by: (pulled) => (pulled * 2 * root.fromRadius) / thick.toRadius,
+      },
+    },
+  ];
+}
+
+function tailLengthGrip({ from, to, toRadius }: Volume): Grip {
+  const way = unit(minus(to, from));
+  return {
+    ...{ name: 'tail length', part: 'tail', does: 'resize', at: add(to, way, toRadius), way },
+    size: { of: ['tail', 'length'], by: (pulled) => pulled },
+  };
 }
 
 /** On top of the back, or under the belly. */
@@ -73,7 +153,7 @@ function backGrip(volumes: Volume[], spot: { name: string; share: number }, unde
   const line = unit(minus(to, from));
   const way = { x: 0, y: line.z * (under ? -1 : 1), z: -line.y * (under ? -1 : 1) };
   const radius = (fromRadius + (toRadius - fromRadius) * part) * tall;
-  return { ...spot, does: 'fatten', at: add(mix(from, to, part), way, radius), way };
+  return { ...spot, part: 'body', does: 'fatten', at: add(mix(from, to, part), way, radius), way };
 }
 
 const pieceOf = (volumes: Volume[], limb: string, of: Volume['of']) =>
@@ -84,13 +164,29 @@ function hipGrip(volumes: Volume[], limb: string): Grip {
   const thigh = pieceOf(volumes, limb, 'thigh');
   const out = { x: Math.sign(thigh.to.x), y: 0, z: 0 };
   const at = add(mix(thigh.from, thigh.to, 0.35), out, thigh.fromRadius);
-  return { name: `${idOf(limb)} hip`, does: 'slide', at, way: AHEAD, leg: idOf(limb) };
+  const leg = idOf(limb);
+  return { name: `${leg} hip`, part: 'leg', does: 'slide', at, way: AHEAD, leg };
 }
 
 function footGrip(volumes: Volume[], limb: string): Grip {
   const { from, to } = pieceOf(volumes, limb, 'foot');
   const at = mix(from, to, 0.5);
-  return { name: `${idOf(limb)} foot`, does: 'lengthen', at, way: DOWN, leg: idOf(limb) };
+  const leg = idOf(limb);
+  return { name: `${leg} foot`, part: 'leg', does: 'lengthen', at, way: DOWN, leg };
+}
+
+/** How far from the middle of a dot a finger may land, in pixels. */
+const DOT_REACH = 26;
+
+/** The dot under a finger. Where some lie on top of each other, the nearest one. */
+export function dotAt(spot: Spot, dots: readonly Grip[], look: Look): Grip | undefined {
+  let best: { dot: Grip; away: number } | undefined;
+  for (const dot of dots) {
+    const { x, y } = look(dot.at);
+    const away = Math.hypot(spot.x - x, spot.y - y);
+    if (away <= (best?.away ?? DOT_REACH)) best = { dot, away };
+  }
+  return best?.dot;
 }
 
 /** How far beside a part a finger may land, in pixels. */
@@ -122,8 +218,8 @@ export function gripAt(spot: Spot, volumes: Volume[], look: Look): Grip | undefi
       Math.hypot(spot.x - hip.x, spot.y - hip.y) < Math.hypot(spot.x - foot.x, spot.y - foot.y);
     return isUpper ? hipGrip(volumes, limb) : footGrip(volumes, limb);
   }
-  if (of === 'head') return noseGrip(volumes);
-  if (of === 'tail') return rumpGrip(volumes);
+  if (of === 'head') return headLengthGrip(volumes);
+  if (of === 'tail') return tailLengthGrip(volumes.findLast((one) => one.of === 'tail') as Volume);
   const back = trunkOf(volumes);
   const lengths = back.map(({ from, to }) => size(minus(to, from)));
   const total = lengths.reduce((sum, length) => sum + length, 0);
@@ -150,6 +246,7 @@ export function pull(
   if (grip.does === 'stretch') return stretch(design, by);
   // The width is on both sides, and only one is pulled.
   if (grip.does === 'fatten') return fatten(design, grip.share ?? 0.5, by * 2);
+  if (grip.size) return resize(design, grip.size.of, grip.size.by(by, design));
   const leg = grip.leg ?? 0;
   return grip.does === 'slide' ? slideLegs(design, leg, by) : lengthenLegs(design, leg, by);
 }

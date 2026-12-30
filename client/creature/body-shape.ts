@@ -37,6 +37,8 @@ const FINENESS: Record<Detail, Fineness> = {
 };
 
 type Paint = [number, number, number];
+/** What of the one surface from the tail to the nose can be lit up. */
+export type LitPart = 'body' | 'head' | 'tail';
 /** One slice through a piece: a circle, or an oval when it is not as tall as it is wide. */
 interface Ring {
   at: Point;
@@ -48,13 +50,14 @@ interface Ring {
 
 /**
  * Draws a body straight from its design and the places of its pieces: one smooth surface from the tail to the nose, and
- * legs whose tops melt into it. `chosen` is the id of a pair of legs to light up.
+ * legs whose tops melt into it. `chosen` is the id of a pair of legs to light up, and `lit` another part.
  */
 export function bodyShape(
   design: Design,
   volumes: Volume[],
   detail: Detail,
   chosen?: number,
+  lit?: LitPart,
 ): Shape {
   const fine = FINENESS[detail];
   const surface = new Surface();
@@ -63,13 +66,19 @@ export function bodyShape(
 
   // A few shades from the back to the belly, made once.
   const shades = Array.from({ length: 33 }, (_, i) => blend(base, belly, i / 32));
-  const underneath = (up: number) => shades[Math.round(smooth((-up - 0.15) / 0.6) * 32)] as Paint;
-  surface.tube(capped(backbone(trunk, fine.trunk), fine.cap), fine.trunk.around, underneath);
+  const bright = shades.map(litUp);
+  const { rings, parts } = backbone(trunk, fine.trunk);
+  const partAt = (ring: number) => parts[clamp(ring - fine.cap, 0, parts.length - 1)];
+  const underneath = (up: number, ring: number) =>
+    (lit !== undefined && partAt(ring) === lit ? bright : shades)[
+      Math.round(smooth((-up - 0.15) / 0.6) * 32)
+    ] as Paint;
+  surface.tube(capped(rings, fine.cap), fine.trunk.around, underneath);
 
   const limbs = new Set(volumes.flatMap(({ limb }) => limb ?? []));
   for (const limb of limbs) {
     const isChosen = chosen !== undefined && limb.startsWith(`${chosen} `);
-    const color = isChosen ? blend(base, [1, 1, 0.8], 0.22) : base;
+    const color = isChosen ? litUp(base) : base;
     drawLeg(
       surface,
       volumes.filter((one) => one.limb === limb),
@@ -81,6 +90,8 @@ export function bodyShape(
   drawFace(surface, design, trunk, base, fine);
   return surface.shape();
 }
+
+const litUp = (color: Paint) => blend(color, [1, 1, 0.8], 0.22);
 
 /** The sines and cosines for this many points around a ring. */
 const circles = new Map<number, { cos: number; sin: number }[]>();
@@ -248,18 +259,21 @@ interface Knot {
   tall: number;
   /** Rings from here to the next knot. */
   steps: number;
+  /** What the skin from here to the next knot belongs to. */
+  part: LitPart;
 }
 
 const MANY_PIECES = 9;
 
 /** Rings from the tip of the tail, over the back, to the front of the head. */
-function backbone(trunk: Volume[], steps: Fineness['trunk']): Ring[] {
+function backbone(trunk: Volume[], steps: Fineness['trunk']): { rings: Ring[]; parts: LitPart[] } {
   const back = trunk.filter(({ of }) => of === 'trunk');
   const tail = trunk.filter(({ of }) => of === 'tail');
   const head = trunk.find(({ of }) => of === 'head') as Volume;
-  const knots: Knot[] = tail
-    .toReversed()
-    .map(({ to, toRadius }) => ({ at: to, radius: toRadius, tall: 1, steps: steps.tail }));
+  const knots: Knot[] = tail.toReversed().map(({ to, toRadius }) => ({
+    ...{ at: to, radius: toRadius, tall: 1, steps: steps.tail },
+    part: 'tail',
+  }));
   // The longest bodies have so many pieces that fewer rings each look as smooth.
   const each = back.length > MANY_PIECES ? steps.back - 1 : steps.back;
   back.forEach(({ from, fromRadius, tall }, i) => {
@@ -269,33 +283,48 @@ function backbone(trunk: Volume[], steps: Fineness['trunk']): Ring[] {
       ...{ at: from, radius: fromRadius, tall: behind ? (behind.tall + tall) / 2 : tall },
       // The last one swells into the head.
       steps: last ? steps.head : each,
+      part: 'body',
     });
   });
   const neck = back.at(-1)?.toRadius ?? 0;
+  const muzzle = muzzleOf(head);
+  // How much of a snout it has, from none to a whole one, since it grows slowly out of a round head.
+  const snout = clamp(size(minus(muzzle, head.to)) / (head.toRadius * 0.6 || 1), 0, 1);
+  const between = (head.fromRadius + head.toRadius) / 2;
   knots.push(
     {
       at: head.from,
       radius: Math.max(neck, head.fromRadius * 0.96),
       tall: head.tall,
       steps: steps.head,
+      part: 'head',
     },
-    // Round as far as its middle, and only then narrower towards the nose.
+    // Round as far as its middle, and only then narrower towards the nose. A snout begins earlier.
     {
       at: mixPoints(head.from, head.to, 0.5),
-      radius: head.fromRadius,
+      radius: head.fromRadius + (between - head.fromRadius) * snout,
       tall: head.tall,
       steps: steps.head,
+      part: 'head',
     },
-    { at: head.to, radius: head.toRadius, tall: head.tall, steps: steps.head },
+    { at: head.to, radius: head.toRadius, tall: head.tall, steps: steps.head, part: 'head' },
   );
+  if (snout > 0.01)
+    knots.push({ at: muzzle, radius: head.toRadius, tall: head.tall, steps: 1, part: 'head' });
   const line = throughKnots(knots);
-  const ways = sharedWays(line);
+  const ways = keptApart(line, sharedWays(line));
   let side: Point | undefined;
-  return line.map(({ at, radius, tall }, i) => {
+  const rings = line.map(({ at, radius, tall }, i): Ring => {
     const way = ways[i] as Point;
     side = levelSide(way, side);
     return { at, radius, tall, side, up: cross(way, side) };
   });
+  return { rings, parts: line.map(({ part }) => part) };
+}
+
+/** The middle of the round front of a head, which is at the end of its snout if it has one. */
+function muzzleOf({ from, to, toRadius, snout = toRadius }: Volume): Point {
+  return add(to, unit(minus(to, from)), Math.max(0, snout - toRadius));
 }
 
 /** How much of the line around it decides which way a ring faces, for each metre of its radius. */
@@ -317,14 +346,50 @@ function sharedWays(line: Knot[]): Point[] {
   return line.map(({ radius }, i) => {
     const [behind, ahead] = [line[i - 1] ?? line[i], line[i + 1] ?? line[i]] as [Knot, Knot];
     if (i > 0) along += size(steps[i - 1] as Point);
+    // As if the line went straight on beyond both ends. A short head would otherwise count for less than the neck.
+    const before = radius - along;
+    const beyond = radius - (far - along);
     // Its own spot always counts a little, also where the ring has hardly any size.
     let sum = add({ x: 0, y: 0, z: 0 }, minus(ahead.at, behind.at), 0.001);
     steps.forEach((step, n) => {
       const share = 1 - Math.abs((middles[n] as number) - along) / (radius * SHARES);
       if (share > 0) sum = add(sum, step, share);
     });
+    if (before > 0) sum = add(sum, unit(steps[0] as Point), before ** 2 / (2 * radius));
+    if (beyond > 0) sum = add(sum, unit(steps.at(-1) as Point), beyond ** 2 / (2 * radius));
     return unit(sum);
   });
+}
+
+/** The share of the room between two rings that a turn between them may take. */
+const ROOM = 0.8;
+/** How far a ring may be turned away from the line at its own spot to keep clear of others, in radians. */
+const MOST_ASKEW = 1;
+
+/**
+ * Turns each ring no further from the next one than leaves room between their edges. A wide head on a short piece of
+ * neck would otherwise cut through it. It goes from the nose back, so the turn moves to where the neck is thinner.
+ */
+function keptApart(line: Knot[], ways: Point[]): Point[] {
+  const kept = [...ways];
+  for (let i = line.length - 2; i >= 0; i--) {
+    const [here, next] = [line[i], line[i + 1]] as [Knot, Knot];
+    const [way, ahead] = [ways[i], kept[i + 1]] as [Point, Point];
+    const room = Math.max(0, dot(minus(next.at, here.at), ahead)) * ROOM;
+    const most = Math.asin(Math.min(1, room / Math.max(here.radius, next.radius)));
+    // Where a back folds over itself there is never enough room, and there its own way counts more.
+    kept[i] = turnedToward(way, turnedToward(ahead, way, most), MOST_ASKEW);
+  }
+  return kept;
+}
+
+/** This way, turned toward another one by at most so many radians. Both are of length 1. */
+function turnedToward(way: Point, other: Point, most: number): Point {
+  const aside = add(other, way, -dot(other, way));
+  const [far, straight] = [size(aside), dot(other, way)];
+  if (Math.atan2(far, straight) <= most) return other;
+  if (far < 1e-9) return way;
+  return add(add({ x: 0, y: 0, z: 0 }, way, Math.cos(most)), aside, Math.sin(most) / far);
 }
 
 /** Where a piece that goes this way is steeper than this, its sides can't be told from its way alone. */
@@ -346,16 +411,13 @@ function throughKnots(knots: Knot[]): Knot[] {
   for (let i = 0; i < knots.length - 1; i++) {
     const at = (n: number) => knots[clamp(n, 0, knots.length - 1)] as Knot;
     const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    const { steps } = b;
+    const { steps, part } = b;
+    const [atStart, atEnd] = [passing(a, b, c), passing(b, c, d)];
     for (let s = 0; s < steps; s++) {
       const t = s / steps;
       const curve = (value: (knot: Knot) => number) => through([a, b, c, d].map(value), t);
       smoothed.push({
-        at: {
-          x: curve((k) => k.at.x),
-          y: curve((k) => k.at.y),
-          z: curve((k) => k.at.z),
-        },
+        at: between(b.at, c.at, atStart, atEnd, t),
         // Where it gets thinner quickly, the curve would dip too far.
         radius: Math.max(
           curve((k) => k.radius),
@@ -363,10 +425,29 @@ function throughKnots(knots: Knot[]): Knot[] {
         ),
         tall: b.tall + (c.tall - b.tall) * smooth(t),
         steps,
+        part,
       });
     }
   }
   return [...smoothed, knots.at(-1) as Knot];
+}
+
+/** Which way the line passes the middle one of three knots, and how fast. */
+function passing({ at: before }: Knot, { at }: Knot, { at: after }: Knot): Point {
+  const way = minus(after, before);
+  // Beside a very short piece, a line at full speed would shoot past its end and come back.
+  const [behind, ahead] = [size(minus(at, before)), size(minus(after, at))];
+  const shorter = Math.min(behind || ahead, ahead || behind);
+  return add({ x: 0, y: 0, z: 0 }, way, Math.min(0.5, (MOST_SPEED * shorter) / (size(way) || 1)));
+}
+/** As a share of the shorter piece beside a knot. From 3 on, a line can turn back. */
+const MOST_SPEED = 2.5;
+
+/** A curve from one place to another that leaves and arrives this way and this fast. */
+function between(from: Point, to: Point, leaves: Point, arrives: Point, t: number): Point {
+  const curved = t * t * (3 - 2 * t);
+  const along = add(mixPoints(from, to, curved), leaves, t * (1 - t) ** 2);
+  return add(along, arrives, -t * t * (1 - t));
 }
 
 /** A curve from the second of four numbers to the third, that has no corners where it meets the next one. */
@@ -461,13 +542,15 @@ const WHITE: Paint = [0.95, 0.95, 0.92];
 const BLACK: Paint = [0.012, 0.012, 0.02];
 /** How large a pupil is, as an angle from its middle. */
 const PUPIL = 0.72;
+/** How large an eye is drawn at most, as a share of the head around it. */
+const MOST_EYE = 0.55;
 
 function drawFace(surface: Surface, design: Design, trunk: Volume[], base: Paint, fine: Fineness) {
   const head = trunk.find(({ of }) => of === 'head') as Volume;
   const partsOf = <T extends PartType>(type: T) =>
     design.parts.filter((part) => part.type === type) as PartOf<T>[];
   // While it grows, the head can be smaller than its design says.
-  const wanted = Math.min(...partsOf('head').map(({ width, length }) => Math.min(width, length)));
+  const wanted = Math.min(...partsOf('head').map(({ width }) => width));
   const grown = Math.min(1, (head.fromRadius * 2000) / wanted);
   const facing = facingOf(head);
 
@@ -475,7 +558,9 @@ function drawFace(surface: Surface, design: Design, trunk: Volume[], base: Paint
     const share = eye.along / 100;
     const at = mixPoints(head.from, head.to, share);
     const across = head.fromRadius + (head.toRadius - head.fromRadius) * share;
-    const radius = (Math.min(eye.width, eye.length) / 2000) * grown;
+    // On a very small head, its eyes would meet in the middle.
+    const most = across * MOST_EYE;
+    const radius = Math.min(most, (Math.min(eye.width, eye.length) / 2000) * grown);
     const angle = (eye.around * Math.PI) / 180;
     for (const twin of eye.mirrored ? [1, -1] : [1]) {
       // It looks along +z with +y up, so its right is towards -x.
@@ -513,6 +598,7 @@ function drawSmile(surface: Surface, head: Volume, width: number, base: Paint) {
   const widest = clamp(width / 2 / radius, 0.3, 1.1);
   const steps = 10;
   const facing = facingOf(head);
+  const middle = muzzleOf(head);
   const path = Array.from({ length: steps + 1 }, (_, i): Point => {
     const share = (i / steps) * 2 - 1;
     const [turn, rise] = [share * widest, -0.42 + 0.26 * share ** 2];
@@ -521,11 +607,11 @@ function drawSmile(surface: Surface, head: Volume, width: number, base: Paint) {
       y: Math.sin(rise) * radius * head.tall,
       z: Math.cos(turn) * Math.cos(rise) * radius,
     };
-    return add(head.to, facing(out));
+    return add(middle, facing(out));
   });
   const rings = path.map((at, i): Ring => {
     const way = unit(minus(path[i + 1] ?? at, path[i - 1] ?? at));
-    const out = unit(minus(at, head.to));
+    const out = unit(minus(at, middle));
     const up = unit(add(out, way, -dot(out, way)));
     return { at, side: cross(up, way), up, radius: radius * 0.045, tall: 1 };
   });

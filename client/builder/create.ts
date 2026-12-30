@@ -8,18 +8,29 @@ import { stanceOf } from '@terrain/shared/movement/stance.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { CreatureAnswer } from '@terrain/shared/protocol/messages.ts';
 import { PerspectiveCamera } from 'three/webgpu';
+import { atEase } from '../creature/at-ease.ts';
 import { BodyView } from '../creature/body-view.ts';
 import { forget as forgetKept, recall, remember } from '../memory.ts';
 import { openAgainButton, tell } from '../ui/message.ts';
 import { frameRatePanel } from '../view/frame-rate-panel.ts';
 import { type Quality, viewSettings } from '../view/settings.ts';
 import { openView } from '../view/view.ts';
-import { type Grip, gripAt, gripsOf, type Look, pull, type Spot } from './grips.ts';
+import { dotAt, type Grip, gripAt, gripsOf, type Look, pull, type Spot } from './grips.ts';
 import { openedWith, pullWithin } from './growing.ts';
+import { growthBar } from './growth-bar.ts';
 import { History } from './history.ts';
 import { Poses } from './poses.ts';
 import { settling } from '../creature/settle.ts';
-import { addLegs, paint, reachAgain, removeLegs, type Stopped, standsOn } from './shaping.ts';
+import {
+  addLegs,
+  type HeadStyle,
+  paint,
+  reachAgain,
+  removeLegs,
+  type Stopped,
+  standsOn,
+  withHead,
+} from './shaping.ts';
 import { Stage } from './stage.ts';
 import { CLOSEST, FARTHEST, type Free } from './zoom.ts';
 
@@ -47,6 +58,7 @@ const WORDS: Record<Stopped, string> = {
   thinnest: "That's as thin as it goes.",
   'next to legs': 'The other legs are in the way.',
   'end of body': "That's the end of its body.",
+  'as thick as its body': 'Its tail is as thick as its body there. Fatten the back first.',
   'all grown': "That's all it can grow.",
 };
 const NO_MORE_LEGS = "It can't grow more legs. Make something smaller first.";
@@ -80,6 +92,8 @@ const stageElement = find<HTMLElement>('.stage');
 const says = find<HTMLElement>('.says');
 const tools = find<HTMLElement>('.tools');
 const colors = find<HTMLElement>('.colors');
+const heads = find<HTMLElement>('.heads');
+const growth = find<HTMLElement>('.growth');
 const play = find<HTMLButtonElement>('.play');
 const zoomTools = find<HTMLElement>('.zoom');
 const tool = (does: string) => find<HTMLButtonElement>(`[data-does=${does}]`);
@@ -117,7 +131,8 @@ let chosen = legsFromRumpToHead(shown.parts).at(-1)?.id;
 let camera: PerspectiveCamera | undefined;
 
 const poses = new Poses();
-const { settle, forget } = settling((design, { volumes }) => {
+const { settle, forget } = settling((design, standing) => {
+  const volumes = atEase(standing);
   poses.settled(design, volumes);
   body.show(design, volumes, pace(SETTLES));
 });
@@ -150,6 +165,7 @@ function show(design: Design, follow: number): boolean {
   shown = design;
   const { volumes, isSettled } = poses.of(design);
   body.show(design, volumes, pace(follow));
+  showGrowth(design);
   return isSettled;
 }
 
@@ -166,7 +182,33 @@ function finish(design: Design) {
   tool('redo').disabled = !history.canRedo;
   for (const swatch of colors.querySelectorAll('button'))
     swatch.setAttribute('aria-pressed', String(swatch.value === design.color.base));
+  const head = design.parts.find(({ type }) => type === 'head');
+  for (const button of heads.querySelectorAll('button'))
+    button.setAttribute('aria-pressed', String(button.value === head?.style));
   if (legs.length > 0 && stanceOf(design).carriedBy === 'belly') say(LIES_DOWN);
+}
+
+/** Shows what the creature takes, and what a change that isn't finished yet would do to that. */
+function showGrowth(now: Design) {
+  const { used, taking, giving, left, isTooMuch } = growthBar(history.now, now, allowance);
+  const wide = { used, taking, giving };
+  for (const [name, share] of Object.entries(wide))
+    find<HTMLElement>(`.growth .${name}`).style.width = `${share * 100}%`;
+  find('.growth .left').textContent = `${left} left`;
+  const total = allowance.growth.budget;
+  const meter = find<HTMLMeterElement>('.growth meter');
+  meter.max = total;
+  meter.value = total - left;
+  growth.classList.toggle('changing', now !== history.now);
+  growth.classList.toggle('full', isTooMuch);
+}
+
+/** Starts its wobble, also when it is wobbling already. */
+function wobble(what: HTMLElement | undefined) {
+  what?.classList.remove('stopped');
+  // Asking for its size makes the browser forget the last one.
+  void what?.offsetWidth;
+  what?.classList.add('stopped');
 }
 
 function change(wish: Design) {
@@ -218,11 +260,8 @@ function followFinger() {
   if (said.has(stopped)) return;
   said.add(stopped);
   say(WORDS[stopped]);
-  const dot = dots.get(grip.name);
-  dot?.classList.remove('stopped');
-  // Asking for its size makes the browser forget the last wobble, so that it can start again.
-  void dot?.offsetWidth;
-  dot?.classList.add('stopped');
+  wobble(dots.get(grip.name));
+  if (stopped === 'all grown') wobble(growth);
 }
 
 function stopPulling() {
@@ -243,11 +282,15 @@ function stopPulling() {
 // The dots
 
 const LABELS: Record<string, string> = {
-  nose: 'Stretch the front',
+  neck: 'Stretch the front',
   rump: 'Stretch the back',
   back: 'Fatten the back',
   middle: 'Fatten the middle',
   front: 'Fatten the front',
+  'head length': 'Head length',
+  'head width': 'Head width',
+  'tail length': 'Tail length',
+  'tail width': 'Tail thickness',
 };
 const dots = new Map<string, HTMLButtonElement>();
 let grips: Grip[] = [];
@@ -261,13 +304,15 @@ function placeDots(look: Look) {
       dot.remove();
       dots.delete(name);
     }
-  for (const { name, at, leg, does } of grips) {
+  lightUp(look);
+  for (const { name, at, leg, does, part } of grips) {
     let dot = dots.get(name);
     if (!dot) {
       dot = document.createElement('button');
       dot.type = 'button';
       dot.className = 'dot';
       dot.dataset.grip = name;
+      dot.dataset.part = part;
       dots.set(name, dot);
       stageElement.append(dot);
     }
@@ -279,6 +324,20 @@ function placeDots(look: Look) {
     dot.classList.toggle('held', pulling?.grip.name === name);
   }
 }
+
+/** Where the mouse is while no button is down. */
+let hovering: Spot | undefined;
+
+/** Lights up what the player is pulling, or would pull from here. Legs are lit up when they are chosen. */
+function lightUp(look: Look) {
+  const under = hovering && gripUnder(hovering, look);
+  const focused = document.activeElement?.matches('.dot:focus-visible');
+  const grip = pulling?.grip ?? under ?? (focused ? gripOf(document.activeElement) : undefined);
+  body.light(grip && grip.part !== 'leg' ? grip.part : undefined);
+}
+
+const gripUnder = (spot: Spot, look: Look) =>
+  dotAt(spot, grips, look) ?? gripAt(spot, body.volumes as Volume[], look);
 
 const gripOf = (target: EventTarget | null) => {
   const dot = (target as Element | null)?.closest<HTMLElement>('.dot');
@@ -297,36 +356,45 @@ stageElement.addEventListener('pointerdown', (event) => {
   const { pointerId: id, clientX: x, clientY: y } = event;
   fingers.set(id, { x, y });
   stageElement.setPointerCapture(id);
-  closeColors();
+  closePanels();
+  hovering = undefined;
   if (fingers.size > 1) {
     hasPinched = true;
     if (pulling && Math.hypot(pulling.right, pulling.down) < NO_PULL_PIXELS) dropPull();
     else stopPulling();
     return;
   }
-  const grip =
-    gripOf(event.target) ?? gripAt({ x, y }, body.volumes as Volume[], stage.look(camera));
+  const grip = gripUnder({ x, y }, stage.look(camera));
   if (grip) startPulling(grip);
   else stopPulling();
 });
-stageElement.addEventListener('pointermove', ({ pointerId, clientX: x, clientY: y }) => {
-  const last = fingers.get(pointerId);
-  if (!last) return;
-  const before = pinchOf();
-  fingers.set(pointerId, { x, y });
-  const after = pinchOf();
-  if (before && after) {
-    const moved = { x: after.x - before.x, y: after.y - before.y };
-    zoom(after.apart / before.apart, before, { moved, isSoft: false });
-  } else if (pulling) pullBy(x - last.x, y - last.y);
-  else if (!hasPinched) stage.turnBy(x - last.x, y - last.y);
-});
+stageElement.addEventListener(
+  'pointermove',
+  ({ pointerId, pointerType, clientX: x, clientY: y }) => {
+    const last = fingers.get(pointerId);
+    if (!last) {
+      hovering = pointerType === 'mouse' ? { x, y } : undefined;
+      return;
+    }
+    const before = pinchOf();
+    fingers.set(pointerId, { x, y });
+    const after = pinchOf();
+    if (before && after) {
+      const moved = { x: after.x - before.x, y: after.y - before.y };
+      zoom(after.apart / before.apart, before, { moved, isSoft: false });
+    } else if (pulling) pullBy(x - last.x, y - last.y);
+    else if (!hasPinched) stage.turnBy(x - last.x, y - last.y);
+  },
+);
 for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
   stageElement.addEventListener(end, ({ pointerId }) => {
     if (!fingers.delete(pointerId)) return;
     if (fingers.size === 0) hasPinched = false;
     stopPulling();
   });
+stageElement.addEventListener('pointerleave', () => {
+  hovering = undefined;
+});
 stageElement.addEventListener('contextmenu', (event) => event.preventDefault());
 
 /** The point between the first two fingers, and how far apart they are. */
@@ -383,7 +451,7 @@ const ZOOM_KEYS: Record<string, string> = {
   '0': 'whole',
 };
 zoomTools.addEventListener('click', ({ target }) => {
-  closeColors();
+  closePanels();
   ZOOMS[(target as Element).closest('button')?.dataset.zoom ?? '']?.();
 });
 
@@ -432,7 +500,7 @@ addEventListener('keydown', (event) => {
     stepBack(again ? 'redo' : 'undo');
     return;
   }
-  if (event.key === 'Escape') closeColors();
+  if (event.key === 'Escape') closePanels();
   const looks = ZOOM_KEYS[event.key];
   // With the control key, these make the page itself larger, which some people need.
   if (looks && !event.ctrlKey && !event.metaKey) ZOOMS[looks]?.();
@@ -463,6 +531,9 @@ function stepBack(way: 'undo' | 'redo') {
   finish(history[way]());
 }
 
+/** What opens beside the buttons, by the button that opens it. */
+const PANELS: Record<string, HTMLElement> = { head: heads, color: colors };
+
 const DOES: Record<string, () => void> = {
   add() {
     const added = addLegs(history.now);
@@ -477,19 +548,34 @@ const DOES: Record<string, () => void> = {
   remove() {
     if (chosen !== undefined) change(removeLegs(history.now, chosen));
   },
-  color() {
-    colors.hidden = !colors.hidden;
-    tool('color').ariaExpanded = String(!colors.hidden);
-  },
+  head: () => openPanel('head'),
+  color: () => openPanel('color'),
   undo: () => stepBack('undo'),
   redo: () => stepBack('redo'),
   restart: () => change(starter),
 };
 tools.addEventListener('click', ({ target }) => {
   const does = (target as Element).closest('button')?.dataset.does ?? '';
-  if (does !== 'color') closeColors();
+  if (!(does in PANELS)) closePanels();
   DOES[does]?.();
 });
+
+/** What some buttons would make of the creature. */
+const WOULD_MAKE: Record<string, () => Design | undefined> = {
+  add: () => addLegs(history.now)?.design,
+  remove: () => (chosen === undefined ? undefined : removeLegs(history.now, chosen)),
+  restart: () => toAllowed(starter, allowance),
+};
+// As with a pull, the bar shows what pressing a button will take before it is pressed.
+for (const type of ['pointerover', 'focusin'])
+  tools.addEventListener(type, ({ target }) => {
+    if (pulling) return;
+    const button = (target as Element).closest('button');
+    const make = button?.disabled ? undefined : WOULD_MAKE[button?.dataset.does ?? ''];
+    showGrowth(make?.() ?? history.now);
+  });
+for (const type of ['pointerleave', 'focusout'])
+  tools.addEventListener(type, () => showGrowth(pulling ? shown : history.now));
 
 play.addEventListener('click', async () => {
   stopPulling();
@@ -514,10 +600,23 @@ addEventListener('pageshow', () => {
   play.disabled = false;
 });
 
-function closeColors() {
-  colors.hidden = true;
-  tool('color').ariaExpanded = 'false';
+function openPanel(name: string) {
+  const isOpen = !PANELS[name]?.hidden;
+  closePanels();
+  if (!isOpen) showPanel(name, true);
 }
+function closePanels() {
+  for (const name of Object.keys(PANELS)) showPanel(name, false);
+}
+function showPanel(name: string, isOpen: boolean) {
+  (PANELS[name] as HTMLElement).hidden = !isOpen;
+  tool(name).ariaExpanded = String(isOpen);
+}
+
+heads.addEventListener('click', ({ target }) => {
+  const style = (target as Element).closest('button')?.value;
+  if (style) change(withHead(history.now, style as HeadStyle));
+});
 for (const [name, value] of Object.entries(COLORS)) {
   const swatch = document.createElement('button');
   swatch.type = 'button';

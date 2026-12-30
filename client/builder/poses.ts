@@ -1,5 +1,6 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
+import { atEase } from '../creature/at-ease.ts';
 import { quickStanding } from '../creature/standing.ts';
 
 /** Everything about a design that decides how it stands, so not its color. */
@@ -18,6 +19,6 @@ export class Poses {
   of(design: Design): { volumes: Volume[]; isSettled: boolean } {
     if (this.#best?.shape === shapeOf(design))
       return { volumes: this.#best.volumes, isSettled: true };
-    return { volumes: quickStanding(design).volumes, isSettled: false };
+    return { volumes: atEase(quickStanding(design)), isSettled: false };
   }
 }

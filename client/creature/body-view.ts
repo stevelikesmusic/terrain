@@ -1,7 +1,7 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
-import { bodyShape, type Detail } from './body-shape.ts';
+import { bodyShape, type Detail, type LitPart } from './body-shape.ts';
 import { easeTo } from './easing.ts';
 
 /** The one material of all bodies. A new one for each change would make the picture stop for a moment. */
@@ -16,6 +16,7 @@ export class BodyView {
   #goal: Volume[] = [];
   #pace = 0;
   #chosen: number | undefined;
+  #lit: LitPart | undefined;
   #isDrawn = false;
 
   constructor(detail: Detail) {
@@ -46,6 +47,12 @@ export class BodyView {
     this.#chosen = id;
   }
 
+  /** Lights up the head, the tail, or the body between them. */
+  light(part: LitPart | undefined) {
+    this.#isDrawn &&= this.#lit === part;
+    this.#lit = part;
+  }
+
   update(seconds: number) {
     if (!this.#design || (this.#isDrawn && this.#volumes === this.#goal)) return;
     this.#volumes = easeTo(this.#volumes, this.#goal, seconds, this.#pace);
@@ -55,7 +62,7 @@ export class BodyView {
 
   /** Draws these pieces at once. For a body that moves in every frame, which needs neither `show` nor `update`. */
   draw(design: Design, volumes: Volume[]) {
-    const shape = bodyShape(design, volumes, this.#detail, this.#chosen);
+    const shape = bodyShape(design, volumes, this.#detail, this.#chosen, this.#lit);
     const { geometry } = this.object;
     const isSameSize =
       geometry.getAttribute('position')?.count === shape.positions.length / 3 &&
