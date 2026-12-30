@@ -1,5 +1,6 @@
 import type { Plant } from './plants.ts';
 import type { theValley } from './valley.ts';
+import map from './valley.json' with { type: 'json' };
 
 /** Dirt paths are only how the ground looks: nothing in the rules knows of them. */
 
@@ -10,45 +11,9 @@ export interface Step {
 
 type Valley = ReturnType<typeof theValley>;
 
-/** Places each path goes by, from its start to its end. */
-const WAYS: [number, number][][] = [
-  // Along the river, a little back from its western bank.
-  [
-    [6, -200],
-    [4, -150],
-    [4, -100],
-    [10, -55],
-    [12, -20],
-    [14, 0],
-    [8, 35],
-    [16, 70],
-    [14, 110],
-    [12, 165],
-    [10, 210],
-  ],
-  // From where players start, up into the forest to the south.
-  [
-    [12, 2],
-    [2, 6],
-    [-14, 22],
-    [-34, 50],
-    [-62, 58],
-    [-90, 48],
-    [-118, 72],
-    [-148, 108],
-    [-182, 102],
-  ],
-  // And to the north.
-  [
-    [12, -20],
-    [-6, -34],
-    [-30, -40],
-    [-46, -68],
-    [-78, -88],
-    [-86, -124],
-    [-118, -156],
-  ],
-];
+/** `ways` are the places each path goes by, from its start to its end, and `sways` how it winds on the way. */
+const { sways } = map.paths;
+const ways = map.paths.ways as [number, number][][];
 
 /** About how far apart the steps of a path are, in metres. */
 const STRIDE = 0.8;
@@ -80,7 +45,10 @@ function wound(steps: readonly Step[]): Step[] {
     const [before, after] = [steps[i - 1] ?? step, steps[i + 1] ?? step];
     // Stryker disable next-line LogicalOperator,ConditionalExpression: two steps of a curve are never in one place
     const along = Math.hypot(after.x - before.x, after.z - before.z) || 1;
-    const aside = 3 * Math.sin(i * 0.15) + 1.1 * Math.sin(i * 0.33 + 1);
+    const aside = sways.reduce(
+      (sum, { wide, per, from }) => sum + wide * Math.sin(i * per + from),
+      0,
+    );
     return {
       x: step.x - ((after.z - before.z) / along) * aside,
       z: step.z + ((after.x - before.x) / along) * aside,
@@ -135,5 +103,5 @@ function round(steps: Step[], trees: readonly Plant[]): Step[] {
 
 export function pathsOf(_valley: Valley, trees: readonly Plant[]): Step[][] {
   // Twice, since bending round one trunk can bring a path up to the next.
-  return WAYS.map((way) => round(round(wound(curve(way)), trees), trees));
+  return ways.map((way) => round(round(wound(curve(way)), trees), trees));
 }

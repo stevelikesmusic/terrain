@@ -18,6 +18,26 @@ const thick: Thing[] = [
   ...saplings.map(({ x, z, radius }) => ({ x, z, stops: radius })),
 ];
 
+// A table of what the map has now, and not a rule of play: a wanted change of the map changes it. It is here because
+// a sapling stops creatures, so if the woods moved by accident, saved creatures would wake elsewhere and nobody would
+// notice.
+it('the woods stand where they always have: a wanted change of the map changes this table', () => {
+  expect(saplings).toHaveLength(2866);
+  for (const [i, x, z, size, shape] of [
+    [0, -131.96, -243.0, 0.262, 1],
+    [1, -132.33, -239.92, 0.385, 1],
+    [701, 133.03, -133.28, 0.43, 1],
+    [1400, 234.36, -17.76, 0.276, 1],
+    [2100, 140.31, 112.7, 0.328, 1],
+    [2865, 245.97, 244.19, 0.275, 0],
+  ] as const) {
+    expect(saplings[i]?.x).toBeCloseTo(x, 2);
+    expect(saplings[i]?.z).toBeCloseTo(z, 2);
+    expect(saplings[i]?.size).toBeCloseTo(size, 3);
+    expect(saplings[i]?.shape).toBe(shape);
+  }
+});
+
 it('grow the same for everyone', () => {
   // A valley built anew, as on another device, so that nothing worked out before is used again.
   expect(saplingsOf(buildValley())).toEqual(saplings);

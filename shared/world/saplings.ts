@@ -103,6 +103,7 @@ function grow(valley: Valley): Sapling[] {
     const x = -half + (column + roll(1)) * kind.cell;
     const z = -half + (row + roll(2)) * kind.cell;
     if (!some(kind.density[zoneAt(x, z)] - roll(0))) continue;
+    // Stryker disable next-line EqualityOperator: a number from chance is never exactly a half
     const shape = roll(3) < 0.5 ? 0 : 1;
     const members = kind.fewest + Math.floor(roll(4) * (kind.most - kind.fewest + 1));
     for (let i = 0, placed = 0; i < TRIES && placed < members; i++) {
