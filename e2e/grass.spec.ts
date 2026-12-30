@@ -86,9 +86,9 @@ test('grass lies flat where something stands on it, and stays up elsewhere', asy
   expect(await standing(page)).toBeGreaterThan(whole * 0.9);
 });
 
-test('a small creature lays grass flat too', async ({ page }) => {
-  await meadow(page, undefined);
-  const whole = await standing(page);
+test('a small creature lays grass as flat as a large one', async ({ page }) => {
+  await meadow(page, [0, -8]);
+  const underHeavy = await standing(page);
   await meadow(page, [0, -8], 0.5);
-  expect(await standing(page)).toBeLessThan(whole * 0.4);
+  expect(await standing(page)).toBeLessThanOrEqual(underHeavy + 2);
 });
