@@ -95,6 +95,24 @@ describe('left alone for ten minutes, animals', () => {
     }
   });
 
+  test('are hardly ever all quite still, and none stands like a statue', () => {
+    for (const herd of days) {
+      const walking = herd.map(walks);
+      const windows = Array.from({ length: 60 }, (_, i) => [i, i + 1].map((n) => (n * 10) / TICK));
+      const frozen = windows.filter(([from, to]) =>
+        walking.every((moves) => !moves.slice(from, to).includes(true)),
+      );
+      expect(frozen.length / windows.length).toBeLessThan(0.1);
+      for (const moves of walking) {
+        const still = moves.reduce<{ now: number; most: number }>(
+          ({ now, most }, moved) => ({ now: moved ? 0 : now + 1, most: Math.max(most, now) }),
+          { now: 0, most: 0 },
+        );
+        expect(still.most * TICK).toBeLessThan(75);
+      }
+    }
+  });
+
   test('never jump, spin on the spot, or start or stop suddenly', () => {
     const walk = pace.walkMetresPerSecond * TICK;
     for (const places of all) {
