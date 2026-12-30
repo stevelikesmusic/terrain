@@ -87,6 +87,23 @@ describe.each(['bushes', 'saplings'] as const)('the forest between the trunks: %
     expect(perHectare('forest floor')).toBeGreaterThan(3 * perHectare('ridge'));
   });
 
+  it('do not hang over the water', () => {
+    // A bush's model is this wide from its middle, and a sapling's, a tree in small.
+    const reach = kind === 'bushes' ? 1.6 : 4.5;
+    const over = grown[kind].filter(({ x, z, size }) =>
+      [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([east = 0, south = 0]) =>
+        // As far as the leaves of one reach from its middle.
+        valley.waterAt(x + east * size * reach, z + south * size * reach),
+      ),
+    );
+    expect(over).toEqual([]);
+  });
+
   it('are many enough on the forest floor that some are always close by', () => {
     expect(perHectare('forest floor')).toBeGreaterThan(80);
   });
