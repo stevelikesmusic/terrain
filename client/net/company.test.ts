@@ -215,3 +215,34 @@ test('someone who is told to be nowhere is left out until there is word of where
   for (const seen of [company.others(101).get(2), company.animals(101).get(-1)?.place])
     expect(seen?.x).toBe(9);
 });
+
+test('an animal eats or watches someone, who is where this device draws them', () => {
+  const company = new Company();
+  const heading = 0;
+  const world = (tick: number, minds: object[]): ServerMessage => ({
+    ...{ type: 'world', tick, confirmed: 0 },
+    players: [
+      { id: 1, x: 5, z: 1, heading },
+      { id: 2, x: 9, z: 2, heading },
+    ],
+    animals: minds.map((mind, i) => ({ id: -1 - i, x: 1, z: 1, heading, ...mind })),
+  });
+  company.hear(
+    {
+      ...{ type: 'welcome', you: 1, tickSeconds: 1 / 30, pace: settings.pace, ...opened },
+      animals: [{ ids: [-1, -2, -3], creature: starter }],
+    },
+    100,
+  );
+  company.hear(world(1, [{ eats: true }, { watches: 1 }, { watches: 2 }]), 100);
+  const minds = () => [-1, -2, -3].map((id) => company.animals(100.2).get(id)?.mind);
+  const [first, second, third] = minds();
+  expect(first).toMatchObject({ eats: true });
+  expect(second?.watches).toMatchObject({ x: 5, z: 1 });
+  expect(third?.watches).toMatchObject({ x: 9, z: 2 });
+  // Someone who has left is not looked at any more.
+  company.hear(world(2, [{}, {}, { watches: 7 }]), 100.1);
+  expect(minds().map((mind) => [mind?.eats, mind?.watches])).toEqual(
+    Array(3).fill([undefined, undefined]),
+  );
+});
