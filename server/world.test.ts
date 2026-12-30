@@ -259,7 +259,7 @@ describe('when steps may wait for the next ticks', () => {
       { how: 'comes to the edge of the valley', edge: true },
     ])('a friend sees a player who $how stand still at once', ({ edge }) => {
       const world = new World({ ...settings, stepsKeptWaiting: 2 });
-      const start = edge ? { x: map.half - 3.05, z: map.half - 3.05, heading: 0 } : undefined;
+      const start = edge ? { x: map.half - 1.7, z: map.half - 1.7, heading: 0 } : undefined;
       const { you } = world.join(start);
       const { you: friend } = world.join();
       const seen = () => {

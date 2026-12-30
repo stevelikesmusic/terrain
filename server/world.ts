@@ -107,7 +107,11 @@ export class World {
     for (const player of this.#players.values()) {
       player.allowance = Math.min(player.allowance + 1, mostTicksToCatchUp);
       const due = Math.max(1, player.waiting.length - stepsKeptWaiting);
+      const { x, z } = player.place;
       this.#take(player, Math.min(due, player.allowance));
+      // What is left of the easing is at most one step. A tick in which the player goes nowhere has room for it, and
+      // spread any longer it would show friends a creature that stands and yet slides.
+      if (player.place.x === x && player.place.z === z) player.easing = AT_EASE;
       this.#waitLess(player);
     }
   }
