@@ -1,4 +1,4 @@
-import type { Body, BodySize } from '@terrain/shared/movement/body-size.ts';
+import { type Body, NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import type { Pace } from '@terrain/shared/movement/walk.ts';
 import {
   type Activity,
@@ -35,7 +35,7 @@ export class Herd {
   #spot: Spot;
   #staysFor: number;
 
-  constructor({ home }: Kind, temper: Temper, pace: Pace, size: BodySize, chance: () => number) {
+  constructor({ home }: Kind, temper: Temper, pace: Pace, chance: () => number) {
     this.#home = home;
     this.#temper = temper;
     this.#footing = footingFor(pace);
@@ -45,6 +45,7 @@ export class Herd {
     for (let i = 0; i < temper.groupSize; i++) {
       const { x, z } = this.#firmPlace(this.#spot, temper.togetherMetres);
       const place = { x, z, heading: 2 * Math.PI * chance() };
+      const { size = NO_SIZE } = pace;
       this.animals.push({ place, pace, size, speed: 0, turning: 0, deed: NOTHING });
     }
   }

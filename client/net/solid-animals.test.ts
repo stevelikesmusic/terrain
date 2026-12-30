@@ -113,7 +113,15 @@ describe.each([
       const deep = (metres: number) => all.filter(({ gap }) => gap < -metres).length / all.length;
       // On a slow link, an animal makes way for where the player was a while ago, and may walk into where they are.
       expect(deep(0.1)).toBeLessThan(link.delay > 0.05 ? 0.02 : 0.0001);
-      expect(deep(0.4)).toBe(0);
+      let stretch = 0;
+      let longest = 0;
+      for (const { gap } of all) {
+        stretch = gap < -0.1 ? stretch + 1 : 0;
+        longest = Math.max(longest, stretch);
+      }
+      // No animal can react before word has gone to the server and come back.
+      const thereAndBack = 2 * (link.delay + link.uneven) + tuning.connection.friendsBehindSeconds;
+      expect(longest * FRAME).toBeLessThan(thereAndBack);
       // They did meet, or this would say nothing.
       expect(Math.min(...all.map(({ gap }) => gap))).toBeLessThan(0.1);
     });

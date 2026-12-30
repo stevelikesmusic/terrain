@@ -15,6 +15,9 @@ export interface BodySize {
   room: number;
 }
 
+/** Of a body that isn't known. */
+export const NO_SIZE: BodySize = { behind: 0, ahead: 0, room: 0 };
+
 /** A body on its spot. */
 export type Body = Place & BodySize;
 

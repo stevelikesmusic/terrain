@@ -203,10 +203,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
   const moving = everyTick(options.ticksPerSecond, () => {
     world.tick();
     if (connections.size === 0) return;
-    animals?.tick(
-      1 / options.ticksPerSecond,
-      [...connections.values()].flatMap(({ id }) => world.placeOf(id) ?? []),
-    );
+    animals?.tick(1 / options.ticksPerSecond, world.bodies());
     animals?.remember(world.now);
     const seen = animals && { animals: animals.seen() };
     for (const [socket, { id }] of connections) send(socket, { ...world.seenBy(id), ...seen });

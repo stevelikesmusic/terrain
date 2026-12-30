@@ -1,5 +1,5 @@
 import type { Design } from '@terrain/shared/design/format.ts';
-import { type Body, type BodySize, sizeOf } from '@terrain/shared/movement/body-size.ts';
+import { type Body, type BodySize, NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import { Past } from '@terrain/shared/movement/past.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import type { Look, Seen } from '@terrain/shared/protocol/messages.ts';
@@ -15,8 +15,6 @@ interface AnimalOptions {
   /** From 0 to 1. Everything that isn't planned comes from here. */
   chance: () => number;
 }
-
-const NO_SIZE: BodySize = { behind: 0, ahead: 0, room: 0 };
 
 /** Devices get places to the millimetre. More digits would only make every message longer. */
 const short = (value: number) => Math.round(value * 1000) / 1000;
@@ -34,9 +32,10 @@ export class Animals {
     const { ticksPerSecond, animalsRememberedSeconds } = tuning.connection;
     this.#past = new Past(Math.ceil(ticksPerSecond * animalsRememberedSeconds));
     this.#herds = kinds.map(({ design, ...kind }) => {
-      const size = sizeOf(design, tuning.trunks);
+      const pace = paceOf(design);
+      const { size = NO_SIZE } = pace;
       const temper = { ...tuning.animals, ...tuning[kind.temper] };
-      const herd = new Herd({ design, ...kind }, temper, paceOf(design), size, chance);
+      const herd = new Herd({ design, ...kind }, temper, pace, chance);
       // Players count up from 1, and animals down from -1.
       this.looks.push({
         ids: herd.animals.map(() => --id),

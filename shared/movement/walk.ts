@@ -2,7 +2,7 @@ import { nearestTrunk } from '../world/trunks.ts';
 import map from '../world/valley.json' with { type: 'json' };
 import { besideBodies, bodiesNear, entersBody, roundBodies } from './around-bodies.ts';
 import { outOfTrunk, roundTrunk } from './around-trunks.ts';
-import type { Body } from './body-size.ts';
+import type { Body, BodySize } from './body-size.ts';
 
 /** Where a creature stands, in metres, and which way it faces, in radians. Heading 0 looks along +z. */
 export interface Place {
@@ -27,6 +27,8 @@ export interface Pace {
   roomMetres?: number;
   /** A creature walking at a trunk starts to go round it this far off. */
   turnAsideMetres?: number;
+  /** The ground that this body takes up, for others who go round it. Without it, only its middle counts. */
+  size?: BodySize;
 }
 
 /** A tick is walked in pieces no longer than this, so that no speed carries a creature through a trunk. */

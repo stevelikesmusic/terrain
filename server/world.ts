@@ -1,4 +1,4 @@
-import type { Body } from '@terrain/shared/movement/body-size.ts';
+import { type Body, NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import { inside, type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
 import type {
   PlaceInWorld,
@@ -90,6 +90,14 @@ export class World {
 
   placeOf(id: number): Place | undefined {
     return this.#players.get(id)?.place;
+  }
+
+  /** The ground that all players take up now. */
+  bodies(): Body[] {
+    return [...this.#players.values()].map(({ place, pace }) => ({
+      ...place,
+      ...(pace.size ?? NO_SIZE),
+    }));
   }
 
   receive(id: number, { steps }: StepsMessage) {
