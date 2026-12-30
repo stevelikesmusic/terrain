@@ -310,13 +310,12 @@ Then come natural movement and the skin, and the rest of this list.
   camera never moves because of a plant. The user tries this before the next part starts.
 - **From the user's try-out** (December 30, 2026): the plants, trunks and first animals feel good. Plants with big leaves thin out like
   bushes too. Creatures and animals no longer pass through each other, and nobody can be trapped. Tails and long bodies bend round
-  trunks. Saplings give way under a creature and spring back, rather than stopping it.
+  trunks.
 - **Changed after the user tried plants that move** (December 30, 2026): grass that parts and lies flat stays. Saplings don't tip: they
   stop a creature as trees do. Bushes, flowers, ferns and big leaves stay still until something else is designed with the user.
-- **The world responds to creatures** (approved by the user, December 30, 2026), right after that. Grass and small plants part and lie down under a body or a foot, and rise again after it. A legless body
-  leaves a trail for a moment, and no grass shows through it. Leaves and bushes stir when a creature brushes past, and saplings
-  spring back. Ripples in water, falling leaves and rustling come later.
-  It is only what the screen shows, for every creature in sight. Low gets a simpler version.
+- **The world responds to creatures** (approved by the user, December 30, 2026), right after that. Grass parts and lies down under a
+  body or a foot, and rises again after it. A legless body leaves a trail for a moment. Ripples in water, falling leaves and
+  rustling come later. It is only what the screen shows, for every creature in sight. Low gets a simpler version.
 - **Later: the far woods** (user, December 30, 2026: "The angular boulders look a little odd in that they disappear as we get
   closer"). The simple crowns seen from far off give way to the real trees at 90 to 140 metres. In the look pass, give them a
   shape closer to a tree's and make the change harder to see. The full forest and its saplings are fine as they are.
