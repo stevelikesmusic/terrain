@@ -3,6 +3,7 @@ import { ownCreature } from './creature/own-creature.ts';
 import { log } from './log.ts';
 import { chosenBody, LOOK_CAMERAS, lookCreature } from './look-creature/look-creature.ts';
 import { recall, recallOnce, remember } from './memory.ts';
+import type { Ticket } from './net/connection.ts';
 import { openAgainButton, tell } from './ui/message.ts';
 import { capsules } from './view/capsules.ts';
 import { frameRatePanel } from './view/frame-rate-panel.ts';
@@ -16,7 +17,7 @@ import { valleyView } from './world/valley-view.ts';
 
 const QUALITY = 'quality';
 const LOST = 'graphics lost';
-const TURN = 'turn';
+const TICKET = 'ticket';
 const BODY = 'body';
 
 try {
@@ -50,7 +51,7 @@ async function openGame() {
   const walking = startWalking(
     creatures,
     valley.groundAt,
-    recallOnce('sessionStorage', TURN),
+    ticketBefore(),
     isLookTest ? LOOK_CAMERAS[body] : undefined,
   );
   const { drawnWith } = await openView(
@@ -68,7 +69,7 @@ async function openGame() {
       onFrame: (now) => showFrame(now),
       onLost() {
         log('graphics lost');
-        void openAgain(walking.turn);
+        void openAgain(walking.ticket);
       },
       onError(error) {
         console.error(error);
@@ -84,18 +85,23 @@ async function openGame() {
 }
 
 /** Phones take the graphics away from pages in the background, and nothing drawn before survives that. */
-async function openAgain(turn: () => string | null) {
+async function openAgain(ticket: Ticket) {
   while (document.visibilityState === 'hidden')
     await new Promise((change) =>
       document.addEventListener('visibilitychange', change, { once: true }),
     );
   const { allowed, remember: times } = reopening(recall('sessionStorage', LOST), Date.now());
   // Nobody chose to play here just now, so this must not take the game from another device.
-  const before = turn();
-  if (before !== null) remember('sessionStorage', TURN, before);
+  remember('sessionStorage', TICKET, JSON.stringify(ticket));
   // Without a memory, it could not tell when it is going round in circles.
   if (allowed && remember('sessionStorage', LOST, times)) location.reload();
   else askToOpenAgain();
+}
+
+/** The ticket that this page had before it opened itself again. */
+function ticketBefore(): Ticket | undefined {
+  const kept = recallOnce('sessionStorage', TICKET);
+  return kept === null ? undefined : JSON.parse(kept);
 }
 
 function askToOpenAgain() {
