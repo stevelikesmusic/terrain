@@ -1,5 +1,5 @@
 import type { Design } from '@terrain/shared/design/format.ts';
-import type { StandingBody } from '../creature/standing.ts';
+import type { StandingBody } from './standing.ts';
 
 /**
  * Finds the best way to stand without holding up the picture, since that can take a quarter of a second. Only the

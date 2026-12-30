@@ -1,0 +1,357 @@
+import type { Design } from '@terrain/shared/design/format.ts';
+import { nearestValid } from '@terrain/shared/design/nearest.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
+import { type Place, walk } from '@terrain/shared/movement/walk.ts';
+import { change, withoutParts } from '@terrain/shared/testing/bodies.ts';
+import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
+import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
+import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
+import * as fc from 'fast-check';
+import { Vector3 } from 'three/webgpu';
+import { describe, expect, test } from 'vitest';
+import { quickStanding } from './standing.ts';
+import { Stroll } from './strolling.ts';
+
+const FRAME = 1 / 60;
+const PACE = { walkMetresPerSecond: 3, runMetresPerSecond: 8 };
+const flat = () => ({ height: 0 });
+const legless = withoutParts(starter, 'leg', 'foot');
+
+interface Going {
+  /** Which way it is pushed. Without one it stands. */
+  heading?: number;
+  run?: boolean;
+}
+interface Seen {
+  /** From the rump to the neck. */
+  back: Vector3[];
+  /** From the root to the tip. */
+  tail: Vector3[];
+  head: { at: Vector3; faces: number };
+  feet: { at: Vector3; radius: number }[];
+  volumes: Volume[];
+  place: Place;
+}
+
+/** A creature in the world, moved as the server would. */
+function creature(design: Design, { calm = false, frame = FRAME } = {}) {
+  // Always the same number, so that every test sees the same glances.
+  const stroll = new Stroll(quickStanding(design), { calm, random: () => 0.8 });
+  let place: Place = { x: 0, z: 0, heading: 0 };
+  const look = (): Seen => {
+    const inWorld = ({ x, y, z }: { x: number; y: number; z: number }) =>
+      new Vector3(x, y, z).applyQuaternion(stroll.turn).add(stroll.at);
+    const all = (kind: Volume['of']) => stroll.volumes.filter(({ of }) => of === kind);
+    const joints = (pieces: Volume[]) =>
+      pieces.length > 0
+        ? [pieces[0] as Volume].map(({ from }) => from).concat(pieces.map(({ to }) => to))
+        : [];
+    const [skull] = all('head') as [Volume];
+    const [from, to] = [inWorld(skull.from), inWorld(skull.to)];
+    return {
+      back: joints(all('trunk')).map(inWorld),
+      tail: joints(all('tail')).map(inWorld),
+      head: { at: from, faces: Math.atan2(to.x - from.x, to.z - from.z) },
+      feet: all('foot').map((foot) => ({
+        at: inWorld(foot.from),
+        radius: foot.fromRadius * foot.tall,
+      })),
+      volumes: stroll.volumes,
+      place,
+    };
+  };
+  /** Goes on like this, and gives what is seen in every frame. */
+  const go = (seconds: number, { heading, run = false }: Going = {}): Seen[] =>
+    Array.from({ length: Math.round(seconds / frame) }, () => {
+      const push =
+        heading === undefined
+          ? { x: 0, z: 0, run }
+          : { x: Math.sin(heading), z: Math.cos(heading), run };
+      place = walk(place, push, PACE, frame);
+      stroll.go(frame, place, flat);
+      return look();
+    });
+  stroll.go(frame, place, flat);
+  return { go };
+}
+
+const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
+const middle = <T>(list: T[]) => list[Math.floor(list.length / 2)] as T;
+const last = <T>(list: T[]) => list.at(-1) as T;
+const flatApart = (a: Vector3, b: Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Which way a line of joints goes at its end, seen from above. */
+const endsToward = (joints: Vector3[]) => {
+  const [a, b] = joints.slice(-2) as [Vector3, Vector3];
+  return Math.atan2(b.x - a.x, b.z - a.z);
+};
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+const legged: [string, Design][] = [
+  ['two legs', strider],
+  ['four legs', starter],
+  ['six legs', trundler],
+];
+
+describe.each(legged)('a body on %s', (_, design) => {
+  test.each([
+    ['walks', false],
+    ['runs', true],
+  ])('carries its weight as it %s: its back rises, sinks and sways', (_, run) => {
+    const seen = creature(design).go(4, { heading: 0, run }).slice(120);
+    const hips = seen.map(({ back }) => back[0] as Vector3);
+    expect(spread(hips.map(({ y }) => y))).toBeGreaterThan(0.012);
+    expect(spread(hips.map(({ x }) => x))).toBeGreaterThan(0.012);
+  });
+
+  test('keeps its head steadier than its back', () => {
+    const seen = creature(design).go(4, { heading: 0 }).slice(120);
+    const height = (at: (one: Seen) => Vector3) => spread(seen.map((one) => at(one).y));
+    const back = Math.max(...design.spine.map((_, i) => height((one) => one.back[i] as Vector3)));
+    expect(height(({ head }) => head.at)).toBeLessThan(back * 0.8);
+  });
+
+  test('looks around, breathes and shifts its weight when it stands, on feet that stay', () => {
+    const { go } = creature(design);
+    go(1, { heading: 0 });
+    go(2);
+    const seen = go(8);
+    expect(spread(seen.map(({ head }) => head.faces))).toBeGreaterThan(0.15);
+    expect(spread(seen.map(({ back }) => middle(back).x))).toBeGreaterThan(0.004);
+    const chest = seen.map(({ volumes }) => middle(volumes.filter(({ of }) => of === 'trunk')));
+    expect(spread(chest.map(({ fromRadius }) => fromRadius))).toBeGreaterThan(0.002);
+    for (const [i, one] of seen.entries()) {
+      const before = seen[i - 1];
+      one.feet.forEach(({ at }, n) => {
+        expect(at.distanceTo(before?.feet[n]?.at ?? at)).toBeLessThan(0.0005);
+      });
+      // Nobody would see less than this, and half a second without any of it looks frozen.
+      const then = seen[i - 30];
+      if (then) expect(JSON.stringify(one.volumes)).not.toBe(JSON.stringify(then.volumes));
+    }
+  });
+});
+
+test('a tail swings a little by itself while its body stands', () => {
+  const seen = creature(strider).go(8);
+  const swings = seen.map(({ back, tail }) =>
+    wrap(endsToward(tail) + Math.PI - endsToward(back.slice(0, 2))),
+  );
+  expect(spread(swings)).toBeGreaterThan(0.1);
+});
+
+describe('in a turn', () => {
+  /**
+   * Goes ahead, then to its left or its right, and gives what is seen while it turns. Both ways count, since it may
+   * happen to glance toward one of them.
+   */
+  const turning = (design: Design, way: number) => {
+    const { go } = creature(design);
+    go(2, { heading: 0 });
+    return go(1, { heading: (way * Math.PI) / 2 });
+  };
+  const LEFT = 1;
+  const RIGHT = -1;
+
+  test.each(legged)(
+    'a body on %s turns its head first, and the tip of its tail last, to either side',
+    (_, design) => {
+      for (const way of [LEFT, RIGHT]) {
+        const early = turning(design, way)[12] as Seen;
+        const back = wrap(endsToward(early.back.slice(0, 2)));
+        expect(way * wrap(early.head.faces - back)).toBeGreaterThan(0.15);
+        if (early.tail.length === 0) continue;
+        // A tail points backward, so it is turned round to compare it.
+        const tip = wrap(endsToward(early.tail) + Math.PI);
+        expect(way * wrap(tip - back)).toBeLessThan(-0.1);
+      }
+    },
+  );
+
+  test.each(legged)('a body on %s bends its back into it', (_, design) => {
+    /** How far the second piece of its back is turned from the first. Further on, the neck turns too, to look. */
+    const bent = (way: number) => {
+      const seen = turning(design, way).slice(6, 24);
+      const bends = seen.map(({ back }) =>
+        wrap(endsToward(back.slice(0, 3)) - endsToward(back.slice(0, 2))),
+      );
+      return bends.reduce((sum, bend) => sum + bend, 0) / bends.length;
+    };
+    // Its steps twist it the same in both turns, so what is left between them is the bend.
+    expect((bent(LEFT) - bent(RIGHT)) / 2).toBeGreaterThan(0.08);
+  });
+
+  test('a tail goes on moving after its body has stopped', () => {
+    const { go } = creature(strider);
+    go(2, { heading: 0, run: true });
+    go(0.3, { heading: Math.PI / 2, run: true });
+    const seen = go(1).slice(20, 45);
+    // Seen from its back, so that a tail that is only carried along does not count.
+    const swings = seen.map(({ back, tail }) =>
+      wrap(endsToward(tail) + Math.PI - endsToward(back.slice(0, 2))),
+    );
+    expect(spread(swings)).toBeGreaterThan(0.05);
+  });
+});
+
+describe('a body without legs', () => {
+  const long: [string, Design][] = [
+    ['a long one', ribbon],
+    ['a round one', legless],
+  ];
+
+  test.each(long)('winds as it goes, also when it is %s', (_, design) => {
+    const seen = creature(design).go(4, { heading: 0 }).slice(120);
+    for (const at of [0, 0.5, 1])
+      expect(
+        spread(seen.map(({ back }) => back[Math.round(at * (back.length - 1))]?.x ?? 0)),
+      ).toBeGreaterThan(0.06);
+  });
+
+  test.each(long)(
+    'passes with every part over the track that its front laid, give or take half its width, also through turns: %s',
+    (_, design) => {
+      const { go } = creature(design);
+      const seen = [
+        ...go(2, { heading: 0 }),
+        ...go(1.2, { heading: 1 }),
+        ...go(1.2, { heading: -0.6 }),
+        ...go(1, { heading: 0.2, run: true }),
+      ];
+      const track = seen.map(({ back }) => last(back));
+      const away = (joint: Vector3) =>
+        Math.min(
+          ...track.slice(1).map((to, i) => {
+            const from = track[i] as Vector3;
+            const line = to.clone().sub(from).setY(0);
+            const off = joint.clone().sub(from).setY(0);
+            const share = Math.min(1, Math.max(0, off.dot(line) / (line.lengthSq() || 1)));
+            return off.addScaledVector(line, -share).length();
+          }),
+        );
+      for (const { back, tail } of seen.slice(120))
+        for (const joint of [...back, ...tail]) expect(away(joint)).toBeLessThan(0.12);
+    },
+  );
+
+  test('lies still where it stopped, except for its head and its breath', () => {
+    const { go } = creature(ribbon);
+    go(2, { heading: 0.4 });
+    const seen = go(3).slice(60);
+    const [first, final] = [seen[0] as Seen, last(seen)];
+    final.tail.forEach((joint, i) => {
+      expect(joint.distanceTo(first.tail[i] as Vector3)).toBeLessThan(0.01);
+    });
+    expect(spread(seen.map(({ head }) => head.faces))).toBeGreaterThan(0.1);
+  });
+
+  test('stays stretched out, and never jumps, when it is tapped the other way', () => {
+    for (let lead = 1.5; lead < 2.5; lead += 0.1) {
+      const { go } = creature(ribbon);
+      const ahead = go(lead, { heading: 0.4, run: true });
+      const seen = [last(ahead), ...go(0.1, { heading: 0.4 + Math.PI, run: true }), ...go(2)];
+      seen.slice(1).forEach(({ back, tail }, i) => {
+        const before = seen[i] as Seen;
+        [...back, ...tail].forEach((joint, n) => {
+          const was = [...before.back, ...before.tail][n] as Vector3;
+          expect(joint.distanceTo(was)).toBeLessThan(0.5);
+        });
+      });
+      const { head, tail } = last(seen);
+      expect(flatApart(head.at, last(tail))).toBeGreaterThan(1.5);
+    }
+  });
+});
+
+describe('with reduced motion', () => {
+  const sideways = (design: Design, calm: boolean) => {
+    const seen = creature(design, { calm }).go(4, { heading: 0 }).slice(120);
+    return spread(seen.map(({ back }) => (back[0] as Vector3).x));
+  };
+
+  test.each(legged)('a body on %s walks without any sway', (_, design) => {
+    expect(sideways(design, true)).toBeLessThan(0.002);
+  });
+
+  test('a standing body still looks around, but less far', () => {
+    const looks = (calm: boolean) =>
+      spread(
+        creature(starter, { calm })
+          .go(8)
+          .map(({ head }) => head.faces),
+      );
+    expect(looks(true)).toBeGreaterThan(0.1);
+    expect(looks(true)).toBeLessThan(looks(false) * 0.7);
+  });
+
+  test('a body without legs still winds, but less', () => {
+    const [calm, usual] = [sideways(ribbon, true), sideways(ribbon, false)];
+    expect(calm).toBeGreaterThan(0.03);
+    expect(calm).toBeLessThan(usual * 0.7);
+  });
+});
+
+/** Runs, turns round, stops and goes on, so that everything about it is thrown about. */
+const roughly = (go: ReturnType<typeof creature>['go']) => [
+  ...go(1, { heading: 0, run: true }),
+  ...go(0.6, { heading: Math.PI, run: true }),
+  ...go(0.5),
+  ...go(0.6, { heading: -1.5 }),
+];
+
+test('any body stays in one piece, however it is thrown about', async () => {
+  const long = ({ from, to }: Volume) => Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+  const apart = (a: Volume['to'], b: Volume['to']) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const isWhole = (design: Design) => {
+    const standing = quickStanding(design).volumes;
+    let [stretched, torn, thinnest] = [0, 0, 1];
+    for (const { volumes } of roughly(creature(design).go))
+      volumes.forEach((one, i) => {
+        const rest = long(standing[i] as Volume);
+        // Never less than a number, so that one that isn't a number is noticed too.
+        stretched = Math.max(stretched, Math.abs(long(one) - rest) / (rest + 0.4));
+        thinnest = Math.min(thinnest, one.fromRadius, one.toRadius);
+        const next = volumes[i + 1];
+        if (one.of === next?.of && (one.of === 'trunk' || one.of === 'tail'))
+          torn = Math.max(torn, apart(one.to, next.from));
+      });
+    expect(stretched).toBeLessThan(0.001);
+    expect(torn).toBeLessThan(1e-6);
+    expect(thinnest).toBeGreaterThan(0);
+  };
+  for (const [, design] of legged) isWhole(design);
+  await fc.assert(fc.property(randomDesign, isWhole), randomRuns(40));
+});
+
+test.each([...legged, ['no legs', ribbon] as const])(
+  'a body with %s moves the same however long the frames take',
+  (_, design) => {
+    const after = (frame: number) => {
+      const { go } = creature(design, { frame });
+      go(1.2, { heading: 0 });
+      return last(go(0.6, { heading: 0.8 }));
+    };
+    const usual = after(1 / 60);
+    for (const frame of [1 / 30, 1 / 20, 1 / 10]) {
+      const { back, tail } = after(frame);
+      const joints = [...usual.back, ...usual.tail];
+      [...back, ...tail].forEach((joint, i) => {
+        expect(joint.distanceTo(joints[i] as Vector3)).toBeLessThan(0.08);
+      });
+    }
+  },
+);
+
+test('a body as long as it gets can turn round without a kink in its back', () => {
+  const long = nearestValid(
+    change(starter, (d) => {
+      for (const segment of d.spine) segment.length = 330;
+    }),
+  ).design;
+  for (const { back } of roughly(creature(long).go))
+    back.slice(2).forEach((joint, i) => {
+      const [a, b] = [back[i] as Vector3, back[i + 1] as Vector3];
+      const bend = b.clone().sub(a).angleTo(joint.clone().sub(b));
+      expect(bend).toBeLessThan(0.6);
+    });
+});

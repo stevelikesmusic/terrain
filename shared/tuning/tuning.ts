@@ -201,6 +201,7 @@ export const SETTINGS = {
   ],
   saving: ['saveEverySeconds', 'backUpEveryMinutes', 'latestBackupsToKeep', 'daysOfBackupsToKeep'],
   stride: ['sweep', 'onGround', 'crowdedSweep', 'leastReach'],
+  liveliness: ['back', 'tail', 'head', 'breath', 'slither'],
 } as const;
 
 type SettingNames = Record<string, readonly string[]>;

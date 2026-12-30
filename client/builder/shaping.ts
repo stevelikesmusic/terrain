@@ -23,7 +23,14 @@ import { trunkAt } from '@terrain/shared/movement/trunk.ts';
 
 /** Why a part went no further, for the screen to say in its own words. */
 export type Stopped =
-  'longest' | 'shortest' | 'widest' | 'thinnest' | 'next to legs' | 'end of body';
+  | 'longest'
+  | 'shortest'
+  | 'widest'
+  | 'thinnest'
+  | 'next to legs'
+  | 'end of body'
+  /** It takes all the growth a new creature may use. */
+  | 'all grown';
 
 export interface Shaped {
   design: Design;

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import type { Design } from '@terrain/shared/design/format.ts';
+import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { type BackupSettings, Backups, type Uncleaned } from './backups.ts';
 import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
@@ -27,6 +29,11 @@ const UPGRADES: readonly string[] = [
     name TEXT NOT NULL UNIQUE
   ) STRICT, WITHOUT ROWID;
   DELETE FROM places`,
+  // The body that a player plays as, as `saveDesign` writes it. Without a row, they are the first creature.
+  `CREATE TABLE creatures (
+    player TEXT PRIMARY KEY,
+    design TEXT NOT NULL
+  ) STRICT, WITHOUT ROWID`,
 ];
 
 const MOST_NICKNAME_LETTERS = 20;
@@ -43,6 +50,10 @@ export interface Saves {
   placeOf(player: string): Place | undefined;
   /** Saves all of these or, if anything goes wrong, none. Leaves out anyone who is not a player. */
   savePlaces(places: ReadonlyMap<string, Place>): void;
+  /** The body this player made, or undefined when they haven't made one. */
+  creatureOf(player: string): Design | undefined;
+  /** Saves it at once, in place of the one before. Returns false when there is no such player. */
+  saveCreature(player: string, design: Design): boolean;
   /**
    * Removes every trace of these players from the saved game and its backups. Returns the names of the backups that
    * could not be cleaned, and why.
@@ -113,6 +124,25 @@ export function openSaves(
       allOrNothing(database, () => {
         for (const [player, { x, z, heading }] of places) save.run(x, z, heading, player);
       });
+    },
+    creatureOf(player) {
+      const row = database.prepare('SELECT design FROM creatures WHERE player = ?').get(player);
+      const loaded = row && loadDesign(String(row.design));
+      if (loaded && !loaded.ok) {
+        // It stays in the saved game as it is, and its player can go on playing meanwhile.
+        const [problem] = loaded.problems;
+        console.error(`A saved creature cannot be read: ${problem?.at} ${problem?.why}`);
+      }
+      return loaded?.ok ? loaded.design : undefined;
+    },
+    saveCreature(player, design) {
+      const { changes } = database
+        .prepare(
+          `INSERT INTO creatures SELECT id, ? FROM players WHERE id = ?
+           ON CONFLICT DO UPDATE SET design = excluded.design`,
+        )
+        .run(saveDesign(design), player);
+      return changes > 0;
     },
     erase(players) {
       erase(database, players);

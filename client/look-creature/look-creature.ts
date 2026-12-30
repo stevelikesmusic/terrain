@@ -13,13 +13,13 @@ export const LOOK_CAMERAS: Record<BodyName, CameraPlace> = {
 };
 
 /**
- * Which body to show: four legs, unless the page's address asks for `?body=none`. Undefined for plain shapes, which
- * browser tests choose on their own device.
+ * Which body to show: the player's own, unless the page's address asks for `?body=four` or `?body=none`. Undefined for
+ * plain shapes, which browser tests choose on their own device.
  */
-export function chosenBody(address: string, saved: string | null): BodyName | undefined {
+export function chosenBody(address: string, saved: string | null): BodyName | 'own' | undefined {
   const asked = new URLSearchParams(address).get('body') ?? saved;
   if (asked === 'capsule') return undefined;
-  return asked === 'none' ? 'none' : 'four';
+  return asked === 'none' || asked === 'four' ? asked : 'own';
 }
 
 /** Draws the player's own creature with a body that moves. It is a plain shape until the body has loaded. */

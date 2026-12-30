@@ -1,7 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import { type Body, type Leg, PAW_HEIGHT } from './body.ts';
-import type { Going } from './going.ts';
-import { clamp, damp, mix, one, share, smooth, soft, vector, wrap } from './numbers.ts';
+import type { Going } from '../creature/going.ts';
+import { clamp, damp, mix, one, share, smooth, soft, vector, wrap } from '../creature/numbers.ts';
 
 // When each leg lifts, as a share of the stride: front left, front right, hind left, hind right.
 const WALK = [0.25, 0.75, 0, 0.5];

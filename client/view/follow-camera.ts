@@ -24,10 +24,18 @@ const SWING = 0.8;
 export class FollowCamera {
   #looking = 0;
   #tilt = USUAL_TILT;
-  readonly #place: CameraPlace;
+  #place: CameraPlace;
 
   constructor(place = USUAL_PLACE) {
     this.#place = place;
+  }
+
+  /** Goes as far away as it takes to see a creature of this length and height, in metres. */
+  fit({ long, high }: { long: number; high: number }) {
+    this.#place = {
+      looksAtMetres: 0.25 + high * 0.75,
+      awayMetres: 2.2 + long * 0.7 + high * 1.3,
+    };
   }
 
   /** The heading that the camera looks along. */

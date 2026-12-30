@@ -5,6 +5,8 @@ import { type AddressInfo, createConnection, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messages.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
+import { strider } from '@terrain/shared/testing/examples.ts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
 import { Connections } from './connections.ts';
@@ -580,4 +582,15 @@ describe('a page that joins again by itself', () => {
       expect(page.state()).toBe('open');
     },
   );
+});
+
+describe('a device is told which creature its player is', () => {
+  test('the one they saved, also when it takes over from another device', async () => {
+    const { player, cookie } = newDevice();
+    const before = await join({ headers: { cookie } });
+    expect(before.messages[0]).toMatchObject({ creature: starter });
+    saves.saveCreature(player, strider);
+    const after = await join({ headers: { cookie } });
+    expect(after.messages[0]).toMatchObject({ creature: strider });
+  });
 });

@@ -2,8 +2,9 @@ import type { Organs, PartType, Segment } from './format.ts';
 
 /**
  * Limits that keep a body buildable. They belong to the format, not to tuning, so that changing the balance of the
- * game can never make a saved creature invalid. They are first guesses from the look tests until 1,000 random bodies
- * have settled them; after that, changing one needs a new format version and a migration.
+ * game can never make a saved creature invalid. Players have saved creatures, so making one of these tighter needs a new
+ * format version and a migration. 3,000 random bodies were tried first: all could stand, be drawn and have their traits
+ * worked out, and the longest took 4,715 characters.
  */
 export interface Range {
   min: number;

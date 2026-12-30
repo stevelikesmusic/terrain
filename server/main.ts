@@ -67,6 +67,7 @@ const app = createApp({
   saves,
   connections,
   limits: tuning.connection,
+  allowance: tuning,
 });
 const saveAll = openWorld(app, {
   ...tuning.connection,

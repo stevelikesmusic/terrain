@@ -1,5 +1,8 @@
 import type { Design, Part, Segment } from '@terrain/shared/design/format.ts';
 import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
+import type { Point } from '@terrain/shared/movement/point.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { change, partsOf } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
@@ -81,6 +84,68 @@ describe('the drawing of a body', () => {
       expect(shape.index.length / 3).toBeLessThanOrEqual(12_000);
     };
     await fc.assert(fc.property(randomDesign, isSound), randomRuns(50));
+  });
+});
+
+describe('a body that bends to the side', () => {
+  /** Curved like a hook, as in a sharp turn, and with its head turned that way. */
+  const bent = (design: Design, angle: number) => {
+    const turned = ({ x, y, z }: Point): Point => {
+      const turn = angle * z;
+      return { x: x + (z * Math.sin(turn)) / 2, y, z: z * Math.cos(turn / 2) };
+    };
+    return quickStanding(design).volumes.map((one) => ({
+      ...one,
+      from: turned(one.from),
+      to: turned(one.to),
+    }));
+  };
+
+  test('has no gaps, faces outward, and goes where its pieces go', async () => {
+    const isSound = (design: Design) => {
+      const volumes = bent(design, 0.6);
+      const shape = bodyShape(design, volumes, 'low');
+      expect(shape.positions.every(Number.isFinite)).toBe(true);
+      expect(space(shape)).toBeGreaterThan(0);
+      expect(openEdges(shape)).toBe(0);
+    };
+    for (const design of [strider, trundler, ribbon]) isSound(design);
+    await fc.assert(fc.property(randomDesign, isSound), randomRuns(50));
+    const volumes = bent(ribbon, 0.6);
+    const { positions } = bodyShape(ribbon, volumes, 'low');
+    for (const { from, fromRadius } of volumes.filter(({ of }) => of === 'trunk')) {
+      const near = Array.from({ length: positions.length / 3 }, (_, i) => {
+        const [x = 0, y = 0, z = 0] = positions.subarray(i * 3, i * 3 + 3);
+        return Math.hypot(x - from.x, y - from.y, z - from.z);
+      });
+      expect(Math.min(...near)).toBeLessThan(fromRadius * 1.15);
+    }
+  });
+
+  test('has its eyes and mouth on the front of its head, wherever that points', () => {
+    const { volumes } = quickStanding(starter);
+    const head = volumes.find(({ of }) => of === 'head') as Volume;
+    const long = head.to.z - head.from.z;
+    const turned = volumes.map((one) =>
+      one === head ? { ...one, to: { ...one.from, x: one.from.x + long } } : one,
+    );
+    /** The middle of everything as white as an eye. */
+    const eyes = (pieces: Volume[]) => {
+      const { positions, colors } = bodyShape(starter, pieces, 'low');
+      const white: number[][] = [];
+      for (let i = 0; i < positions.length; i += 3)
+        if (Math.min(...colors.subarray(i, i + 3)) > 0.9)
+          white.push([...positions.subarray(i, i + 3)]);
+      return [0, 1, 2].map(
+        (axis) => white.reduce((sum, at) => sum + (at[axis] ?? 0), 0) / white.length,
+      ) as [number, number, number];
+    };
+    const [x, y, z] = eyes(volumes);
+    const [sideX, sideY, sideZ] = eyes(turned);
+    // What was ahead of the neck is now as far to its left.
+    expect(sideX - head.from.x).toBeCloseTo(z - head.from.z, 3);
+    expect(sideZ - head.from.z).toBeCloseTo(x - head.from.x, 3);
+    expect(sideY).toBeCloseTo(y, 3);
   });
 });
 

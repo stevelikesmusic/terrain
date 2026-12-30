@@ -252,7 +252,7 @@ interface Knot {
 
 const MANY_PIECES = 9;
 
-/** Rings from the tip of the tail, over the back, to the front of the head. All in the plane x = 0. */
+/** Rings from the tip of the tail, over the back, to the front of the head. */
 function backbone(trunk: Volume[], steps: Fineness['trunk']): Ring[] {
   const back = trunk.filter(({ of }) => of === 'trunk');
   const tail = trunk.filter(({ of }) => of === 'tail');
@@ -288,11 +288,26 @@ function backbone(trunk: Volume[], steps: Fineness['trunk']): Ring[] {
     },
     { at: head.to, radius: head.toRadius, tall: head.tall, steps: steps.head },
   );
+  let side: Point | undefined;
   return throughKnots(knots).map(({ at, radius, tall }, i, all) => {
     const [behind, ahead] = [all[i - 1] ?? all[i], all[i + 1] ?? all[i]] as [Knot, Knot];
     const way = unit(minus(ahead.at, behind.at));
-    return { at, radius, tall, side: { x: 1, y: 0, z: 0 }, up: { x: 0, y: way.z, z: -way.y } };
+    side = levelSide(way, side);
+    return { at, radius, tall, side, up: cross(way, side) };
   });
+}
+
+/** Where a piece that goes this way is steeper than this, its sides can't be told from its way alone. */
+const STEEP = 0.2;
+
+/** Level, and square to the way. Never turned over from one ring to the next, where a neck curls back over itself. */
+function levelSide(way: Point, before?: Point): Point {
+  const level = { x: way.z, y: 0, z: -way.x };
+  if (size(level) < STEEP) {
+    const side = before ?? { x: 1, y: 0, z: 0 };
+    return unit(add(side, way, -dot(side, way)));
+  }
+  return unit(before && dot(level, before) < 0 ? { x: -level.x, y: 0, z: -level.z } : level);
 }
 
 /** A smooth line through all of these. */
@@ -306,7 +321,11 @@ function throughKnots(knots: Knot[]): Knot[] {
       const t = s / steps;
       const curve = (value: (knot: Knot) => number) => through([a, b, c, d].map(value), t);
       smoothed.push({
-        at: { x: 0, y: curve((k) => k.at.y), z: curve((k) => k.at.z) },
+        at: {
+          x: curve((k) => k.at.x),
+          y: curve((k) => k.at.y),
+          z: curve((k) => k.at.z),
+        },
         // Where it gets thinner quickly, the curve would dip too far.
         radius: Math.max(
           curve((k) => k.radius),
@@ -420,6 +439,7 @@ function drawFace(surface: Surface, design: Design, trunk: Volume[], base: Paint
   // While it grows, the head can be smaller than its design says.
   const wanted = Math.min(...partsOf('head').map(({ width, length }) => Math.min(width, length)));
   const grown = Math.min(1, (head.fromRadius * 2000) / wanted);
+  const facing = facingOf(head);
 
   for (const eye of partsOf('eye')) {
     const share = eye.along / 100;
@@ -430,8 +450,8 @@ function drawFace(surface: Surface, design: Design, trunk: Volume[], base: Paint
     for (const twin of eye.mirrored ? [1, -1] : [1]) {
       // It looks along +z with +y up, so its right is towards -x.
       const out = { x: -Math.sin(angle) * twin, y: Math.cos(angle) * head.tall, z: 0 };
-      const middle = add(at, out, across - radius * 0.35);
-      const looks = unit(add(unit(out), { x: 0, y: -0.1, z: 1 }, 1.1));
+      const middle = add(at, facing(out), across - radius * 0.35);
+      const looks = facing(unit(add(unit(out), { x: 0, y: -0.1, z: 1 }, 1.1)));
       surface.ball(
         ...[middle, radius, looks, fine.eye],
         (angle) => (angle < PUPIL ? BLACK : WHITE),
@@ -445,19 +465,33 @@ function drawFace(surface: Surface, design: Design, trunk: Volume[], base: Paint
   for (const { width } of partsOf('mouth')) drawSmile(surface, head, width / 1000, base);
 }
 
+/** Turns what was made for a head that looks along +z to where this one looks. */
+function facingOf({ from, to }: Volume) {
+  const ahead = unit(minus(to, from));
+  const side = levelSide(ahead);
+  const up = cross(ahead, side);
+  return ({ x, y, z }: Point): Point => ({
+    x: side.x * x + up.x * y + ahead.x * z,
+    y: side.y * x + up.y * y + ahead.y * z,
+    z: side.z * x + up.z * y + ahead.z * z,
+  });
+}
+
 /** A thin, dark line around the front of the head, turned up at both ends. */
 function drawSmile(surface: Surface, head: Volume, width: number, base: Paint) {
   const radius = head.toRadius;
   const widest = clamp(width / 2 / radius, 0.3, 1.1);
   const steps = 10;
+  const facing = facingOf(head);
   const path = Array.from({ length: steps + 1 }, (_, i): Point => {
     const share = (i / steps) * 2 - 1;
     const [turn, rise] = [share * widest, -0.42 + 0.26 * share ** 2];
-    return add(head.to, {
+    const out = {
       x: Math.sin(turn) * Math.cos(rise) * radius,
       y: Math.sin(rise) * radius * head.tall,
       z: Math.cos(turn) * Math.cos(rise) * radius,
-    });
+    };
+    return add(head.to, facing(out));
   });
   const rings = path.map((at, i): Ring => {
     const way = unit(minus(path[i + 1] ?? at, path[i - 1] ?? at));

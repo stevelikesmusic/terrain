@@ -13,6 +13,7 @@ import {
   type PerspectiveCamera,
   Vector3,
 } from 'three/webgpu';
+import { boundsOf } from '../creature/bounds.ts';
 import type { BodyView } from '../creature/body-view.ts';
 import type { ScenePart } from '../view/view.ts';
 import type { Look, Spot } from './grips.ts';
@@ -197,13 +198,7 @@ function endAt(volumes: readonly Volume[], end: 'nose' | 'rump') {
 }
 
 function aimAt(volumes: readonly Volume[]): Aim {
-  const ends = volumes.flatMap(({ from, to, fromRadius, toRadius, tall }) => [
-    { ...from, radius: fromRadius, tall },
-    { ...to, radius: toRadius, tall },
-  ]);
-  const back = Math.min(...ends.map(({ z, radius }) => z - radius));
-  const front = Math.max(...ends.map(({ z, radius }) => z + radius));
-  const top = Math.max(...ends.map(({ y, radius, tall }) => y + radius * tall));
+  const { back, front, top } = boundsOf(volumes);
   return { y: top / 2, z: (back + front) / 2, long: front - back, high: top };
 }
 

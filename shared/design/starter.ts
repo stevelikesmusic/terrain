@@ -1,4 +1,4 @@
-import type { Design, Segment } from '@terrain/shared/design/format.ts';
+import type { Design, Segment } from './format.ts';
 
 const segment = (width: number, bend: number): Segment => ({
   length: 110,

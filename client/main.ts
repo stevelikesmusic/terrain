@@ -1,4 +1,5 @@
 import { theValley } from '@terrain/shared/world/valley.ts';
+import { ownCreature } from './creature/own-creature.ts';
 import { log } from './log.ts';
 import { chosenBody, LOOK_CAMERAS, lookCreature } from './look-creature/look-creature.ts';
 import { recall, recallOnce, remember } from './memory.ts';
@@ -41,12 +42,16 @@ async function openGame() {
   const valley = theValley();
   const shapes = capsules(valley.groundAt);
   const body = chosenBody(location.search, recall('localStorage', BODY));
-  const creatures = body ? lookCreature(body, shapes, valley.groundAt) : shapes;
+  const isLookTest = body !== undefined && body !== 'own';
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let creatures = shapes;
+  if (isLookTest) creatures = lookCreature(body, shapes, valley.groundAt);
+  else if (body) creatures = ownCreature(shapes, valley.groundAt, { calm });
   const walking = startWalking(
     creatures,
     valley.groundAt,
     recallOnce('sessionStorage', TURN),
-    body && LOOK_CAMERAS[body],
+    isLookTest ? LOOK_CAMERAS[body] : undefined,
   );
   const { drawnWith } = await openView(
     settings,
@@ -54,7 +59,7 @@ async function openGame() {
       skyView(settings.skyHeldAt, walking.sky),
       valleyView(valley),
       plantsView(valley, creatures.yours, {
-        calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        calm,
       }),
       creatures,
     ],

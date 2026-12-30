@@ -235,7 +235,7 @@ Then come natural movement and the skin, and the rest of this list.
 
 **The whole of it:**
 - Drag to stretch, widen, place and scale parts; mirrored by default; undo and redo; never invalid.
-- The tail can be stretched like the body (asked for by the user, December 29, 2026; it can wait). The dots that show where to
+- The tail can be stretched like the body and the head's shape changed, with the growth bar in sight (asked for by the user, December 29, 2026; next after whole-body movement). The dots that show where to
   pull stay: the user finds them helpful.
 - Every part has its own width and hardness. Six stomachs, heart, lungs or gills, brain, warm or cold
   blood, skin, fur or scales, colors and patterns.

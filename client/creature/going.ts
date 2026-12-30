@@ -43,6 +43,13 @@ export class Going {
   get yawRate() {
     return this.#yaw.speed;
   }
+  /** The way that it is changing to, as near to `yaw` as can be. */
+  get goalYaw() {
+    return this.#goal.heading;
+  }
+  get velocity() {
+    return { x: this.#x.speed, z: this.#z.speed };
+  }
   get speed() {
     return Math.hypot(this.#x.speed, this.#z.speed);
   }

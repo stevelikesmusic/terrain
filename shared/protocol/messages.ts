@@ -1,3 +1,5 @@
+import type { AllowanceTuning } from '../biology/allowance.ts';
+import type { Design } from '../design/format.ts';
 import type { Pace, Place, Push } from '../movement/walk.ts';
 import type { SkyLengths } from '../world/sky.ts';
 
@@ -20,6 +22,18 @@ export interface WelcomeMessage extends PlaceInWorld {
   friendsBehindSeconds: number;
   /** How long this server's days and nights are, to light the valley by. */
   sky: SkyLengths;
+  /** The body this player is in the world as. */
+  creature: Design;
+}
+
+/** What the page for shaping a creature gets when it opens. */
+export interface CreatureAnswer {
+  /** Tells players on one device apart, to keep unsaved creatures by. It is not the player's id. */
+  whose: string;
+  /** The body this player made last, or null when they haven't made one. */
+  saved: Design | null;
+  /** The numbers that decide what may be made, as this server has them. */
+  allowance: AllowanceTuning;
 }
 
 /** What the world itself says to someone who joins. */
