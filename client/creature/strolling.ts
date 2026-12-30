@@ -374,7 +374,8 @@ export class Stroll {
       const held = (back as Back).pose({ ...neck, pitch: neck.pitch - dips }, bow);
       const upright = { ...held, trunk: held.trunk.map((one) => ({ ...one, y: one.y + leap })) };
       life.sunk = Math.max(
-        damp(life.sunk, 0, COMES_UP, seconds),
+        // In a leap there was more room to sink than there is once it lands.
+        Math.min(damp(life.sunk, 0, COMES_UP, seconds), this.#roomBelow(upright.trunk)),
         this.#sinks(life, upright, ankles ?? [], under),
       );
       const trunk = upright.trunk.map((joint) => ({ ...joint, y: joint.y - life.sunk }));
@@ -462,9 +463,13 @@ export class Stroll {
       const down = Math.sqrt(Math.max(0, (leg.long * STRAIGHT) ** 2 - across ** 2));
       return hip.y - ankle.y - down;
     });
-    const room = pose.trunk.map(({ y }, i) => y - at(this.#rest.thick, i) - CLEAR);
     const most = Math.min(...this.#walking.map(({ sinks }) => sinks));
-    return Math.max(0, Math.min(Math.max(...wished), most, ...room));
+    return Math.max(0, Math.min(Math.max(...wished), most, this.#roomBelow(pose.trunk)));
+  }
+
+  /** How far a back that is held like this can go down before it is on the ground. */
+  #roomBelow(trunk: Point[]) {
+    return Math.max(0, Math.min(...trunk.map(({ y }, i) => y - at(this.#rest.thick, i) - CLEAR)));
   }
 
   /** A leg that hangs goes where the body goes. */
