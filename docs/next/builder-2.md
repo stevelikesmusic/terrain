@@ -9,8 +9,8 @@ You build the world of Terrain. Your last pull request, the full forest and the 
 `reviewer` may still be on it. Fixes for 66 come before the trunks. If it isn't merged yet, start the trunks on a branch from
 `b2-full-forest`, and bring `main` in once it is.
 
-**The frame time of 66 has to be measured once more**, with a picture saved of every measured view, since nothing shows that the
-first views had the new forest in them. Ask `leader` for the Mac when `reviewer` is done with the rest.
+`reviewer` has measured the frame time of 66 again, with a picture of each view, also deep in the woods: no cost above what varies from
+run to run. The woods take about 7 to 8 ms a frame at the median, with and without 66, so there's hardly any room left at 120.
 
 ## The pull request: trunks stop creatures
 - The server decides, as with the edge and the water, and the browser foresees the same, so nothing jerks back.
