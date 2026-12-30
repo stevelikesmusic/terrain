@@ -203,6 +203,16 @@ export const SETTINGS = {
   saving: ['saveEverySeconds', 'backUpEveryMinutes', 'latestBackupsToKeep', 'daysOfBackupsToKeep'],
   stride: ['sweep', 'onGround', 'crowdedSweep', 'leastReach'],
   liveliness: ['back', 'tail', 'head', 'breath', 'slither'],
+  animals: ['turnSpeed', 'gentleness', 'apartMetres', 'asideMetres', 'asideShare'],
+  grazers: [
+    'groupSize',
+    'homeMetres',
+    'togetherMetres',
+    'staySeconds',
+    'grazeSeconds',
+    'restSeconds',
+    'strollShare',
+  ],
 } as const;
 
 type SettingNames = Record<string, readonly string[]>;

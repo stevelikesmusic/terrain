@@ -1268,5 +1268,81 @@
       "max": 2,
       "about": "How wide a body without legs winds as it goes."
     }
+  },
+  "animals": {
+    "turnSpeed": {
+      "value": 1.8,
+      "min": 0.5,
+      "max": 6,
+      "about": "How fast an animal turns as it walks, in radians for each second."
+    },
+    "gentleness": {
+      "value": 0.8,
+      "min": 0.2,
+      "max": 5,
+      "about": "Seconds an animal takes from standing to a full walk, and back."
+    },
+    "apartMetres": {
+      "value": 1.6,
+      "min": 0.5,
+      "max": 4,
+      "about": "Animals keep this far from each other and from players, from middle to middle, when they can."
+    },
+    "asideMetres": {
+      "value": 2,
+      "min": 1,
+      "max": 5,
+      "about": "An animal steps aside for a player who comes closer than this, so that it is never in the way."
+    },
+    "asideShare": {
+      "value": 0.7,
+      "min": 0.2,
+      "max": 1,
+      "about": "How fast an animal steps aside, as a share of its walk."
+    }
+  },
+  "grazers": {
+    "groupSize": {
+      "value": 4,
+      "min": 1,
+      "max": 8,
+      "about": "How many of them live together."
+    },
+    "homeMetres": {
+      "value": 16,
+      "min": 5,
+      "max": 60,
+      "about": "How far from the middle of their home they go."
+    },
+    "togetherMetres": {
+      "value": 6,
+      "min": 2,
+      "max": 20,
+      "about": "How far from each other they spread while they graze."
+    },
+    "staySeconds": {
+      "value": 75,
+      "min": 10,
+      "max": 600,
+      "about": "About how long the group stays at one spot before it goes to another."
+    },
+    "grazeSeconds": {
+      "value": 14,
+      "min": 3,
+      "max": 120,
+      "about": "About how long one of them grazes at a time."
+    },
+    "restSeconds": {
+      "value": 20,
+      "min": 3,
+      "max": 300,
+      "about": "About how long one of them rests at a time."
+    },
+    "strollShare": {
+      "value": 0.38,
+      "min": 0.1,
+      "max": 1,
+      "about": "How fast they wander, as a share of their walk."
+    }
   }
 }
