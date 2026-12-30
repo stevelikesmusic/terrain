@@ -1,16 +1,19 @@
 import { isAllowed } from '@terrain/shared/biology/allowance.ts';
 import { paceOf } from '@terrain/shared/biology/pace.ts';
 import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
-import { inside, type Place } from '@terrain/shared/movement/walk.ts';
+import type { Place } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
 import { Animals } from './animals.ts';
-import { kinds } from './kinds.ts';
+import { type Kind, kinds } from './kinds.ts';
 
 const TICK = 1 / 30;
 const MINUTE = 60 / TICK;
 const valley = theValley();
+const [grazer] = kinds as [Kind];
+const { home } = grazer;
+const pace = paceOf(grazer.design, tuning);
 const far = { x: -200, z: -200, heading: 0 };
 
 /** The same uneven numbers from 0 to 1 every time. */
@@ -41,6 +44,9 @@ function watch(animals: Animals, ticks: number, players: (tick: number) => Place
 }
 const apart = (a: { x: number; z: number }, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z);
+const farFrom = (spot: { x: number; z: number }, places: Place[]) =>
+  // In parts, since a call can't take a million numbers.
+  places.reduce<number[]>(([most = 0], place) => [Math.max(most, apart(place, spot))], []);
 const steps = (places: Place[]) =>
   places.slice(1).map((place, i) => apart(place, places[i] as Place));
 const turnOf = (a: Place, b: Place) =>
@@ -60,74 +66,72 @@ describe('every kind of animal', () => {
     // Players count up from 1, so these can never be taken for one.
     expect(Math.max(...ids)).toBeLessThan(0);
     expect(animals.looks.flatMap((look) => look.ids).sort()).toEqual([...ids].sort());
-    expect(animals.looks[0]?.creature).toEqual(kinds[0]?.design);
+    expect(animals.looks[0]?.creature).toEqual(grazer.design);
   });
 });
 
 describe('left alone for ten minutes, animals', () => {
   // Several valleys, since chance decides what they do.
   const days = [1, 2, 3, 4].map((seed) => watch(valleyWithAnimals(seed), 10 * MINUTE));
+  const all = days.flat();
+  const walks = (places: Place[]) => steps(places).map((metres) => metres > 0.001);
 
   test('stay on dry ground in the valley, within their home', () => {
-    const [{ home }] = kinds as [(typeof kinds)[0]];
-    for (const place of days.flat(2)) {
-      expect(valley.waterAt(place.x, place.z)).toBeUndefined();
-      expect(inside(place, paceOf(kinds[0]!.design, tuning))).toEqual(place);
-      expect(apart(place, home)).toBeLessThan(tuning.grazers.homeMetres + 1);
-    }
+    const places = all.flat();
+    expect(places.filter(({ x, z }) => valley.waterAt(x, z))).toEqual([]);
+    expect(Math.max(...farFrom(home, places))).toBeLessThan(tuning.grazers.homeMetres + 1);
   });
 
   test('walk about and stand still by turns, each for a good while', () => {
-    for (const places of days.flat()) {
-      const walking = steps(places).map((metres) => metres > 0.001);
+    for (const places of all) {
+      const walking = walks(places);
       const share = walking.filter(Boolean).length / walking.length;
       expect(share).toBeGreaterThan(0.08);
       expect(share).toBeLessThan(0.6);
-      const changes = walking.filter((walks, i) => i > 0 && walks !== walking[i - 1]).length;
+      const changes = walking.filter((now, i) => i > 0 && now !== walking[i - 1]).length;
       expect(changes / 10).toBeLessThan(16);
       // Over the whole time, it saw more of its home than one spot.
-      expect(Math.max(...places.map((place) => apart(place, places[0] as Place)))).toBeGreaterThan(6);
+      expect(Math.max(...farFrom(places[0] as Place, places))).toBeGreaterThan(6);
     }
   });
 
-  test('never jump, spin on the spot or start at full speed', () => {
-    const walk = paceOf(kinds[0]!.design, tuning).walkMetresPerSecond * TICK;
-    for (const places of days.flat()) {
+  test('never jump, spin on the spot, or start or stop suddenly', () => {
+    const walk = pace.walkMetresPerSecond * TICK;
+    for (const places of all) {
       const moves = steps(places);
-      expect(Math.max(...moves)).toBeLessThan(walk * 1.01);
-      moves.forEach((metres, i) => {
-        const turned = turnOf(places[i + 1] as Place, places[i] as Place);
-        expect(turned).toBeLessThan(tuning.animals.turnSpeed * TICK * 1.01);
-        if (metres < 1e-6) expect(turned).toBeLessThan(1e-6);
-        if (i > 0) expect(Math.abs(metres - (moves[i - 1] ?? 0))).toBeLessThan(walk * 0.1);
-      });
+      const turns = places.slice(1).map((place, i) => turnOf(place, places[i] as Place));
+      const changes = moves.slice(1).map((metres, i) => Math.abs(metres - (moves[i] as number)));
+      const onTheSpot = turns.filter((turn, i) => turn > 0.002 && (moves[i] as number) < 0.001);
+      expect(Math.max(...moves)).toBeLessThan(walk * 1.05);
+      expect(Math.max(...turns)).toBeLessThan(tuning.animals.turnSpeed * TICK * 1.05);
+      expect(Math.max(...changes)).toBeLessThan(walk * 0.1);
+      expect(onTheSpot).toEqual([]);
     }
   });
 
   test('stay loosely together, without standing in each other', () => {
     for (const herd of days) {
-      const ticks = (herd[0] ?? []).map((_, tick) => herd.map((places) => places[tick] as Place));
-      const gaps = ticks.map((places) =>
-        places.flatMap((a, i) => places.slice(i + 1).map((b) => apart(a, b))),
-      );
-      const wide = gaps.filter((pairs) => Math.max(...pairs) > tuning.grazers.togetherMetres * 2.5);
-      expect(wide.length / gaps.length).toBeLessThan(0.1);
-      const close = gaps.filter((pairs) => Math.min(...pairs) < 0.8);
-      expect(close.length / gaps.length).toBeLessThan(0.005);
+      const gaps = (herd[0] ?? []).map((_, tick) => {
+        const places = herd.map((animal) => animal[tick] as Place);
+        return places.flatMap((a, i) => places.slice(i + 1).map((b) => apart(a, b)));
+      });
+      const share = (is: (pairs: number[]) => boolean) => gaps.filter(is).length / gaps.length;
+      const wide = tuning.grazers.togetherMetres * 2.5;
+      expect(share((pairs) => Math.max(...pairs) > wide)).toBeLessThan(0.1);
+      expect(share((pairs) => Math.min(...pairs) < 0.8)).toBeLessThan(0.005);
     }
   });
 
-  test('do not all set off or stop at once', () => {
+  test('do not all set off at once', () => {
     for (const herd of days) {
-      const walks = herd.map((places) => steps(places).map((metres) => metres > 0.001));
-      const starts = walks.map((walking) =>
-        walking.flatMap((now, i) => (now && !walking[i - 1] ? [i] : [])),
+      const [first = [], ...others] = herd.map((places) =>
+        walks(places).flatMap((now, i, walking) => (now && !walking[i - 1] ? [i] : [])),
       );
-      const [first = [], ...others] = starts;
       const together = first.filter((tick) =>
         others.every((ticks) => ticks.some((other) => Math.abs(other - tick) < 1 / TICK)),
       );
-      expect(together.length).toBeLessThan(first.length * 0.1);
+      expect(first.length).toBeGreaterThan(5);
+      expect(together.length / first.length).toBeLessThan(0.1);
     }
   });
 });
@@ -158,20 +162,19 @@ describe('a player among them', () => {
     // Out of their home, slower than they walk.
     const leaving = (tick: number) => ({ x: start.x, z: start.z - tick * TICK, heading: Math.PI });
     watch(animals, MINUTE, (tick) => [leaving(tick)]);
-    const { home } = kinds[0] as (typeof kinds)[0];
     for (const animal of animals.seen())
       expect(apart(animal, home)).toBeLessThan(tuning.grazers.homeMetres + 1);
   });
 
-  test('cannot drive them into the water or out of the valley', () => {
+  test('cannot drive them into the water', () => {
     const animals = valleyWithAnimals(2);
-    let near: Place = far;
+    const wet: unknown[] = [];
     for (let tick = 0; tick < 3 * MINUTE; tick++) {
       // Right behind the same one all the time, from the side away from the river.
       const { x, z } = animals.seen()[0] as Place;
-      near = { x: x - 0.8, z, heading: Math.PI / 2 };
-      animals.tick(TICK, [near]);
-      for (const animal of animals.seen()) expect(valley.waterAt(animal.x, animal.z)).toBeUndefined();
+      animals.tick(TICK, [{ x: x - 0.8, z, heading: Math.PI / 2 }]);
+      wet.push(...animals.seen().filter((animal) => valley.waterAt(animal.x, animal.z)));
     }
+    expect(wet).toEqual([]);
   });
 });

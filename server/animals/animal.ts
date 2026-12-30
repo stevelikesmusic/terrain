@@ -1,0 +1,62 @@
+import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
+import type { Footing } from './footing.ts';
+import type { Temper } from './kinds.ts';
+
+export interface Spot {
+  x: number;
+  z: number;
+}
+
+export interface Animal {
+  place: Place;
+  pace: Pace;
+  /** How fast it walks now, as a share of its full walk. */
+  speed: number;
+  /** What it is doing. */
+  deed: Deed;
+}
+
+/** What an animal knows when it decides what to do. */
+export interface Around {
+  temper: Temper;
+  /** Where its group grazes at the moment. */
+  spot: Spot;
+  /** The others of its group. */
+  mates: readonly Spot[];
+  /** Where they are on their way to. */
+  taken: readonly Spot[];
+  players: readonly Spot[];
+  footing: Footing;
+  /** From 0 to 1. */
+  chance: () => number;
+}
+
+/** Where an animal wants to go now, and how fast, as a share of its walk. Without a place, it stands. */
+export interface Wish {
+  to?: Spot;
+  share: number;
+}
+
+/** One thing that an animal is doing, from its start to its end. */
+export interface Deed {
+  /** Where it will end up, for others to leave free. */
+  readonly goal?: Spot | undefined;
+  /** What it wants in this tick, or undefined once it is done. */
+  next(animal: Animal, around: Around, seconds: number): Wish | undefined;
+}
+
+/** One thing that animals can do. What they can do is a list of these, and none knows of the others. */
+export interface Activity {
+  /** How much an animal with nothing to do feels like this, compared with the others. */
+  appeal(animal: Animal, around: Around): number;
+  /** Whether this can't wait until it is done with something else. */
+  isUrgent?(animal: Animal, around: Around): boolean;
+  begin(animal: Animal, around: Around): Deed;
+}
+
+export const STANDS: Wish = { share: 0 };
+
+export const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** About this long: from half of it to one and a half times as long. */
+export const about = (seconds: number, chance: () => number) => seconds * (0.5 + chance());
