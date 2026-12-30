@@ -48,7 +48,8 @@ async function block(
             ? m.stemMaterial(scene, white)
             : // A crown's leaves are cut out of a picture, which is done by another rule.
               m.leafMaterial(scene, 0xffffff, 0xffffff, 0, kind === 'crown' ? white : undefined);
-      const model = new m.BoxGeometry(20, 20, 1);
+      // Right at the eye it is thin, so that all of it is that near.
+      const model = new m.BoxGeometry(20, 20, ahead < 1 ? 0.1 : 1);
       const points = model.getAttribute('position').count;
       // The plants' models carry their occlusion in the second part of each color.
       model.setAttribute('color', new m.BufferAttribute(new Float32Array(points * 3).fill(1), 3));
@@ -101,12 +102,13 @@ test('leaves cut from a picture are drawn with a whole share, and not at all wit
   await expect.poll(() => bare(page)).toBe(SPOTS.length);
 });
 
-test("a sapling's stem is still partly drawn right in front of the eye, where its leaves are not", async ({
+test("a sapling's stem is still drawn right at the eye, where neither leaves nor a trunk are", async ({
   page,
 }) => {
-  await block(page, 'leaves', [0, 1], 0.9);
-  await expect.poll(() => bare(page)).toBe(SPOTS.length);
-  await block(page, 'stem', [0, 1], 0.9);
+  for (const kind of ['leaves', 'wood'] as const) {
+    await block(page, kind, [0, 1], 0.25);
+    await expect.poll(() => bare(page)).toBe(SPOTS.length);
+  }
+  await block(page, 'stem', [0, 1], 0.25);
   await expect.poll(() => bare(page)).toBeLessThan(SPOTS.length);
-  expect(await bare(page)).toBeGreaterThan(0);
 });
