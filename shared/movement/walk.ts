@@ -33,7 +33,10 @@ const AT_IT = 0.3;
 
 /** One tick of movement. The server and the client both use this, so the client can predict what the server will say. */
 export function walk(from: Place, push: Push, pace: Pace, seconds: number): Place {
-  const size = Math.hypot(push.x, push.z);
+  // A push longer than 1 in one direction is cut down first, or a huge one would have no length to measure.
+  const most = Math.max(1, Math.abs(push.x), Math.abs(push.z));
+  const [east, south] = [push.x / most, push.z / most];
+  const size = Math.hypot(east, south);
   if (size === 0) return from;
   const metresPerSecond = push.run ? pace.runMetresPerSecond : pace.walkMetresPerSecond;
   const distance = (metresPerSecond * seconds) / Math.max(1, size);
@@ -41,7 +44,7 @@ export function walk(from: Place, push: Push, pace: Pace, seconds: number): Plac
   const pieces = pace.roomMetres === undefined ? 1 : Math.ceil(length / LONGEST_PIECE) || 1;
   let place = from;
   for (let i = 0; i < pieces; i++) {
-    const way = roundTrunks(place, { x: push.x / size, z: push.z / size }, pace);
+    const way = roundTrunks(place, { x: east / size, z: south / size }, pace);
     place = inside(
       {
         x: place.x + (way.x * length) / pieces,
