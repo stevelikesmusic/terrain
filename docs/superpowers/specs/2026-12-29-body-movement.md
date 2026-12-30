@@ -10,7 +10,7 @@ to be judged by eye.
 ## 1. Rhythm
 
 - **Left and right of a pair are always half a cycle apart.** They move together only in a hop, bound or gallop, which
-  comes later, if at all.
+  comes in J1, after water and swimming (user, December 30, 2026).
 - **A wave runs from the rear pair to the front on each side.** For pair `i`, counted from the rear:
   `phase = i × offset + (right ? 0.5 : 0)`. The offset grows with speed up to 0.5, and time on the ground falls. Four
   legs: 0.25 walking, 0.5 trotting. Six: 1/6 slow, 1/3, then 1/2 [S]. Eight: 1/8 or a little more, then 1/2.
