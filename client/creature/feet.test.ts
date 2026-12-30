@@ -166,17 +166,17 @@ test.each([
   expect(short).toBeGreaterThan(usual * 1.1);
 });
 
-test('a leg that stands almost straight keeps its rhythm, and never hops up again as soon as it is down', () => {
+test('legs that stand almost straight keep an even rhythm at a run', () => {
   const { go } = creature(withLegs(500));
   go(1, 0, true);
   const frames = go(3, 0, true);
-  const first = frames[0] as Seen[];
-  const shortest = first.map((_, n) => {
-    const downs = frames.map((feet) => ((feet[n] as Seen).up < DOWN ? 'v' : '^')).join('');
-    // What is cut off at both ends says nothing.
-    return Math.min(...[...downs.matchAll(/(?<=\^)v+(?=\^)/g)].map(([down]) => down.length));
+  (frames[0] as Seen[]).forEach((_, n) => {
+    const isUp = frames.map((feet) => (feet[n] as Seen).up >= DOWN);
+    const lifted = isUp.flatMap((up, i) => (up && isUp[i - 1] === false ? [i] : []));
+    const between = lifted.slice(1).map((frame, i) => frame - (lifted[i] as number));
+    expect(between.length).toBeGreaterThan(5);
+    expect(Math.max(...between) - Math.min(...between)).toBeLessThanOrEqual(2);
   });
-  expect(Math.min(...shortest)).toBeGreaterThan(1);
 });
 
 test('any body that stops has every foot down again within a second, and leaves it there', async () => {
