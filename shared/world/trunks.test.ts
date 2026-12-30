@@ -250,6 +250,7 @@ function dice(seed: number) {
   };
 }
 
+// Many made-up places, since a player who is stuck for good is real harm, and a rare trap would be hard to come by.
 it('traps nobody: random bodies dropped among saplings, trees and water get away', () => {
   const roll = dice(11);
   for (let n = 0; n < 300; n++) {

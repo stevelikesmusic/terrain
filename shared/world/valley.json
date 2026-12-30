@@ -77,7 +77,6 @@
       "smallest": 0.22,
       "largest": 0.45,
       "stops": 0.29,
-      "spread": 4.5,
       "clear": 2.7,
       "fromPath": 1.6,
       "density": { "forest floor": 0.85, "riverbank": 0.06, "ridge": 0.06, "deep water": 0 }

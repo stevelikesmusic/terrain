@@ -238,7 +238,8 @@ describe('a player who runs at the grazers', () => {
       const world = valleyFor(seed);
       const walks = paceOf(grazers.design).walkMetresPerSecond;
       const first = () => world.of(grazers)[0] as Spot;
-      const player = new Player(beside(world.of(grazers), 15));
+      // Beside the one it runs at, and not the middle of the group, from which that one may be much nearer.
+      const player = new Player(beside([first()], 15));
       player.head(first, { run: true });
       let before = first();
       let running = 0;

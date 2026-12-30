@@ -115,3 +115,33 @@ describe('the forest between the trunks', () => {
     expect(near.length / saplings.length).toBeGreaterThan(0.7);
   });
 });
+
+it('grow right up to the paths, on both sides of them', () => {
+  const steps = pathsOf(valley, trees).flat();
+  const beside = saplings.filter(({ x, z }) =>
+    steps.some((step) => Math.hypot(step.x - x, step.z - z) < 3),
+  );
+  expect(beside.length).toBeGreaterThan(20);
+});
+
+it('grow close round where players start, on every side but the river', () => {
+  const { clearing } = map.plants;
+  // Straight west of the start, and straight north and south of it, not far past the clearing.
+  for (const [aside, along, side] of [
+    ['z', 'x', -1],
+    ['x', 'z', 1],
+    ['x', 'z', -1],
+  ] as const)
+    expect(
+      saplings.some(
+        (one) =>
+          Math.abs(one[aside]) < clearing && side * one[along] > 0 && Math.abs(one[along]) < 60,
+      ),
+    ).toBe(true);
+});
+
+it('come in both of their looks', () => {
+  const second = saplings.filter(({ shape }) => shape === 1).length / saplings.length;
+  expect(second).toBeGreaterThan(0.3);
+  expect(second).toBeLessThan(0.7);
+});

@@ -30,49 +30,27 @@ const TRIES = 12;
 /** The side of the squares that what stands already is looked up by. Nothing keeps further apart than this. */
 const SQUARE = 4;
 
-/** What stands already, by the square of ground it stands on. */
-function standing() {
-  // How thick a thing is is not called `radius`, for the same reason as in `trunks.ts`.
-  const squares = new Map<string, { x: number; z: number; thick: number }[]>();
-  const [column, row] = [
-    (x: number) => Math.floor(x / SQUARE),
-    (z: number) => Math.floor(z / SQUARE),
-  ];
-  return {
-    add(thing: { x: number; z: number; thick: number }) {
-      const key = `${column(thing.x)},${row(thing.z)}`;
-      squares.set(key, [...(squares.get(key) ?? []), thing]);
-    },
-    /** Whether something of this thickness can stand here, with the gap to everything else. */
-    roomFor(x: number, z: number, radius: number) {
-      for (let east = -1; east <= 1; east++)
-        for (let south = -1; south <= 1; south++)
-          for (const other of squares.get(`${column(x) + east},${row(z) + south}`) ?? []) {
-            const apart = radius + other.thick + kind.clear;
-            if ((x - other.x) ** 2 + (z - other.z) ** 2 < apart * apart) return false;
-          }
-      return true;
-    },
-  };
-}
+/** A square and the eight round it. */
+const AROUND = [-1, 0, 1];
 
-/** Whether a place is this near to one of these, which looks only at those in the squares round it. */
-function nearTo(steps: readonly { x: number; z: number }[], metres: number) {
-  const squares = new Map<string, { x: number; z: number }[]>();
-  const key = (column: number, row: number) => `${column},${row}`;
+/** Things by the square of ground they are on, so that only those close by are looked at. */
+function bySquare<T extends { x: number; z: number }>() {
+  const squares = new Map<string, T[]>();
   const square = (value: number) => Math.floor(value / SQUARE);
-  for (const step of steps) {
-    const at = key(square(step.x), square(step.z));
-    const there = squares.get(at);
-    if (there) there.push(step);
-    else squares.set(at, [step]);
-  }
-  return (x: number, z: number) => {
-    for (let east = -1; east <= 1; east++)
-      for (let south = -1; south <= 1; south++)
-        for (const step of squares.get(key(square(x) + east, square(z) + south)) ?? [])
-          if ((x - step.x) ** 2 + (z - step.z) ** 2 < metres * metres) return true;
-    return false;
+  return {
+    add(thing: T) {
+      const key = `${square(thing.x)},${square(thing.z)}`;
+      const there = squares.get(key);
+      if (there) there.push(thing);
+      else squares.set(key, [thing]);
+    },
+    /** Those in the square of this place and in the squares round it. */
+    near(x: number, z: number): T[] {
+      return AROUND.flatMap((east) =>
+        // Stryker disable next-line ArrayDeclaration,ArithmeticOperator: what is not a thing is neither too near nor on a path, and the squares to both sides are looked at, so counting backwards is the same
+        AROUND.flatMap((south) => squares.get(`${square(x) + east},${square(z) + south}`) ?? []),
+      );
+    },
   };
 }
 
@@ -101,39 +79,52 @@ export function saplingsOf(valley: Valley): readonly Sapling[] {
 function grow(valley: Valley): Sapling[] {
   const { half, zoneAt } = valley;
   const trees = plantsOf(valley, 'tree');
-  const taken = standing();
+  // How thick a thing is is not called `radius`, for the same reason as in `trunks.ts`.
+  const taken = bySquare<{ x: number; z: number; thick: number }>();
   for (const { x, z, size } of trees) taken.add({ x, z, thick: map.plants.tree.stops * size });
-  const onPath = nearTo(pathSteps(trees, valley), kind.fromPath);
+  const steps = bySquare<{ x: number; z: number }>();
+  for (const step of pathSteps(trees, valley)) steps.add(step);
+  const onPath = (x: number, z: number) =>
+    // Stryker disable next-line EqualityOperator: no sapling is exactly so far from a step
+    steps.near(x, z).some((step) => (x - step.x) ** 2 + (z - step.z) ** 2 < kind.fromPath ** 2);
+  const roomFor = (x: number, z: number, radius: number) =>
+    taken.near(x, z).every((other) => {
+      const apart = radius + other.thick + kind.clear;
+      // Stryker disable next-line EqualityOperator: nothing is exactly so far from another
+      return (x - other.x) ** 2 + (z - other.z) ** 2 >= apart * apart;
+    });
 
   const across = Math.floor((half * 2) / kind.cell);
   const grown: Sapling[] = [];
-  for (let row = 0; row < across; row++)
-    for (let column = 0; column < across; column++) {
-      // Each square has numbers of its own: up to 64 of them, with room for every sapling of its group.
-      const roll = (n: number) => chance(column * 64 + n, row + kind.salt * 1024);
-      const x = -half + (column + roll(1)) * kind.cell;
-      const z = -half + (row + roll(2)) * kind.cell;
-      if (!some(kind.density[zoneAt(x, z)] - roll(0))) continue;
-      const shape = roll(3) < 0.5 ? 0 : 1;
-      const members = kind.fewest + Math.floor(roll(4) * (kind.most - kind.fewest + 1));
-      for (let i = 0, placed = 0; i < TRIES && placed < members; i++) {
-        const own = (n: number) => roll(5 + i * 4 + n);
-        // A square round the middle of the group, which needs no sines: those differ between devices.
-        const px = x + (own(0) * 2 - 1) * kind.radius;
-        const pz = z + (own(1) * 2 - 1) * kind.radius;
-        const size = kind.smallest + own(2) * (kind.largest - kind.smallest);
-        const radius = kind.stops * size;
-        if (Math.abs(px) >= half || Math.abs(pz) >= half) continue;
-        if (px * px + pz * pz < map.plants.clearing ** 2 || !taken.roomFor(px, pz, radius))
-          continue;
-        // Its leaves hang over no water, and there is room to pass between its stem and any.
-        if (bedWithin(px, pz, Math.max(size * kind.spread, radius + kind.clear))) continue;
-        if (onPath(px, pz)) continue;
-        const sapling = { x: px, z: pz, size, turn: own(3), shape, radius } as const;
-        taken.add({ x: px, z: pz, thick: radius });
-        grown.push(sapling);
-        placed++;
-      }
+  for (const square of Array.from({ length: across * across }).keys()) {
+    const [column, row] = [square % across, Math.floor(square / across)];
+    // Each square has numbers of its own: up to 64 of them, with room for every sapling of its group.
+    const roll = (n: number) => chance(column * 64 + n, row + kind.salt * 1024);
+    const x = -half + (column + roll(1)) * kind.cell;
+    const z = -half + (row + roll(2)) * kind.cell;
+    if (!some(kind.density[zoneAt(x, z)] - roll(0))) continue;
+    const shape = roll(3) < 0.5 ? 0 : 1;
+    const members = kind.fewest + Math.floor(roll(4) * (kind.most - kind.fewest + 1));
+    for (let i = 0, placed = 0; i < TRIES && placed < members; i++) {
+      const own = (n: number) => roll(5 + i * 4 + n);
+      // A square round the middle of the group, which needs no sines: those differ between devices.
+      const px = x + (own(0) * 2 - 1) * kind.radius;
+      const pz = z + (own(1) * 2 - 1) * kind.radius;
+      const size = kind.smallest + own(2) * (kind.largest - kind.smallest);
+      const radius = kind.stops * size;
+      // Stryker disable next-line EqualityOperator: no sapling is exactly on the edge
+      if (Math.abs(px) >= half || Math.abs(pz) >= half) continue;
+      // Stryker disable next-line EqualityOperator: no sapling is exactly on the rim
+      const atStart = px * px + pz * pz < map.plants.clearing ** 2;
+      if (atStart || !roomFor(px, pz, radius)) continue;
+      // Room to pass between its stem and any water, which is also more than its leaves reach.
+      if (bedWithin(px, pz, radius + kind.clear)) continue;
+      if (onPath(px, pz)) continue;
+      const sapling = { x: px, z: pz, size, turn: own(3), shape, radius } as const;
+      taken.add({ x: px, z: pz, thick: radius });
+      grown.push(sapling);
+      placed++;
     }
+  }
   return grown;
 }
