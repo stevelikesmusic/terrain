@@ -8,8 +8,10 @@ import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
 import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
 import * as fc from 'fast-check';
-import { Vector3 } from 'three/webgpu';
+import { type Quaternion, Vector3 } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
+import { heavy, heavyWithoutLegs } from '../testing/moving/different.ts';
+import { bodyShape } from './body-shape.ts';
 import { quickStanding } from './standing.ts';
 import { Stroll } from './strolling.ts';
 
@@ -31,11 +33,19 @@ interface Seen {
   head: { at: Vector3; faces: number };
   feet: { at: Vector3; radius: number }[];
   volumes: Volume[];
+  /** Where the pieces' own space is in the world. */
+  space: { at: Vector3; turn: Quaternion };
   place: Place;
 }
 
+interface Life {
+  calm?: boolean;
+  frame?: number;
+  groundAt?: (x: number, z: number) => { height: number };
+}
+
 /** A creature in the world, moved as the server would. */
-function creature(design: Design, { calm = false, frame = FRAME } = {}) {
+function creature(design: Design, { calm = false, frame = FRAME, groundAt = flat }: Life = {}) {
   // Always the same number, so that every test sees the same glances.
   const stroll = new Stroll(quickStanding(design), { calm, random: () => 0.8 });
   let place: Place = { x: 0, z: 0, heading: 0 };
@@ -58,6 +68,7 @@ function creature(design: Design, { calm = false, frame = FRAME } = {}) {
         radius: foot.fromRadius * foot.tall,
       })),
       volumes: stroll.volumes,
+      space: { at: stroll.at.clone(), turn: stroll.turn.clone() },
       place,
     };
   };
@@ -69,10 +80,10 @@ function creature(design: Design, { calm = false, frame = FRAME } = {}) {
           ? { x: 0, z: 0, run }
           : { x: Math.sin(heading), z: Math.cos(heading), run };
       place = walk(place, push, PACE, frame);
-      stroll.go(frame, place, flat);
+      stroll.go(frame, place, groundAt);
       return look();
     });
-  stroll.go(frame, place, flat);
+  stroll.go(frame, place, groundAt);
   return { go };
 }
 
@@ -354,4 +365,98 @@ test('a body as long as it gets can turn round without a kink in its back', () =
       const bend = b.clone().sub(a).angleTo(joint.clone().sub(b));
       expect(bend).toBeLessThan(0.6);
     });
+});
+
+/** Square centimetres of the skin of the back, the tail and the head that is turned inside out, which nobody sees. */
+function tornSkin(design: Design, volumes: Volume[]) {
+  const onlyHead = { ...design, parts: design.parts.filter(({ type }) => type === 'head') };
+  const trunk = volumes.filter(({ limb }) => limb === undefined);
+  const { positions, normals, index } = bodyShape(onlyHead, trunk, 'high');
+  const corner = (of: Float32Array, i: number) =>
+    new Vector3().fromArray(of, 3 * (index[i] as number));
+  let torn = 0;
+  for (let i = 0; i < index.length; i += 3) {
+    const from = corner(positions, i);
+    const [a, b] = [corner(positions, i + 1).sub(from), corner(positions, i + 2).sub(from)];
+    const faces = a.cross(b);
+    const outward = corner(normals, i)
+      .add(corner(normals, i + 1))
+      .add(corner(normals, i + 2));
+    if (faces.dot(outward) < 0) torn += (faces.length() / 2) * 1e4;
+  }
+  return torn;
+}
+
+test.each([
+  ['a usual rear end', starter],
+  ['a very large rear end', heavy],
+  ['a very large rear end and no legs', heavyWithoutLegs],
+])('the skin of a body with %s stays whole while it moves', (_, design) => {
+  const { go } = creature(design);
+  const seen = [
+    ...go(1.5, { heading: 0 }),
+    ...go(0.7, { heading: 1.2 }),
+    ...go(1, { heading: 0, run: true }),
+    ...go(0.5),
+  ];
+  const torn = seen.filter((_, i) => i % 3 === 0).map((one) => tornSkin(design, one.volumes));
+  // A fold as large as a coin, where the whole skin is over a square metre.
+  expect(Math.max(...torn)).toBeLessThan(5);
+});
+
+const SLOPES: [string, NonNullable<Life['groundAt']>][] = [
+  ['level ground', flat],
+  ['a slope up', (_x, z) => ({ height: z * 0.3 })],
+  ['a slope to the side', (x) => ({ height: x * 0.3 })],
+];
+
+describe.each(SLOPES)('on %s', (_, groundAt) => {
+  /** How far the underside of every joint of the back and the tail is above the ground, from the neck to the tip. */
+  const gaps = (volumes: Volume[], { at, turn }: { at: Vector3; turn: Quaternion }) => {
+    const upright = new Vector3(0, 1, 0).applyQuaternion(turn);
+    const above = ({ x, y, z }: Volume['to'], radius: number) => {
+      const spot = new Vector3(x, y, z).applyQuaternion(turn).add(at);
+      return (spot.y - groundAt(spot.x, spot.z).height) * upright.y - radius;
+    };
+    const pieces = (kind: Volume['of']) => volumes.filter(({ of }) => of === kind);
+    return [
+      ...pieces('trunk')
+        .toReversed()
+        .map((one) => ({
+          gap: above(one.from, one.fromRadius * one.tall),
+          thick: one.fromRadius,
+        })),
+      ...pieces('tail').map((one) => ({ gap: above(one.to, one.toRadius), thick: one.toRadius })),
+    ];
+  };
+  const seenGaps = (design: Design) => {
+    const { go } = creature(design, { groundAt });
+    return [...go(2, { heading: 0.3 }), ...go(1, { heading: 1.5, run: true }), ...go(1)]
+      .slice(60)
+      .map(({ volumes, space }) => gaps(volumes, space));
+  };
+
+  test.each([
+    ['a long one', ribbon],
+    ['a round one', legless],
+  ])(
+    'a body without legs lies on the ground with its thickest and its thinnest part: %s',
+    (_, design) => {
+      for (const joints of seenGaps(design)) {
+        const thickest = joints.reduce((a, b) => (b.thick > a.thick ? b : a));
+        const tip = last(joints);
+        expect(Math.abs(thickest.gap)).toBeLessThan(0.03);
+        expect(Math.abs(tip.gap)).toBeLessThan(0.03);
+      }
+    },
+  );
+
+  test.each([
+    ['with legs', heavy],
+    ['without legs', heavyWithoutLegs],
+  ])('a very large rear end never sinks into the ground: %s', (_, design) => {
+    const lowest = seenGaps(design).flatMap((joints) => joints.map(({ gap }) => gap));
+    // A deep breath makes it a little wider than it is at rest.
+    expect(Math.min(...lowest)).toBeGreaterThan(-0.035);
+  });
 });
