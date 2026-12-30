@@ -46,7 +46,10 @@ export function onTheMove(
   const standing = quickStanding(design);
   const stroll = new Stroll(standing, { random: () => 0.8 });
   // The ground in most tests is not that of the valley, so they do without its water too.
-  const pace = { ...paceOf(design, tuning), ...(waterAt && swimmingOf(design, tuning)) };
+  const pace = {
+    ...paceOf(design, tuning),
+    ...(waterAt && { swimming: swimmingOf(design, tuning) }),
+  };
   const floor = floorOf(design, groundAt, waterAt);
   let place = from;
   const ends = standing.legs.map(({ hip }) => hip.z);

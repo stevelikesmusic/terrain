@@ -18,7 +18,7 @@ export function swimmingOf(design: Design, tuning: SwimmingTuning): Swimming {
   const ability = (one: Design) => bodyTraits(one, IN_WATER, tuning).swimSpeed;
   const share = shareOf(ability(design) / ability(starter), tuning);
   return {
-    swimMetresPerSecond: tuning.swimming.metresPerSecond * share,
+    metresPerSecond: tuning.swimming.metresPerSecond * share,
     draughtMetres: draughtOf(design, tuning),
   };
 }

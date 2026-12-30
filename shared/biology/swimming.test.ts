@@ -5,7 +5,7 @@ import { change, tuning, withoutParts } from '../testing/bodies.ts';
 import { ribbon, trundler } from '../testing/examples.ts';
 import { swimmingOf } from './swimming.ts';
 
-const speed = (design: Design) => swimmingOf(design, tuning).swimMetresPerSecond;
+const speed = (design: Design) => swimmingOf(design, tuning).metresPerSecond;
 
 test('the first creature swims as fast as the tuning file says, and others by what their body can do', () => {
   expect(speed(starter)).toBe(tuning.swimming.metresPerSecond);

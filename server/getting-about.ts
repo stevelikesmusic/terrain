@@ -12,9 +12,9 @@ export const gettingAbout =
     const size = sizeOf(design, tuning.trunks);
     return {
       ...paceOf(design, tuning),
-      ...swimmingOf(design, tuning),
       roomMetres: size.room,
       turnAsideMetres: tuning.trunks.turnAsideMetres,
       size,
+      swimming: swimmingOf(design, tuning),
     };
   };

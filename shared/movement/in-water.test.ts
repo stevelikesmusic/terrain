@@ -34,7 +34,7 @@ const moves = (design: Design) => {
   const size = sizeOf(design, tuning.trunks);
   return {
     ...paceOf(design, tuning),
-    ...swimmingOf(design, tuning),
+    swimming: swimmingOf(design, tuning),
     roomMetres: size.room,
     turnAsideMetres: tuning.trunks.turnAsideMetres,
     size,
@@ -86,7 +86,7 @@ describe.each(WATERS)('across the %s', (_, { z, from, to }) => {
 
       const speeds = places.slice(1).map((at, i) => metres(at, places[i] as Place) / TICK);
       const land = run ? pace.runMetresPerSecond : pace.walkMetresPerSecond;
-      const heights = places.map((at) => inWater(at, pace.draughtMetres).height);
+      const heights = places.map((at) => inWater(at, pace.swimming.draughtMetres).height);
       for (let i = 1; i < speeds.length; i++) {
         const [now, before] = [speeds[i] as number, speeds[i - 1] as number];
         expect(Math.abs(now - before)).toBeLessThan(land * 0.2);
@@ -133,7 +133,7 @@ describe('the deeper the water is on this body', () => {
         const speeds = intoRiver.map((place) => speedAt(place, pace, run));
         const land = run ? pace.runMetresPerSecond : pace.walkMetresPerSecond;
         expect(speeds[0]).toBeCloseTo(land, 5);
-        expect(speeds.at(-1)).toBeCloseTo(Math.min(land, pace.swimMetresPerSecond), 5);
+        expect(speeds.at(-1)).toBeCloseTo(Math.min(land, pace.swimming.metresPerSecond), 5);
         const byDepth = intoRiver
           .map((place, i) => ({ depth: depthAt(place), speed: speeds[i] as number }))
           .sort((a, b) => a.depth - b.depth);
@@ -146,8 +146,8 @@ describe('the deeper the water is on this body', () => {
   test('a tall one wades where a small one swims, and is slowed down less', () => {
     const chestDeep = intoRiver.find((place) => depthAt(place) > 0.7) as Place;
     const [low, high] = [moves(small), moves(tall)];
-    expect(inWater(chestDeep, low.draughtMetres).deep).toBeGreaterThan(1);
-    expect(inWater(chestDeep, high.draughtMetres).deep).toBeLessThan(1);
+    expect(inWater(chestDeep, low.swimming.draughtMetres).deep).toBeGreaterThan(1);
+    expect(inWater(chestDeep, high.swimming.draughtMetres).deep).toBeLessThan(1);
     const kept = (pace: Pace) => speedAt(chestDeep, pace, true) / pace.runMetresPerSecond;
     expect(kept(high)).toBeGreaterThan(kept(low) * 1.3);
   });
@@ -158,7 +158,7 @@ describe('how high a body is', () => {
   const onLand = { x: 90, z: 0 };
 
   test('on land and in the shallows it stands on the ground', () => {
-    const { draughtMetres } = moves(tall);
+    const { draughtMetres } = moves(tall).swimming;
     const shallow = { x: 20, z: -200 };
     expect(depthAt(shallow)).toBeGreaterThan(0.3);
     for (const place of [onLand, shallow])
@@ -168,7 +168,7 @@ describe('how high a body is', () => {
   test.each(BODIES)(
     'a %s one floats at the surface, with its back out of the water',
     (_, design) => {
-      const { draughtMetres } = moves(design);
+      const { draughtMetres } = moves(design).swimming;
       // The river is at 0. A creature saved while it walked on the bed is up here too.
       expect(inWater(inPool, draughtMetres).height).toBeCloseTo(-draughtMetres, 10);
       const standing = sizeOfBack(design);

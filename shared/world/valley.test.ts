@@ -266,3 +266,35 @@ test('changing the shape, water or zones of the valley needs a new map version',
     }
   expect([valley.version, sum]).toEqual([1, -913239579]);
 });
+
+describe('the surface goes on until the ground rises out of it, so nobody drops off the edge of the water', () => {
+  /** How deep the water still is where it ends, going this way from its middle. */
+  const deepWhereItEnds = (x: number, z: number, east: number, south: number) => {
+    let deep = Number.NaN;
+    for (let far = 0; far < 30; far += 0.05) {
+      const at = [x + east * far, z + south * far] as const;
+      const level = valley.surfaceAt(...at);
+      if (level === undefined) return deep;
+      deep = level - groundAt(...at).height;
+    }
+    return Number.NaN;
+  };
+
+  test('on both sides of the river', () => {
+    // Its middle here, where it is straight from north to south.
+    const ends = Array.from({ length: 60 }, (_, i) => -240 + i * 2).flatMap((z) => {
+      const middle = 40 - ((z + 250) / 150) * 8;
+      return [1, -1].map((east) => deepWhereItEnds(middle, z, east, 0));
+    });
+    expect(Math.max(...ends)).toBeLessThan(0.01);
+  });
+
+  test('all round every pond', () => {
+    const ends = valley.ponds.flatMap(({ x, z }) =>
+      Array.from({ length: 24 }, (_, i) => (i * Math.PI) / 12).map((way) =>
+        deepWhereItEnds(x, z, Math.sin(way), Math.cos(way)),
+      ),
+    );
+    expect(Math.max(...ends)).toBeLessThan(0.01);
+  });
+});

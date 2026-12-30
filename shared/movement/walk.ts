@@ -22,13 +22,12 @@ export interface Push {
 
 /** What water does to a body. */
 export interface Swimming {
-  swimMetresPerSecond: number;
+  metresPerSecond: number;
   /** Water this deep carries it. */
   draughtMetres: number;
 }
 
-/** Without a way to swim, it goes through water as if it weren't there. */
-export interface Pace extends Partial<Swimming> {
+export interface Pace {
   walkMetresPerSecond: number;
   runMetresPerSecond: number;
   /** Creatures stop this far short of where the ground ends. */
@@ -39,6 +38,8 @@ export interface Pace extends Partial<Swimming> {
   turnAsideMetres?: number;
   /** The ground that this body takes up, for others who go round it. Without it, only its middle counts. */
   size?: BodySize;
+  /** Without it, a body goes through water as if there were none. */
+  swimming?: Swimming;
 }
 
 /** A tick is walked in pieces no longer than this, so that no speed carries a creature through a trunk. */
@@ -95,10 +96,10 @@ export function walk(
 /** The deeper the water is on this body, the slower it goes, until it swims. No push is stronger in water than on land. */
 function speedAt(place: Place, run: boolean, pace: Pace): number {
   const land = run ? pace.runMetresPerSecond : pace.walkMetresPerSecond;
-  const { swimMetresPerSecond, draughtMetres } = pace;
-  if (swimMetresPerSecond === undefined || draughtMetres === undefined) return land;
+  if (!pace.swimming) return land;
+  const { metresPerSecond, draughtMetres } = pace.swimming;
   const wading = Math.min(1, inWater(place, draughtMetres).deep);
-  return land + (Math.min(land, swimMetresPerSecond) - land) * wading;
+  return land + (Math.min(land, metresPerSecond) - land) * wading;
 }
 
 /** How far from the middle of the valley it may go in each direction. */
