@@ -1,6 +1,6 @@
 import { isAllowed } from '@terrain/shared/biology/allowance.ts';
-import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
+import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { type Body, gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
 import { sizeOf } from '@terrain/shared/movement/body-size.ts';
@@ -329,6 +329,28 @@ describe('animals are solid', () => {
         least = gaps.map((gap, n) => Math.max(gap, least[n] as number));
       }
     }
+  });
+
+  test('and one that a player has got into makes room at once, also in a crowd', () => {
+    const times: number[] = [];
+    for (let seed = 1; seed <= 24; seed++) {
+      const animals = crowded(seed);
+      watch(animals, MINUTE / 4);
+      // As on a slow link, where the animal hears of them late: they are in its side before it knows.
+      const { x, z, heading } = animals.seen()[seed % 10] as Place;
+      const you: Body = {
+        x: x + 0.3 * Math.cos(heading),
+        z: z - 0.3 * Math.sin(heading),
+        heading,
+        ...size,
+      };
+      const deepest = () => Math.min(...bodies(animals).map((one) => gapBetween(one, you)));
+      let ticks = 0;
+      for (; ticks < MINUTE && deepest() < -0.1; ticks++) tick(animals, [you]);
+      times.push(ticks * TICK);
+    }
+    // One that is hemmed in may take a little longer.
+    expect(times.reduce((sum, time) => sum + time, 0) / times.length).toBeLessThan(0.25);
   });
 
   test('and yet a player always gets by, also where water, trees and several of them are in the way', () => {
