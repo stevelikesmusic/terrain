@@ -101,7 +101,8 @@ function round(steps: Step[], trees: readonly Plant[]): Step[] {
     let nearest = 0;
     let best = Number.POSITIVE_INFINITY;
     steps.forEach(({ x, z }, i) => {
-      const away = Math.hypot(x - tree.x, z - tree.z);
+      // Not `Math.hypot`, which takes many times as long, and this is asked of every step for every tree.
+      const away = Math.sqrt((x - tree.x) ** 2 + (z - tree.z) ** 2);
       // Stryker disable next-line EqualityOperator: which of two equally near steps makes no difference
       if (away < best) [best, nearest] = [away, i];
     });
