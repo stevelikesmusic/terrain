@@ -67,6 +67,20 @@ const noPlants = (page: Page) => page.route(PLANT_FILES, (route) => route.fulfil
 /** Lets the plants through again, from the next time the page is loaded. */
 export const letPlantsArrive = (page: Page) => page.unroute(PLANT_FILES);
 
+/**
+ * Keeps the plants on their way until the returned function is called, so that one page can be looked at both without
+ * them and with them. Takes the place of keeping them out.
+ */
+export async function holdPlants(page: Page) {
+  const { promise, resolve: arrive } = Promise.withResolvers<void>();
+  await letPlantsArrive(page);
+  await page.route(PLANT_FILES, async (route) => {
+    await promise;
+    await route.continue();
+  });
+  return arrive;
+}
+
 /** The browser tests' server has the longest day allowed, so these are the times of its day. */
 const DAY = tuning.sky.dayLightSeconds.max;
 export const MIDDAY = DAY / 2;

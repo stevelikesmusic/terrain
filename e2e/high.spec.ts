@@ -1,56 +1,23 @@
 import { expect, type Page, test } from '@playwright/test';
-import { colorsAt, isPlainShape, type Spot } from '../client/testing/see.ts';
-import { letPlantsArrive, letTheGameChoose, signIn } from '../server/testing/sign-in-page.ts';
+import { colorsIn, isPlainShape, type Spot } from '../client/testing/see.ts';
+import { holdPlants, letTheGameChoose, signIn } from '../server/testing/sign-in-page.ts';
 
 // The other tests draw Low. This one shows that what only High draws still works. How it looks is for people to judge.
-test.use({ viewport: { width: 800, height: 400 } });
-
-test('High draws the valley with its plants and a body, and nothing goes wrong', async ({
-  page,
-}, running) => {
-  // Without a graphics card, High takes long to get ready and to draw.
-  running.setTimeout(180_000);
-  const patient = { timeout: 90_000 };
-  const problems: string[] = [];
-  page.on('pageerror', (error) => problems.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(message.text());
-  });
-  await signIn(page, running);
-  await letTheGameChoose(page);
-  await letPlantsArrive(page);
-
-  await page.goto('/?body=four&fps');
-  await expect(page.getByLabel('Frame rate')).toHaveText(/High/, patient);
-  await page.locator('canvas[data-planted]').waitFor(patient);
-  await page.locator('canvas[data-textured]').waitFor(patient);
-  await expect.poll(() => isPlainShape(page), patient).toBe(false);
-  // A part that cannot be drawn shows up with the first frame that has it.
-  await page.waitForTimeout(2000);
-  expect(problems).toEqual([]);
-});
+test.use({ viewport: { width: 800, height: 400 }, deviceScaleFactor: 0.25 });
 
 /** Close together on the ground round your creature, where the grass is thickest. */
 const NEAR_SPOTS: Spot[] = Array.from({ length: 240 }, (_, i) => [
   20 + (i % 24) * 33,
   290 + Math.floor(i / 24) * 11,
 ]);
-/** How many of these points of the screen differ clearly between the two. */
-const changed = async (page: Page, before: Awaited<ReturnType<typeof colorsAt>>, spots: Spot[]) =>
-  (await colorsAt(page, ...spots)).filter((now, i) => {
-    const was = before[i];
-    return (['red', 'green', 'blue'] as const).some(
-      (part) => Math.abs(now[part] - (was?.[part] ?? 0)) > 24,
-    );
-  }).length;
-
 /**
- * Which points of the screen are blue sky, and how many are the purple or pink of a flower, which nothing else in
- * the valley is.
+ * What one screenshot shows: the colors of the near ground, which points are blue sky, and how many are the purple or
+ * pink of a flower, which nothing else in the valley is. One serves for all, since with plants each takes long.
  */
-async function skyAndFlowers(page: Page) {
-  const png = (await page.screenshot({ scale: 'css' })).toString('base64');
-  return page.evaluate(async (png) => {
+async function look(page: Page) {
+  const picture = await page.screenshot({ scale: 'css' });
+  const near = await colorsIn(page, picture, ...NEAR_SPOTS);
+  const seen = await page.evaluate(async (png) => {
     const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes]));
     const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
@@ -64,8 +31,20 @@ async function skyAndFlowers(page: Page) {
       if (red > green + 25 && blue > green + 25 && blue > 140) flowers++;
     }
     return { sky, flowers };
-  }, png);
+  }, picture.toString('base64'));
+  return { near, ...seen };
 }
+
+/** How many of the near points differ clearly between the two looks. */
+const changed = (before: Look, now: Look) =>
+  now.near.filter((color, i) => {
+    const was = before.near[i];
+    return (['red', 'green', 'blue'] as const).some(
+      (part) => Math.abs(color[part] - (was?.[part] ?? 0)) > 24,
+    );
+  }).length;
+
+type Look = Awaited<ReturnType<typeof look>>;
 
 async function faceTheForest(page: Page) {
   await page.mouse.move(400, 300);
@@ -75,36 +54,44 @@ async function faceTheForest(page: Page) {
   await page.waitForTimeout(3000);
 }
 
-test('High grows trees, flowers, and thick grass round your creature', async ({
+// One test with one load, since High takes long: the plants are held back, and the page is looked at without them
+// and then with them.
+test('High grows trees, flowers and thick grass round a body, and nothing goes wrong', async ({
   page,
 }, running) => {
-  running.setTimeout(400_000);
+  // Without a graphics card, High takes long to get ready and to draw.
+  running.setTimeout(300_000);
   const patient = { timeout: 90_000 };
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(message.text());
+  });
   // Grass that sways changes which points it covers from one moment to the next, so it is held still.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(page, running);
-  await page.addInitScript(() => localStorage.setItem('quality', 'high'));
-  await page.goto('/?body=four');
+  await letTheGameChoose(page);
+  const letThemArrive = await holdPlants(page);
+  await page.goto('/?body=four&fps');
+  await expect(page.getByLabel('Frame rate')).toHaveText(/High/, patient);
   await page.locator('canvas[data-textured]').waitFor(patient);
-  await page.waitForTimeout(3000);
-  const bareNear = await colorsAt(page, ...NEAR_SPOTS);
+  await expect.poll(() => isPlainShape(page), patient).toBe(false);
+  // Turning is done before the plants are drawn, while frames are still quick.
   await faceTheForest(page);
-  const bareForest = await skyAndFlowers(page);
+  const bare = await look(page);
+  const skyBefore = bare.sky.filter(Boolean).length;
 
-  await letPlantsArrive(page);
-  await page.goto('/?body=four');
+  letThemArrive();
   await page.locator('canvas[data-planted]').waitFor(patient);
-  await page.locator('canvas[data-textured]').waitFor(patient);
-  // Most of the near ground is covered. With only the grass further out, far less of it would be.
-  await expect.poll(() => changed(page, bareNear, NEAR_SPOTS), patient).toBeGreaterThan(130);
-  await faceTheForest(page);
-  // Only trees stand high enough to hide much of the sky.
-  const hidden = async () => {
-    const { sky } = await skyAndFlowers(page);
-    const was = bareForest.sky.filter(Boolean).length;
-    return bareForest.sky.filter((blue, i) => blue && !sky[i]).length / was;
-  };
-  await expect.poll(hidden, patient).toBeGreaterThan(0.25);
-  const flowers = async () => (await skyAndFlowers(page)).flowers - bareForest.flowers;
-  await expect.poll(flowers, patient).toBeGreaterThan(150);
+  await expect(async () => {
+    const now = await look(page);
+    // Most of the near ground is covered. With only the grass further out, far less of it would be.
+    expect(changed(bare, now)).toBeGreaterThan(130);
+    // Only trees stand high enough to hide much of the sky.
+    const hidden = bare.sky.filter((blue, i) => blue && !now.sky[i]).length;
+    expect(hidden / skyBefore).toBeGreaterThan(0.25);
+    expect(now.flowers - bare.flowers).toBeGreaterThan(150);
+  }).toPass(patient);
+  // A part that cannot be drawn shows up with the first frame that has it, and many have been drawn by now.
+  expect(problems).toEqual([]);
 });
