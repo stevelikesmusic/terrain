@@ -53,7 +53,7 @@ button[aria-pressed=true]{background:var(--leaf);color:var(--on)}
 .pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}figure{margin:0}img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px}figcaption{font-size:15px;color:var(--soft);margin-top:6px}
 .alt{background:var(--band)}.alt .tag{background:var(--card)}.alt .tag.hot{background:var(--hotbg)}
 .line{border-top:1.5px solid var(--line);padding:14px 0;display:grid;gap:6px}
-.line b{font-weight:600}.line p{color:var(--soft)}
+.at{font-size:15px;font-variant-numeric:tabular-nums}.day{margin-top:34px}.line b{font-weight:600}.line p{color:var(--soft)}
 #filters{margin:20px 0 14px}
 .scope{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:8px 40px;padding-top:30px}
 .scope>div>p{color:var(--soft);margin-top:6px}
@@ -109,9 +109,10 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 <ul class="key"><li><i class="done"></i>Done</li><li><i class="review"></i>Built, not merged yet</li><li><i class="now"></i>Being built</li><li><i></i>To do</li></ul>
 <div class="map" id="map"></div>
 <div class="two" style="margin-top:44px"><div><h3>Coming up for you</h3><div id="later" style="margin-top:14px"></div></div><div><h3>Finished before the build</h3><div id="work" style="margin-top:14px"></div></div></div></div></section>
-<section class="band" id="v-decisions"><div class="in"><h2>Decisions so far</h2><p class="sub">Grouped by scope of work. Items marked “Claude’s call” are ones you haven’t confirmed yet.</p>
-<div class="row" id="filters"><button data-f="all" aria-pressed="true">All</button><button data-f="call" aria-pressed="false">Claude’s calls</button><button data-f="you" aria-pressed="false">Confirmed by you</button></div>
-<label for="q" style="font-weight:600">Search decisions</label><input type="search" id="q" placeholder="Try “venom” or “sign-in”"><div id="scopes"></div></div></section>
+<section class="band" id="v-decisions"><div class="in"><h2>Decisions so far</h2><p class="sub">Each one shows when it was made, in your local time. Items marked “Claude’s call” are ones you haven’t confirmed yet.</p>
+<div class="row" id="order" role="group" aria-label="Order" style="margin-top:20px"><button data-o="new" aria-pressed="true">Newest first</button><button data-o="topic" aria-pressed="false">By topic</button></div>
+<div class="row" id="filters" role="group" aria-label="Whose decisions"><button data-f="all" aria-pressed="true">All</button><button data-f="call" aria-pressed="false">Claude’s calls</button><button data-f="you" aria-pressed="false">Confirmed by you</button></div>
+<label for="q" style="font-weight:600">Search decisions</label><input type="search" id="q" placeholder="Try “venom” or “sign-in”"><div id="days"></div><div id="scopes"></div></div></section>
 <section class="band alt" id="v-design"><div class="in"><h2>Stage 1 design</h2><p class="sub">Approved on December 28, 2026, with your changes included. Day, night and sky were added afterwards at your request. Select any text to leave a comment. <a href="https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/specs/2026-12-28-terrain-stage-1-design.md">View on GitHub</a></p><div class="read"><div id="toc" class="toc"></div><div id="doc" class="doc">Loading…</div></div></div></section>
 <section class="band alt" id="v-plan"><div class="in"><h2>1A build plan</h2><p class="sub">The order we build First life in, who does what, and when we need you. <a href="https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/plans/2026-12-28-stage-1a-plan.md">View on GitHub</a></p><div class="read"><div id="ptoc" class="toc"></div><div id="pdoc" class="doc">Loading…</div></div></div></section>
 <section class="band alt" id="v-sky"><div class="in"><h2>Sky’s notes</h2><p class="sub">The original 23 notes that decisions refer to. <a href="https://github.com/stevelikesmusic/terrain/blob/main/docs/skys-notes.md">View on GitHub</a></p><div id="stoc" hidden></div><div id="sdoc" class="doc">Loading…</div></div></section>
@@ -123,7 +124,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 {
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const SC=[['game','The whole game','What Terrain is and what it never does'],['s1','Stage 1: Creature and survival','Builder, one biome, skills, eggs, accounts'],['s2','Stage 2: Friends','Hosting, visiting and greetings'],['s3','Stage 3: More worlds','Terrain building, biomes, migration'],['s4','Stage 4: Community','Friendly creatures who join you'],['s5','Stage 5: Civilization','Brains, tools, gardens, villages'],['look','Look and technology','How it is built and how it should look'],['team','How we work','Roles, reviews and approvals']];
-let db=null, items=[], work=[], notes=[], pieces=[], gotPieces=false, F='all', loaded=false, D={};   // D: unsaved drafts by item id
+let db=null, items=[], work=[], notes=[], pieces=[], gotPieces=false, F='all', O='new', loaded=false, D={};   // D: unsaved drafts by item id
 const GH='https://github.com/stevelikesmusic/terrain/blob/main/docs/',DOCS={design:['stage-1-design.md',GH+'superpowers/specs/2026-12-28-terrain-stage-1-design.md'],plan:['stage-1a-plan.md',GH+'superpowers/plans/2026-12-28-stage-1a-plan.md'],sky:['skys-notes.md',GH+'skys-notes.md']};
 // words that always link to what they refer to; add new references here
 const REFS=[['1A (?:build )?plan','#plan'],['Stage 1 design','#design'],['Jev','https://neon.com/guides/jev-content-moderation'],['DigitalOcean','https://www.digitalocean.com/pricing/droplets'],['Three\\.js','https://threejs.org'],['Spore','https://www.spore.com'],['GitHub','https://github.com/stevelikesmusic/terrain'],['[Ss]econd (?:throwaway |look )?test',GH+'look-tests/test-2-notes.md'],['[Ll]ook test',GH+'look-tests/test-1-notes.md']];
@@ -135,6 +136,9 @@ const rich=s=>{const keep=[],put=(u,t)=>`\u0001${keep.push(`<a href="${u}">${t}<
   for(const [w,u] of REFS)h=h.replace(new RegExp('\\b(?:'+w+')\\b'),t=>put(u,t));
   return h.replace(/\u0001(\d+)\u0002/g,(_,i)=>keep[i])};
 const when=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+// when decisions were made that were saved before each one kept its own time: minutes since 1970
+const AT={};for(const [t,ids] of Object.entries({29974205:'g-balance g-inside g-learn g-players g-rated g-recover g-safety g-stages g-visible l-devices l-spore l-tech s1-biome s1-cost s1-count s1-death s1-hunt s1-life s1-maps s1-nofail s1-redesign s1-signin s1-skills s1-tree s2-eight s2-hello s2-host s2-keep s2-visit s3-build s3-migrate s4-group s4-limit s5-brain s5-civ t-hub t-roles',29974214:'t-quality',29974276:'r-defend r-diet r-frame r-grow r-heat r-mutual r-needs r-packs r-parts r-suggest',29974294:'c-baby c-egg c-gender',29974328:'c-tips r-budget r-tuning',29974331:'c-daylen c-night r-sky',29974353:'t-builder2',29974373:'c-1askills',29974379:'r-walk',29974380:'t-ci t-reviewer t-tdd',29974383:'c-format c-wings',29974508:'c-lifespan c-meals',29974529:'c-legs',29974541:'c-hunger',29974554:'c-valley',29974558:'c-balance c-parts',29974787:'c-care',29975086:'c-screen c-turning',29975098:'c-babyspeed c-shortlegs',29975163:'c-hanging',29975381:'r-subagents',29975414:'r-feel-first',29975748:'try-forest',29975815:'try-creature',29975847:'approve-builder-1',29976155:'github-billing',29976170:'try-create'}))for(const i of ids.split(' '))AT[i]=t*60000;
+const made=i=>i.at||i.answeredAt||AT[i.id]||0, day=t=>new Date(t).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'}), full=t=>t?new Date(t).toLocaleString([],{weekday:'short',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
 const waiting=i=>i.answeredAt&&!i.handled, open=i=>i.status==='needed'&&!i.answeredAt;
 const keyed={};
 function patch(box,list,html,empty){           // keyed rows; never replaces a row being typed in
@@ -149,11 +153,11 @@ function patch(box,list,html,empty){           // keyed rows; never replaces a r
 }
 const pics=i=>{const l=(i.imgs||[]).filter(p=>/^img\/[a-z0-9-]+\.jpg$/.test(p.src));return l.length?`<div class="pics">${l.map(p=>`<figure><img src="${p.src}" alt="${esc(p.cap)}" loading="lazy"><figcaption>${esc(p.cap)}</figcaption></figure>`).join('')}</div>`:''};
 const how=i=>(i.how||[]).map(g=>`<div class="how"><h4>${esc(g.title)}</h4><ol>${(g.steps||[]).map(x=>`<li>${rich(x.t)}${x.run?`<div class="cmd"><pre><code>${esc(x.run)}</code></pre><button type="button" data-copy>Copy</button></div>`:''}</li>`).join('')}</ol></div>`).join('');
-const ask=i=>{const d=D[i.id]||{};return `<form class="ask" data-id="${esc(i.id)}"><h3>${esc(i.title)}</h3><p>${rich(i.detail)}</p>${pics(i)}${how(i)}${i.rec?`<p class="rec"><b>Claude recommends:</b> ${rich(i.rec)}</p>`:''}${i.blocks?`<p><span class="tag hot">Holding up</span> ${rich(i.blocks)}</p>`:''}
+const ask=i=>{const d=D[i.id]||{};return `<form class="ask" data-id="${esc(i.id)}"><h3>${esc(i.title)}</h3>${i.at?`<p class="at">Asked ${esc(full(i.at))}</p>`:''}<p>${rich(i.detail)}</p>${pics(i)}${how(i)}${i.rec?`<p class="rec"><b>Claude recommends:</b> ${rich(i.rec)}</p>`:''}${i.blocks?`<p><span class="tag hot">Holding up</span> ${rich(i.blocks)}</p>`:''}
 ${(i.options||[]).length?`<fieldset><legend>Your answer</legend>${i.options.map((o,n)=>`<label class="opt"><input type="radio" id="${esc(i.id)}-${n}" name="${esc(i.id)}" value="${esc(o)}"${d.pick===o?' checked':''}>${esc(o)}</label>`).join('')}</fieldset>`:''}
 <label for="${esc(i.id)}-c"><b>${(i.options||[]).length?'Comment (optional)':'Your answer'}</b></label><textarea id="${esc(i.id)}-c">${esc(d.text)}</textarea><div class="row"><button class="main">Save answer</button><span class="err" role="status"></span></div></form>`};
 const src=i=>waiting(i)?'<span class="tag hot">Waiting on Claude</span>':i.source==='call'?'<span class="tag hot">Claude’s call</span>':i.source==='agreed'?'<span class="tag">You agreed</span>':'<span class="tag">Your decision</span>';
-const dec=i=>{const d=D[i.id];return `<div class="line" data-id="${esc(i.id)}"><div class="row"><b>${esc(i.title)}</b>${src(i)}</div><p>${rich(i.detail)}</p>${waiting(i)?`<p><b>You said:</b> ${esc([i.answer,i.comment].filter(Boolean).join(' · '))}</p>`:''}
+const dec=i=>{const d=D[i.id];return `<div class="line" data-id="${esc(i.id)}"><div class="row"><b>${esc(i.title)}</b>${src(i)}</div>${made(i)?`<p class="at"><time datetime="${new Date(made(i)).toISOString()}">${esc(full(made(i)))}</time>${O==='new'?` · ${esc((SC.find(s=>s[0]===i.scope)||[])[1]||'')}`:''}</p>`:''}<p>${rich(i.detail)}</p>${waiting(i)?`<p><b>You said:</b> ${esc([i.answer,i.comment].filter(Boolean).join(' · '))}</p>`:''}
 ${d?.open?`<form data-id="${esc(i.id)}" data-change="1" class="list" style="margin-top:4px"><label for="${esc(i.id)}-c"><b>What should change?</b></label><textarea id="${esc(i.id)}-c" required>${esc(d.text)}</textarea><div class="row"><button class="main">Save</button><button type="button" data-a="cancel">Cancel</button><span class="err" role="status"></span></div></form>`:`<div class="row">${i.source==='call'&&!waiting(i)?'<button data-a="ok">Looks right</button>':''}<button data-a="change">${waiting(i)?'Edit my comment':'Suggest a change'}</button><span class="err" role="status"></span></div>`}</div>`};
 const WORD={done:'Done',review:'Built, not merged yet',now:'Being built',next:'To do'}, LANE=[['builder','Builder','Foundations and creatures'],['builder-2','Builder-2','Checks, biology and the world']];
 const stepState=s=>WORD[s.s]?s.s:'next', isDone=p=>p.steps.every(s=>s.s==='done'), begun=p=>p.steps.some(s=>stepState(s)!=='next');
@@ -189,8 +193,11 @@ function draw(){
   patch($('nl'),[...notes].sort((a,b)=>b.at-a.at),n=>`<div class="line" data-note="${esc(n.id)}"><p style="color:var(--ink);white-space:pre-wrap">${rich(n.text)}</p>${n.reply?`<p><b>Claude:</b> ${rich(n.reply)}</p>`:''}<div class="row"><span class="sub">${esc(when(n.at))}</span><button data-a="delnote">Delete</button></div></div>`,loaded?'No notes yet.':'Loading…');
   const q=$('q').value.trim().toLowerCase();
   const show=items.filter(i=>i.status==='settled'&&(F==='all'||(F==='call')===(i.source==='call'))&&(!q||(i.title+' '+i.detail).toLowerCase().includes(q))).sort(by);
+  const days=O==='new'?[...new Set([...show].sort((a,b)=>made(b)-made(a)).map(i=>made(i)?day(made(i)):'Date unknown'))]:[];
+  patch($('days'),days.map((t,n)=>({id:'day-'+t.replace(/\W+/g,'-'),t})),d=>`<h3 class="day">${esc(d.t)}</h3><div id="${d.id}"></div>`);
+  for(const d of days){const box=$('day-'+d.replace(/\W+/g,'-'));if(!box.childElementCount)delete keyed[box.id];patch(box,show.filter(i=>(made(i)?day(made(i)):'Date unknown')===d).sort((a,b)=>made(b)-made(a)||(a.order??99)-(b.order??99)),dec)}
   for(const [k,t,s] of SC){let el=$('sc-'+k);if(!el){el=document.createElement('div');el.className='scope';el.id='sc-'+k;el.innerHTML=`<div><h3>${t}</h3><p>${s}</p></div><div id="l-${k}"></div>`;$('scopes').append(el)}
-    const l=show.filter(i=>i.scope===k);patch($('l-'+k),l,dec);el.hidden=!l.length;el.style.display=l.length?'':'none'}
+    const l=O==='topic'?show.filter(i=>i.scope===k):[];patch($('l-'+k),l,dec);el.hidden=!l.length;el.style.display=l.length?'':'none'}
   let no=$('none');if(!no){no=document.createElement('p');no.id='none';no.className='sub';$('scopes').append(no)}no.textContent=loaded&&!show.length?'No decisions match.':'';
 }
 async function save(id,data,el){
@@ -208,6 +215,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.
   save(id,{answer:f.dataset.change?'Change this':d.pick||'',comment:text,answeredAt:Date.now(),handled:false},f)});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if('copy' in b.dataset){const c=b.previousElementSibling;try{await navigator.clipboard.writeText(c.textContent);b.textContent='Copied'}catch(x){getSelection().selectAllChildren(c);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',2000);return}
+  if(b.dataset.o){O=b.dataset.o;document.querySelectorAll('[data-o]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();snap();return}
   if(b.dataset.f){F=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));return draw()}
   const a=b.dataset.a,r=b.closest('.line');if(!a||!r)return;const id=r.dataset.id,i=items.find(x=>x.id===id);
   if(a==='ok')save(id,{source:'agreed',answer:'Looks right',comment:'',answeredAt:Date.now(),handled:true},r);
@@ -219,7 +227,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 async function note(){const t=$('nt').value.trim(),m=$('nm');if(!t)return;if(!db){m.textContent='Not connected, so this wasn’t saved.';return}m.textContent='Saving…';
   try{await db.doc('notes/n'+Date.now()).set({text:t,at:Date.now()});$('nt').value='';m.textContent='Saved.';snap()}catch(x){m.textContent='That didn’t save. Please try again.'}}
 $('q').addEventListener('input',draw);$('nt').addEventListener('input',()=>{$('nm').textContent='';snap()});
-const snap=()=>window.claude?.hot?.snapshot(()=>({D,F,note:$('nt').value}));
+const snap=()=>window.claude?.hot?.snapshot(()=>({D,F,O,note:$('nt').value}));
 async function loadDoc(v){const doc=$({design:'doc',plan:'pdoc',sky:'sdoc'}[v]),toc=$({design:'toc',plan:'ptoc',sky:'stoc'}[v]),file=DOCS[v][0];if(doc.dataset.ok)return;try{const r=await fetch(file);if(!r.ok)throw 0;const t=await r.text();
   if(window.marked&&window.DOMPurify){doc.innerHTML=DOMPurify.sanitize(marked.parse(t));doc.querySelectorAll('table').forEach(x=>{const w=document.createElement('div');w.className='scroll';x.replaceWith(w);w.append(x)})}else{doc.style.whiteSpace='pre-wrap';doc.textContent=t}doc.dataset.ok=1;doc.querySelectorAll('a').forEach(a=>{for(const k in DOCS)if(a.getAttribute('href')===DOCS[k][1])a.setAttribute('href','#'+k)});if(v==='sky'){doc.querySelectorAll('ol>li').forEach((l,n)=>l.id='sky-'+(n+1));return}
   toc.replaceChildren(...[...doc.querySelectorAll('h2')].map((h,n)=>{h.id=v+'-'+(n+1);h.tabIndex=-1;const a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;return a}))}catch(x){doc.textContent='This couldn’t load. Open another page of the hub, then come back to try again.'}}
@@ -230,7 +238,7 @@ async function route(){const h=location.hash.slice(1),v=h==='team'?'progress':V.
   if(v!==cur||h===v||h==='team')scrollTo(0,y);cur=v;
   if(DOCS[v]){await loadDoc(v);document.querySelectorAll('.toc a').forEach(a=>a.hash==='#'+h?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));if(h!==v)$(h)?.scrollIntoView()}}
 addEventListener('hashchange',route);
-async function start(s){D=s?.D||{};F=s?.F||'all';if(s?.note)$('nt').value=s.note;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===F));draw();route();
+async function start(s){D=s?.D||{};F=s?.F||'all';O=s?.O||'new';document.querySelectorAll('[data-o]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.o===O));if(s?.note)$('nt').value=s.note;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===F));draw();route();
   const timer=setTimeout(()=>{if(!loaded)$('lead').textContent='Decisions are taking a while to load. Check that you’re signed in.'},10000);
   try{db=await window.claude?.use('db')}catch(x){}
   if(!db){clearTimeout(timer);$('lead').textContent='Decisions can’t load in this view. Open the page on claude.ai while signed in.';for(const i of['asks','work','later','nl','psum'])$(i).innerHTML='<p class="sub">Not available in this view.</p>';return}
