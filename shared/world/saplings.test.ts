@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import tuningFile from '../tuning/tuning.json' with { type: 'json' };
+import { pathsOf } from './paths.ts';
+import { plantsOf } from './plants.ts';
+import { saplingsOf } from './saplings.ts';
+import map from './valley.json' with { type: 'json' };
+import { theValley, type Zone } from './valley.ts';
+
+const valley = theValley();
+const trees = plantsOf(valley, 'tree');
+const saplings = saplingsOf(valley);
+/** The widest creature the tuning could ever allow, so that no later change of it can trap anyone. */
+const widest = tuningFile.trunks.mostRoomMetres.max;
+
+type Thing = { x: number; z: number; stops: number };
+const thick: Thing[] = [
+  ...trees.map(({ x, z, size }) => ({ x, z, stops: map.plants.tree.stops * size })),
+  ...saplings.map(({ x, z, radius }) => ({ x, z, stops: radius })),
+];
+
+it('grow the same for everyone', () => {
+  expect(saplingsOf(valley)).toEqual(saplings);
+});
+
+it('leave room for the widest creature between any two of them, and between each and every tree', () => {
+  for (const sapling of saplings)
+    for (const other of thick) {
+      if (other.x === sapling.x && other.z === sapling.z) continue;
+      if (Math.abs(other.x - sapling.x) > 5 || Math.abs(other.z - sapling.z) > 5) continue;
+      const between =
+        Math.hypot(sapling.x - other.x, sapling.z - other.z) - sapling.radius - other.stops;
+      expect(between).toBeGreaterThan(2 * widest + 0.2);
+    }
+});
+
+it('leave room for the widest creature between each of them and the water', () => {
+  for (const { x, z, radius } of saplings)
+    for (let turn = 0; turn < 32; turn++) {
+      const [east, south] = [
+        Math.sin((turn / 32) * 2 * Math.PI),
+        Math.cos((turn / 32) * 2 * Math.PI),
+      ];
+      for (const gap of [0, 1.2, 2 * widest + 0.1]) {
+        const far = radius + gap;
+        expect(valley.waterAt(x + east * far, z + south * far)).toBeUndefined();
+      }
+    }
+});
+
+it('never grow on a path', () => {
+  const steps = pathsOf(valley, trees).flat();
+  const nearest = saplings.map(({ x, z }) =>
+    steps.reduce((best, step) => Math.min(best, Math.hypot(step.x - x, step.z - z)), Infinity),
+  );
+  expect(Math.min(...nearest)).toBeGreaterThan(1.5);
+});
+
+it('keep their leaves from hanging over the water', () => {
+  for (const { x, z, size } of saplings)
+    for (const [east = 0, south = 0] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ])
+      expect(valley.waterAt(x + east * size * 4.5, z + south * size * 4.5)).toBeUndefined();
+});
+
+it('leave where players start clear', () => {
+  expect(Math.min(...saplings.map(({ x, z }) => Math.hypot(x, z)))).toBeGreaterThanOrEqual(
+    map.plants.clearing,
+  );
+});
+
+it('stop creatures with a thin stem, as thick as the sapling is large', () => {
+  const { smallest, largest, stops } = map.plants.sapling;
+  for (const { size, radius } of saplings) {
+    expect(size).toBeGreaterThanOrEqual(smallest);
+    expect(size).toBeLessThanOrEqual(largest);
+    expect(radius).toBe(stops * size);
+  }
+});
+
+describe('the forest between the trunks', () => {
+  const perHectare = (zone: Zone) => {
+    let [ground, plants] = [0, 0];
+    for (let x = -248; x < 250; x += 4)
+      for (let z = -248; z < 250; z += 4) if (valley.zoneAt(x, z) === zone) ground += 16 / 10_000;
+    for (const { x, z } of saplings) if (valley.zoneAt(x, z) === zone) plants += 1;
+    return plants / ground;
+  };
+
+  it('closes in on the forest floor, and leaves the river and the ridge open', () => {
+    expect(perHectare('forest floor')).toBeGreaterThan(3 * perHectare('riverbank'));
+    expect(perHectare('forest floor')).toBeGreaterThan(3 * perHectare('ridge'));
+  });
+
+  it('has enough saplings that some are always close by', () => {
+    expect(perHectare('forest floor')).toBeGreaterThan(50);
+  });
+
+  it('has them standing in groups, and not evenly spread', () => {
+    const near = saplings.filter((one) =>
+      saplings.some((other) => other !== one && Math.hypot(one.x - other.x, one.z - other.z) < 5),
+    );
+    expect(near.length / saplings.length).toBeGreaterThan(0.7);
+  });
+});

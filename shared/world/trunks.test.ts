@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { inside, type Pace, type Place, type Push, walk } from '../movement/walk.ts';
 import { tuning } from '../testing/bodies.ts';
 import { plantsOf } from './plants.ts';
+import { saplingsOf } from './saplings.ts';
 import map from './valley.json' with { type: 'json' };
 import { nearestTrunk, readyTrunks } from './trunks.ts';
 import { theValley } from './valley.ts';
@@ -10,6 +11,12 @@ const TICK = 1 / 30;
 const valley = theValley();
 const trees = plantsOf(valley, 'tree');
 const { stops } = map.plants.tree;
+const saplings = saplingsOf(valley);
+/** Everything that stops a creature, with how far out from its middle it does. */
+const things = [
+  ...trees.map(({ x, z, size }) => ({ x, z, radius: stops * size })),
+  ...saplings,
+];
 const { leastRoomMetres: thin, mostRoomMetres: wide, turnAsideMetres } = tuning.trunks;
 
 const pace = (roomMetres: number, run = 8): Pace => ({
@@ -20,11 +27,9 @@ const pace = (roomMetres: number, run = 8): Pace => ({
   roomMetres,
 });
 
-/** How far a creature of this width is from touching the nearest trunk. Below nothing, it is inside one. */
+/** How far a creature of this width is from touching the nearest trunk or stem. Below nothing, it is inside one. */
 function clearance({ x, z }: Place, room: number): number {
-  return Math.min(
-    ...trees.map((tree) => Math.hypot(x - tree.x, z - tree.z) - stops * tree.size - room),
-  );
+  return Math.min(...things.map((one) => Math.hypot(x - one.x, z - one.z) - one.radius - room));
 }
 
 /** Where a creature is after each tick of pushing one way. */
@@ -175,17 +180,17 @@ it('lets a creature wander through the woods for a long time and always get on',
 });
 
 it('finds the trunk nearest to touching, also one in the next square of ground', () => {
-  for (const one of trees.slice(0, 300))
+  for (const one of things.filter((_, i) => i % 40 === 0))
     for (let eighth = 0; eighth < 8; eighth++) {
       const angle = (eighth * Math.PI) / 4;
       const [x, z] = [one.x + 2 * Math.sin(angle), one.z + 2 * Math.cos(angle)];
-      const gap = (tree: (typeof trees)[0]) =>
-        Math.hypot(x - tree.x, z - tree.z) - stops * tree.size;
-      const least = trees.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+      const gap = (thing: (typeof things)[0]) =>
+        Math.hypot(x - thing.x, z - thing.z) - thing.radius;
+      const least = things.reduce((a, b) => (gap(b) < gap(a) ? b : a));
       expect(nearestTrunk(x, z, 0.5)).toEqual({
         x: least.x,
         z: least.z,
-        keep: stops * least.size + 0.5,
+        keep: least.radius + 0.5,
       });
     }
 });
@@ -220,6 +225,50 @@ it('counts from the bark, so that a thick trunk can be nearer than a thin one wh
   expect(pairs).toBeGreaterThan(10);
 });
 
-it('has every tree ready to stop creatures before anyone takes a step', () => {
-  expect(readyTrunks()).toBe(plantsOf(theValley(), 'tree').length);
+it('has every tree and sapling ready to stop creatures before anyone takes a step', () => {
+  expect(readyTrunks()).toBe(things.length);
+});
+
+it.each([
+  ['a thin', thin],
+  ['a wide', wide],
+])('takes %s creature round a sapling as round a tree', (_, room) => {
+  const one = saplings.find(({ x, z }) => Math.abs(x) < 100 && Math.abs(z) < 100);
+  if (!one) throw new Error('no sapling');
+  for (const run of [false, true]) {
+    const from = { x: one.x, z: one.z - 2, heading: 0 };
+    const places = pushing(from, { ...NORTH, run }, pace(room), run ? 16 : 45);
+    for (const place of places) expect(clearance(place, room)).toBeGreaterThan(-0.001);
+    expect((places.at(-1) as Place).z).toBeGreaterThan(one.z + 0.5);
+  }
+});
+
+/** A number from 0 to 1, the same every run. */
+function dice(seed: number) {
+  let n = seed;
+  return () => {
+    n = (n * 48271) % 2147483647;
+    return n / 2147483647;
+  };
+}
+
+it('traps nobody: random bodies dropped among saplings, trees and water get away', () => {
+  const roll = dice(11);
+  for (let n = 0; n < 300; n++) {
+    const sapling = saplings[Math.floor(roll() * saplings.length)] as (typeof saplings)[0];
+    const room = thin + roll() * (tuning.trunks.mostRoomMetres - thin);
+    const start = inside(
+      { x: sapling.x + roll() * 4 - 2, z: sapling.z + roll() * 4 - 2, heading: 0 },
+      pace(room),
+    );
+    expect(clearance(start, room)).toBeGreaterThan(-0.001);
+    // Pushing on in one direction or another gets well away from where it began.
+    const away = [0, 1, 2, 3, 4, 5, 6, 7].map((eighth) => {
+      const angle = (eighth * Math.PI) / 4;
+      const push = { x: Math.sin(angle), z: Math.cos(angle), run: false };
+      const end = pushing(start, push, pace(room), 90).at(-1) as Place;
+      return Math.hypot(end.x - start.x, end.z - start.z);
+    });
+    expect(Math.max(...away)).toBeGreaterThan(5);
+  }
 });
