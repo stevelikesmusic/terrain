@@ -216,12 +216,14 @@ test.each([...gallopers, ...trotters])(
 
 /**
  * What a body is held to, in metres: how far a foot may slide in a frame, and how near to the ground its back may come.
- * One that hangs a centimetre above the ground when it stands has legs that are folded as far as they go, so its feet have
- * to give way a little, and a deep breath presses its belly a centimetre into the grass. Both were so when it could only
- * walk faster.
+ * One that hangs a centimetre above the ground when it stands presses its belly a centimetre into the grass with a deep
+ * breath. If it stands on two legs, they are folded as far as they go, so its feet have to give way a little. Both were so
+ * when it could only walk faster.
  */
-const limitsOf = (standing: SeenBody) =>
-  standing.clear < 0.05 ? { slide: 0.01, near: -0.012 } : { slide: 0.005, near: 0.02 };
+const limitsOf = ({ clear, feet }: SeenBody) => {
+  const isLow = clear < 0.05;
+  return { slide: isLow && feet.length === 2 ? 0.01 : 0.005, near: isLow ? -0.012 : 0.02 };
+};
 
 describe.each(all)('%s, going from one rhythm to another', (_, design) => {
   /** What a child does with the run key, and the way the ground lies. */
