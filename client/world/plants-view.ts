@@ -42,6 +42,9 @@ import {
 import counts from './plant-counts.json' with { type: 'json' };
 import { leafMaterial, many, type Scene, woodMaterial } from './plant-materials.ts';
 import { SHADOWS_ONLY } from './shadow-place.ts';
+import { newTouch } from './touch/bend.ts';
+import type { Toucher } from './touch/presses.ts';
+import { Touching } from './touch/touching.ts';
 import { TrunkFades } from './trunk-fades.ts';
 import { undergrowthView } from './undergrowth-view.ts';
 
@@ -105,7 +108,8 @@ async function grow(
   const amounts = counts[quality];
 
   const wood = woodMaterial(scene, bark, true);
-  const twigs = woodMaterial(scene, bark);
+  // Only saplings have them, among what grows low.
+  const twigs = woodMaterial(scene, bark, false, 'saplings');
   if (rock) {
     rock.wrapS = rock.wrapT = RepeatWrapping;
     rock.colorSpace = SRGBColorSpace;
@@ -114,8 +118,13 @@ async function grow(
     leafMaterial(scene, 0x35661a, 0x8aa838, 0.05, spray, thin),
     leafMaterial(scene, 0x215c34, 0x57984a, 0.05, spray, thin),
   ] as const;
-  const bush = leafMaterial(scene, 0x2c5a1c, 0x6c9438, 0.04, spray, thin);
-  const frond = leafMaterial(scene, 0x2f6a1c, 0x7fae35, 0.05, undefined, thin, { low: true });
+  const bush = leafMaterial(scene, 0x2c5a1c, 0x6c9438, 0.04, spray, thin, { gives: 'bushes' });
+  // As the first crown's, but it gives way.
+  const young = leafMaterial(scene, 0x35661a, 0x8aa838, 0.05, spray, thin, { gives: 'saplings' });
+  const frond = leafMaterial(scene, 0x2f6a1c, 0x7fae35, 0.05, undefined, thin, {
+    low: true,
+    gives: 'ferns',
+  });
 
   const offPaths = ({ x, z }: { x: number; z: number }) =>
     quality !== 'high' || theCover(valley).at(x, z).dirt === 0;
@@ -192,7 +201,7 @@ async function grow(
     rock &&
     undergrowthView(valley, scene, model, rock, grownTrees, {
       wood: twigs,
-      leaves: leaves[0],
+      leaves: young,
       bush,
     });
   const fields = [
@@ -356,12 +365,18 @@ async function grow(
 export function plantsView(
   valley: Valley,
   your: Object3D,
-  { calm = false, folder = 'plants/' } = {},
+  {
+    calm = false,
+    folder = 'plants/',
+    /** Every creature that is in the picture now, to move the plants it touches. */
+    touchers = (): Iterable<Toucher> => [],
+  } = {},
 ): ScenePart {
   const object = new Group();
   const sight = newSight();
   const scene: Scene = { focus: uniform(new Vector3()), time: uniform(0), sight };
   let fades: TrunkFades | undefined;
+  let touching: Touching | undefined;
   let grown: Grown | undefined;
   let last: View | undefined;
   let drawnFrom: View | undefined;
@@ -370,6 +385,9 @@ export function plantsView(
   return {
     object,
     setup({ quality, renderer }) {
+      const low = quality === 'low';
+      scene.touch = newTouch({ calm: calm || low, simple: low });
+      touching = new Touching(scene.touch.map);
       grow(object, valley, quality, scene, folder).then(
         (plants) => {
           grown = plants;
@@ -386,6 +404,11 @@ export function plantsView(
       if (your.visible) scene.focus.value.set(x, y + 0.9, z);
       else scene.focus.value.set(camera.position.x, -1000, camera.position.z);
       scene.time.value = calm ? 0 : serverSeconds % 3600;
+      if (scene.touch && touching) {
+        const { x: east, z: south } = scene.focus.value;
+        touching.pass(seconds, { x: east, z: south }, touchers());
+        scene.touch.show({ x: east, z: south });
+      }
       if (!grown || !fades) return;
       const shape = your.userData.shape as Shape | undefined;
       const creature =

@@ -33,6 +33,7 @@ import {
 } from 'three/webgpu';
 import { leavesShow, lowShows, type Sight, trunkShows } from './clearance.ts';
 import { shining } from './shine.ts';
+import { bent, type Gives, type Touch } from './touch/bend.ts';
 
 export const linear = (hex: number) => {
   const { r, g, b } = new Color(hex);
@@ -56,6 +57,8 @@ export interface Scene {
   time: ReturnType<typeof uniform<'float', number>>;
   /** What must be seen past the plants. Without it, only what is right at the eye is cleared. */
   sight?: Sight;
+  /** Where creatures have just been. Without it, nothing gives way. */
+  touch?: Touch;
 }
 
 /** Moves the tops of plants in the wind, by their vertex colour's first part. */
@@ -66,12 +69,19 @@ export function swayed({ time }: Scene, at: Node<'vec3'>, amount: number) {
   return vec3(east.mul(bend), float(0), south.mul(bend).mul(0.6));
 }
 
+/** The place a point moves to when its plant gives way. Shadows are thrown from there too. */
+function givingWay({ touch }: Scene, at: Node<'vec3'>, gives: Parts['gives']) {
+  return touch && gives ? at.add(bent(touch, gives)) : at;
+}
+
 interface Parts {
   stem?: number;
   accent?: [number, number];
   veins?: boolean;
   /** Grows low, and so is never cleared for your creature. */
   low?: boolean;
+  /** How it gives way to what touches it. */
+  gives?: Exclude<Gives, 'grass'>;
 }
 
 export function leafMaterial(
@@ -86,7 +96,7 @@ export function leafMaterial(
    * The colors of the stem, and of a flower's bells or a mushroom's cap, from shaded to lit. A big leaf shows its
    * veins.
    */
-  { stem: stalk = 0x5a4a30, accent, veins = false, low = false }: Parts = {},
+  { stem: stalk = 0x5a4a30, accent, veins = false, low = false, gives }: Parts = {},
 ): MeshLambertNodeMaterial {
   const material = new MeshLambertNodeMaterial({ side: DoubleSide });
   const painted = varying(attribute('color', 'vec3'));
@@ -120,7 +130,7 @@ export function leafMaterial(
   // Light comes from the shape of the crown, the same from either side of a leaf.
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
   // The position as already placed in the world, so that each plant stays where it is.
-  material.positionNode = positionLocal.add(swayed(scene, positionLocal, wind));
+  material.positionNode = givingWay(scene, positionLocal.add(swayed(scene, positionLocal, wind)), gives);
   return material;
 }
 
@@ -129,6 +139,7 @@ export function woodMaterial(
   bark: Texture,
   /** Whether it is a tree's trunk, which is see-through as a whole. Other wood thins like leaves. */
   isTrunk = false,
+  gives?: Parts['gives'],
 ): MeshLambertNodeMaterial {
   const wood = new MeshLambertNodeMaterial();
   wood.colorNode = texture(bark, uv().mul(vec2(1.5, 0.55))).rgb.mul(
@@ -136,6 +147,7 @@ export function woodMaterial(
   );
   wood.maskNode = (isTrunk ? trunkShows(scene.sight) : leavesShow(scene.sight)).and(covered());
   wood.maskShadowNode = bool(true);
+  if (gives) wood.positionNode = givingWay(scene, positionLocal, gives);
   return wood;
 }
 
@@ -168,6 +180,8 @@ export function many(model: BufferGeometry, material: MeshLambertNodeMaterial, m
     geometry.setAttribute(name, attribute);
   // Each plant's share of the screen, and where it stands.
   geometry.setAttribute('window', new InstancedBufferAttribute(new Float32Array(most * 4), 4));
+  // The height of the ground it stands on.
+  geometry.setAttribute('root', new InstancedBufferAttribute(new Float32Array(most), 1));
   const mesh = new InstancedMesh(geometry, material, most);
   mesh.count = 0;
   // What is in view is chosen here, and the box round them all would be the whole valley.

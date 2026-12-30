@@ -1,0 +1,8 @@
+{
+  "grass": { "flat": 0.85, "aside": 0.9, "holdSeconds": 1, "backSeconds": 4, "wobble": 0, "reachMetres": 0 },
+  "flowers": { "lean": 1.1, "holdSeconds": 0.3, "backSeconds": 2, "wobble": 0.15, "reachMetres": 0 },
+  "ferns": { "lean": 0.8, "holdSeconds": 0.3, "backSeconds": 2.5, "wobble": 0.1, "reachMetres": 0.3 },
+  "bigleaves": { "lean": 0.7, "holdSeconds": 0.3, "backSeconds": 2.5, "wobble": 0.1, "reachMetres": 0.4 },
+  "bushes": { "lean": 0.45, "holdSeconds": 0.2, "backSeconds": 1.8, "wobble": 0.2, "reachMetres": 0.8 },
+  "saplings": { "lean": 1.25, "holdSeconds": 0.2, "backSeconds": 1.6, "wobble": 0.25, "reachMetres": 1 }
+}
