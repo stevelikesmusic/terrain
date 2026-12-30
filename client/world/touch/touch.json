@@ -1,0 +1,16 @@
+{
+  "map": { "metres": 32, "texels": 128, "memorySeconds": 6 },
+  "give": { "holdSeconds": 1, "fallSeconds": 3, "quickness": 12 },
+  "grass": { "flat": 0.85, "aside": 0.9 },
+  "presses": {
+    "spreadMetres": 0.35,
+    "belowMetres": 0.35,
+    "weight": {
+      "least": 0.15,
+      "bigHeightMetres": 2.2,
+      "ofSize": 0.75,
+      "fastMetresPerSecond": 6,
+      "ofSpeed": 0.2
+    }
+  }
+}

@@ -26,6 +26,7 @@ import { cellsInSight } from './grass-cells.ts';
 import type { View } from './plant-choice.ts';
 import { linear, type Scene, swayed } from './plant-materials.ts';
 import { shining } from './shine.ts';
+import { trodden } from './touch/trodden.ts';
 import { chance } from './sky-light.ts';
 
 /* The grass: tufts that stay where they are in the world. */
@@ -133,7 +134,15 @@ export function grass(
   const foot = vec3(at.x, here.r, at.y);
 
   const material = new MeshLambertNodeMaterial({ side: DoubleSide });
-  material.positionNode = foot.add(turned.mul(size)).add(swayed(scene, foot, 0.07).mul(size));
+  const blades = turned.mul(size).add(swayed(scene, foot, 0.07).mul(size));
+  if (scene.touch) {
+    // Trodden grass lies down, and parts to the sides.
+    const { flat, aside } = trodden(scene.touch, at);
+    const laid = aside.mul(blades.y);
+    material.positionNode = foot.add(
+      vec3(blades.x.add(laid.x), blades.y.mul(flat.oneMinus()), blades.z.add(laid.y)),
+    );
+  } else material.positionNode = foot.add(blades);
   const painted = varying(attribute('color', 'vec3'));
   const own = varying(tuft.w);
   // Fresher and brighter on High.
