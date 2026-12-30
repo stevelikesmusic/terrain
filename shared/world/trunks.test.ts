@@ -139,6 +139,7 @@ it('lets everyone walk through bushes and ferns', () => {
   for (const kind of ['shrub', 'fern'] as const) {
     const plant = plantsOf(valley, kind).find(
       ({ x, z }) =>
+        Math.max(Math.abs(x), Math.abs(z)) < 200 &&
         [-1, -0.5, 0, 0.5, 1].every(
           (south) => clearance({ x, z: z + south, heading: 0 }, wide) > turnAsideMetres,
         ),

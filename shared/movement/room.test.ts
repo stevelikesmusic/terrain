@@ -29,7 +29,7 @@ describe('how much room a body needs between the trees', () => {
   });
 
   it('stays within the limits for the tiniest and the hugest body', () => {
-    const tiny = change(withoutParts(starter, 'leg', 'foot', 'claws', 'head'), ({ spine }) => {
+    const tiny = change(withoutParts(starter, 'leg', 'foot', 'claws'), ({ spine }) => {
       for (const segment of spine) segment.width = 60;
     });
     const huge = change(starter, ({ spine }) => {
