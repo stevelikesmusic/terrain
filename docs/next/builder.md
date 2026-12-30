@@ -9,6 +9,14 @@ animals that are solid ([77](https://github.com/stevelikesmusic/terrain/pull/77)
 [80](https://github.com/stevelikesmusic/terrain/pull/80) (tails and long bodies bend round trunks). If `reviewer` asks for changes in
 either, make those before anything else. `leader` merges them.
 
+[81](https://github.com/stevelikesmusic/terrain/pull/81) (nobody is held between a tree and an animal on a slow link) counts among these.
+
+**Then a small pull request, before the new kinds: animals never stop dead.** `builder-2`'s solid saplings wait for it. `going.ts` sets the
+speed to 0 at once when an animal has no way on, for example with a trunk ahead and a mate behind. The test "never jump, spin on the spot,
+or start or stop suddenly" finds that with saplings, and with other seeds also without them (seed 7: 21 hard stops, seed 10: 1). An animal
+should see it coming and slow down gently, or find another way. Let the test try more seeds, and don't weaken it. `builder-2` puts the
+measurements and two fixes that failed in the draft pull request for `b2-solid-saplings`. Check yours with that branch too.
+
 **Why:** the user wants animals in the valley before friends' creatures, and liked the first four: "This is looking good."
 
 **Done when** a player who walks through the valley meets animals that seem alive: small groups that graze, look up when you come
@@ -29,10 +37,6 @@ Keep `dist-before` and `dist-after` in `tmp-look/` until then. Making bodies che
   hardly cares, and a small curious one that comes a little closer if you stand still. Each lives in another zone. About 12 in all.
 - Following an animal closely at a walk, a player can't quite catch it now. The user is asked whether that feels right, and `leader` tells you
   the answer. Pace and temper are numbers for each kind, so it can differ between them.
-- Follow-up to 77: on a 120 ms link, a creature that chases an animal at a run was 25 to 86 cm deep in it for 0.2 to 0.8 seconds in 7 of
-  24 runs, ordinary widths too. Before the last fix it was 13 cm at most. Make it shallow again, with a test, using only bodies that can
-  be made in the game ([numbers](https://github.com/stevelikesmusic/terrain/pull/77#issuecomment-8223868875)). As a small pull request of
-  its own, before the new kinds.
 - Show the user pictures of the three kinds in the pull request, since taste decides here.
 
 ## For all of them
