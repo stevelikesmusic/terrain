@@ -36,11 +36,10 @@ export function bodyShape(
   const bright = shades.map(litUp);
   const { rings, parts } = backbone(trunk, fine.trunk);
   const partAt = (ring: number) => parts[clamp(ring - fine.cap, 0, parts.length - 1)];
-  const underneath = (up: number, ring: number) =>
-    (lit !== undefined && partAt(ring) === lit ? bright : shades)[
-      Math.round(smoothly((-up - 0.15) / 0.6) * 32)
-    ] as Paint;
-  surface.tube(capped(rings, fine.cap), fine.trunk.around, underneath);
+  surface.tube(capped(rings, fine.cap), fine.trunk.around, {
+    shade: (up) => Math.round(smoothly((-up - 0.15) / 0.6) * 32),
+    of: (ring) => (lit !== undefined && partAt(ring) === lit ? bright : shades),
+  });
 
   const limbs = new Set(volumes.flatMap(({ limb }) => limb ?? []));
   for (const limb of limbs) {

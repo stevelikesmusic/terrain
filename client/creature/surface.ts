@@ -11,6 +11,16 @@ export interface Shape {
 }
 
 export type Paint = [number, number, number];
+/** One color, or one for each ring. */
+type Plain = { all: Paint } | { rings: readonly Paint[] };
+/** Colors that go from one to another by how far the skin looks up. */
+interface Shaded {
+  /** Which of its colors is for skin that looks up this far, from -1 to 1. */
+  shade: (up: number) => number;
+  /** The colors of each ring. */
+  of: (ring: number) => readonly Paint[];
+}
+export type Paints = Plain | Shaded;
 /** One slice through a piece: a circle, or an oval when it is not as tall as it is wide. */
 export interface Ring {
   at: Point;
@@ -20,15 +30,17 @@ export interface Ring {
   tall: number;
 }
 
-/** The sines and cosines for this many points around a ring. */
-const circles = new Map<number, { cos: number; sin: number }[]>();
+/** The cosine and then the sine of each of this many points around a ring. */
+const circles = new Map<number, Float64Array>();
 function circle(points: number) {
   const known = circles.get(points);
   if (known) return known;
-  const made = Array.from({ length: points }, (_, i) => {
+  const made = new Float64Array(points * 2);
+  for (let i = 0; i < points; i++) {
     const angle = (i / points) * 2 * Math.PI;
-    return { cos: Math.cos(angle), sin: Math.sin(angle) };
-  });
+    made[i * 2] = Math.cos(angle);
+    made[i * 2 + 1] = Math.sin(angle);
+  }
   circles.set(points, made);
   return made;
 }
@@ -39,6 +51,8 @@ interface Net {
   rings: number;
   around: number;
 }
+
+const ZERO: Paint = [0, 0, 0];
 
 /**
  * Everything drawn so far. This runs in every frame for every body, so its loops make no objects, and a surface that is
@@ -60,14 +74,15 @@ export class Surface {
   }
 
   /**
-   * A closed skin over these rings. The first and last ring have no size, so nothing is left open. `paint` gets the
-   * direction of the skin and the number of the ring, and `bend` may turn that direction.
+   * A closed skin over these rings. The first and last ring have no size, so nothing is left open. `bend` may
+   * turn the direction of the skin on the first rings, as many as `bends`.
    */
   tube(
     rings: Ring[],
     around: number,
-    paint: (up: number, ring: number) => Paint,
+    paints: Paints,
     bend?: (at: Point, normal: Point, ring: number) => Point,
+    bends = rings.length,
   ) {
     const first = this.#count;
     this.#makeRoom(rings.length * around);
@@ -76,15 +91,19 @@ export class Surface {
     const [positions, normals, colors] = [this.#positions, this.#normals, this.#colors];
     const points = circle(around);
     let p = first * 3;
-    for (const { at, side, up, radius, tall } of rings)
-      for (let i = 0; i < around; i++) {
-        const { cos, sin } = points[i] as { cos: number; sin: number };
-        const across = cos * radius;
-        const high = sin * radius * tall;
-        positions[p++] = at.x + side.x * across + up.x * high;
-        positions[p++] = at.y + side.y * across + up.y * high;
-        positions[p++] = at.z + side.z * across + up.z * high;
+    for (const { at, side, up, radius, tall } of rings) {
+      const { x, y, z } = at;
+      const [sideX, sideY, sideZ] = [side.x, side.y, side.z];
+      const [upX, upY, upZ] = [up.x, up.y, up.z];
+      for (let i = 0; i < points.length; i += 2) {
+        const across = (points[i] as number) * radius;
+        const high = (points[i + 1] as number) * radius * tall;
+        positions[p] = x + sideX * across + upX * high;
+        positions[p + 1] = y + sideY * across + upY * high;
+        positions[p + 2] = z + sideZ * across + upZ * high;
+        p += 3;
       }
+    }
 
     const last = rings.length - 1;
     const row = around * 3;
@@ -94,6 +113,10 @@ export class Surface {
       const ahead = cross(side, up);
       const way = r === 0 ? -1 : 1;
       const start = (first + r * around) * 3;
+      const shaded = 'of' in paints ? paints.of(r) : undefined;
+      let color = 'all' in paints ? paints.all : ZERO;
+      if ('rings' in paints) color = paints.rings[r] as Paint;
+      const isBent = bend !== undefined && r < bends;
       for (let i = 0; i < around; i++) {
         // Where the numbers of this corner begin, and those of its neighbors.
         const n = start + i * 3;
@@ -126,7 +149,7 @@ export class Surface {
         x /= long;
         y /= long;
         z /= long;
-        if (bend) {
+        if (isBent) {
           const spot = {
             x: positions[n] as number,
             y: positions[n + 1] as number,
@@ -134,7 +157,7 @@ export class Surface {
           };
           ({ x, y, z } = bend(spot, { x, y, z }, r));
         }
-        const color = paint(y, r);
+        if (shaded) color = shaded[(paints as Shaded).shade(y)] as Paint;
         colors[n] = color[0];
         colors[n + 1] = color[1];
         colors[n + 2] = color[2];
@@ -183,7 +206,7 @@ export class Surface {
       };
     });
     const paints = angles.toReversed().map(paint);
-    this.tube(rings, around, (_, ring) => paints[ring] as Paint);
+    this.tube(rings, around, { rings: paints });
   }
 
   shape(): Shape {
