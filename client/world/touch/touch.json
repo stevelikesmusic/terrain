@@ -1,0 +1,9 @@
+{
+  "map": { "metres": 32, "texels": 128, "memorySeconds": 6 },
+  "presses": {
+    "spreadMetres": 0.15,
+    "groundBelowMetres": 0.35,
+    "bodyBelowMetres": 2,
+    "weight": { "least": 0.35, "bigHeightMetres": 2.5, "ofSize": 0.5, "fastMetresPerSecond": 6, "ofSpeed": 0.25 }
+  }
+}
