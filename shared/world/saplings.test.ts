@@ -4,7 +4,7 @@ import { pathsOf } from './paths.ts';
 import { plantsOf } from './plants.ts';
 import { saplingsOf } from './saplings.ts';
 import map from './valley.json' with { type: 'json' };
-import { theValley, type Zone } from './valley.ts';
+import { buildValley, theValley, type Zone } from './valley.ts';
 
 const valley = theValley();
 const trees = plantsOf(valley, 'tree');
@@ -19,7 +19,12 @@ const thick: Thing[] = [
 ];
 
 it('grow the same for everyone', () => {
-  expect(saplingsOf(valley)).toEqual(saplings);
+  // A valley built anew, as on another device, so that nothing worked out before is used again.
+  expect(saplingsOf(buildValley())).toEqual(saplings);
+});
+
+it('are worked out once for a valley, so that opening the game does not wait for them twice', () => {
+  expect(saplingsOf(valley)).toBe(saplings);
 });
 
 it('leave room for the widest creature between any two of them, and between each and every tree', () => {
