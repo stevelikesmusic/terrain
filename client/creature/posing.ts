@@ -91,7 +91,12 @@ export function turned({ x, y, z }: Point, { yaw, pitch }: Turn): Point {
 }
 
 /** Where a place on the resting body goes when the piece of the trunk that it sits on moves. */
-export function carried(place: Point, piece: number, rest: Rest, pose: Pose): Point {
+export function carried(
+  place: Point,
+  piece: number,
+  rest: Rest,
+  pose: Pick<Pose, 'trunk' | 'turns'>,
+): Point {
   const from = at(rest.trunk, piece);
   return add(at(pose.trunk, piece), turned(add(place, from, -1), at(pose.turns, piece)));
 }
