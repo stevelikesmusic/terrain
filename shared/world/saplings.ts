@@ -55,6 +55,26 @@ function standing() {
   };
 }
 
+/** Whether a place is this near to one of these, which looks only at those in the squares round it. */
+function nearTo(steps: readonly { x: number; z: number }[], metres: number) {
+  const squares = new Map<string, { x: number; z: number }[]>();
+  const key = (column: number, row: number) => `${column},${row}`;
+  const square = (value: number) => Math.floor(value / SQUARE);
+  for (const step of steps) {
+    const at = key(square(step.x), square(step.z));
+    const there = squares.get(at);
+    if (there) there.push(step);
+    else squares.set(at, [step]);
+  }
+  return (x: number, z: number) => {
+    for (let east = -1; east <= 1; east++)
+      for (let south = -1; south <= 1; south++)
+        for (const step of squares.get(key(square(x) + east, square(z) + south)) ?? [])
+          if ((x - step.x) ** 2 + (z - step.z) ** 2 < metres * metres) return true;
+    return false;
+  };
+}
+
 /** The steps of the paths, to the nearest thousandth of a metre, so that no device differs from another in the last figure. */
 function pathSteps(trees: readonly Plant[], valley: Valley) {
   const round = (metres: number) => Math.round(metres * 1000) / 1000;
@@ -63,15 +83,26 @@ function pathSteps(trees: readonly Plant[], valley: Valley) {
     .map(({ x, z }) => ({ x: round(x), z: round(z) }));
 }
 
-/** Every sapling of the valley. */
-export function saplingsOf(valley: Valley): Sapling[] {
+const worked = new WeakMap<Valley, readonly Sapling[]>();
+
+/**
+ * Every sapling of the valley. Working them out takes a moment, and both the rules and the picture want them, so it is
+ * done once.
+ */
+export function saplingsOf(valley: Valley): readonly Sapling[] {
+  const known = worked.get(valley);
+  if (known) return known;
+  const grown = grow(valley);
+  worked.set(valley, grown);
+  return grown;
+}
+
+function grow(valley: Valley): Sapling[] {
   const { half, zoneAt } = valley;
   const trees = plantsOf(valley, 'tree');
   const taken = standing();
   for (const { x, z, size } of trees) taken.add({ x, z, radius: map.plants.tree.stops * size });
-  const steps = pathSteps(trees, valley);
-  const onPath = (x: number, z: number) =>
-    steps.some((step) => (x - step.x) ** 2 + (z - step.z) ** 2 < kind.fromPath ** 2);
+  const onPath = nearTo(pathSteps(trees, valley), kind.fromPath);
 
   const across = Math.floor((half * 2) / kind.cell);
   const grown: Sapling[] = [];

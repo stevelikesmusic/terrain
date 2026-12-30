@@ -95,8 +95,18 @@ const BEND = 6;
  * well apart, so there is always room between.
  */
 function round(steps: Step[], trees: readonly Plant[]): Step[] {
+  // The ground that the path lies in. Most trees are nowhere near it, and are passed over at once.
+  const [west, east, north, south] = [
+    Math.min(...steps.map(({ x }) => x)),
+    Math.max(...steps.map(({ x }) => x)),
+    Math.min(...steps.map(({ z }) => z)),
+    Math.max(...steps.map(({ z }) => z)),
+  ];
+  const box = { west, east, north, south };
   for (const tree of trees) {
     const clear = tree.radius + PAST;
+    if (tree.x < box.west - clear || tree.x > box.east + clear) continue;
+    if (tree.z < box.north - clear || tree.z > box.south + clear) continue;
     let nearest = 0;
     let best = Number.POSITIVE_INFINITY;
     steps.forEach(({ x, z }, i) => {
@@ -120,6 +130,10 @@ function round(steps: Step[], trees: readonly Plant[]): Step[] {
       const share = Math.cos((n / (BEND + 1)) * (Math.PI / 2)) ** 2;
       step.x += normal.x * side * needed * share;
       step.z += normal.z * side * needed * share;
+      box.west = Math.min(box.west, step.x);
+      box.east = Math.max(box.east, step.x);
+      box.north = Math.min(box.north, step.z);
+      box.south = Math.max(box.south, step.z);
     }
   }
   return steps;
