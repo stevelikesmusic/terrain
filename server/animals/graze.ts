@@ -4,6 +4,9 @@ import { type Activity, type Animal, type Around, about, apart, STANDS } from '.
 const ASIDE = 0.7;
 /** It looks this much further than it steps, so that it never stops right in front of something. */
 const BEYOND = 1;
+/** With the group's spot this many times as far away as they spread, it is left behind, and is done this much sooner. */
+const FAR_OFF = 1.5;
+const HURRIES = 3;
 
 /** Eats, and takes a few steps on after every mouthful. Food doesn't run out yet. */
 export const graze: Activity = {
@@ -14,7 +17,9 @@ export const graze: Activity = {
     let step: Step | undefined;
     return {
       next(animal, around, seconds) {
-        left -= seconds;
+        const { spot } = around;
+        const isLeftBehind = apart(animal.place, spot) > FAR_OFF * temper.togetherMetres;
+        left -= seconds * (isLeftBehind ? HURRIES : 1);
         chews -= seconds;
         if (left <= 0) return undefined;
         if (chews <= 0) {

@@ -1,3 +1,5 @@
+import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
+import type { BodySize } from '@terrain/shared/movement/body-size.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import type { Footing } from './footing.ts';
 import type { Temper } from './kinds.ts';
@@ -10,12 +12,15 @@ export interface Spot {
 export interface Animal {
   place: Place;
   pace: Pace;
+  /** The ground that it takes up. */
+  size: BodySize;
   /** How fast it walks now, as a share of its full walk. */
   speed: number;
   /** How fast it turns now, to its left, in radians a second. */
   turning: number;
-  /** What it is doing. */
+  /** What it is doing, and which of the things that it can do that is. */
   deed: Deed;
+  activity?: Activity;
 }
 
 /** What an animal knows when it decides what to do. */
@@ -28,6 +33,8 @@ export interface Around {
   /** Where they are on their way to. */
   taken: readonly Spot[];
   players: readonly Spot[];
+  /** Everyone whose body it can't go through. */
+  bodies: readonly Body[];
   footing: Footing;
   /** From 0 to 1. */
   chance: () => number;

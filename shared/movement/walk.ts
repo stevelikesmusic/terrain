@@ -1,6 +1,9 @@
 import { nearestTrunk } from '../world/trunks.ts';
 import map from '../world/valley.json' with { type: 'json' };
-import { outOfTrunk, roundTrunk } from './around-trunks.ts';
+import { besideBodies, bodiesNear, entersBody, roundBodies } from './around-bodies.ts';
+import { outOfTrunk } from './around-trunks.ts';
+import type { Body } from './bodies-apart.ts';
+import type { BodySize } from './body-size.ts';
 
 /** Where a creature stands, in metres, and which way it faces, in radians. Heading 0 looks along +z. */
 export interface Place {
@@ -25,13 +28,24 @@ export interface Pace {
   roomMetres?: number;
   /** A creature walking at a trunk starts to go round it this far off. */
   turnAsideMetres?: number;
+  /** The ground that this body takes up, for others who go round it. Without it, only its middle counts. */
+  size?: BodySize;
 }
 
 /** A tick is walked in pieces no longer than this, so that no speed carries a creature through a trunk. */
 const LONGEST_PIECE = 0.1;
 
-/** One tick of movement. The server and the client both use this, so the client can predict what the server will say. */
-export function walk(from: Place, push: Push, pace: Pace, seconds: number): Place {
+/**
+ * One tick of movement. The server and the client both use this, so the client can predict what the server will say.
+ * It goes round these bodies as it goes round a trunk.
+ */
+export function walk(
+  from: Place,
+  push: Push,
+  pace: Pace,
+  seconds: number,
+  bodies?: readonly Body[],
+): Place {
   // A push longer than 1 in one direction is cut down first, or a huge one would have no length to measure.
   const most = Math.max(1, Math.abs(push.x), Math.abs(push.z));
   const [east, south] = [push.x / most, push.z / most];
@@ -42,23 +56,27 @@ export function walk(from: Place, push: Push, pace: Pace, seconds: number): Plac
   const length = distance * size;
   const straight = { x: east / size, z: south / size };
   const pieces = pace.roomMetres === undefined ? 1 : Math.ceil(length / LONGEST_PIECE);
+  const { roomMetres: room = 0, turnAsideMetres = LONGEST_PIECE } = pace;
+  const near = bodies ? bodiesNear(from, bodies, room, length + turnAsideMetres) : [];
   let place = from;
   for (let i = 0; i < pieces; i++) {
     const trunk = trunkBy(place, pace);
-    const way = trunk
-      ? roundTrunk(place, straight, trunk, pace.turnAsideMetres ?? LONGEST_PIECE)
-      : straight;
-    place = inside(
-      {
-        x: place.x + (way.x * length) / pieces,
-        z: place.z + (way.z * length) / pieces,
-        heading: Math.atan2(way.x, way.z),
-      },
-      pace,
-    );
+    const way = roundBodies(place, straight, near, trunk, { room, turnAsideMetres });
+    const next = {
+      x: place.x + (way.x * length) / pieces,
+      z: place.z + (way.z * length) / pieces,
+      heading: Math.atan2(way.x, way.z),
+    };
+    const free = inside(besideBodies(place, next, near, room, limitOf(pace)), pace);
+    // Between things that leave no way through, it waits.
+    if (entersBody(place, free, near, room)) return place;
+    place = free;
   }
   return place;
 }
+
+/** How far from the middle of the valley it may go in each direction. */
+const limitOf = ({ stopShortOfEdgeMetres = 0 }: Pace) => map.half - stopShortOfEdgeMetres;
 
 /** The trunk that could be in this body's way here. */
 const trunkBy = ({ x, z }: Place, { roomMetres }: Pace) =>
@@ -69,7 +87,7 @@ const trunkBy = ({ x, z }: Place, { roomMetres }: Pace) =>
  * pushing at an edge at a slant slides along it.
  */
 export function inside(place: Place, pace: Pace): Place {
-  const limit = map.half - (pace.stopShortOfEdgeMetres ?? 0);
+  const limit = limitOf(pace);
   const held = (metres: number) => Math.max(-limit, Math.min(limit, metres));
   const within = { ...place, x: held(place.x), z: held(place.z) };
   const trunk = trunkBy(within, pace);

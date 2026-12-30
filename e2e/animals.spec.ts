@@ -4,14 +4,17 @@ import { drawn, whereIs } from '../client/testing/see.ts';
 import { realServer } from '../server/testing/real-server.ts';
 import { openWithLink } from '../server/testing/sign-in-page.ts';
 import { linkFor } from '../server/testing/visit.ts';
+import tuning from '../shared/tuning/tuning.json' with { type: 'json' };
 
 const PURPLE = { base: '#a030e0', belly: '#a030e0', accent: '#a030e0' };
 
 test('a player who starts in the valley sees animals ahead', async ({ browser }, running) => {
   running.setTimeout(90_000);
-  const server = await realServer();
+  // Where the herd grazes is chance, and far off it can be too small to find. In a home as small as the herd is wide, it
+  // is always in the middle.
+  const server = await realServer({ homeMetres: tuning.grazers.togetherMetres.value });
   try {
-    const context = await browser.newContext({ viewport: { width: 500, height: 400 } });
+    const context = await browser.newContext({ viewport: { width: 800, height: 640 } });
     const page = await context.newPage();
     // Animals look like the valley, so on their way here they are painted in a color that nothing in it has.
     await page.routeWebSocket(/./, (socket) => {

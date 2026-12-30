@@ -336,3 +336,15 @@ describe('when steps may wait for the next ticks', () => {
     });
   });
 });
+
+test('says how much ground each player takes up where they are, for those who go round them', () => {
+  const world = new World(settings);
+  const size = { behind: 0.2, ahead: 0.9, room: 0.4 };
+  const long = world.join({ x: 5, z: 6, heading: 1 }, { ...settings.pace, size });
+  const changed = { ...size, ahead: 0.1 };
+  expect(world.bodies()).toEqual([{ x: 5, z: 6, heading: 1, ...size }]);
+  world.joinAgain(long.you, { ...settings.pace, size: changed });
+  expect(world.bodies()).toEqual([{ x: 5, z: 6, heading: 1, ...changed }]);
+  world.leave(long.you);
+  expect(world.bodies()).toEqual([]);
+});
