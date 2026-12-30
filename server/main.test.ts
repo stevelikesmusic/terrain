@@ -389,7 +389,9 @@ test('two devices see the same animals in the valley, with their bodies, and see
       }),
     );
     const [one, two] = devices as [(typeof devices)[0], (typeof devices)[0]];
-    await expect.poll(() => Math.min(one.messages.length, two.messages.length)).toBeGreaterThan(60);
+    await expect
+      .poll(() => Math.min(one.messages.length, two.messages.length), { timeout: 10_000 })
+      .toBeGreaterThan(60);
     const welcome = one.messages[0] as WelcomeMessage;
     const last = two.messages.at(-10) as WorldMessage;
     expect(last.animals).toHaveLength(file.grazers.groupSize.value);

@@ -2,8 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { paceOf } from '@terrain/shared/biology/pace.ts';
+import type { Design } from '@terrain/shared/design/format.ts';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
 import { createAdministrator } from './administrator.ts';
+import { Animals } from './animals/animals.ts';
+import { kinds } from './animals/kinds.ts';
 import { createApp, listen } from './app.ts';
 import { keepBackingUp } from './backups.ts';
 import { checkFolderForCommands, listenForCommands } from './commands.ts';
@@ -70,10 +73,12 @@ const app = createApp({
   limits: tuning.connection,
   allowance: tuning,
 });
+const howItMoves = (design: Design) => paceOf(design, tuning);
 const saveAll = openWorld(app, {
   ...tuning.connection,
   ...tuning.saving,
-  paceOf: (design) => paceOf(design, tuning),
+  paceOf: howItMoves,
+  animals: new Animals(kinds, { tuning, paceOf: howItMoves, chance: Math.random }),
   sky: tuning.sky,
   saves,
   signIn,
