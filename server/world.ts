@@ -97,12 +97,17 @@ export class World {
   }
 
   /** The ground that all players take up now. */
-  bodies(): (Body & { id: number })[] {
-    return [...this.#players].map(([id, { place, pace }]) => ({
-      id,
+  bodies(): Body[] {
+    return [...this.#players.values()].map(({ place, pace }) => ({
       ...place,
       ...(pace.size ?? NO_SIZE),
     }));
+  }
+
+  /** The same with their numbers, for those who tell players apart. */
+  numberedBodies(): (Body & { id: number })[] {
+    const bodies = this.bodies();
+    return [...this.#players.keys()].map((id, i) => ({ id, ...(bodies[i] as Body) }));
   }
 
   receive(id: number, { steps }: StepsMessage) {
