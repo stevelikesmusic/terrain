@@ -11,10 +11,15 @@ const FULL_STRIDE = 7;
 /** The furthest a foot goes over the ground in one step, as a share of the leg's length. */
 const LONGEST_STEP = 0.76;
 const SHORTEST_STEP = 0.4;
+/** Legs that stand quite straight still take steps, of this share of their length. */
+const LEAST_UNDER = 0.2;
 /** Share of the time that a foot is on the ground, walking slowly and at full stride. */
 const ON_GROUND = { slow: 0.62, fast: 0.32 };
-/** How often each leg steps at most, in a second, walking slowly and at full stride. A faster creature leaps instead. */
-const MOST_STEPS = { slow: 1.8, fast: 3.9 };
+/**
+ * How often a leg of one metre steps at most, in a second, walking slowly and at full stride. A faster creature leaps
+ * instead. Legs swing as pendulums do: the longer, the slower, with the root of their length.
+ */
+const MOST_STEPS = { slow: 1.27, fast: 2.75 };
 /** How high a foot is lifted, as a share of the leg's length. */
 const LIFT = 0.22;
 /** It walks from this speed on, in metres a second. Slower than the second one, it has stopped, unless it is asked to go. */
@@ -42,6 +47,8 @@ export interface WalkingLeg {
   hip: Point;
   ankle: Point;
   long: number;
+  /** How far its hip can sink while it goes, so that its foot reaches further. */
+  sinks: number;
   /** Where in the rhythm its step begins, from 0 to 1. */
   begins: number;
 }
@@ -86,6 +93,8 @@ export class Feet {
   readonly #legs: WalkingLeg[];
   /** Of the shortest leg. */
   readonly #legLength: number;
+  /** Metres that a body can go on over a foot on the ground without lifting it. */
+  readonly #mostUnder: number;
   readonly #feet: Placed[];
   /** How many steps each leg has taken. */
   #rhythm = 0;
@@ -99,6 +108,7 @@ export class Feet {
   constructor(legs: WalkingLeg[], going: Going, lie: Lie) {
     this.#legs = legs;
     this.#legLength = Math.min(...legs.map(({ long }) => long));
+    this.#mostUnder = Math.max(2 * Math.min(...legs.map(roomOf)), LEAST_UNDER * this.#legLength);
     this.#feet = legs.map((leg) => ({
       spot: placeOf(leg.ankle, going, going.yaw, lie),
       yaw: going.yaw,
@@ -198,13 +208,14 @@ export class Feet {
     const stride = Math.min(1, speed / (FULL_STRIDE * Math.sqrt(length)));
     this.#effort = Math.min(1, speed / SMALL_STEPS_BELOW);
     const longest = LONGEST_STEP * (SHORTEST_STEP + (1 - SHORTEST_STEP) * stride);
-    const far = length * longest * this.#effort;
+    const far = Math.min(length * longest, this.#mostUnder) * this.#effort;
     this.#far = far;
     this.#onGround = ON_GROUND.slow + (ON_GROUND.fast - ON_GROUND.slow) * stride;
     if (far === 0) return 0;
     // Under a body that goes on, a foot on the ground falls behind exactly as fast.
     const wished = (this.#onGround * speed) / far;
-    const often = Math.min(wished, mix(MOST_STEPS.slow, MOST_STEPS.fast, stride));
+    const most = mix(MOST_STEPS.slow, MOST_STEPS.fast, stride) / Math.sqrt(length);
+    const often = Math.min(wished, most);
     this.#onGround *= often / wished;
     return often;
   }
@@ -229,11 +240,11 @@ export class Feet {
   }
 
   #isTooFar(i: number, going: Going, lie: Lie) {
-    const { hip, ankle, long } = this.#legs[i] as WalkingLeg;
+    const { hip, ankle, long, sinks } = this.#legs[i] as WalkingLeg;
     const { spot } = this.#feet[i] as Placed;
     const above = placeOf(hip, going, going.yaw, lie);
     const across = Math.hypot(spot.x - above.x, spot.z - above.z);
-    return Math.hypot(across, hip.y - ankle.y) > long * TOO_FAR;
+    return Math.hypot(across, hip.y - sinks - ankle.y) > long * TOO_FAR;
   }
 
   #lift(foot: Placed, inRhythm: boolean, round: number) {
@@ -294,16 +305,21 @@ function placeOf({ x, z }: Spot, at: Spot, yaw: number, { left, ahead }: Lie): S
   return { x: at.x + dx * cos + dz * sin, z: at.z - dx * sin + dz * cos };
 }
 
+/** How far from under its hip a leg can put its foot. */
+const reachOf = ({ hip, ankle, long, sinks }: WalkingLeg) =>
+  Math.sqrt(Math.max(0, (long * REACHES) ** 2 - (hip.y - sinks - ankle.y) ** 2));
+
+/** How far a foot can go ahead of where it stands, and just as far behind. */
+function roomOf(leg: WalkingLeg) {
+  const { hip, ankle } = leg;
+  const along = Math.sqrt(Math.max(0, reachOf(leg) ** 2 - (ankle.x - hip.x) ** 2));
+  return along - Math.abs(ankle.z - hip.z);
+}
+
 /** This place, or else the nearest one that the leg can reach from a creature that is there. */
-function withinReach(
-  { hip, ankle, long }: WalkingLeg,
-  wished: Spot,
-  at: Spot & { yaw: number },
-  lie: Lie,
-): Spot {
-  const above = placeOf(hip, at, at.yaw, lie);
+function withinReach(leg: WalkingLeg, wished: Spot, at: Spot & { yaw: number }, lie: Lie): Spot {
+  const above = placeOf(leg.hip, at, at.yaw, lie);
   const [dx, dz] = [wished.x - above.x, wished.z - above.z];
-  const most = Math.sqrt(Math.max(0, (long * REACHES) ** 2 - (hip.y - ankle.y) ** 2));
-  const share = Math.min(1, most / (Math.hypot(dx, dz) || 1));
+  const share = Math.min(1, reachOf(leg) / (Math.hypot(dx, dz) || 1));
   return { x: above.x + dx * share, z: above.z + dz * share };
 }
