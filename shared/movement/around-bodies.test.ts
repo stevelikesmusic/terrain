@@ -238,18 +238,25 @@ describe('the way that a creature takes among bodies', () => {
   });
 
   test('goes on to the side that it is going to when the push leans to neither', () => {
-    // Just as much as is still neither.
-    expect(sideFor(0.35, { heading: -1, middle: -0.5 })).toBe(-1);
-    expect(sideFor(-0.35, { heading: 1, middle: 0.5 })).toBe(1);
     expect(sideFor(0.2, { heading: -0.5, middle: -0.5 })).toBe(-1);
+    expect(sideFor(-0.2, { heading: 0.5, middle: 0.5 })).toBe(1);
+    // It faces a little to its left of the body, but not as far to its left as the push does.
+    expect(sideFor(0.3, { heading: 0.1, middle: -0.5 })).toBe(-1);
+    // It faces nearly all the way to its left.
+    expect(sideFor(0.3, { heading: 1.4, middle: 0.5 })).toBe(1);
   });
 
   test('goes round the nearer end when it is going to neither side', () => {
     expect(sideFor(0, { middle: 0.5 })).toBe(-1);
     expect(sideFor(0, { middle: -0.5 })).toBe(1);
-    // Just as much as is still neither.
-    expect(sideFor(0.1, { middle: 0.5 })).toBe(-1);
-    expect(sideFor(-0.1, { middle: -0.5 })).toBe(1);
+  });
+
+  test('leans, or is going to a side, only from beyond the limit', () => {
+    const push = { x: 0.35, z: Math.sqrt(1 - 0.35 ** 2) };
+    const way = wayAmong({ x: 0, z: 0, heading: -1 }, push, round(0, 0.5));
+    expect(Math.sign(way.x)).toBe(-1);
+    expect(sideFor(0.1, { middle: -0.5 })).toBe(1);
+    expect(sideFor(-0.1, { middle: 0.5 })).toBe(-1);
   });
 });
 
