@@ -1,31 +1,17 @@
-import { readyTrunks } from '@terrain/shared/world/trunks.ts';
-import { theValley } from '@terrain/shared/world/valley.ts';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { waterMesh } from './meshes.ts';
 
 /*
  * Opening the game gets the trunks ready and then builds the picture. A browser gives up its fast code for the water
  * when objects shaped like the ponds are made with other kinds of numbers, and then the whole page stands still.
  */
 
-const valley = theValley();
+const script = fileURLToPath(new URL('../testing/water-time.ts', import.meta.url));
+const milliseconds = (...args: string[]) =>
+  Number(execFileSync(process.execPath, [script, ...args], { encoding: 'utf8' }));
 
-/** The quickest of a few goes, so that a busy computer does not count. */
-function millisecondsForTheWater() {
-  const times = Array.from({ length: 4 }, () => {
-    const from = performance.now();
-    for (let row = 0; row < 5; row++)
-      for (let column = 0; column < 5; column++)
-        waterMesh(valley, { column: column * 50, row: row * 50, squares: 50 });
-    return performance.now() - from;
-  });
-  return Math.min(...times);
-}
-
-test('getting the trunks ready leaves the water as quick to draw as before', () => {
-  valley.heights();
-  const before = millisecondsForTheWater();
-  readyTrunks();
+test('getting the trunks ready leaves the water as quick to build', () => {
   // It takes three times as long when the fast code is lost.
-  expect(millisecondsForTheWater()).toBeLessThan(2 * before);
-});
+  expect(milliseconds('ready')).toBeLessThan(2 * milliseconds());
+}, 60_000);
