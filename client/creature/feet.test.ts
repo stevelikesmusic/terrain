@@ -1,6 +1,7 @@
 import { paceOf } from '@terrain/shared/biology/pace.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { change, partsOf, tuning } from '@terrain/shared/testing/bodies.ts';
 import { strider, trundler } from '@terrain/shared/testing/examples.ts';
@@ -37,8 +38,26 @@ function creature(design: Design, groundAt = flat) {
           .add(stroll.at);
         return { x, z, up: y - fromRadius * high - groundAt(x, z).height };
       });
+  /** In every frame, how far the lowest point of these pieces is above the ground under it. */
+  const heights: Record<'trunk' | 'legs', number[]> = { trunk: [], legs: [] };
+  const lowest = (volumes: Volume[]) =>
+    Math.min(
+      ...volumes.flatMap(({ from, to, fromRadius, toRadius, tall: high }) =>
+        [
+          { at: from, radius: fromRadius },
+          { at: to, radius: toRadius },
+        ].map(({ at, radius }) => {
+          const { x, y, z } = new Vector3(at.x, at.y, at.z)
+            .applyQuaternion(stroll.turn)
+            .add(stroll.at);
+          return y - radius * high - groundAt(x, z).height;
+        }),
+      ),
+    );
   const frame = () => {
     stroll.go(FRAME, place, groundAt);
+    heights.trunk.push(lowest(stroll.volumes.filter(({ of }) => of === 'trunk')));
+    heights.legs.push(lowest(stroll.volumes.filter(({ of }) => of === 'thigh' || of === 'shin')));
     return look();
   };
   const during = (seconds: number, move: (time: number) => void) =>
@@ -49,6 +68,7 @@ function creature(design: Design, groundAt = flat) {
   frame();
   return {
     pace,
+    heights,
     /** Pushed this way, or not at all, and gives where its feet are in every frame. */
     go: (seconds: number, heading?: number, run = false) =>
       during(seconds, () => {
@@ -139,6 +159,17 @@ describe.each(legged)('on %s', (_, design) => {
     expect(Math.max(...early.map(({ up }) => up))).toBeGreaterThan(0.01);
   });
 
+  test('the body stays up when it starts to run, and when it turns right round', () => {
+    const { go, heights } = creature(design);
+    const [stands] = heights.trunk as [number];
+    go(1.5, 0, true);
+    expect(Math.min(...heights.trunk)).toBeGreaterThan(stands * 0.6);
+    go(1.5, Math.PI, true);
+    expect(Math.min(...heights.trunk)).toBeGreaterThan(stands * 0.55);
+    go(1);
+    expect(Math.min(...heights.legs)).toBeGreaterThan(-0.01);
+  });
+
   test('no foot jumps, also when it turns right round at a run', () => {
     const { go, pace } = creature(design);
     const seen = [...go(1, 0, true), ...go(0.8, Math.PI, true), ...go(0.8)];
@@ -194,6 +225,22 @@ test('any body that stops has every foot down again within a second, and leaves 
     });
   };
   await fc.assert(fc.property(randomDesign, stops), randomRuns(30));
+});
+
+test('nearly no body drops to the ground, or puts a leg into it, however suddenly it goes', async () => {
+  const bodies = await fc.sample(randomDesign, { numRuns: 100, seed: 5 });
+  const seen = bodies.flatMap((design) => {
+    if (quickStanding(design).carriedBy === 'belly') return [];
+    const { go, heights } = creature(design);
+    const [stands] = heights.trunk as [number];
+    go(1, 0, true);
+    go(1.2, Math.PI, true);
+    const isFlat = stands > 0.1 && Math.min(...heights.trunk) < stands / 4;
+    return [{ isFlat, isDeep: Math.min(...heights.legs) < -0.03 }];
+  });
+  expect(seen.length).toBeGreaterThan(50);
+  expect(seen.filter(({ isFlat }) => isFlat).length / seen.length).toBeLessThan(0.02);
+  expect(seen.filter(({ isDeep }) => isDeep).length / seen.length).toBeLessThan(0.02);
 });
 
 test('the feet of nearly any body hardly ever slip, however it goes', async () => {
