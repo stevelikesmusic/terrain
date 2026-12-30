@@ -37,8 +37,8 @@ const STRAIGHT = 0.995;
 const COMES_UP = 6;
 /** How far above the ground it stays when it sinks, in metres. */
 const CLEAR = 0.02;
-/** How far a body crouches at most as it goes, as a share of a leg's length, and of the room under its belly. */
-const CROUCH = { ofLeg: 0.08, ofRoom: 0.7 };
+/** How far a body crouches at most as it goes, as a share of a leg's length. */
+const CROUCH = 0.08;
 /** The chest of a resting and of a running creature gets this much wider with each breath, as a share. */
 const BREATHS = { resting: 0.045, running: 0.075 };
 const BREATHS_PER_SECOND = { resting: 0.32, running: 2 };
@@ -130,8 +130,6 @@ export class Stroll {
     const walking = pairs
       .filter((id) => carriedBy === 'legs' && legs.some((leg) => leg.id === id && leg.onGround))
       .sort((a, b) => hipOf(a) - hipOf(b));
-    const bellies = this.#rest.trunk.map(({ y }, i) => y - at(this.#rest.thick, i) - CLEAR);
-    const room = Math.max(0, Math.min(...bellies)) * CROUCH.ofRoom;
     let feet = 0;
     this.#legs = legs.map((leg) => {
       const pieces = moved.filter(({ limb }) => limb === `${leg.id} ${leg.side}`);
@@ -141,7 +139,7 @@ export class Stroll {
       return {
         ...joints,
         long: joints.thigh + joints.shin,
-        sinks: Math.min(room, (joints.thigh + joints.shin) * CROUCH.ofLeg),
+        sinks: (joints.thigh + joints.shin) * CROUCH,
         pieces: Object.fromEntries(pieces.map((one) => [one.of, one])) as unknown as Leg['pieces'],
         // Each leg takes turns with the one across from it and with its neighbors.
         begins: isOdd ? 0.5 : 0,
