@@ -52,6 +52,30 @@ describe('the dirt paths', () => {
   });
 });
 
+// A table of what the map has now, and not a rule of play: a wanted change of the map changes it. It is here because
+// what is laid round the paths moves with them, and nobody would notice if they moved by accident.
+it('the paths lie where the map has them: a wanted change of the map changes this table', () => {
+  const known = [
+    // Where each starts.
+    [0, 0, 5.08, -200.04],
+    [1, 0, 11.7, 1.12],
+    [2, 0, 12.58, -20.72],
+    // As they sway, and where the last one ends.
+    [0, 90, 1.86, -128.33],
+    [1, 90, -36.91, 49.97],
+    [2, 20, 1.53, -30.96],
+    [2, 253, -118.19, -156.27],
+    // A bend round a trunk: its middle, half way out, and near its end.
+    [1, 54, -21.77, 26.23],
+    [1, 57, -23.02, 28.53],
+    [1, 60, -23.05, 31.66],
+  ] as const;
+  for (const [path, step, x, z] of known) {
+    expect(paths[path]?.[step]?.x).toBeCloseTo(x, 2);
+    expect(paths[path]?.[step]?.z).toBeCloseTo(z, 2);
+  }
+});
+
 describe('a trunk that stands in the way of a path', () => {
   const RADIUS = 0.6;
   const [open = []] = pathsOf(valley, []);
