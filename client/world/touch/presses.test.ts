@@ -36,6 +36,14 @@ describe('what a creature presses on', () => {
     expect(body).toHaveLength(1);
   });
 
+  test('a body reaches further into the leaves round it than into the grass', () => {
+    const low = piece('trunk', [0, 0.2, 0], [0, 0.2, 0.5], 0.2);
+    const presses = pressesOf(creature([low]), 0);
+    const [grass] = on('ground', presses);
+    const [leaves] = on('body', presses);
+    expect(leaves?.fromRadius).toBeGreaterThan((grass?.fromRadius ?? 0) + 0.3);
+  });
+
   test('a body with no legs lies on the grass along its whole length', () => {
     const snake = piece('trunk', [0, 0.2, -1.5], [0, 0.2, 1.5], 0.2);
     const [press] = on('ground', pressesOf(creature([snake]), 0));
