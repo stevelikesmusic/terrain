@@ -73,9 +73,9 @@ export function walk(
     };
     const free = stepTo(way);
     const moved = (Math.hypot(free.x - at.x, free.z - at.z) * pieces) / length;
-    const isStuck = Math.round(moved) === 0;
     // Something behind it, such as a trunk, may hold it in a body that has walked into it. Then it gets less than half as
-    // far as it would.
+    // far as it would, or only deeper in.
+    const isStuck = Math.round(moved) === 0 || entersBody(at, free, near, room);
     const next = isStuck ? (wayOut(at, near, room, stepTo) ?? free) : free;
     // Between things that leave no way through, it waits.
     if (entersBody(at, next, near, room)) return at;

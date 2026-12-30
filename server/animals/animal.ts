@@ -9,15 +9,25 @@ export interface Spot {
   z: number;
 }
 
-export interface Animal {
+/** How an animal moves at one moment. */
+export interface Motion {
   place: Place;
+  /** How fast it walks, as a share of its full walk. */
+  speed: number;
+  /** How fast it really got on, which a trunk or a body beside it makes a little different. */
+  covered: number;
+  /** How fast it turns, to its left, in radians a second. */
+  turning: number;
+  /** How far to the left of where it faces it steps, in radians. Walking ahead, that is nothing. */
+  slant: number;
+}
+
+export interface Animal extends Motion {
+  /** Where it would come to a stop now. Others leave that free, so that it can. */
+  stopsAt: Place;
   pace: Pace;
   /** The ground that it takes up. */
   size: BodySize;
-  /** How fast it walks now, as a share of its full walk. */
-  speed: number;
-  /** How fast it turns now, to its left, in radians a second. */
-  turning: number;
   /** What it is doing, and which of the things that it can do that is. */
   deed: Deed;
   activity?: Activity;
