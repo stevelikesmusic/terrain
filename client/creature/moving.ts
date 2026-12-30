@@ -4,6 +4,7 @@ import type { Place } from '@terrain/shared/movement/walk.ts';
 import type { BodyView } from './body-view.ts';
 import { boundsOf } from './bounds.ts';
 import { easeTo } from './easing.ts';
+import type { Mind } from './mind.ts';
 import type { StandingBody } from './standing.ts';
 import { type GroundAt, Stroll, type StrollOptions } from './strolling.ts';
 
@@ -44,9 +45,9 @@ export class Moving {
     this.#reach = reachOf(standing);
   }
 
-  /** Lets time pass, in which it came here. */
-  go(seconds: number, place: Place, groundAt: GroundAt) {
-    this.#stroll.go(seconds, place, groundAt);
+  /** Lets time pass, in which it came here with this in mind. */
+  go(seconds: number, place: Place, groundAt: GroundAt, mind?: Mind) {
+    this.#stroll.go(seconds, place, groundAt, mind);
     const { volumes } = this.#stroll;
     this.#volumes = this.#easing > 0 ? easeTo(this.#volumes, volumes, seconds, SETTLES) : volumes;
     this.#easing -= seconds;

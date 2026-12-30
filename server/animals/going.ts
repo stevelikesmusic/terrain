@@ -2,6 +2,7 @@ import { type Body, gapBetween } from '@terrain/shared/movement/bodies-apart.ts'
 import type { BodySize } from '@terrain/shared/movement/body-size.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { type Animal, type Around, apart, type Motion, type Wish } from './animal.ts';
+import type { Temper } from './kinds.ts';
 import { besideAll, gapAhead } from './make-room.ts';
 import { type Aim, stopFrom, stride, turnsOn, unevenness } from './stride.ts';
 import { wayRound } from './way-round.ts';
@@ -31,12 +32,16 @@ const SIDEWAYS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, Math.PI];
  * stride after which it could still stop gently, so it slows down in time where there is no way on.
  */
 export function go(animal: Animal, wish: Wish, everyone: Around, seconds: number) {
-  const { place, size } = animal;
-  // Those too far away to be touched in this tick or the next few don't matter.
+  const { place, size, speed } = animal;
+  // One that ran is still quick on its feet until it stands.
+  animal.briskness = Math.max(wish.briskness ?? 1, speed > 0 ? animal.briskness : 1);
+  const temper = quicker(everyone.temper, animal.briskness);
+  // Those too far away to be touched before it could stop don't matter.
+  const stopsIn = (speed ** 2 * temper.gentleness * animal.pace.walkMetresPerSecond) / 2;
   const bodies = everyone.bodies.filter(
-    (one) => apart(one, place) < reachOf(one) + reachOf(size) + SEES_AHEAD,
+    (one) => apart(one, place) < reachOf(one) + reachOf(size) + SEES_AHEAD + stopsIn,
   );
-  const around = { ...everyone, bodies };
+  const around = { ...everyone, temper, bodies };
   const turn = wish.to ? turnTo(place.heading, wayRound(animal, wish.to, around)) : 0;
   const turning = limited(turn * TURNS_IN, around.temper.turnSpeed);
   const goal = { speed: speedFor(animal, wish, turn, bodies), turning };
@@ -48,6 +53,12 @@ export function go(animal: Animal, wish: Wish, everyone: Around, seconds: number
     stand(animal, isHeld ? turning : 0, around, seconds);
   }
 }
+
+const quicker = (temper: Temper, times: number): Temper => ({
+  ...temper,
+  turnSpeed: temper.turnSpeed * times,
+  gentleness: temper.gentleness / times,
+});
 
 /** How fast it would like to go: slower where it has to turn, near its goal, and behind someone. */
 function speedFor(animal: Animal, { to, share }: Wish, turn: number, bodies: readonly Body[]) {

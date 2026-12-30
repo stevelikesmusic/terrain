@@ -1,3 +1,24 @@
+/** What every kind of animal has a number for. */
+const KIND = [
+  'groupSize',
+  'homeMetres',
+  'togetherMetres',
+  'staySeconds',
+  'grazeSeconds',
+  'mouthfulSeconds',
+  'stepMetres',
+  'restSeconds',
+  'strollShare',
+  'roomMetres',
+  'noticeMetres',
+  'watchSeconds',
+  'startleSeconds',
+  'fleeShare',
+  'fleeMetres',
+  'calmSeconds',
+  'curiousMetres',
+] as const;
+
 /** Every setting the game needs. A name missing from the tuning file, or one it does not know, is a mistake. */
 export const SETTINGS = {
   sky: ['dayLightSeconds', 'nightSeconds'],
@@ -205,18 +226,25 @@ export const SETTINGS = {
   saving: ['saveEverySeconds', 'backUpEveryMinutes', 'latestBackupsToKeep', 'daysOfBackupsToKeep'],
   stride: ['sweep', 'onGround', 'crowdedSweep', 'leastReach'],
   liveliness: ['back', 'tail', 'head', 'breath', 'slither'],
-  animals: ['turnSpeed', 'gentleness', 'apartMetres', 'asideMetres', 'asideShare'],
-  grazers: [
-    'groupSize',
-    'homeMetres',
-    'togetherMetres',
-    'staySeconds',
-    'grazeSeconds',
-    'mouthfulSeconds',
-    'stepMetres',
-    'restSeconds',
-    'strollShare',
+  animals: [
+    'turnSpeed',
+    'gentleness',
+    'apartMetres',
+    'asideMetres',
+    'asideShare',
+    'briskness',
+    'calmMetresPerSecond',
+    'stillMetresPerSecond',
+    'alarmSeconds',
+    'fleeSeconds',
+    'braveSeconds',
+    'usedToSeconds',
+    'trustsAfterSeconds',
+    'boredSeconds',
   ],
+  grazers: KIND,
+  plodders: KIND,
+  peepers: KIND,
 } as const;
 
 type SettingNames = Record<string, readonly string[]>;

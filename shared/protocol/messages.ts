@@ -65,11 +65,19 @@ export interface WorldMessage {
   /** The last of this player's steps that the server has dealt with. */
   confirmed: number;
   players: Seen[];
-  animals?: Seen[];
+  animals?: SeenAnimal[];
 }
 
 /** A creature's number in the world, and where it is. */
 export type Seen = { id: number } & Place;
+
+/** An animal, and what it does with its head. */
+export interface SeenAnimal extends Seen {
+  /** It eats, with its head down. */
+  eats?: boolean;
+  /** The number of the player that it looks at. */
+  watches?: number;
+}
 
 export type ServerMessage = WelcomeMessage | WorldMessage;
 

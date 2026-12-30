@@ -100,8 +100,11 @@ export class Back {
     this.#idle = Math.sin(time * 0.8) * (1 - moving) * lively;
   }
 
-  /** `look` is how far the neck turns to look somewhere. */
-  pose(look: Turn): Pick<Pose, 'trunk' | 'turns'> {
+  /**
+   * `look` is how far the neck turns to look somewhere, and `bow` how far the front legs bend for the mouth to reach the
+   * ground, as a share of their length.
+   */
+  pose(look: Turn, bow = 0): Pick<Pose, 'trunk' | 'turns'> {
     const { trunk } = this.#rest;
     const [lively, steady] = [this.#joints(1, look), this.#joints(0, look)];
     // Beyond the front legs, the neck takes out more and more of what the steps do.
@@ -115,7 +118,12 @@ export class Back {
     const kept = this.#asLongAsAtRest(joints);
     // A heavy body has little room below it, so it rides higher when it would sink into the ground.
     const sinks = Math.max(0, ...kept.map(({ y }, i) => at(this.#rest.thick, i) - y));
-    return { turns: lively.turns, trunk: kept.map((joint) => ({ ...joint, y: joint.y + sinks })) };
+    const rear = at(this.#pairs, 0).z;
+    const bowed = kept.map((joint, i) => {
+      const share = smooth(rear, Math.max(front, rear + 0.05), at(trunk, i).z);
+      return { ...joint, y: joint.y + sinks - bow * this.#legLength * share };
+    });
+    return { turns: lively.turns, trunk: bowed };
   }
 
   /** Moves joints toward or away from the middle until each piece between them is as long as it is at rest. */

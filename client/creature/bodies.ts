@@ -6,6 +6,7 @@ import type { ScenePart } from '../view/view.ts';
 import { BodyView } from './body-view.ts';
 import { detailsFor } from './crowd.ts';
 import type { Detail } from './fineness.ts';
+import type { Mind } from './mind.ts';
 import { Moving } from './moving.ts';
 import { InSight } from './sight.ts';
 import { bestStance } from './stances.ts';
@@ -15,6 +16,8 @@ import type { GroundAt, StrollOptions } from './strolling.ts';
 export interface Living {
   place: Place;
   creature: Design;
+  /** What it does with its head. */
+  mind?: Mind;
 }
 
 export interface LivingBodies extends ScenePart {
@@ -27,6 +30,7 @@ export interface LivingBodies extends ScenePart {
 interface Body {
   creature: Design;
   place: Place;
+  mind?: Mind | undefined;
   /** Undefined until its stance is known, and for good when it can't be drawn. */
   moving?: Moving | undefined;
   view?: BodyView;
@@ -91,6 +95,7 @@ export function livingBodies(
         const known = bodies.get(id);
         if (known && isSame(known, living)) {
           known.place = living.place;
+          known.mind = living.mind;
           continue;
         }
         if (known) remove(known);
@@ -104,7 +109,7 @@ export function livingBodies(
         if (!body.moving) continue;
         try {
           // Also out of sight, or it would come into the picture in the middle of a jump.
-          body.moving.go(seconds, body.place, groundAt);
+          body.moving.go(seconds, body.place, groundAt, body.mind);
           const isSeen = sight.has(body.moving);
           if (body.view) body.view.object.visible = isSeen;
           if (isSeen) seen.push(body);

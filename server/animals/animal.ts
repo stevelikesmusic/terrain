@@ -3,10 +3,19 @@ import type { BodySize } from '@terrain/shared/movement/body-size.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import type { Footing } from './footing.ts';
 import type { Temper } from './kinds.ts';
+import type { Player } from './players.ts';
 
 export interface Spot {
   x: number;
   z: number;
+}
+
+/** What it is looking at, for devices to draw. */
+export interface Mind {
+  /** It eats, with its head down. */
+  eats?: boolean | undefined;
+  /** The number of the player that it looks at. */
+  watches?: number | undefined;
 }
 
 /** How an animal moves at one moment. */
@@ -28,6 +37,9 @@ export interface Animal extends Motion {
   pace: Pace;
   /** The ground that it takes up. */
   size: BodySize;
+  /** How many times quicker than usual it moves, until it stands again. */
+  briskness: number;
+  mind: Mind;
   /** What it is doing, and which of the things that it can do that is. */
   deed: Deed;
   activity?: Activity;
@@ -36,13 +48,21 @@ export interface Animal extends Motion {
 /** What an animal knows when it decides what to do. */
 export interface Around {
   temper: Temper;
+  /** Seconds since its group came to be. */
+  now: number;
+  /** How long this moment is. */
+  seconds: number;
   /** Where its group grazes at the moment. */
   spot: Spot;
+  /** The middle of the ground where they live. */
+  home: Spot;
   /** The others of its group. */
   mates: readonly Spot[];
   /** Where they are on their way to. */
   taken: readonly Spot[];
-  players: readonly Spot[];
+  players: readonly Player[];
+  /** The players that others of its group are running from. */
+  alarms: readonly number[];
   /** Everyone whose body it can't go through. */
   bodies: readonly Body[];
   footing: Footing;
@@ -54,12 +74,17 @@ export interface Around {
 export interface Wish {
   to?: Spot;
   share: number;
+  /** How many times quicker than usual it turns, starts and stops. */
+  briskness?: number;
+  mind?: Mind;
 }
 
 /** One thing that an animal is doing, from its start to its end. */
 export interface Deed {
   /** Where it will end up, for others to leave free. */
   readonly goal?: Spot | undefined;
+  /** The player that it runs from now, which sets off the others. */
+  readonly alarm?: number | undefined;
   /** What it wants in this tick, or undefined once it is done. */
   next(animal: Animal, around: Around, seconds: number): Wish | undefined;
 }
@@ -74,6 +99,13 @@ export interface Activity {
 }
 
 export const STANDS: Wish = { share: 0 };
+
+/** The nearest of these to here. */
+export const nearestTo = <T extends Spot>(here: Spot, spots: readonly T[]) =>
+  spots.reduce<T | undefined>(
+    (best, one) => (best && apart(here, best) <= apart(here, one) ? best : one),
+    undefined,
+  );
 
 export const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
