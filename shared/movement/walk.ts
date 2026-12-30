@@ -1,6 +1,6 @@
 import { nearestTrunk } from '../world/trunks.ts';
 import map from '../world/valley.json' with { type: 'json' };
-import { besideBodies, bodiesNear, entersBody, roundBodies } from './around-bodies.ts';
+import { besideBodies, bodiesNear, entersBody, roundBodies, wayOut } from './around-bodies.ts';
 import { outOfTrunk } from './around-trunks.ts';
 import type { Body } from './bodies-apart.ts';
 import type { BodySize } from './body-size.ts';
@@ -34,6 +34,8 @@ export interface Pace {
 
 /** A tick is walked in pieces no longer than this, so that no speed carries a creature through a trunk. */
 const LONGEST_PIECE = 0.1;
+/** A creature that gets no further than this share of its step is held by something. */
+const HARDLY_MOVES = 0.5;
 
 /**
  * One tick of movement. The server and the client both use this, so the client can predict what the server will say.
@@ -62,15 +64,22 @@ export function walk(
   for (let i = 0; i < pieces; i++) {
     const trunk = trunkBy(place, pace);
     const way = roundBodies(place, straight, near, trunk, { room, turnAsideMetres });
-    const next = {
-      x: place.x + (way.x * length) / pieces,
-      z: place.z + (way.z * length) / pieces,
-      heading: Math.atan2(way.x, way.z),
+    const at = place;
+    const stepTo = ({ x, z }: { x: number; z: number }) => {
+      const next = {
+        x: at.x + (x * length) / pieces,
+        z: at.z + (z * length) / pieces,
+        heading: Math.atan2(x, z),
+      };
+      return inside(besideBodies(at, next, near, room, limitOf(pace)), pace);
     };
-    const free = inside(besideBodies(place, next, near, room, limitOf(pace)), pace);
+    const free = stepTo(way);
+    const isStuck = Math.hypot(free.x - at.x, free.z - at.z) < (HARDLY_MOVES * length) / pieces;
+    // Something behind it, such as a trunk, may hold it in a body that has walked into it.
+    const next = isStuck ? (wayOut(at, near, room, stepTo) ?? free) : free;
     // Between things that leave no way through, it waits.
-    if (entersBody(place, free, near, room)) return place;
-    place = free;
+    if (entersBody(at, next, near, room)) return at;
+    place = next;
   }
   return place;
 }

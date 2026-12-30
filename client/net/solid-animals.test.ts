@@ -1,3 +1,4 @@
+import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { type Body, gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
@@ -7,13 +8,13 @@ import { Animals } from '../../server/animals/animals.ts';
 import { kinds } from '../../server/animals/kinds.ts';
 import { gettingAbout } from '../../server/getting-about.ts';
 import { World } from '../../server/world.ts';
+import { different } from '../testing/moving/different.ts';
 import { Company } from './company.ts';
 
 const TICK = 1 / tuning.connection.ticksPerSecond;
 const FRAME = 1 / 60;
 const paceOf = gettingAbout(tuning);
 const pace = paceOf(starter);
-const { roomMetres: room = 0 } = pace;
 
 /** The same uneven numbers from 0 to 1 every time. */
 function chances(seed: number) {
@@ -30,8 +31,27 @@ interface Link {
   uneven: number;
 }
 
+interface Chase {
+  link: Link;
+  run: boolean;
+  seed: number;
+  seconds: number;
+  design?: Design;
+  /** Keys and the stick push fully, also at an animal that is close. Otherwise the player eases off beside it. */
+  isFull?: boolean;
+}
+
 /** One player on a real device chases the nearest animal of a real server for a while. Says what each frame shows. */
-function chase({ delay, uneven }: Link, run: boolean, seed: number, seconds: number) {
+function chase({
+  link: { delay, uneven },
+  run,
+  seed,
+  seconds,
+  design = starter,
+  isFull = false,
+}: Chase) {
+  const pace = paceOf(design);
+  const { roomMetres: room = 0 } = pace;
   const chance = chances(seed);
   const animals = new Animals(kinds, { tuning, paceOf, chance });
   const world = new World({
@@ -59,7 +79,7 @@ function chase({ delay, uneven }: Link, run: boolean, seed: number, seconds: num
   const welcome = {
     ...world.join({ x: 2, z: 24, heading: 0 }, pace),
     ...{ turn: 1, friendsBehindSeconds: tuning.connection.friendsBehindSeconds },
-    ...{ sky: tuning.sky, creature: starter, animals: animals.looks },
+    ...{ sky: tuning.sky, creature: design, animals: animals.looks },
   };
   down.post(() => company.hear(welcome, now));
   const size = animals.looks[0]?.size;
@@ -84,15 +104,15 @@ function chase({ delay, uneven }: Link, run: boolean, seed: number, seconds: num
     // The first moments are for getting to know the network.
     const isOff = frame > 60 && before && near;
     const push = isOff ? { x: near.x - before.x, z: near.z - before.z, run } : still;
-    const long = Math.max(1, Math.hypot(push.x, push.z));
+    const long = Math.max(isFull ? 0.001 : 1, Math.hypot(push.x, push.z));
     const steps = company.pass(FRAME, { x: push.x / long, z: push.z / long, run }, now);
     if (steps) up.post(() => world.receive(welcome.you, steps));
     const you = company.you();
-    if (you && isOff) frames.push({ you, gap: gapTo(you, near), far: far(you, near) });
+    if (you && isOff) frames.push({ you, gap: gapTo(you, near, room), far: far(you, near) });
   }
   return frames;
 }
-const gapTo = (place: Place, body: Body) =>
+const gapTo = (place: Place, body: Body, room: number) =>
   gapBetween({ ...place, behind: 0, ahead: 0, room }, body);
 const far = (a: Place | undefined, b: Place) => (a ? Math.hypot(a.x - b.x, a.z - b.z) : 0);
 
@@ -106,7 +126,7 @@ describe.each([
     ['at a walk', false],
     ['at a run', true],
   ])('%s', (_, run) => {
-    const days = [1, 2, 3].map((seed) => chase(link, run, seed, 30));
+    const days = [1, 2, 3].map((seed) => chase({ link, run, seed, seconds: 30 }));
     const all = days.flat();
 
     test('nobody sees their creature in the animal, but for a moment when it could not know they were there', () => {
@@ -134,5 +154,17 @@ describe.each([
         expect(Math.max(...moves)).toBeLessThan(most * 1.1);
       }
     });
+  });
+});
+
+describe('running after an animal over a slow link, past trees too', () => {
+  // On long legs, with the longest tail, and with a big head.
+  test.each([3, 8, 9])('a body of another shape is never held in it (%s)', (n) => {
+    const design = different[n];
+    const link = { delay: 0.12, uneven: 0.01 };
+    for (let seed = 1; seed <= 24; seed++) {
+      const frames = chase({ link, run: true, seed, seconds: 20, design, isFull: true });
+      expect(Math.min(...frames.map(({ gap }) => gap))).toBeGreaterThan(-0.25);
+    }
   });
 });

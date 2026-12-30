@@ -90,6 +90,33 @@ export const entersBody = (from: Place, to: Place, bodies: readonly Body[], room
     return Math.round(deeper / HARDLY) > 0;
   });
 
+/** So many ways out are tried, evenly all round. */
+const WAYS_OUT = 16;
+
+/**
+ * Where a creature gets to that takes the way which leads it furthest out of the bodies that have walked into it, given
+ * where a step each way leads. Undefined when it is in none of them, or no way leads out.
+ */
+export function wayOut(
+  from: Place,
+  bodies: readonly Body[],
+  room: number,
+  stepTo: (way: Way) => Place,
+): Place | undefined {
+  const depth = (place: Place) =>
+    Math.max(0, ...bodies.map((body) => body.room + room - far(place, partOf(place, body, room))));
+  let best: Place | undefined;
+  let least = depth(from) - HARDLY;
+  for (let i = 0; i < WAYS_OUT; i++) {
+    const turn = (2 * Math.PI * i) / WAYS_OUT;
+    const to = stepTo({ x: Math.sin(turn), z: Math.cos(turn) });
+    if (depth(to) >= least || entersBody(from, to, bodies, room)) continue;
+    best = to;
+    least = depth(to);
+  }
+  return best;
+}
+
 const nearestAllowed = (from: Place, body: Body, room: number) =>
   Math.min(body.room + room, far(from, partOf(from, body, room)));
 
