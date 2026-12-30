@@ -53,16 +53,13 @@ export function fill(
   part: 'matrix' | 'shadow' = 'matrix',
 ) {
   const shares = mesh.geometry.getAttribute('window') as InstancedBufferAttribute;
-  const roots = mesh.geometry.getAttribute('root') as InstancedBufferAttribute;
   mesh.count = entries.length;
   for (const [i, { plant, window }] of entries.entries()) {
     const placed = plants[plant] as Placed;
     mesh.setMatrixAt(i, placed[part]);
     shares.setXYZW(i, ...window, placed.x, placed.z);
-    roots.setX(i, placed.matrix.elements[13] as number);
   }
   mesh.instanceMatrix.needsUpdate = true;
   shares.needsUpdate = true;
-  roots.needsUpdate = true;
   mesh.visible = entries.length > 0;
 }

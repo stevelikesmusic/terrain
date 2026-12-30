@@ -1,8 +1,0 @@
-{
-  "grass": { "flat": 0.85, "aside": 0.9, "reachMetres": 0 },
-  "flowers": { "lean": 1.2, "reachMetres": 0 },
-  "ferns": { "lean": 0.9, "reachMetres": 0.3 },
-  "bigleaves": { "lean": 0.8, "reachMetres": 0.7 },
-  "bushes": { "lean": 0.5, "reachMetres": 0.8 },
-  "saplings": { "lean": 1.3, "reachMetres": 1 }
-}

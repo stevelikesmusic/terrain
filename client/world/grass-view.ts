@@ -26,7 +26,7 @@ import { cellsInSight } from './grass-cells.ts';
 import type { View } from './plant-choice.ts';
 import { linear, type Scene, swayed } from './plant-materials.ts';
 import { shining } from './shine.ts';
-import { trodden } from './touch/bend.ts';
+import { trodden } from './touch/trodden.ts';
 import { chance } from './sky-light.ts';
 
 /* The grass: tufts that stay where they are in the world. */
