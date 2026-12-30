@@ -1,22 +1,12 @@
 # Next task for `builder`: animals that notice you, of three kinds
 
-You build the creatures of Terrain. Your worktree is `terrain-own-walk`. In the game so far: four grazers that wander, graze and rest
-([73](https://github.com/stevelikesmusic/terrain/pull/73)), cheaper bodies ([75](https://github.com/stevelikesmusic/terrain/pull/75)), and
-animals that are solid ([77](https://github.com/stevelikesmusic/terrain/pull/77)). Your handoff is
-[in the comments of 83](https://github.com/stevelikesmusic/terrain/pull/83#issuecomment-8224530579).
+You build the creatures of Terrain. Your worktree is `terrain-own-walk`. In the game so far: four grazers that wander, graze and rest,
+are solid, and slow down in time ([85](https://github.com/stevelikesmusic/terrain/pull/85)). Read your handoff first:
+[in the comments of 86](https://github.com/stevelikesmusic/terrain/pull/86#issuecomment-8231109183).
 
-**First, what is still open.** If `reviewer` asks for changes, make them before anything else, in this order. `leader` merges them.
-- [83](https://github.com/stevelikesmusic/terrain/pull/83): a player at the edge of the valley loses their place. Urgent.
-- [81](https://github.com/stevelikesmusic/terrain/pull/81): nobody is held between a tree and an animal on a slow link. Approved, and read by
-  `leader`. Once 83 is merged, bring main in: they conflict in `around-bodies.test.ts`, so keep the tests of both. Then tell `leader`.
-- [80](https://github.com/stevelikesmusic/terrain/pull/80): tails bend round trunks. The user wants to move on from it, so no more polishing. What
-  isn't perfect waits for a later round on collisions.
-
-**Then a small pull request, before the new kinds: animals never stop dead.** `builder-2`'s solid saplings wait for it. `going.ts` sets the
-speed to 0 at once when an animal has no way on, for example with a trunk ahead and a mate behind. The test "never jump, spin on the spot,
-or start or stop suddenly" finds that with saplings, and with other seeds also without them (seed 7: 21 hard stops, seed 10: 1). An animal
-should see it coming and slow down gently, or find another way. Let the test try more seeds, and don't weaken it. `builder-2` puts the
-measurements and two fixes that failed in the draft pull request for `b2-solid-saplings`. Check yours with that branch too.
+**First, [86](https://github.com/stevelikesmusic/terrain/pull/86):** nobody is held still in an animal while there is a way out. `leader` has read it
+and approves. If `reviewer` asks for changes, make them before anything else, because the solid saplings and swimming wait for it. `leader`
+merges it. Until then, start the new work from `main` on a branch of its own.
 
 **Why:** the user wants animals in the valley before friends' creatures, and liked the first four: "This is looking good."
 
@@ -34,10 +24,13 @@ Keep `dist-before` and `dist-after` in `tmp-look/` until then. Making bodies che
 - Heads down to graze, heads up when a creature comes near, eyes and head turned towards it. Then they stay, step away or run, by how
   near and how fast you come. One that runs sets off the others. They calm down after a while.
 - A frightened one never gets stuck at water, at trees or behind another animal.
+  That includes an animal between a tree and a player who stays there: today it can be held until the player leaves
+  ([numbers](https://github.com/stevelikesmusic/terrain/pull/85#issuecomment-8231028892), and `reviewer` has a test).
+- Solid saplings come in soon ([82](https://github.com/stevelikesmusic/terrain/pull/82)). Check running away with that branch too.
 - Three kinds that differ at a glance in shape, size, pace and temper: for example a shy, quick one in small herds, a large slow one that
   hardly cares, and a small curious one that comes a little closer if you stand still. Each lives in another zone. About 12 in all.
-- Following an animal closely at a walk, a player can't quite catch it now. The user is asked whether that feels right, and `leader` tells you
-  the answer. Pace and temper are numbers for each kind, so it can differ between them.
+- Following an animal closely at a walk, a player can't quite catch it. The user is happy with that, so the grazers keep their pace. Pace and
+  temper are numbers for each kind.
 - Show the user pictures of the three kinds in the pull request, since taste decides here.
 
 ## For all of them
@@ -47,8 +40,7 @@ Keep `dist-before` and `dist-after` in `tmp-look/` until then. Making bodies che
 - The server decides, and a device only draws. Numbers live in the tuning file. Chance comes from outside.
 - **Child safety:** nobody is hurt, chased to exhaustion or eaten, and nothing hints at breeding. Animals don't follow a child who
   walks away.
-- `builder-2` is making grass respond to touch. You agreed that `BodyView` hands over `{ object, volumes }`, for players and animals
-  alike, for the grass in [78](https://github.com/stevelikesmusic/terrain/pull/78).
+- Grass parts for animals as it does for players, by the `{ object, volumes }` of `BodyView`. Keep that for the new kinds.
 - An animal that can't be drawn never stops the game.
 
 Not in this task: friends' creatures, predators, food that runs out, health, sound, names, fish, insects.
