@@ -163,3 +163,15 @@ test('any body that stops has every foot down again within a second, and leaves 
   };
   await fc.assert(fc.property(randomDesign, stops), randomRuns(30));
 });
+
+test('the feet of nearly any body hardly ever slip, however it goes', async () => {
+  const bodies = await fc.sample(randomDesign, { numRuns: 60, seed: 5 });
+  const slipped = bodies.flatMap((design) => {
+    if (quickStanding(design).carriedBy === 'belly') return [];
+    const { go } = creature(design);
+    const all = [...go(1, 0), ...go(1, 1.2), ...go(1, -1.9), ...go(1, 0, true), ...go(1)];
+    return slides(all).map((metres) => metres > 0.003);
+  });
+  expect(slipped.length).toBeGreaterThan(5000);
+  expect(slipped.filter(Boolean).length / slipped.length).toBeLessThan(0.02);
+});

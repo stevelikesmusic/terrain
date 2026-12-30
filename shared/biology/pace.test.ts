@@ -2,6 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import type { Design } from '../design/format.ts';
 import { starter } from '../design/starter.ts';
+import { stanceOf } from '../movement/stance.ts';
 import { change, partsOf, tuning, withoutParts } from '../testing/bodies.ts';
 import { randomDesign } from '../testing/random-designs.ts';
 import { randomRuns } from '../testing/random-runs.ts';
@@ -31,6 +32,17 @@ describe('a body goes at a pace of its own', () => {
     const paces = [withLegs(800), starter, withLegs(320), legless].map((one) => run(one));
     expect(paces).toEqual(paces.toSorted((a, b) => b - a));
     expect(new Set(paces).size).toBe(4);
+  });
+
+  test('legs that cannot carry a body do not make it faster: it slides on its belly', () => {
+    const onlyFront = change(withoutParts(starter, 'tail'), (d) => {
+      const [rear, front] = partsOf(d, 'leg').toSorted((a, b) => a.along - b.along);
+      d.parts = d.parts.filter((part) => part !== rear && part.on !== rear?.id);
+      Object.assign(front ?? {}, { along: 95 });
+    });
+    expect(stanceOf(onlyFront).carriedBy).toBe('belly');
+    const lively = { ...settings, pace: { ...settings.pace, slowestShare: 0.1 } };
+    expect(run(onlyFront, lively) / run(withoutParts(legless, 'tail'), lively)).toBeCloseTo(1, 1);
   });
 
   test('a creature that cannot breathe well on land is slower', () => {
@@ -69,9 +81,9 @@ describe('a body goes at a pace of its own', () => {
 test('with the numbers the game ships with, no body is dull to play, and very different bodies feel different', async () => {
   const isLively = (design: Design) => {
     const pace = paceOf(design, tuning);
-    // Twice as slow as the first creature is what the user found too slow.
-    expect(pace.runMetresPerSecond).toBeGreaterThanOrEqual(4);
-    expect(pace.walkMetresPerSecond).toBeGreaterThanOrEqual(1.5);
+    // The user found 4 and 1.5 very slow.
+    expect(pace.runMetresPerSecond).toBeGreaterThan(4.5);
+    expect(pace.walkMetresPerSecond).toBeGreaterThan(1.7);
   };
   await fc.assert(fc.property(randomDesign, isLively), randomRuns(200));
   expect(run(withLegs(800), tuning)).toBeGreaterThan(run(starter, tuning) * 1.2);
