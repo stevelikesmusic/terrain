@@ -35,8 +35,6 @@ interface Connection {
   /** The player's number in the world. */
   id: number;
   device: Device;
-  /** What the page calls itself. */
-  page: string | undefined;
   /** Sent with the last check, and undefined once it has come back. Only a device that reads can send it back. */
   unanswered?: string | undefined;
 }
@@ -102,20 +100,16 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
-  const letIn = (
-    socket: WebSocket,
-    { device, page }: Omit<Connection, 'id'>,
-    place: Place | undefined,
-  ) => {
+  const letIn = (socket: WebSocket, device: Device, place: Place | undefined) => {
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
       connections.delete(old);
-      connections.set(socket, { id: connection.id, device, page });
+      connections.set(socket, { id: connection.id, device });
       sendAway(old, PLAYING_ELSEWHERE);
       return world.joinAgain(connection.id);
     }
     const welcome = world.join(place);
-    connections.set(socket, { id: welcome.you, device, page });
+    connections.set(socket, { id: welcome.you, device });
     return welcome;
   };
   signIn.onRefused(() => {
@@ -152,19 +146,13 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       return;
     }
     const { player } = device;
-    const { page, isAgain, shown } = readAsk(query);
-    const theirs = [...connections.values()].filter((playing) => playing.device.player === player);
-    const isPlaying = theirs.length > 0;
-    let turn: number | undefined;
-    let isOld = false;
-    if (!isAgain) turn = turns.open(player, page);
-    else {
-      turn = shown ?? turns.turnOf(player, page);
-      // Without a turn, nobody knows whether this page is the newest. It may play while no other one does, and goes on
-      // without a turn, so that any other one can come back.
-      if (turn === undefined) isOld = theirs.some((playing) => !page || playing.page !== page);
-      else isOld = !turns.mayComeBack(player, turn, page);
-    }
+    const isPlaying = [...connections.values()].some((playing) => playing.device.player === player);
+    const { page, turn: shown, openedMsAgo } = readTicket(query);
+    const isAgain = shown !== undefined || openedMsAgo !== undefined;
+    const turn = isAgain
+      ? (shown ?? turns.missedBy(player, page, openedMsAgo ?? Number.NaN))
+      : turns.open(player, page);
+    const isOld = isAgain && !turns.mayComeBack(player, turn, page);
     sockets.handleUpgrade(request, connection, head, (socket) => {
       if (isOld) {
         socket.on('error', () => socket.terminate());
@@ -173,15 +161,12 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       }
       if (!isPlaying && connections.size >= options.mostPlayers) {
         socket.on('error', () => socket.terminate());
-        sendAway(socket, WORLD_FULL, String(turn ?? ''));
+        sendAway(socket, WORLD_FULL, String(turn));
         return;
       }
       const { friendsBehindSeconds, sky } = options;
-      const welcome = letIn(socket, { device, page }, place);
-      send(socket, {
-        ...{ ...welcome, friendsBehindSeconds, sky, creature },
-        ...(turn === undefined ? {} : { turn }),
-      });
+      const welcome = letIn(socket, device, place);
+      send(socket, { ...welcome, turn, friendsBehindSeconds, sky, creature });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
         if (!playing) return;
@@ -229,15 +214,17 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
   return saveAll;
 }
 
-/** What a page says about itself when it joins. A page without a name is no other page. */
-function readAsk(query: string | undefined) {
+/** What a page says about itself when it joins. It shows a turn, or how long ago it was opened, only when it joins again. */
+function readTicket(query: string | undefined) {
   const asked = new URLSearchParams(query);
-  const shown = asked.get('turn');
+  const number = (name: string) => {
+    const text = asked.get(name);
+    return text === null ? undefined : text === '' ? Number.NaN : Number(text);
+  };
   return {
     page: asked.get('page')?.slice(0, MOST_PAGE_NAME) || undefined,
-    /** Whether it joins again by itself, and nobody just opened it. */
-    isAgain: asked.has('again') || shown !== null,
-    shown: shown === null ? undefined : Number(shown),
+    turn: number('turn'),
+    openedMsAgo: number('again'),
   };
 }
 

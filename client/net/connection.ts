@@ -29,6 +29,8 @@ const MOST_SILENT_MS = 4000;
 export interface Ticket {
   /** What the page calls itself. */
   page: string;
+  /** When somebody opened it, by this device's clock. */
+  openedAt: number;
   /** What the server gave it for being opened, once that has arrived. */
   turn: string | null;
 }
@@ -38,14 +40,14 @@ export interface Ticket {
  * again: the ticket it had then. Without one, the player goes on here instead of on any other device.
  */
 export function joinWorld({ onMessage, onState }: ConnectionEvents, before?: Ticket) {
-  const ticket: Ticket = before ?? { page: randomName(), turn: null };
+  const ticket: Ticket = before ?? { page: randomName(), openedAt: Date.now(), turn: null };
   let isAgain = before !== undefined;
   let socket: WebSocket | undefined;
   let retryMs = FIRST_RETRY_MS;
 
   const join = () => {
     const asked = new URLSearchParams({ page: ticket.page });
-    if (isAgain) asked.set('again', '');
+    if (isAgain) asked.set('again', String(openedMsAgo(ticket)));
     if (isAgain && ticket.turn !== null) asked.set('turn', ticket.turn);
     isAgain = true;
     const current = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/world?${asked}`);
@@ -62,7 +64,7 @@ export function joinWorld({ onMessage, onState }: ConnectionEvents, before?: Tic
       if (code === CLOSED_BECAUSE.playingElsewhere) onState('elsewhere');
       else if (code === CLOSED_BECAUSE.signedOut) onState('signed out');
       else {
-        if (code === CLOSED_BECAUSE.worldFull) ticket.turn = reason || null;
+        if (code === CLOSED_BECAUSE.worldFull) ticket.turn = reason;
         onState(code === CLOSED_BECAUSE.worldFull ? 'full' : 'lost');
         setTimeout(again, retryMs);
         retryMs = Math.min(LAST_RETRY_MS, retryMs * 2);
@@ -76,7 +78,7 @@ export function joinWorld({ onMessage, onState }: ConnectionEvents, before?: Tic
       onMessage(message);
       if (message.type !== 'welcome') return;
       log('joined the world');
-      ticket.turn = message.turn === undefined ? null : String(message.turn);
+      ticket.turn = String(message.turn);
       retryMs = FIRST_RETRY_MS;
       onState('playing');
     });
@@ -100,6 +102,14 @@ export function joinWorld({ onMessage, onState }: ConnectionEvents, before?: Tic
     ticket,
   };
 }
+
+/**
+ * Only a length of time, so it doesn't matter which time this device thinks it is. One clock may stand still while the
+ * device sleeps, and the other may be put back. The longer time is the safe one: a page that seems too new could take
+ * the game over.
+ */
+const openedMsAgo = ({ openedAt }: Ticket) =>
+  Math.round(Math.max(performance.now(), Date.now() - openedAt));
 
 /** Different for every page. `randomUUID` is missing on a home network without https. */
 const randomName = () => crypto.getRandomValues(new Uint32Array(3)).join('-');

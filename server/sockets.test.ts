@@ -556,17 +556,19 @@ describe('a page that joins again by itself', () => {
   });
 
   describe('and never learned its turn, since the first answer got lost', () => {
-    /** `page` is what a page calls itself. It says whether it joins again. */
+    /** `page` is what a page calls itself. */
     const opened = (cookie: string, page: string) =>
       connect({ headers: { cookie } }, `/world?page=${page}`);
-    const retries = (cookie: string, page: string, turn = '') =>
-      connect({ headers: { cookie } }, `/world?page=${page}&again${turn && `&turn=${turn}`}`);
+    /** Joining again, a page says how many milliseconds ago it was opened. */
+    const retries = (cookie: string, page: string, ago: unknown) =>
+      connect({ headers: { cookie } }, `/world?page=${page}&again=${ago}`);
+    const MINUTE = 60_000;
 
     test('takes the place of its own old connection, and gets the turn that it missed', async () => {
       const { cookie } = newDevice();
       const first = opened(cookie, 'phone');
       await isIn(first);
-      const next = retries(cookie, 'phone');
+      const next = retries(cookie, 'phone', MINUTE);
       await isIn(next);
       const [missed] = first.messages;
       expect(missed).toMatchObject({ type: 'welcome', turn: expect.any(Number) });
@@ -576,45 +578,54 @@ describe('a page that joins again by itself', () => {
     test.each([
       ['heard its first try', true],
       ['never heard of it', false],
-    ])('does not take the game from another device when the server %s', async (_, isHeard) => {
+    ])('does not take the game from a page opened later when the server %s', async (_, isHeard) => {
       const { player, cookie } = newDevice();
       if (isHeard) await isIn(opened(cookie, 'phone'));
       const tablet = opened(newDevice(player).cookie, 'tablet');
       await isIn(tablet);
-      await isRefused(retries(cookie, 'phone'));
+      await isRefused(retries(cookie, 'phone', MINUTE));
       expect(tablet.state()).toBe('open');
     });
 
-    test('gets in when nobody plays, also with every later try, until the other device comes back', async () => {
+    test('keeps the game when a page opened earlier comes back', async () => {
       const { player, cookie } = newDevice();
       const other = newDevice(player).cookie;
-      const tablet = opened(other, 'tablet');
-      const welcome = await tablet.until(() => tablet.messages[0]);
-      const { turn } = welcome as { turn: number };
+      const tablet = await open(other);
       tablet.socket.close();
       await tablet.until(() => tablet.state() === 'closed');
-
-      const phone = retries(cookie, 'phone');
+      const phone = retries(cookie, 'phone', 0);
       await isIn(phone);
-      const later = retries(cookie, 'phone');
-      await isIn(later);
-      await phone.until(() => phone.state() === 'closed');
-
-      const back = retries(other, 'tablet', String(turn));
-      await isIn(back);
-      await later.until(() => later.state() === 'closed');
-      expect(later.closedWith()).toBe(PLAYING_ELSEWHERE);
+      await isRefused(again(other, tablet.turn));
+      expect(phone.state()).toBe('open');
     });
 
-    test('is not taken for a page of another player that calls itself the same', async () => {
-      const [fern, moss] = [newDevice(), newDevice()];
-      const theirs = opened(moss.cookie, 'phone');
-      await isIn(theirs);
-      const { cookie } = newDevice(fern.player);
-      await isIn(opened(cookie, 'tablet'));
-      await isRefused(retries(fern.cookie, 'phone'));
-      expect(theirs.state()).toBe('open');
+    test('is known from its first retry on, however long ago it says it was opened', async () => {
+      const { cookie } = newDevice();
+      const first = retries(cookie, 'phone', 0);
+      await isIn(first);
+      const second = retries(cookie, 'phone', MINUTE);
+      await isIn(second);
+      expect(second.messages[0]).toEqual(first.messages[0]);
     });
+
+    test('is not taken for another page without a name, or for one of another player', async () => {
+      const { player, cookie } = newDevice();
+      await isIn(opened(newDevice().cookie, 'phone'));
+      const nameless = await open(newDevice(player).cookie);
+      await isRefused(retries(cookie, '', MINUTE));
+      await isRefused(retries(cookie, 'phone', MINUTE));
+      expect(nameless.state()).toBe('open');
+    });
+
+    test.each(['', 'junk', '-1000', '-1e400'])(
+      'does not get in when it says it was opened "%s" ms ago and another page plays',
+      async (ago) => {
+        const { player, cookie } = newDevice();
+        const tablet = await open(newDevice(player).cookie);
+        await isRefused(retries(cookie, 'phone', ago));
+        expect(tablet.state()).toBe('open');
+      },
+    );
   });
 
   test('keeps its turn from when it was opened while it waits for a full world', async () => {
