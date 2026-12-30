@@ -2,6 +2,7 @@ import type { Design } from '@terrain/shared/design/format.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import type { BodyView } from './body-view.ts';
+import { boundsOf } from './bounds.ts';
 import { easeTo } from './easing.ts';
 import type { StandingBody } from './standing.ts';
 import { type GroundAt, Stroll, type StrollOptions } from './strolling.ts';
@@ -17,10 +18,22 @@ export class Moving {
   #volumes: Volume[] = [];
   /** How long it still takes to get to a new pose. */
   #easing = 0;
+  #reach = 0;
 
   constructor(design: Design, standing: StandingBody, options: StrollOptions = {}) {
     this.design = design;
     this.#stroll = new Stroll(standing, options);
+    this.#reach = reachOf(standing);
+  }
+
+  /** Where it is in the world, once it has gone somewhere. */
+  get at() {
+    return this.#stroll.at;
+  }
+
+  /** How far its body reaches from there at most, in metres. */
+  get reach() {
+    return this.#reach;
   }
 
   /** Goes softly to a better way to stand, once that is known. */
@@ -28,6 +41,7 @@ export class Moving {
     // On a quick computer, it can be found before the creature was ever drawn. Then there is nothing to go from.
     this.#easing = this.#volumes.length > 0 ? SETTLES_FOR_SECONDS : 0;
     this.#stroll.take(standing);
+    this.#reach = reachOf(standing);
   }
 
   /** Lets time pass, in which it came here. */
@@ -43,4 +57,10 @@ export class Moving {
     view.object.quaternion.copy(this.#stroll.turn);
     view.draw(this.design, this.#volumes);
   }
+}
+
+/** From the ground under its middle to its furthest end, whichever way it bends. */
+function reachOf({ volumes }: StandingBody) {
+  const { back, front, top } = boundsOf(volumes);
+  return front - back + top;
 }
