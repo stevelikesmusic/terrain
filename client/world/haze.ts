@@ -15,6 +15,8 @@ import {
 } from 'three/tsl';
 import { Color, type Node, Vector3 } from 'three/webgpu';
 import counts from './plant-counts.json' with { type: 'json' };
+import { waterAir } from './water-air.ts';
+import water from './water.json' with { type: 'json' };
 
 /**
  * High's air: thicker low down than high up, so that the forest has depth and the ridge stands clear, and lit up
@@ -34,10 +36,18 @@ export function makeHaze() {
     .oneMinus()
     .mul(0.92);
   const up = normalize(positionWorldDirection);
+  // Under water, the same color fills everything that is far: brighter toward the surface than toward the bed.
+  const murk = (direction: Node<'vec3'>) =>
+    air.mul(mix(0.6, 1.35, smoothstep(-0.5, 0.8, direction.y)));
+  const murkAmount = exp(length(view).mul(-water.murkPerMetre)).oneMinus();
+  const { under } = waterAir;
   return {
     /** For every material that the air is in front of. */
-    fogNode: fog(toward(normalize(view)), amount),
-    background: mix(toward(up), air, smoothstep(0, 0.35, up.y)),
+    fogNode: fog(
+      mix(toward(normalize(view)), murk(normalize(view)), under),
+      mix(amount, murkAmount, under),
+    ),
+    background: mix(mix(toward(up), air, smoothstep(0, 0.35, up.y)), murk(up), under),
     /** The sky's color, the light's, and where the light is. */
     show(sky: Color, lamp: Color, from: Vector3, strength: number) {
       air.value.copy(sky);

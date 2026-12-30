@@ -13,6 +13,8 @@ export interface CameraPlace {
 }
 const USUAL_PLACE: CameraPlace = { looksAtMetres: 1.5, awayMetres: 7 };
 const LEAST_ABOVE_GROUND = 0.5;
+/** Metres that it keeps from the surface of water, so that no picture is half in it. */
+const CLEAR_OF_SURFACE = 0.2;
 /** How steeply it looks down, in radians. */
 const USUAL_TILT = 0.12;
 const LEAST_TILT = -0.1;
@@ -24,6 +26,7 @@ const SWING = 0.8;
 export class FollowCamera {
   #looking = 0;
   #tilt = USUAL_TILT;
+  #under = false;
   #place: CameraPlace;
 
   constructor(place = USUAL_PLACE) {
@@ -56,10 +59,11 @@ export class FollowCamera {
     this.#looking += shortWay - left;
   }
 
-  /** Where the camera is, and what it looks at, for a creature here. */
+  /** Where the camera is, and what it looks at, for a creature here. `waterAt` is the height of any water's surface. */
   behind(
     { x, z }: Place,
     groundAt: (x: number, z: number) => { height: number },
+    waterAt?: (x: number, z: number) => number | undefined,
   ): { from: Point; at: Point } {
     const { looksAtMetres, awayMetres } = this.#place;
     const at = { x, y: groundAt(x, z).height + looksAtMetres, z };
@@ -69,7 +73,25 @@ export class FollowCamera {
       y: at.y + Math.sin(this.#tilt) * awayMetres,
       z: z - Math.cos(this.#looking) * across,
     };
-    from.y = Math.max(from.y, groundAt(from.x, from.z).height + LEAST_ABOVE_GROUND);
+    const floor = groundAt(from.x, from.z).height + LEAST_ABOVE_GROUND;
+    from.y = this.#clearOfWater(Math.max(from.y, floor), floor, waterAt?.(from.x, from.z));
     return { from, at };
+  }
+
+  /**
+   * This height, or the nearest one that is clear of the water's surface. It changes sides only once it is well past
+   * the other, so that a creature that bobs does not take it in and out.
+   */
+  #clearOfWater(y: number, floor: number, level: number | undefined): number {
+    if (level === undefined) {
+      this.#under = false;
+      return y;
+    }
+    const [over, below] = [level + CLEAR_OF_SURFACE, level - CLEAR_OF_SURFACE];
+    if (y > over) this.#under = false;
+    if (y < below) this.#under = true;
+    // Too shallow to get under.
+    if (below < floor) this.#under = false;
+    return this.#under ? Math.min(y, below) : Math.max(y, over);
   }
 }

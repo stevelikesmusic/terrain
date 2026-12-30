@@ -26,6 +26,9 @@ import { SHADOWS_ONLY, shadowCentre } from './shadow-place.ts';
 import { shine } from './shine.ts';
 import { chance, lightAt, starAt, type Triple } from './sky-light.ts';
 import { vividly } from './vivid-light.ts';
+import { waterAir } from './water-air.ts';
+import { sunken } from './water-light.ts';
+import water from './water.json' with { type: 'json' };
 
 /** Metres from the camera to the sun, moon and stars: beyond the whole valley, and short of what is cut off. */
 const FAR = 850;
@@ -97,7 +100,12 @@ function drift(clouds: InstancedMesh, seconds: number) {
 }
 
 /** The sun, moon, stars and clouds, and the light they give, by the server's time unless it is held still. */
-export function skyView(heldAt: number | undefined, told: () => SkyLengths | undefined): ScenePart {
+export function skyView(
+  heldAt: number | undefined,
+  told: () => SkyLengths | undefined,
+  /** How far under water the camera is, if it is. */
+  depthAt: (place: { x: number; y: number; z: number }) => number | undefined,
+): ScenePart {
   const lamp = new DirectionalLight();
   const fill = new HemisphereLight(0xffffff, 0x6b7a4a);
   const background = new Color();
@@ -129,6 +137,8 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
     lamp.position.copy(toLight).multiplyScalar(SHADOW_FROM).add(lamp.target.position);
   };
 
+  let page: HTMLElement | undefined;
+
   /** High's own air, which Low does without. */
   let air: ReturnType<typeof makeHaze> | undefined;
 
@@ -136,9 +146,17 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
   const faraway = new Group().add(sun, moon, stars);
   const object = new Group().add(lamp, lamp.target, fill, faraway, clouds);
 
-  const show = (seconds: number, lengths: SkyLengths) => {
+  const show = (seconds: number, lengths: SkyLengths, depth?: number) => {
     const plain = lightAt(seconds, lengths);
-    const light = air ? vividly(plain) : plain;
+    const open = air ? vividly(plain) : plain;
+    const under = depth === undefined ? undefined : sunken(open, depth);
+    const light = under?.light ?? open;
+    waterAir.under.value = under ? 1 : 0;
+    if (under) paint(waterAir.surface.value, under.water).multiplyScalar(water.underside.brighter);
+    // Nothing in the sky is seen through the water.
+    faraway.visible = clouds.visible = !under;
+    haze.near = under ? 0 : counts.low.haze.from;
+    haze.far = under ? water.seesMetres : counts.low.haze.to;
     paint(background, light.sky);
     haze.color.copy(background);
     paint(cloudColor.color, light.cloud);
@@ -150,7 +168,8 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
     lamp.position.set(...light.lamp);
     if (air) {
       // The glow toward the sun goes with its strength, and is gone at night.
-      air.show(background, lamp.color, toLight, (lamp.intensity / 3) * (1 - light.stars));
+      const glows = under ? 0 : (lamp.intensity / 3) * (1 - light.stars);
+      air.show(background, lamp.color, toLight, glows);
       shine.toLight.value.copy(toLight);
       shine.through.value
         .copy(lamp.color)
@@ -169,6 +188,7 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
   return {
     object,
     setup({ scene, renderer, quality }) {
+      page = renderer.domElement;
       if (quality === 'high') {
         const { metres, pixels, softness } = counts.high.shadows;
         renderer.shadowMap.enabled = true;
@@ -192,14 +212,15 @@ export function skyView(heldAt: number | undefined, told: () => SkyLengths | und
         scene.fogNode = air.fogNode;
         scene.backgroundNode = air.background;
       } else {
-        haze.near = counts.low.haze.from;
-        haze.far = counts.low.haze.to;
         scene.fog = haze;
       }
     },
     update({ serverSeconds, camera }) {
       const lengths = told();
-      show(heldAt ?? (lengths ? serverSeconds : midday), lengths ?? BUILT_WITH);
+      const depth = depthAt(camera.position);
+      show(heldAt ?? (lengths ? serverSeconds : midday), lengths ?? BUILT_WITH, depth);
+      // Says on the page where the eye is, for what looks at it from outside.
+      if (page) page.dataset.underwater = String(depth !== undefined);
       faraway.position.copy(camera.position);
       if (shadowed) followWith(camera, shadowed);
     },

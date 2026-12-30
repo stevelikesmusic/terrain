@@ -125,7 +125,8 @@ describe('the water that is drawn', () => {
       const { positions, opacities } = waterMesh(valley, part);
       expect(opacities).toHaveLength(positions.length / 3);
       return Array.from(opacities, (opacity, i) => ({
-        depth: valley.waterAt(positions[3 * i] as number, positions[3 * i + 2] as number)?.depth ?? 0,
+        depth:
+          valley.waterAt(positions[3 * i] as number, positions[3 * i + 2] as number)?.depth ?? 0,
         opacity,
       }));
     });

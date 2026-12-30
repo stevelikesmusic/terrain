@@ -1,4 +1,5 @@
 import type { theValley, Zone } from '@terrain/shared/world/valley.ts';
+import water from './water.json' with { type: 'json' };
 
 type Valley = ReturnType<typeof theValley>;
 
@@ -143,8 +144,19 @@ export function groundMesh(valley: Valley, patch: Patch): Mesh {
   return meshOf(patch, corner, () => true);
 }
 
+/** Water, with how much of what is behind each corner of it is hidden, from 0 to 1. */
+export interface WaterMesh extends Mesh {
+  opacities: Float32Array;
+}
+
+/** Shallow water can be seen into, and deep water less. */
+function opacityOf(depth: number): number {
+  const { shallow, deep, deepAtMetres } = water.opacity;
+  return shallow + (deep - shallow) * Math.min(1, depth / deepAtMetres);
+}
+
 /** The surface over every square with a wet corner. The ground hides what runs into it. */
-export function waterMesh(valley: Valley, patch: Patch): Mesh {
+export function waterMesh(valley: Valley, patch: Patch): WaterMesh {
   const at = (column: number, row: number) =>
     valley.waterAt(...placeOf(valley, patch, column, row))?.level;
   const around = (column: number, row: number) =>
@@ -159,11 +171,16 @@ export function waterMesh(valley: Valley, patch: Patch): Mesh {
       at(column, row) ?? beside.reduce((sum, b) => sum + b, 0) / Math.max(1, beside.length);
     return { position: [x, level, z], normal: UP, color: WATER };
   };
-  return meshOf(patch, corner, (column, row) => around(column, row).length > 0);
+  const mesh = meshOf(patch, corner, (column, row) => around(column, row).length > 0);
+  const opacities = Float32Array.from({ length: mesh.positions.length / 3 }, (_, i) => {
+    const [x, z] = [mesh.positions[3 * i] as number, mesh.positions[3 * i + 2] as number];
+    return opacityOf(valley.waterAt(x, z)?.depth ?? 0);
+  });
+  return { ...mesh, opacities };
 }
 
 /** A flat sheet of water, where there is no valley under it to ask about. */
-export function waterSheet(west: number, east: number, north: number, south: number): Mesh {
+export function waterSheet(west: number, east: number, north: number, south: number): WaterMesh {
   const corners: Triple[] = [
     [west, 0, north],
     [east, 0, north],
@@ -175,5 +192,6 @@ export function waterSheet(west: number, east: number, north: number, south: num
     normals: Float32Array.from(corners.flatMap(() => UP)),
     colors: Float32Array.from(corners.flatMap(() => WATER)),
     index: [0, 2, 1, 1, 2, 3],
+    opacities: new Float32Array(corners.length).fill(water.opacity.deep),
   };
 }
