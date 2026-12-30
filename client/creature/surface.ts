@@ -6,7 +6,7 @@ export interface Shape {
   positions: Float32Array;
   normals: Float32Array;
   colors: Float32Array;
-  /** Three corners for each triangle. */
+  /** Three corners for each triangle. The same list as long as a surface is drawn on with the same rings. */
   index: number[];
 }
 
@@ -33,13 +33,31 @@ function circle(points: number) {
   return made;
 }
 
-/** Everything drawn so far. This runs in every frame while a finger moves, so its loops make no objects. */
+/** The corners of one tube: which is its first, and how they lie in rows. */
+interface Net {
+  first: number;
+  rings: number;
+  around: number;
+}
+
+/**
+ * Everything drawn so far. This runs in every frame for every body, so its loops make no objects, and a surface that is
+ * cleared keeps its room for the next time.
+ */
 export class Surface {
   #positions = new Float32Array(3 * 4096);
   #normals = new Float32Array(3 * 4096);
   #colors = new Float32Array(3 * 4096);
   #count = 0;
-  readonly #index: number[] = [];
+  #nets: Net[] = [];
+  /** The triangles of the nets that were drawn last. A body that only moves keeps them. */
+  #last: { nets: Net[]; index: number[] } = { nets: [], index: [] };
+
+  /** Starts anew. What `shape` gave before is drawn over. */
+  clear() {
+    this.#count = 0;
+    this.#nets = [];
+  }
 
   /**
    * A closed skin over these rings. The first and last ring have no size, so nothing is left open. `paint` gets the
@@ -53,11 +71,14 @@ export class Surface {
   ) {
     const first = this.#count;
     this.#makeRoom(rings.length * around);
+    this.#nets.push({ first, rings: rings.length, around });
+    this.#count += rings.length * around;
     const [positions, normals, colors] = [this.#positions, this.#normals, this.#colors];
     const points = circle(around);
     let p = first * 3;
     for (const { at, side, up, radius, tall } of rings)
-      for (const { cos, sin } of points) {
+      for (let i = 0; i < around; i++) {
+        const { cos, sin } = points[i] as { cos: number; sin: number };
         const across = cos * radius;
         const high = sin * radius * tall;
         positions[p++] = at.x + side.x * across + up.x * high;
@@ -66,33 +87,34 @@ export class Surface {
       }
 
     const last = rings.length - 1;
-    const place = (corner: number, axis: number) => positions[corner * 3 + axis] as number;
+    const row = around * 3;
     for (let r = 0; r <= last; r++) {
       const { at, side, up } = rings[r] as Ring;
       const isEnd = r === 0 || r === last;
       const ahead = cross(side, up);
       const way = r === 0 ? -1 : 1;
-      const row = first + r * around;
+      const start = (first + r * around) * 3;
       for (let i = 0; i < around; i++) {
-        const corner = row + i;
+        // Where the numbers of this corner begin, and those of its neighbors.
+        const n = start + i * 3;
         let x = ahead.x * way;
         let y = ahead.y * way;
         let z = ahead.z * way;
         if (!isEnd) {
-          const next = row + ((i + 1) % around);
-          const before = row + ((i + around - 1) % around);
-          const ax = place(next, 0) - place(before, 0);
-          const ay = place(next, 1) - place(before, 1);
-          const az = place(next, 2) - place(before, 2);
-          const bx = place(corner + around, 0) - place(corner - around, 0);
-          const by = place(corner + around, 1) - place(corner - around, 1);
-          const bz = place(corner + around, 2) - place(corner - around, 2);
+          const next = i === around - 1 ? start : n + 3;
+          const before = i === 0 ? start + row - 3 : n - 3;
+          const ax = (positions[next] as number) - (positions[before] as number);
+          const ay = (positions[next + 1] as number) - (positions[before + 1] as number);
+          const az = (positions[next + 2] as number) - (positions[before + 2] as number);
+          const bx = (positions[n + row] as number) - (positions[n - row] as number);
+          const by = (positions[n + row + 1] as number) - (positions[n - row + 1] as number);
+          const bz = (positions[n + row + 2] as number) - (positions[n - row + 2] as number);
           x = ay * bz - az * by;
           y = az * bx - ax * bz;
           z = ax * by - ay * bx;
-          const outX = place(corner, 0) - at.x;
-          const outY = place(corner, 1) - at.y;
-          const outZ = place(corner, 2) - at.z;
+          const outX = (positions[n] as number) - at.x;
+          const outY = (positions[n + 1] as number) - at.y;
+          const outZ = (positions[n + 2] as number) - at.z;
           // Where a sharp bend folds the skin over itself, its direction is of no use.
           if (x * outX + y * outY + z * outZ <= 0) {
             x = outX;
@@ -105,27 +127,22 @@ export class Surface {
         y /= long;
         z /= long;
         if (bend) {
-          const spot = { x: place(corner, 0), y: place(corner, 1), z: place(corner, 2) };
+          const spot = {
+            x: positions[n] as number,
+            y: positions[n + 1] as number,
+            z: positions[n + 2] as number,
+          };
           ({ x, y, z } = bend(spot, { x, y, z }, r));
         }
         const color = paint(y, r);
-        const n = corner * 3;
-        for (let axis = 0; axis < 3; axis++) colors[n + axis] = color[axis] as number;
+        colors[n] = color[0];
+        colors[n + 1] = color[1];
+        colors[n + 2] = color[2];
         normals[n] = x;
         normals[n + 1] = y;
         normals[n + 2] = z;
       }
     }
-    for (let r = 0; r < last; r++)
-      for (let i = 0; i < around; i++) {
-        const next = (i + 1) % around;
-        const [a, b] = [first + r * around + i, first + r * around + next];
-        const [c, d] = [a + around, b + around];
-        // The ends are points, so half of their triangles have nothing to show.
-        if (r > 0) this.#index.push(a, b, c);
-        if (r < last - 1) this.#index.push(b, d, c);
-      }
-    this.#count += rings.length * around;
   }
 
   #makeRoom(corners: number) {
@@ -171,13 +188,37 @@ export class Surface {
 
   shape(): Shape {
     const used = this.#count * 3;
+    const { nets } = this.#last;
+    const isSame =
+      nets.length === this.#nets.length &&
+      nets.every((net, i) => {
+        const now = this.#nets[i] as Net;
+        return net.rings === now.rings && net.around === now.around;
+      });
+    if (!isSame) this.#last = { nets: this.#nets, index: this.#nets.flatMap(triangles) };
     return {
       positions: this.#positions.subarray(0, used),
       normals: this.#normals.subarray(0, used),
       colors: this.#colors.subarray(0, used),
-      index: this.#index,
+      index: this.#last.index,
     };
   }
+}
+
+/** Three corners for each triangle of a tube. */
+function triangles({ first, rings, around }: Net): number[] {
+  const index: number[] = [];
+  const last = rings - 1;
+  for (let r = 0; r < last; r++)
+    for (let i = 0; i < around; i++) {
+      const next = (i + 1) % around;
+      const [a, b] = [first + r * around + i, first + r * around + next];
+      const [c, d] = [a + around, b + around];
+      // The ends are points, so half of their triangles have nothing to show.
+      if (r > 0) index.push(a, b, c);
+      if (r < last - 1) index.push(b, d, c);
+    }
+  return index;
 }
 
 /** Adds rounded ends to a row of rings. */

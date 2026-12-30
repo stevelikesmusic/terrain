@@ -52,13 +52,17 @@ export function drawLeg(
   });
   // Near the body, a leg takes the light as the body does, which hides the seam between them.
   const lastNear = fine.cap + steps;
+  const reach = thigh.fromRadius * 0.9;
+  const all = capped(rings, fine.cap);
+  const beside = all.map((ring, i) => (i > lastNear ? [] : piecesBy(ring, trunk, reach)));
   const melt = (at: Point, normal: Point, ring: number): Point => {
-    if (ring > lastNear) return normal;
-    const { away, outward } = nearest(at, trunk);
-    const share = smoothly(1 - away / (thigh.fromRadius * 0.9));
+    const pieces = beside[ring] as Volume[];
+    if (pieces.length === 0) return normal;
+    const { away, outward } = nearest(at, pieces);
+    const share = smoothly(1 - away / reach);
     return unit(add(add({ x: 0, y: 0, z: 0 }, normal, 1 - share), outward, share));
   };
-  surface.tube(capped(rings, fine.cap), fine.leg.around, () => color, melt);
+  surface.tube(all, fine.leg.around, () => color, melt);
   drawFoot(surface, foot, blend(color, [0, 0, 0], 0.12), fine);
 }
 
@@ -78,8 +82,37 @@ function drawFoot(
 }
 
 /**
- * How far a place is outside the body, and which way is out there. Every point near the top of a leg asks this about
- * every piece of the body, in every frame, so it makes no objects on the way.
+ * The pieces of the body that could be the nearest one to some point of this ring. There are none when all of the ring
+ * is further than `reach` from the body. Asking this once for a ring saves asking each of its points about every piece.
+ */
+function piecesBy({ at, radius, tall }: Ring, trunk: Volume[], reach: number): Volume[] {
+  const wide = radius * Math.max(1, tall);
+  const spans = trunk.map((piece) => {
+    const { from, to, fromRadius, toRadius } = piece;
+    const away = outside(at, piece);
+    // Along a piece that gets thinner, the skin comes nearer or goes away faster than the point itself.
+    const long = size(minus(to, from));
+    const most = wide * (1 + Math.abs(toRadius - fromRadius) / (long || 1)) + TO_SPARE;
+    return { piece, least: away - most, most: away + most };
+  });
+  const nearestMost = Math.min(reach, ...spans.map(({ most }) => most));
+  return spans.filter(({ least }) => least <= nearestMost).map(({ piece }) => piece);
+}
+/** For what is lost in rounding, in metres. */
+const TO_SPARE = 1e-4;
+
+/** How far a place is outside one piece of the body. */
+function outside(at: Point, { from, to, fromRadius, toRadius }: Volume) {
+  const line = minus(to, from);
+  const share = clamp(dot(minus(at, from), line) / (dot(line, line) || 1), 0, 1);
+  return (
+    size(minus(at, mixPoints(from, to, share))) - (fromRadius + (toRadius - fromRadius) * share)
+  );
+}
+
+/**
+ * How far a place is outside the body, and which way is out there. Every point near the top of a leg asks this in
+ * every frame, so it makes no objects on the way.
  */
 function nearest({ x, y, z }: Point, trunk: Volume[]) {
   let away = Number.POSITIVE_INFINITY;

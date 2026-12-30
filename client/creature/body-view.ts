@@ -3,6 +3,7 @@ import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
 import { bodyShape, type Detail, type LitPart } from './body-shape.ts';
 import { easeTo } from './easing.ts';
+import { Surface } from './surface.ts';
 
 /** The one material of all bodies. A new one for each change would make the picture stop for a moment. */
 const skin = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.62 });
@@ -19,6 +20,9 @@ export class BodyView {
   #chosen: number | undefined;
   #lit: LitPart | undefined;
   #isDrawn = false;
+  readonly #surface = new Surface();
+  /** The triangles that it has now. */
+  #index: number[] | undefined;
 
   constructor(detail: Detail) {
     this.detail = detail;
@@ -63,17 +67,15 @@ export class BodyView {
 
   /** Draws these pieces at once. For a body that moves in every frame, which needs neither `show` nor `update`. */
   draw(design: Design, volumes: Volume[]) {
-    const shape = bodyShape(design, volumes, this.detail, this.#chosen, this.#lit);
+    const { detail } = this;
+    const shape = bodyShape(design, volumes, detail, this.#chosen, this.#lit, this.#surface);
     const { geometry } = this.object;
-    const isSameSize =
-      geometry.getAttribute('position')?.count === shape.positions.length / 3 &&
-      geometry.index?.count === shape.index.length;
     const parts = [
       ['position', shape.positions],
       ['normal', shape.normals],
       ['color', shape.colors],
     ] as const;
-    if (isSameSize) {
+    if (shape.index === this.#index) {
       for (const [name, values] of parts) {
         const attribute = geometry.getAttribute(name) as BufferAttribute;
         attribute.array.set(values);
@@ -81,6 +83,7 @@ export class BodyView {
       }
       return;
     }
+    this.#index = shape.index;
     const next = new BufferGeometry().setIndex(shape.index);
     for (const [name, values] of parts)
       next.setAttribute(name, new BufferAttribute(values.slice(), 3));
