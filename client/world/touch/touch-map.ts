@@ -30,6 +30,8 @@ export interface Mark {
 const NONE: Mark = { east: 0, south: 0, strength: 0 };
 /** The byte that stands for no push. */
 const STILL = 128;
+/** A push that is fainter than this keeps the way it had, as right under the middle of a creature. */
+const FAINT = 0.3;
 /** Time is stepped through no more coarsely than this, or a spring would fly apart. */
 const STEP_SECONDS = 1 / 60;
 
@@ -38,8 +40,8 @@ const wrap = (value: number, within: number) => ((value % within) + within) % wi
 /** How hard a square is still held, this long after it was pressed. */
 function held(weight: number, age: number) {
   const { holdSeconds, fallSeconds } = touch.give;
-  const share = Math.min(1, Math.max(0, (age - holdSeconds) / fallSeconds));
-  return weight * (1 - share * share * (3 - 2 * share));
+  if (age <= holdSeconds) return weight;
+  return weight * Math.max(0, 1 - (age - holdSeconds) / fallSeconds);
 }
 
 export class TouchMap {
@@ -95,7 +97,7 @@ export class TouchMap {
     }
   }
 
-  press({ from, to, fromRadius, toRadius, weight }: Press) {
+  press({ from, to, fromRadius, toRadius, weight, going }: Press) {
     const { metres, texels } = this.#size;
     const side = metres / texels;
     const widest = Math.max(fromRadius, toRadius);
@@ -119,9 +121,16 @@ export class TouchMap {
         const i = wrap(row, texels) * texels + wrap(column, texels);
         if (this.#columns[i] !== column || this.#rows[i] !== row) this.#rub(i);
         const there = held(this.#weights[i] as number, this.#ages[i] as number);
-        // Right in the middle it is pressed straight down.
+        // Outwards from the creature, and along with it, so that what it walks through goes over one way.
         const out = Math.min(1, away / side) / (away || 1);
-        this.#goals.set([east * out, south * out], i * 2);
+        let wayEast = east * out + (going?.x ?? 0) * 1.5;
+        let waySouth = south * out + (going?.z ?? 0) * 1.5;
+        const length = Math.hypot(wayEast, waySouth);
+        if (length > 1) {
+          wayEast /= length;
+          waySouth /= length;
+        }
+        if (length >= FAINT) this.#goals.set([wayEast, waySouth], i * 2);
         // A lighter step takes nothing from a heavier mark that is still there, and keeps it down.
         this.#weights[i] = Math.max(weight, there);
         this.#columns[i] = column;

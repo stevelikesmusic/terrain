@@ -6,11 +6,11 @@
     "spreadMetres": 0.35,
     "belowMetres": 0.35,
     "weight": {
-      "least": 0.35,
-      "bigHeightMetres": 2.5,
-      "ofSize": 0.5,
+      "least": 0.15,
+      "bigHeightMetres": 2.2,
+      "ofSize": 0.75,
       "fastMetresPerSecond": 6,
-      "ofSpeed": 0.25
+      "ofSpeed": 0.2
     }
   }
 }

@@ -21,6 +21,8 @@ export interface Press {
   toRadius: number;
   /** How hard it presses, from 0 to 1. */
   weight: number;
+  /** Which way the creature goes, one long at most, when it goes anywhere. */
+  going?: Spot;
 }
 
 const underside = ({ from, to, fromRadius, toRadius, tall }: Volume) =>
@@ -38,7 +40,7 @@ function weightOf(volumes: readonly Volume[], speed: number) {
 }
 
 /** The speed is over the ground, in metres a second. */
-export function pressesOf({ object, volumes }: Toucher, speed: number): Press[] {
+export function pressesOf({ object, volumes }: Toucher, speed: number, going?: Spot): Press[] {
   const { spreadMetres, belowMetres } = touch.presses;
   const weight = weightOf(volumes, speed);
   const point = new Vector3();
@@ -54,5 +56,6 @@ export function pressesOf({ object, volumes }: Toucher, speed: number): Press[] 
       fromRadius: volume.fromRadius + spreadMetres,
       toRadius: volume.toRadius + spreadMetres,
       weight,
+      ...(going && { going }),
     }));
 }

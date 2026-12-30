@@ -1,4 +1,4 @@
-import { abs, float, max, step, texture, uniform } from 'three/tsl';
+import { abs, max, saturate, smoothstep, texture, uniform } from 'three/tsl';
 import {
   DataTexture,
   LinearFilter,
@@ -44,9 +44,10 @@ export function trodden(touched: Touch, spot: Node<'vec2'>) {
   const here = texture(touched.sheet, spot.div(metres), 0);
   // The map repeats, so what is far from its middle would read a mark from somewhere else.
   const off = abs(spot.sub(touched.middle));
-  const inside = step(max(off.x, off.y), float(metres / 2 - 1));
+  const inside = smoothstep(metres / 2 - 3, metres / 2 - 1, max(off.x, off.y)).oneMinus();
   const away = here.xy.mul(255).sub(128).div(127);
-  const lain = here.z.mul(inside);
+  // Even a small creature's trail shows: grass is soft.
+  const lain = saturate(here.z.mul(inside).mul(2));
   return {
     flat: lain.mul(touch.grass.flat),
     aside: away.mul(lain).mul(touch.grass.aside),
