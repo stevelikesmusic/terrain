@@ -66,6 +66,10 @@ it('keep their leaves from hanging over the water', () => {
       expect(valley.waterAt(x + east * size * 4.5, z + south * size * 4.5)).toBeUndefined();
 });
 
+it('stay inside the valley', () => {
+  expect(saplings.every(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)) < valley.half)).toBe(true);
+});
+
 it('leave where players start clear', () => {
   expect(Math.min(...saplings.map(({ x, z }) => Math.hypot(x, z)))).toBeGreaterThanOrEqual(
     map.plants.clearing,
