@@ -16,6 +16,9 @@ requests, in this order.
 - **The server decides**, by one shared rule that the device foresees with, as on land (`shared/movement/walk.ts`, and `waterAt` in
   `shared/world/valley.ts`). Trunks, saplings, animals and the edge of the valley go on stopping a swimmer.
 - **Nobody gets stuck in the water.** Every body can get out again on some side of the river, the stream and each pond.
+- **How high a floating body lies** (your question): one shared function works it out from the place, the body and the water there, so the
+  server and every device get the same answer, and nothing new is sent or saved. A place stays `x`, `z` and heading. The bob and the lean
+  are only on the screen.
 - A saved creature that wakes on the riverbed comes up to the surface.
 - Animals go on staying out of the water. Their rules don't change, and one that runs away still never runs into it.
 - Numbers for balance go in the tuning files.
