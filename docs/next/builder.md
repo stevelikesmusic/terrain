@@ -29,8 +29,10 @@ Keep `dist-before` and `dist-after` in `tmp-look/` until then. Making bodies che
   hardly cares, and a small curious one that comes a little closer if you stand still. Each lives in another zone. About 12 in all.
 - Following an animal closely at a walk, a player can't quite catch it now. The user is asked whether that feels right, and `leader` tells you
   the answer. Pace and temper are numbers for each kind, so it can differ between them.
-- Add a wide, heavy body to `solid-animals.test.ts`. On a 120 ms link it's more than 10 cm inside an animal it chases in 15 to 24% of
-  frames. Make that less if it's simple, and say so if it isn't.
+- Follow-up to 77: on a 120 ms link, a creature that chases an animal at a run was 25 to 86 cm deep in it for 0.2 to 0.8 seconds in 7 of
+  24 runs, ordinary widths too. Before the last fix it was 13 cm at most. Make it shallow again, with a test, using only bodies that can
+  be made in the game ([numbers](https://github.com/stevelikesmusic/terrain/pull/77#issuecomment-8223868875)). As a small pull request of
+  its own, before the new kinds.
 - Show the user pictures of the three kinds in the pull request, since taste decides here.
 
 ## For all of them

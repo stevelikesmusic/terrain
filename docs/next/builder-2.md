@@ -7,8 +7,9 @@ comments.
 **Why:** the user tried 78 and liked the grass, but not the saplings: "i don't like the saplings tipping at all. let's give them the same
 behavior as colliding with trees for now. lets not move the plants or flowers either. we'll have to design something else entirely."
 
-**Start only when [77](https://github.com/stevelikesmusic/terrain/pull/77) (solid animals) is merged**, since both change how creatures
-get about.
+[77](https://github.com/stevelikesmusic/terrain/pull/77) (solid animals) is merged, so start from today's `main`. 78 is approved and waits
+for the user's last look at the grass. `leader` merges it, and you bring it in afterwards. If the user wants the trail changed, `leader`
+tells you.
 
 ## What to make
 - A creature goes round a sapling as it goes round a tree trunk: same rules, same feel. Animals do too. Use what trunks use
