@@ -51,7 +51,7 @@ export function startWalking(
     const now = seconds();
     const asked = controls.read();
     const push = playing ? pushFrom(asked, follow.looking) : STILL;
-    const steps = company.pass(passed, push);
+    const steps = company.pass(passed, push, now);
     if (steps) connection.send(steps);
 
     const you = company.you();

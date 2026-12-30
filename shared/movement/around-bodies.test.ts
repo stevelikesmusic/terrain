@@ -1,0 +1,284 @@
+import { describe, expect, test } from 'vitest';
+import { starter } from '../design/starter.ts';
+import { tuning } from '../testing/bodies.ts';
+import { strider } from '../testing/examples.ts';
+import { nearestTrunk } from '../world/trunks.ts';
+import { bodiesNear, entersBody, roundBodies } from './around-bodies.ts';
+import { type Body, gapBetween } from './bodies-apart.ts';
+import { sizeOf } from './body-size.ts';
+import { roomOf } from './room.ts';
+import { type Pace, type Place, type Push, walk } from './walk.ts';
+
+const TICK = 1 / 30;
+const room = 0.4;
+const pace: Pace = {
+  walkMetresPerSecond: 3,
+  runMetresPerSecond: 8,
+  turnAsideMetres: 0.5,
+  roomMetres: room,
+};
+/** Someone who stands across the way of a creature that walks towards +z. */
+const across: Body = { x: 0, z: 0, heading: Math.PI / 2, behind: 0.3, ahead: 0.6, room: 0.3 };
+const COMPASS = [0, 1, 2, 3, 4, 5, 6, 7].map((eighth) => (eighth * Math.PI) / 4);
+
+/** How far a creature that is only as long as it is wide is from touching this body. Below nothing, it is in it. */
+const gap = (place: Place, body: Body) => gapBetween({ ...place, behind: 0, ahead: 0, room }, body);
+
+function pushing(from: Place, push: Push, bodies: Body[], ticks: number) {
+  const places = [from];
+  for (let i = 0; i < ticks; i++)
+    places.push(walk(places.at(-1) as Place, push, pace, TICK, bodies));
+  return places;
+}
+const steps = (places: Place[]) =>
+  places.slice(1).map((to, i) => {
+    const from = places[i] as Place;
+    return Math.hypot(to.x - from.x, to.z - from.z);
+  });
+
+describe.each([
+  ['walks', false],
+  ['runs', true],
+])('a creature that %s at a body', (_, run) => {
+  const metres = (run ? 8 : 3) * TICK;
+
+  test.each(COMPASS)('goes round it by itself, whichever way it stands (%s)', (heading) => {
+    for (const aside of [0, 0.05, -0.05, 0.4, -0.4]) {
+      const body = { ...across, heading };
+      const from = { x: aside, z: -3, heading: 0 };
+      const places = pushing(from, { x: 0, z: 1, run }, [body], Math.ceil(9 / metres));
+      for (const place of places) expect(gap(place, body)).toBeGreaterThan(-0.001);
+      expect(places.at(-1)?.z).toBeGreaterThan(1.5);
+      // It never stops on the way, and is never thrown further than it goes.
+      expect(Math.max(...steps(places))).toBeLessThan(metres * 1.05);
+      expect(Math.min(...steps(places))).toBeGreaterThan(metres * 0.5);
+    }
+  });
+});
+
+test('nobody is shoved: a creature that a body has walked into stays where it is, and can walk out any way', () => {
+  for (const [x, z] of [
+    [0, -0.35],
+    [0.2, 0.1],
+    [0, 0],
+  ] as const) {
+    const inside = { x, z, heading: 0 };
+    expect(walk(inside, { x: 0, z: 0, run: false }, pace, TICK, [across])).toEqual(inside);
+    for (const way of COMPASS) {
+      const push = { x: Math.sin(way), z: Math.cos(way), run: false };
+      const places = pushing(inside, push, [across], 90);
+      expect(Math.max(...steps(places))).toBeLessThan(3 * TICK * 1.05);
+      for (const [i, place] of places.slice(1).entries()) {
+        const before = gap(places[i] as Place, across);
+        expect(gap(place, across)).toBeGreaterThan(Math.min(0, before) - 0.001);
+      }
+      expect(gap(places.at(-1) as Place, across)).toBeGreaterThan(0);
+    }
+  }
+});
+
+test('a creature that goes on pushing at a body that has walked into it is soon out of it', () => {
+  for (const x of [-0.2, 0, 0.3]) {
+    // Half of its room deep, and always pushing at the middle.
+    let place: Place = { x, z: -0.35, heading: 0 };
+    for (let tick = 0; tick < 15; tick++) {
+      const far = Math.hypot(place.x, place.z);
+      const push = { x: -place.x / far, z: -place.z / far, run: false };
+      place = walk(place, push, pace, TICK, [across]);
+    }
+    expect(gap(place, across)).toBeGreaterThan(-0.02);
+  }
+});
+
+/** How often it turned one way and then back the other way. */
+function wavers(places: Place[]) {
+  const turns = places
+    .slice(1)
+    .map(({ heading }, i) => heading - (places[i] as Place).heading)
+    .filter((turn) => Math.abs(turn) > 0.02);
+  return turns.filter((turn, i) => turn * (turns[i - 1] ?? turn) < 0).length;
+}
+
+test('a creature goes round a whole row of bodies that stand too close to pass between', () => {
+  const row = [-1.2, 0, 1.2].map((x) => ({ ...across, x }));
+  for (const x of [-0.4, 0.1, 0.3, 0.9]) {
+    const places = pushing({ x, z: -2, heading: 0 }, { x: 0, z: 1, run: false }, row, 150);
+    for (const place of places)
+      for (const body of row) expect(gap(place, body)).toBeGreaterThan(-0.001);
+    expect(places.at(-1)?.z).toBeGreaterThan(1.5);
+    // Aside, a little in and out at each of the two gaps, and back again behind them.
+    expect(wavers(places)).toBeLessThanOrEqual(5);
+  }
+});
+
+test('a creature that pushes into a dead end waits in it, without trembling or getting into a body', () => {
+  const pocket = [
+    { ...across, x: -0.15, z: 1 },
+    { ...across, x: -1, z: 0.4, heading: 0 },
+    { ...across, x: 1, z: 0.4, heading: 0 },
+  ];
+  for (const lean of [-0.3, 0, 0.3])
+    for (const run of [false, true]) {
+      const push = { x: lean, z: 1, run };
+      const places = pushing({ x: 0, z: -1, heading: 0 }, push, pocket, 150);
+      for (const place of places)
+        for (const body of pocket) expect(gap(place, body)).toBeGreaterThan(-0.001);
+      const end = places.slice(-90);
+      expect(Math.max(...steps(end))).toBeLessThan(0.001);
+      expect(wavers(end)).toBe(0);
+      const back = pushing(places.at(-1) as Place, { x: 0, z: -1, run }, pocket, 60);
+      expect(back.at(-1)?.z).toBeLessThan(-1);
+    }
+});
+
+test('a body beside a tree pushes nobody into the trunk', () => {
+  let from: Place | undefined;
+  for (let x = -60; x < 60 && !from; x += 1) {
+    const trunk = nearestTrunk(x, -50, room);
+    if (trunk) from = { x: trunk.x, z: trunk.z - 3, heading: 0 };
+  }
+  if (!from) throw new Error('no tree there');
+  const trunk = nearestTrunk(from.x, from.z + 3, room);
+  if (!trunk) throw new Error('no tree there');
+  for (const side of [-1, 1])
+    for (const off of [0.9, 1.3, 1.8]) {
+      const body = { ...across, x: trunk.x + side * off, z: trunk.z };
+      for (const lean of [-0.1, 0, 0.1])
+        for (const place of pushing(from, { x: lean, z: 1, run: true }, [body], 60)) {
+          expect(Math.hypot(place.x - trunk.x, place.z - trunk.z)).toBeGreaterThan(
+            trunk.keep - 0.001,
+          );
+          expect(gap(place, body)).toBeGreaterThan(-0.001);
+        }
+    }
+});
+
+/** Someone as long as they are wide. */
+const round = (x: number, z: number, wide = 0.25): Body => ({
+  ...{ x, z, heading: 0, behind: 0, ahead: 0 },
+  room: wide,
+});
+
+test('only those who could be touched on the way matter', () => {
+  const near = (body: Body) => bodiesNear({ x: 0, z: 0, heading: 0 }, [body], 0.5, 0.25).length;
+  expect(near(round(0.99, 0))).toBe(1);
+  // At exactly this distance they only just don't touch.
+  expect(near(round(1, 0))).toBe(0);
+  // Its rear is far off, but not its front.
+  expect(near({ ...round(0, -3), ahead: 2.1 })).toBe(1);
+});
+
+test('a step enters a body when it goes into it or deeper, and not when it stays or leaves', () => {
+  const at = (z: number): Place => ({ x: 0, z, heading: 0 });
+  const enters = (from: number, to: number) => entersBody(at(from), at(to), [round(0, 0)], 0.5);
+  expect(enters(-0.8, -0.749)).toBe(true);
+  expect(enters(-0.8, -0.75)).toBe(false);
+  expect(enters(-0.5, -0.499)).toBe(true);
+  expect(enters(-0.5, -0.5)).toBe(false);
+  expect(enters(-0.5, -0.501)).toBe(false);
+});
+
+describe('the way that a creature takes among bodies', () => {
+  const options = { room: 0.5, turnAsideMetres: 0.5 };
+  const wayAmong = (from: Place, asked: { x: number; z: number }, ...bodies: Body[]) =>
+    roundBodies(from, asked, bodies, undefined, options);
+
+  test('leads out of a body as much as along it, once it is 15 cm deep in it, and less before that', () => {
+    const half = Math.SQRT1_2;
+    // Around a body that isn't in the middle of the world, on each side of it.
+    for (const [x, z] of [
+      [1, 0],
+      [0, 1],
+      [-half, half],
+      [-half, -half],
+    ] as const) {
+      const outAt = (far: number) => {
+        const from = { x: 3 + x * far, z: 5 + z * far, heading: Math.atan2(z, -x) };
+        const way = wayAmong(from, { x: z, z: -x }, round(3, 5));
+        expect(Math.hypot(way.x, way.z)).toBeCloseTo(1, 9);
+        const [along, out] = [way.x * z - way.z * x, way.x * x + way.z * z];
+        return out / along;
+      };
+      expect(outAt(0.8)).toBeCloseTo(0, 9);
+      expect(outAt(0.75)).toBeCloseTo(0, 9);
+      expect(outAt(0.675)).toBeCloseTo(0.5, 9);
+      expect(outAt(0.6)).toBeCloseTo(1, 9);
+      expect(outAt(0.3)).toBeCloseTo(1, 9);
+    }
+  });
+
+  test('is clear of the body that is nearest, in whatever order they come', () => {
+    const from = { x: 0, z: 0, heading: 0 };
+    // The wide one is nearer, though its middle is further away.
+    const [wide, small] = [round(-1.1, 0.9, 0.9), round(0.65, 0.65, 0.25)];
+    const way = wayAmong(from, { x: 0, z: 1 }, wide, small);
+    expect(wayAmong(from, { x: 0, z: 1 }, small, wide)).toEqual(way);
+    const middle = Math.hypot(wide.x, wide.z);
+    const alone = wayAmong(from, wayAmong(from, { x: 0, z: 1 }, small), wide);
+    expect(way).toEqual(alone);
+    // It doesn't lead into it.
+    expect((way.x * wide.x + way.z * wide.z) / middle).toBeLessThan(0.3);
+  });
+
+  /** Which side it goes round a body right ahead: 1 for its left, and -1 for its right. */
+  const sideFor = (asked: number, { heading = 0, middle = 0 }) => {
+    // Its flank is 1 m wide to either side, unless its middle is off to one side.
+    const flank: Body = {
+      ...{ x: middle, z: 0.8, heading: Math.PI / 2, room: 0.25 },
+      behind: 1 + middle,
+      ahead: 1 - middle,
+    };
+    const push = { x: asked, z: Math.sqrt(1 - asked ** 2) };
+    return Math.sign(wayAmong({ x: 0, z: 0, heading }, push, flank).x);
+  };
+
+  test('goes to the side that a push clearly leans to, whichever way it was going', () => {
+    expect(sideFor(0.4, { heading: -1, middle: 0.5 })).toBe(1);
+    expect(sideFor(-0.4, { heading: 1, middle: -0.5 })).toBe(-1);
+  });
+
+  test('goes on to the side that it is going to when the push leans to neither', () => {
+    expect(sideFor(0.2, { heading: -0.5, middle: -0.5 })).toBe(-1);
+    expect(sideFor(-0.2, { heading: 0.5, middle: 0.5 })).toBe(1);
+    // It faces a little to its left of the body, but not as far to its left as the push does.
+    expect(sideFor(0.3, { heading: 0.1, middle: -0.5 })).toBe(-1);
+    // It faces nearly all the way to its left.
+    expect(sideFor(0.3, { heading: 1.4, middle: 0.5 })).toBe(1);
+  });
+
+  test('goes round the nearer end when it is going to neither side', () => {
+    expect(sideFor(0, { middle: 0.5 })).toBe(-1);
+    expect(sideFor(0, { middle: -0.5 })).toBe(1);
+  });
+
+  test('leans, or is going to a side, only from beyond the limit', () => {
+    const push = { x: 0.35, z: Math.sqrt(1 - 0.35 ** 2) };
+    const way = wayAmong({ x: 0, z: 0, heading: -1 }, push, round(0, 0.5));
+    expect(Math.sign(way.x)).toBe(-1);
+    expect(sideFor(0.1, { middle: -0.5 })).toBe(1);
+    expect(sideFor(-0.1, { middle: 0.5 })).toBe(-1);
+  });
+});
+
+describe('the ground that a body takes up', () => {
+  test.each([
+    ['the first creature', starter],
+    ['one on long legs', strider],
+  ])('is as wide as it needs between trees, and as long as it is: %s', (_, design) => {
+    const size = sizeOf(design, tuning.trunks);
+    expect(size.room).toBe(roomOf(design, tuning.trunks));
+    const long = size.behind + size.ahead + 2 * size.room;
+    const back = design.spine.reduce((sum, { length }) => sum + length, 0) / 1000;
+    expect(long).toBeGreaterThan(back * 0.9);
+    expect(long).toBeLessThan(back * 2);
+  });
+
+  test('two of them touch where their sides or their ends meet', () => {
+    const other = (x: number, z: number, heading: number) => ({ ...across, x, z, heading });
+    // Side by side, end to end, and with the front of one at the side of the other.
+    expect(gapBetween(across, other(0, 0.6, Math.PI / 2))).toBeCloseTo(0, 9);
+    expect(gapBetween(across, other(1.5, 0, Math.PI / 2))).toBeCloseTo(0, 9);
+    expect(gapBetween(across, other(0, -1.5, 0))).toBeCloseTo(0.3, 9);
+    expect(gapBetween(across, other(0, -0.2, 0))).toBeCloseTo(-0.6, 9);
+  });
+});

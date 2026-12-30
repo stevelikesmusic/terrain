@@ -64,7 +64,11 @@ const BROKE_THE_RULES = 1008;
  */
 export function openWorld(server: Server, options: SocketOptions): () => void {
   const { saves, signIn, gate, paceOf, animals } = options;
-  const world = new World({ ...options, pace: paceOf(starter) });
+  const world = new World({
+    ...options,
+    pace: paceOf(starter),
+    ...(animals && { bodiesAt: (tick) => animals.bodiesAt(tick) }),
+  });
   const turns = new Turns(Date.now);
   const sockets = new WebSocketServer({
     noServer: true,
@@ -199,10 +203,8 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
   const moving = everyTick(options.ticksPerSecond, () => {
     world.tick();
     if (connections.size === 0) return;
-    animals?.tick(
-      1 / options.ticksPerSecond,
-      [...connections.values()].flatMap(({ id }) => world.placeOf(id) ?? []),
-    );
+    animals?.tick(1 / options.ticksPerSecond, world.bodies());
+    animals?.remember(world.now);
     const seen = animals && { animals: animals.seen() };
     for (const [socket, { id }] of connections) send(socket, { ...world.seenBy(id), ...seen });
   });

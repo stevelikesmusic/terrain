@@ -1,3 +1,5 @@
+import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
+import { NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import { inside, type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
 import type {
   PlaceInWorld,
@@ -19,6 +21,8 @@ export interface WorldSettings {
   waitsLessAfterSeconds: number;
   /** For whoever joins without a pace of their own. */
   pace: Pace;
+  /** Those who players have to go round, where they were at this tick, or are now. */
+  bodiesAt?: (tick: number | undefined) => readonly Body[];
 }
 
 interface Player {
@@ -89,6 +93,14 @@ export class World {
     return this.#players.get(id)?.place;
   }
 
+  /** The ground that all players take up now. */
+  bodies(): Body[] {
+    return [...this.#players.values()].map(({ place, pace }) => ({
+      ...place,
+      ...(pace.size ?? NO_SIZE),
+    }));
+  }
+
   receive(id: number, { steps }: StepsMessage) {
     const player = this.#players.get(id);
     if (!player) return;
@@ -100,6 +112,11 @@ export class World {
     const tooMany = player.waiting.length - this.#settings.mostTicksToCatchUp;
     const givenUp = player.waiting.splice(0, Math.max(0, tooMany)).at(-1);
     if (givenUp) player.confirmed = givenUp.number;
+  }
+
+  /** The number of the last tick. */
+  get now(): number {
+    return this.#tick;
   }
 
   /** Moves everyone on by one tick. */
@@ -120,7 +137,8 @@ export class World {
 
   #take(player: Player, steps: number) {
     for (const step of player.waiting.splice(0, steps)) {
-      player.place = walk(player.place, step, player.pace, this.#tickSeconds);
+      const bodies = this.#settings.bodiesAt?.(step.sees);
+      player.place = walk(player.place, step, player.pace, this.#tickSeconds, bodies);
       player.confirmed = step.number;
       player.allowance--;
     }

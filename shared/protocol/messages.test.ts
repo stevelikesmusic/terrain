@@ -21,7 +21,21 @@ test('the longest message a real client sends is accepted, and fits the byte lim
   expect(readDeviceMessage(steps(...list, step))).toBeUndefined();
 });
 
+test('a step says which animals its player saw, and the longest such message fits too', () => {
+  const list = Array.from({ length: 60 }, (_, i) => ({
+    number: 4_000_000_000 + i,
+    x: -0.12345678901234568,
+    z: -0.12345678901234568,
+    run: false,
+    sees: 4_000_000_000,
+  }));
+  expect(readDeviceMessage(steps(...list))?.steps).toEqual(list);
+  expect(steps(...list).length).toBeLessThan(MOST_MESSAGE_BYTES);
+});
+
 test.each<[string, string]>([
+  ['a moment that is not a number', steps({ ...step, sees: 'now' })],
+  ['a moment that is not whole', steps({ ...step, sees: 1.5 })],
   ['not JSON', 'hello'],
   ['nothing', 'null'],
   ['an unknown type', JSON.stringify({ type: 'teleport', steps: [] })],

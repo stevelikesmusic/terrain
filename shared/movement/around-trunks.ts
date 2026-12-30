@@ -17,22 +17,32 @@ const AT_IT = 0.3;
 const share = (value: number) => Math.max(0, Math.min(1, value));
 
 /**
+ * The side of a round thing that a push leans to: below nothing, it is to the right of the push, and above it to the
+ * left. The bigger, the more it leans.
+ */
+export function leanOf(from: Place, way: { x: number; z: number }, to: { x: number; z: number }) {
+  const [east, south] = [to.x - from.x, to.z - from.z];
+  return (way.x * south - way.z * east) / (Math.hypot(east, south) || 1);
+}
+
+/**
  * Which way to go when this is the way asked for, 1 long. A trunk ahead turns the creature along its side, so that it
  * walks round it instead of being shoved by it, and is never held by one that it walks straight at. It begins to turn
- * `turnAsideMetres` short of touching.
+ * `turnAsideMetres` short of touching. It goes round the side that the push already leans to, unless it is told another.
  */
 export function roundTrunk(
   from: Place,
   way: { x: number; z: number },
   trunk: Trunk,
   turnAsideMetres: number,
+  side = leanOf(from, way, trunk),
 ) {
   const far = Math.hypot(trunk.x - from.x, trunk.z - from.z) || 1;
   const [ox, oz] = [(trunk.x - from.x) / far, (trunk.z - from.z) / far];
   const near = share(1 - (far - trunk.keep) / turnAsideMetres);
   const turned = near * share((way.x * ox + way.z * oz) / AT_IT);
-  // Round the side that the push already leans to. Going that way only makes it lean further, so it never wavers.
-  const [tx, tz] = way.x * oz - way.z * ox < 0 ? [-oz, ox] : [oz, -ox];
+  // Going to the side that it leans to only makes it lean further, so it never wavers.
+  const [tx, tz] = side < 0 ? [-oz, ox] : [oz, -ox];
   const x = way.x + (tx - way.x) * turned;
   const z = way.z + (tz - way.z) * turned;
   const size = Math.hypot(x, z);
