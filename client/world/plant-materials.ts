@@ -1,11 +1,9 @@
 import {
   attribute,
   bool,
-  cameraPosition,
   dot,
   float,
   fract,
-  length,
   mix,
   normalWorld,
   positionLocal,
@@ -33,24 +31,20 @@ import {
   type Texture,
   type Vector3,
 } from 'three/webgpu';
+import { leavesShow, lowShows, type Sight, trunkShows } from './clearance.ts';
 import { shining } from './shine.ts';
 
-/** How far round the line from the eye to your creature leaves and bark are cleared away, in metres. */
-const CLEAR_METRES = 1.7;
 export const linear = (hex: number) => {
   const { r, g, b } = new Color(hex);
   return vec3(r, g, b);
 };
-
-/** A made-up number from 0 to 1 that differs from one point of the screen to the next. */
-const speckle = () => fract(sin(dot(screenCoordinate.xy.floor(), vec2(12.99, 78.23))).mul(43758.5));
 
 /**
  * True where this plant's share of this model covers the screen. The pattern differs from the one that clears the
  * way to your creature, so that the two do not thin the same points.
  */
 function covered() {
-  const share = varying(attribute('window', 'vec2'));
+  const share = varying(attribute('window', 'vec4'));
   const at = fract(sin(dot(screenCoordinate.xy.floor(), vec2(39.35, 11.14))).mul(24634.6));
   return at.greaterThanEqual(share.x).and(at.lessThan(share.y));
 }
@@ -60,20 +54,8 @@ export interface Scene {
   focus: ReturnType<typeof uniform<'vec3', Vector3>>;
   /** Seconds, for the wind. */
   time: ReturnType<typeof uniform<'float', number>>;
-}
-
-/** False where a point stands between the eye and your creature, so that nothing hides it. */
-function outOfTheWay({ focus }: Scene) {
-  const toPoint = positionWorld.sub(cameraPosition);
-  const toFocus = focus.sub(cameraPosition);
-  const share = dot(toPoint, toFocus).div(dot(toFocus, toFocus));
-  const beside = length(toPoint.sub(toFocus.mul(saturate(share))));
-  const thinned = beside.div(CLEAR_METRES).greaterThan(speckle().mul(0.4).add(0.6));
-  // Behind the creature it hides nothing. Right in front of the eye it would fill the screen.
-  return share
-    .greaterThan(1)
-    .or(thinned)
-    .and(length(toPoint).greaterThan(speckle().add(0.8)));
+  /** What must be seen past the plants. Without it, only what is right at the eye is cleared. */
+  sight?: Sight;
 }
 
 /** Moves the tops of plants in the wind, by their vertex colour's first part. */
@@ -88,6 +70,8 @@ interface Parts {
   stem?: number;
   accent?: [number, number];
   veins?: boolean;
+  /** Grows low, and so is never cleared for your creature. */
+  low?: boolean;
 }
 
 export function leafMaterial(
@@ -102,7 +86,7 @@ export function leafMaterial(
    * The colors of the stem, and of a flower's bells or a mushroom's cap, from shaded to lit. A big leaf shows its
    * veins.
    */
-  { stem: stalk = 0x5a4a30, accent, veins = false }: Parts = {},
+  { stem: stalk = 0x5a4a30, accent, veins = false, low = false }: Parts = {},
 ): MeshLambertNodeMaterial {
   const material = new MeshLambertNodeMaterial({ side: DoubleSide });
   const painted = varying(attribute('color', 'vec3'));
@@ -121,12 +105,13 @@ export function leafMaterial(
     const sides = smoothstep(0.8, 0.98, sin(uv().y.sub(aside.mul(0.9)).mul(78)));
     color = color.mul(sides.mul(0.4).add(rib.mul(0.8)).mul(stem.oneMinus()).add(0.92));
   }
-  material.maskNode = outOfTheWay(scene).and(covered());
+  const shows = () => (low ? lowShows() : leavesShow(scene.sight));
+  material.maskNode = shows().and(covered());
   // A shadow is of the whole leaf, however much of it is cleared from the eye's view.
   material.maskShadowNode = bool(true);
   if (spray) {
     const card = texture(spray, uv());
-    material.maskNode = outOfTheWay(scene).and(covered()).and(card.a.greaterThan(0.35));
+    material.maskNode = shows().and(covered()).and(card.a.greaterThan(0.35));
     material.maskShadowNode = card.a.greaterThan(0.35);
     color = mix(color, linear(to), card.g.mul(0.4)).mul(card.r.mul(1.7).max(0.25));
   }
@@ -139,18 +124,23 @@ export function leafMaterial(
   return material;
 }
 
-export function woodMaterial(scene: Scene, bark: Texture): MeshLambertNodeMaterial {
+export function woodMaterial(
+  scene: Scene,
+  bark: Texture,
+  /** Whether it is a tree's trunk, which is see-through as a whole. Other wood thins like leaves. */
+  isTrunk = false,
+): MeshLambertNodeMaterial {
   const wood = new MeshLambertNodeMaterial();
   wood.colorNode = texture(bark, uv().mul(vec2(1.5, 0.55))).rgb.mul(
     varying(attribute('color', 'vec3')).y,
   );
-  wood.maskNode = outOfTheWay(scene).and(covered());
+  wood.maskNode = (isTrunk ? trunkShows(scene.sight) : leavesShow(scene.sight)).and(covered());
   wood.maskShadowNode = bool(true);
   return wood;
 }
 
 /** Grey stone, with moss wherever it faces the sky. */
-export function rockMaterial(scene: Scene, stone: Texture): MeshLambertNodeMaterial {
+export function rockMaterial(stone: Texture): MeshLambertNodeMaterial {
   const material = new MeshLambertNodeMaterial();
   const at = positionWorld.mul(0.55);
   const facing = normalWorld.abs().pow(4);
@@ -164,7 +154,7 @@ export function rockMaterial(scene: Scene, stone: Texture): MeshLambertNodeMater
   material.colorNode = mix(grain.mul(vec3(1.5, 1.4, 1.25)), green, moss.mul(0.9)).mul(
     varying(attribute('color', 'vec3')).y,
   );
-  material.maskNode = outOfTheWay(scene).and(covered());
+  material.maskNode = lowShows().and(covered());
   material.maskShadowNode = bool(true);
   return material;
 }
@@ -176,7 +166,8 @@ export function many(model: BufferGeometry, material: MeshLambertNodeMaterial, m
   geometry.index = model.index;
   for (const [name, attribute] of Object.entries(model.attributes))
     geometry.setAttribute(name, attribute);
-  geometry.setAttribute('window', new InstancedBufferAttribute(new Float32Array(most * 2), 2));
+  // Each plant's share of the screen, and where it stands.
+  geometry.setAttribute('window', new InstancedBufferAttribute(new Float32Array(most * 4), 4));
   const mesh = new InstancedMesh(geometry, material, most);
   mesh.count = 0;
   // What is in view is chosen here, and the box round them all would be the whole valley.

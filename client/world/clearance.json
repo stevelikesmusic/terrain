@@ -1,0 +1,14 @@
+{
+  "near": { "fromMetres": 0.8, "toMetres": 1.8, "woodFromMetres": 0.4, "woodToMetres": 1.2 },
+  "leaves": { "keeps": 0.35, "fullWithin": 0.95, "noneFrom": 1.35, "depthMetres": 0.3 },
+  "trunk": {
+    "keeps": 0.4,
+    "atEyeKeeps": 0.12,
+    "softMetres": 0.6,
+    "depthMetres": 0.8,
+    "eyeFromMetres": 1,
+    "eyeToMetres": 2.4,
+    "perSecond": 7,
+    "most": 6
+  }
+}
