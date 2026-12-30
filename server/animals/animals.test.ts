@@ -1,6 +1,7 @@
 import { isAllowed } from '@terrain/shared/biology/allowance.ts';
 import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
-import type { Place } from '@terrain/shared/movement/walk.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
+import { type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { nearestTrunk } from '@terrain/shared/world/trunks.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
@@ -51,8 +52,17 @@ const farFrom = (spot: { x: number; z: number }, places: Place[]) =>
   places.reduce<number[]>(([most = 0], place) => [Math.max(most, apart(place, spot))], []);
 const steps = (places: Place[]) =>
   places.slice(1).map((place, i) => apart(place, places[i] as Place));
-const turnOf = (a: Place, b: Place) =>
-  Math.abs(Math.atan2(Math.sin(a.heading - b.heading), Math.cos(a.heading - b.heading)));
+const signedTurn = (a: Place, b: Place) =>
+  Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading));
+const turnOf = (a: Place, b: Place) => Math.abs(signedTurn(a, b));
+
+/** The heading to the nearest water. */
+function wayToWater({ x, z }: Place) {
+  for (let far = 0.5; far < 60; far += 0.5)
+    for (let way = 0; way < 2 * Math.PI; way += Math.PI / 16)
+      if (valley.waterAt(x + far * Math.sin(way), z + far * Math.cos(way))) return way;
+  throw new Error('There is no water near here');
+}
 
 describe('every kind of animal', () => {
   test.each(kinds)('is a creature that a player could have made: $temper', ({ design }) => {
@@ -211,5 +221,35 @@ describe('a player among them', () => {
       wet.push(...animals.seen().filter((animal) => valley.waterAt(animal.x, animal.z)));
     }
     expect(wet).toEqual([]);
+  });
+
+  test('who has driven one to the water and left leaves it free to walk away', () => {
+    const wentAway = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => {
+      const animals = valleyWithAnimals(seed);
+      const one = () => animals.seen()[0] as Place;
+      watch(animals, 40 / TICK, () => {
+        // Behind it, with the water ahead of it.
+        const { x, z } = one();
+        const way = wayToWater(one());
+        return [{ x: x - Math.sin(way), z: z - Math.cos(way), heading: way }];
+      });
+      const [places = []] = watch(animals, 3 * MINUTE);
+      return Math.max(...farFrom(places[0] as Place, places));
+    });
+    expect(Math.min(...wentAway)).toBeGreaterThan(2);
+  });
+
+  test('who walks right into one does not make it tremble', () => {
+    const animals = valleyWithAnimals(3);
+    let player = { ...(animals.seen()[0] as Place), x: (animals.seen()[0] as Place).x - 3 };
+    const [places = []] = watch(animals, 20 / TICK, () => {
+      const { x, z } = animals.seen()[0] as Place;
+      const push = { x: x - player.x, z: z - player.z, run: false };
+      player = walk(player, push, paceOf(starter), TICK);
+      return [player];
+    });
+    const turns = places.slice(1).map((place, i) => signedTurn(places[i] as Place, place));
+    const back = turns.filter((turn, i) => turn * (turns[i - 1] ?? 0) < -1e-6);
+    expect(back.length / turns.length).toBeLessThan(0.03);
   });
 });
