@@ -37,6 +37,15 @@ const STRAIGHT = 0.995;
 const COMES_UP = 6;
 /** How far above the ground it stays when it sinks, in metres. */
 const CLEAR = 0.02;
+/**
+ * A foot that has to go further out is put there as exactly as this, in metres. Its place comes and goes with every
+ * breath, so any coarser it would be seen to jump.
+ */
+const EXACT = 0.0001;
+/** How far a standing body leans to each side when its legs let it, as a share of their length. */
+const LEANS_ASIDE = 0.045;
+/** How exactly it is found how far they let it, in metres. */
+const LEAN_STEP = 0.001;
 /** How far a body crouches at most as it goes, as a share of a leg's length. */
 const CROUCH = 0.08;
 /** The chest of a resting and of a running creature gets this much wider with each breath, as a share. */
@@ -195,7 +204,7 @@ export class Stroll {
       going,
       feet: isCarried ? new Feet(this.#walking, going, this.#lieAlong(going, groundAt)) : undefined,
       back: isCarried
-        ? new Back(rest, this.#legLength, hips, lively * amounts.back.value)
+        ? new Back(rest, this.#legLength, hips, lively * amounts.back.value, this.#roomToLean())
         : undefined,
       slither: isCarried
         ? undefined
@@ -213,6 +222,26 @@ export class Stroll {
       sunk: 0,
       thrown: { height: 0, speed: 0 },
     };
+  }
+
+  /**
+   * How far its hips can go to the side, over the feet it stands on. A long leg beside a short one is folded already,
+   * and one that can't fold any further would push its foot away.
+   */
+  #roomToLean() {
+    const level = () => 0;
+    const fits = (metres: number) =>
+      this.#walking.every((leg) =>
+        [metres, -metres].every((aside) => {
+          const hip = { ...leg.hip, x: leg.hip.x + aside };
+          return this.#bent(leg, hip, leg.ankle, level).deep <= 0;
+        }),
+      );
+    // Outward from where it stands: once a hip is past its foot, the leg would fit again.
+    const most = LEANS_ASIDE * this.#legLength;
+    let room = 0;
+    while (room < most && fits(Math.min(most, room + LEAN_STEP))) room += LEAN_STEP;
+    return Math.min(most, room);
   }
 
   /** One short moment: where it is, its feet, its back, and then all that only follows. */
@@ -395,7 +424,7 @@ export class Stroll {
       const out = leg.side === 'left' ? 1 : -1;
       const most = Math.sqrt(Math.max(0, (leg.long * STRAIGHT) ** 2 - y ** 2 - z ** 2)) - x * out;
       let [near, far] = [0, Math.max(0, most)];
-      for (let i = 0; i < 6; i++) {
+      while (far - near > EXACT) {
         const metres = (near + far) / 2;
         const { deep } = this.#bent(leg, hip, add(foot.at, { x: out, y: 0, z: 0 }, metres), under);
         if (deep > 0) near = metres;

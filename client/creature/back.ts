@@ -21,7 +21,6 @@ const SWAYS = 0.14;
 const ROLLS = 0.09;
 const TWISTS = 0.32;
 const ARCHES = 0.05;
-const SHIFTS = 0.045;
 const CROUCHES = { moving: 0.03, run: 0.045 };
 /** How much a start lifts its front, and a stop lowers it. */
 const LEADS = 0.13;
@@ -53,12 +52,15 @@ export class Back {
   #crouch = 0;
   #bend = 0;
   #lean = 0;
+  readonly #shifts: number;
   #idle = 0;
 
-  constructor(rest: Rest, legLength: number, hips: number[], lively: number) {
+  /** `shifts` is how far it leans to each side as it stands, in metres. */
+  constructor(rest: Rest, legLength: number, hips: number[], lively: number, shifts: number) {
     this.#rest = rest;
     this.#legLength = legLength;
     this.#lively = lively;
+    this.#shifts = shifts;
     this.#pairs = hips.map((z) => ({
       z,
       up: new Spring(40, 0.6),
@@ -175,9 +177,13 @@ export class Back {
       turns,
       joints: joints.map(({ x, y, z }, i): Point => {
         const from = at(trunk, i).z;
-        const sway = steps * this.#between(from, 'side') * SWAYS + this.#idle * SHIFTS;
+        const sway = steps * this.#between(from, 'side') * SWAYS;
         const rise = steps * this.#between(from, 'up') * RISES - this.#crouch;
-        return { x: x + sway * length + this.#lean * y, y: y + rise * length, z };
+        return {
+          x: x + sway * length + this.#idle * this.#shifts + this.#lean * y,
+          y: y + rise * length,
+          z,
+        };
       }),
     };
   }
