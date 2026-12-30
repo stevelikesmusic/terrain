@@ -1,52 +1,57 @@
-# Next task for `builder`: animals that notice you, of three kinds
+# Next task for `builder`: bodies that gallop, trot or hop
 
-You build the creatures of Terrain. Your worktree is `terrain-own-walk`. In the game so far: four grazers that wander, graze and rest,
-are solid, and slow down in time ([85](https://github.com/stevelikesmusic/terrain/pull/85)). Read your handoff first:
-[in the comments of 86](https://github.com/stevelikesmusic/terrain/pull/86#issuecomment-8231109183).
+You build the creatures of Terrain. Your worktree is `terrain-own-walk`. Your last pull request is
+[88](https://github.com/stevelikesmusic/terrain/pull/88), three kinds of animals that notice you. Your handoff is in its comments: read it
+first. If `reviewer` or a failing check needs something on 88, that goes first. `leader` merges it.
 
-**First, [86](https://github.com/stevelikesmusic/terrain/pull/86):** nobody is held still in an animal while there is a way out. `leader` has read it
-and approves. If `reviewer` asks for changes, make them before anything else, because the solid saplings and swimming wait for it. `leader`
-merges it. Until then, start the new work from `main` on a branch of its own.
+**Why:** the user wants "different animations for running (ex. walking gate vs. galloping-like gate)". Today a run is a faster walk. The plan
+has this in J1 of the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md), and
+[How bodies move](../superpowers/specs/2026-12-29-body-movement.md) is the base to build on.
 
-**Why:** the user wants animals in the valley before friends' creatures, and liked the first four: "This is looking good."
+**Done when** a child can see from the running alone that a creature is built differently, and it looks natural.
 
-**Done when** a player who walks through the valley meets animals that seem alive: small groups that graze, look up when you come
-close, let you near if you're slow and calm, and trot off if you run at them. They come back when it's quiet.
+## What to make
+- **The body decides the style**, by its shape and by rules, not by a list of creatures:
+  - Four legs with a long, bendy back: a gallop. The back bends and stretches with it, and there's a moment with no foot on the ground.
+  - Four short legs or a stiff back: a trot, with opposite legs together.
+  - Two legs: a run with a short flight. Some bodies hop with both feet together, such as strong legs with a big tail behind.
+  - More than four legs: the wave of today, only quicker. Legless bodies go on slithering.
+- **From one rhythm to another is smooth.** Feet don't slide on the ground, legs don't cross over in a jerk, and speeding up or slowing down
+  in the middle of a change works too. At a walk, everything stays as it is.
+- Tail, neck and head follow the new rhythm, and the head stays steadier than the body.
+- **Animals use the same**, so frightened grazers gallop off. Nothing special for them.
+- It's only what the screen shows. The server's places and speeds don't change, and neither do the solid bodies that others bump into.
+
+## Modular, a rule from the user
+A style is a small piece of its own, tested alone: which feet go when, and how the body moves with it. A new one fits in beside the others
+without changes to them. Swimming movement comes after this and should fit in the same way. Numbers to tune have names, in one place.
+
+## Checks
+- Tests first, for **real use cases** (rule 7 in CLAUDE.md): the first creature, a long-backed and a short-legged four-legged one, a hopper, a
+  six-legged and a legless one. Each starts, walks, runs, turns, stops, and goes up and down a slope. Add a few named edge cases that a child
+  could build or do. No sweeps over thousands of bodies.
+- Feet don't slide, no leg stretches past its reach, no foot sinks into the ground, and it's the same at 30, 60 and 120 frames a second.
+- Look at each of them in the game, frame by frame through a change of rhythm, and beside `main`.
+- Drawing must not cost clearly more for each body. Exact frame times wait until `leader` says the Mac is quiet.
+
+## In the pull request
+- A short film for each style, on a branch of its own, and steps with which the user can try it, with bodies that they can make in the creature
+  builder or start from. The user judges by eye, so list what to look at.
+- If it gets large, make it two: gallop and trot first, then two-legged running and hopping.
 
 ## Left over from 75, only when `leader` writes "measure now"
-Start with the new kinds below. When the Mac is quiet, `leader` asks for these, and [your handoff on 75](https://github.com/stevelikesmusic/terrain/pull/75#issuecomment-8218148404) has the commands:
-- Frame times in fixed places, old and new. Put them in the description of 75 in place of the rough ones, also where there's no gain.
-- Whether the slow frames of 40 to 60 ms, seen with no animals on High, also come at the normal frame rate. Tell `leader`.
-- The herd at full speed for a few minutes. Anything wrong becomes a small pull request of its own.
-Keep `dist-before` and `dist-after` in `tmp-look/` until then. Making bodies cheaper still waits for the test on the Pixel 6.
+[Your handoff on 75](https://github.com/stevelikesmusic/terrain/pull/75#issuecomment-8218148404) has the commands:
+- Frame times in fixed places, old and new, in the description of 75 in place of the rough ones.
+- Whether the slow frames of 40 to 60 ms, seen with no animals on High, also come at the normal frame rate.
+- The herd at full speed for a few minutes.
+Keep `dist-before` and `dist-after` in `tmp-look/` until then.
 
-## The pull request: they notice you, and there are three kinds
-- Heads down to graze, heads up when a creature comes near, eyes and head turned towards it. Then they stay, step away or run, by how
-  near and how fast you come. One that runs sets off the others. They calm down after a while.
-- A frightened one never gets stuck at water, at trees or behind another animal.
-  That includes an animal between a tree and a player who stays there: today it can be held until the player leaves
-  ([numbers](https://github.com/stevelikesmusic/terrain/pull/85#issuecomment-8231028892), and `reviewer` has a test).
-- Solid saplings come in soon ([82](https://github.com/stevelikesmusic/terrain/pull/82)). Check running away with that branch too.
-- Three kinds that differ at a glance in shape, size, pace and temper: for example a shy, quick one in small herds, a large slow one that
-  hardly cares, and a small curious one that comes a little closer if you stand still. Each lives in another zone. About 12 in all.
-- Following an animal closely at a walk, a player can't quite catch it. The user is happy with that, so the grazers keep their pace. Pace and
-  temper are numbers for each kind.
-- Show the user pictures of the three kinds in the pull request, since taste decides here.
-
-## For all of them
-- **Modular, a rule from the user:** a kind of animal is data (its design, home, group size and temper), and a new one needs no new code.
-  Each thing an animal can do is a small piece of its own, tested alone. Feeding, thirst, sleep at night, fear of predators and skills
-  come later and must fit in beside them. Don't build those now.
-- The server decides, and a device only draws. Numbers live in the tuning file. Chance comes from outside.
-- **Child safety:** nobody is hurt, chased to exhaustion or eaten, and nothing hints at breeding. Animals don't follow a child who
-  walks away.
-- Grass parts for animals as it does for players, by the `{ object, volumes }` of `BodyView`. Keep that for the new kinds.
-- An animal that can't be drawn never stops the game.
-
-Not in this task: friends' creatures, predators, food that runs out, health, sound, names, fish, insects.
+## Not in this task
+New speeds, stamina, jumping as a skill, sounds, dust, swimming, and the tails at trees and saplings (they wait for the later round on
+collisions).
 
 ## How
-Tests first. **Watch them in motion yourself, for several minutes**, before asking for a review. Put a short film in the description of
-each pull request, kept on a branch of its own. The repository is public: no names of children, invites, addresses or personal folder
-paths in anything you post. Ask `leader` for a quiet Mac before you measure. Ask `reviewer` for each review, and message `leader` when a
-pull request is approved and green, with the steps for the user to try it.
+Commit and push after each working step. Run the tests that touch your change here, and let GitHub run the full suites: a test may take 30
+seconds there, where it runs four to five times slower than here. The repository is public: no names of children, invites, addresses or
+personal folder paths in anything you post. Ask `reviewer` for each review, and message `leader` when a pull request is approved and green, or
+when you're blocked.
