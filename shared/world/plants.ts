@@ -12,6 +12,8 @@ export interface Plant {
   turn: number;
   /** Which of its two models. */
   shape: 0 | 1;
+  /** Which of four crowns it wears where there is room to draw them all: one of the two of its shape. */
+  crown: 0 | 1 | 2 | 3;
   /** Metres from the middle of its trunk to the bark. */
   radius: number;
 }
@@ -41,7 +43,8 @@ export function plantIn(
   if (wet) return undefined;
   const size = smallest + roll(3) * (largest - smallest);
   const shape = some(roll(4) - 0.5) ? 1 : 0;
-  return { x, z, size, turn: roll(5), shape, radius: trunk * size };
+  const crown = (shape + (some(roll(6) - 0.5) ? 2 : 0)) as Plant['crown'];
+  return { x, z, size, turn: roll(5), shape, crown, radius: trunk * size };
 }
 
 /** Every plant of a kind in the valley. */

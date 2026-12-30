@@ -93,4 +93,5 @@ test('Low downloads none of what only High draws', async ({ page }, running) => 
   await planted(page);
   expect(asked).toContain('/plants/plants_low.glb');
   expect(asked.filter((path) => path.startsWith('/ground/'))).toEqual([]);
+  expect(asked).not.toContain('/plants/rock.jpg');
 });

@@ -1,4 +1,4 @@
-import { type Plant, plantsOf } from '@terrain/shared/world/plants.ts';
+import { plantsOf } from '@terrain/shared/world/plants.ts';
 import type { theValley } from '@terrain/shared/world/valley.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
@@ -7,6 +7,7 @@ import {
   length,
   mix,
   positionGeometry,
+  sin,
   smoothstep,
   texture,
   transformNormalToView,
@@ -25,15 +26,12 @@ import {
   HalfFloatType,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
-  type InstancedMesh,
   LinearFilter,
-  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
   type Node,
   type Object3D,
-  Quaternion,
   RepeatWrapping,
   RGFormat,
   SRGBColorSpace,
@@ -42,8 +40,10 @@ import {
   Vector3,
 } from 'three/webgpu';
 import type { Frame, ScenePart } from '../view/view.ts';
+import { theCover } from './cover-texture.ts';
 import { cellsInSight } from './grass-cells.ts';
 import { grassGround } from './grass-ground.ts';
+import { fill, placed } from './instances.ts';
 import {
   AGAIN_METRES,
   type Entry,
@@ -53,12 +53,12 @@ import {
   type View,
   worthDrawing,
 } from './plant-choice.ts';
-import { theCover } from './cover-texture.ts';
 import counts from './plant-counts.json' with { type: 'json' };
 import { leafMaterial, linear, many, type Scene, swayed, woodMaterial } from './plant-materials.ts';
 import { SHADOWS_ONLY } from './shadow-place.ts';
 import { shining } from './shine.ts';
 import { chance } from './sky-light.ts';
+import { undergrowthView } from './undergrowth-view.ts';
 
 type Valley = ReturnType<typeof theValley>;
 type Models = Map<string, BufferGeometry>;
@@ -68,52 +68,6 @@ const AGAIN_TURN = Math.cos(0.15);
 const GRASS_SPARE_ANGLE = 0.2;
 /** How much wider than the screen the plants are chosen, so that none appear at its edges while turning. */
 const SPARE_ANGLE = 0.5;
-
-interface Placed {
-  x: number;
-  z: number;
-  shape: 0 | 1;
-  matrix: Matrix4;
-  shadow: Matrix4;
-}
-
-/** Where each plant's model and the dark patch under it go. */
-function placed(valley: Valley, plants: readonly Plant[], shadowMetres: number): Placed[] {
-  const up = new Vector3(0, 1, 0);
-  return plants.map(({ x, z, size, turn, shape }) => {
-    const { height, slope } = valley.groundAt(x, z);
-    const at = new Vector3(x, height, z);
-    const matrix = new Matrix4().compose(
-      at,
-      new Quaternion().setFromAxisAngle(up, turn * 2 * Math.PI),
-      new Vector3(size, size, size),
-    );
-    const normal = new Vector3(-slope.x, 1, -slope.z).normalize();
-    const shadow = new Matrix4().compose(
-      at.clone().setY(height + 0.12),
-      new Quaternion().setFromUnitVectors(up, normal),
-      new Vector3(size, size, size).multiplyScalar(shadowMetres),
-    );
-    return { x, z, shape, matrix, shadow };
-  });
-}
-
-function fill(
-  mesh: InstancedMesh,
-  plants: readonly Placed[],
-  entries: readonly Entry[],
-  part: 'matrix' | 'shadow' = 'matrix',
-) {
-  const shares = mesh.geometry.getAttribute('window') as InstancedBufferAttribute;
-  mesh.count = entries.length;
-  for (const [i, { plant, window }] of entries.entries()) {
-    mesh.setMatrixAt(i, (plants[plant] as Placed)[part]);
-    shares.setXY(i, ...window);
-  }
-  mesh.instanceMatrix.needsUpdate = true;
-  shares.needsUpdate = true;
-  mesh.visible = entries.length > 0;
-}
 
 interface Field {
   tile: number;
@@ -142,6 +96,17 @@ interface Grass {
   look(around: { x: number; z: number }, view: View): void;
 }
 
+/** Broad patches of fresher and of drier grass, as a meadow has: what the color is multiplied by. */
+function patches(at: Node<'vec2'>) {
+  const patch = varying(
+    sin(at.x.mul(0.21).add(sin(at.y.mul(0.13)).mul(2))).mul(
+      sin(at.y.mul(0.17).add(at.x.mul(0.07))),
+    ),
+  );
+  const fresher = patch.mul(0.22).add(1);
+  return vec3(fresher, fresher, patch.mul(-0.2).add(1));
+}
+
 /**
  * Tufts of grass that stay where they are in the world, while the square of them that is drawn moves with your
  * creature: a tuft that drops off one side comes back on the other.
@@ -152,7 +117,7 @@ function grass(
   count: number,
   { tile, inside, tall, cells, edge: thins }: Field,
   ground: { texture: Texture; side: number; half: number; spacing: number },
-  translucent: boolean,
+  lush: boolean,
   dirtAt?: (place: Node<'vec2'>) => Node<'float'>,
 ): Grass {
   const each = Math.round(count / (cells * cells));
@@ -209,19 +174,24 @@ function grass(
   const material = new MeshLambertNodeMaterial({ side: DoubleSide });
   material.positionNode = foot.add(turned.mul(size)).add(swayed(scene, foot, 0.07).mul(size));
   const painted = varying(attribute('color', 'vec3'));
-  const lush = varying(tuft.w);
+  const own = varying(tuft.w);
+  // Fresher and brighter on High.
+  const [pale, deep, yellowed, root] = lush
+    ? [0xa9c94a, 0x63a838, 0xc4c058, 0x35581c]
+    : [0x8fa443, 0x558a36, 0xb9b45a, 0x26401a];
   // Some tufts have gone a little yellow, as in any meadow.
   const tip = mix(
-    mix(linear(0x8fa443), linear(0x558a36), lush),
-    linear(0xb9b45a),
-    smoothstep(0.72, 1, fract(lush.mul(5.7))).mul(0.7),
+    mix(linear(pale), linear(deep), own),
+    linear(yellowed),
+    smoothstep(0.72, 1, fract(own.mul(5.7))).mul(0.7),
   );
-  material.colorNode = mix(linear(0x26401a), tip, painted.x.mul(0.9).add(0.06)).mul(
+  const blade = mix(linear(root), tip, painted.x.mul(0.9).add(0.06)).mul(
     painted.z.mul(0.8).add(0.85),
   );
+  material.colorNode = lush ? blade.mul(patches(at)) : blade;
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
   // The sun comes through the blades, most at their thin tips.
-  if (translucent) material.emissiveNode = shining(tip).mul(painted.x);
+  if (lush) material.emissiveNode = shining(tip).mul(painted.x);
   // Too short to hide anything, so none of it is cleared out of the way.
   const meshes = Array.from({ length: cells * cells }, (_, block) => {
     const mesh = new Mesh(blockGeometry(block), material);
@@ -268,10 +238,12 @@ async function grow(
   scene: Scene,
   folder: string,
 ): Promise<Grown> {
-  const [models, spray, bark] = await Promise.all([
+  const thin = quality === 'high';
+  const [models, spray, bark, rock] = await Promise.all([
     loadModels(`${folder}${quality === 'low' ? 'plants_low' : 'plants'}.glb`),
     new TextureLoader().loadAsync(`${folder}spray.png`),
     new TextureLoader().loadAsync(`${folder}bark.jpg`),
+    thin ? new TextureLoader().loadAsync(`${folder}rock.jpg`) : undefined,
   ]);
   bark.wrapS = bark.wrapT = RepeatWrapping;
   bark.colorSpace = SRGBColorSpace;
@@ -284,7 +256,10 @@ async function grow(
   const amounts = counts[quality];
 
   const wood = woodMaterial(scene, bark);
-  const thin = quality === 'high';
+  if (rock) {
+    rock.wrapS = rock.wrapT = RepeatWrapping;
+    rock.colorSpace = SRGBColorSpace;
+  }
   const leaves = [
     leafMaterial(scene, 0x35661a, 0x8aa838, 0.05, spray, thin),
     leafMaterial(scene, 0x215c34, 0x57984a, 0.05, spray, thin),
@@ -294,7 +269,16 @@ async function grow(
 
   const offPaths = ({ x, z }: { x: number; z: number }) =>
     quality !== 'high' || theCover(valley).at(x, z).dirt === 0;
-  const trees = placed(valley, plantsOf(valley, 'tree'), 2.8);
+  const vine = leafMaterial(scene, 0x3a6a1c, 0x86aa38, 0.09, undefined, thin);
+
+  // High has four crowns for its trees, and Low two.
+  const forms: number[] = thin ? [0, 1, 2, 3] : [0, 1];
+  const grownTrees = plantsOf(valley, 'tree');
+  const trees = placed(
+    valley,
+    thin ? grownTrees.map((tree) => ({ ...tree, shape: tree.crown })) : grownTrees,
+    2.8,
+  );
   const shrubs = placed(valley, plantsOf(valley, 'shrub').filter(offPaths), 1);
   const share = 'share' in amounts.ferns ? amounts.ferns.share : 1;
   const ferns = placed(
@@ -305,17 +289,21 @@ async function grow(
     0.6,
   );
 
-  const sets = ([0, 1] as const).map((shape) => ({
-    shape,
-    near: [
-      many(model(`trunk${shape}`), wood, trees.length),
-      many(model(`canopy${shape}`, `canopyFar${shape}`), leaves[shape], trees.length),
-    ],
-    far: [
-      many(model(`trunkFar${shape}`), wood, trees.length),
-      many(model(`canopyFar${shape}`), leaves[shape], trees.length),
-    ],
-  }));
+  const sets = forms.map((shape) => {
+    const crown = leaves[shape % 2] as MeshLambertNodeMaterial;
+    return {
+      shape,
+      near: [
+        many(model(`trunk${shape}`), wood, trees.length),
+        many(model(`canopy${shape}`, `canopyFar${shape}`), crown, trees.length),
+        ...(thin ? [many(model(`vines${shape}`), vine, trees.length)] : []),
+      ],
+      far: [
+        many(model(`trunkFar${shape}`), wood, trees.length),
+        many(model(`canopyFar${shape}`), crown, trees.length),
+      ],
+    };
+  });
   const nearShrubs = many(model('shrub', 'shrubFar'), bush, shrubs.length);
   const farShrubs = many(model('shrubFar'), bush, shrubs.length);
   const fronds = many(model('fern'), frond, ferns.length);
@@ -348,7 +336,23 @@ async function grow(
   const fine = { tile, inside: 0, cells, edge: amounts.grassEdge };
   const cover = thin ? theCover(valley) : undefined;
   const dirtAt = cover && ((place: Node<'vec2'>) => cover.sampled(place).x);
+  const thick = 'thickGrass' in amounts ? amounts.thickGrass : undefined;
+  const low = rock && undergrowthView(valley, scene, model, rock, grownTrees);
   const fields = [
+    // Close round your creature, more of it again.
+    ...(thick
+      ? [
+          grass(
+            scene,
+            model('grassA'),
+            thick.tufts,
+            { ...fine, ...thick, tall: 1.2 },
+            ground,
+            thin,
+            dirtAt,
+          ),
+        ]
+      : []),
     grass(
       scene,
       model('grassA'),
@@ -387,11 +391,11 @@ async function grow(
       return mesh;
     };
     const kinds = [
-      ...([0, 1] as const).map((shape) => ({
+      ...forms.map((shape) => ({
         plants: trees.filter((tree) => tree.shape === shape),
         meshes: [
           only(`trunkFar${shape}`, wood, trees.length),
-          only(`canopyFar${shape}`, leaves[shape], trees.length),
+          only(`canopyFar${shape}`, leaves[shape % 2] as MeshLambertNodeMaterial, trees.length),
         ],
       })),
       { plants: shrubs, meshes: [only('shrubFar', bush, shrubs.length)] },
@@ -427,6 +431,7 @@ async function grow(
     nearShrubs,
     farShrubs,
     fronds,
+    ...(low?.meshes ?? []),
     ...fields.flatMap((field) => field.meshes),
   );
 
@@ -444,14 +449,16 @@ async function grow(
   };
 
   return {
-    reaches: Object.values(reach),
+    reaches: [...Object.values(reach), ...(low?.reaches ?? [])],
     shade(around) {
       casters?.about(around);
+      low?.shade(around);
     },
     grass(around, view) {
       for (const field of fields) field.look(around, view);
     },
     choose(view) {
+      low?.choose(view);
       inSight = {
         trees: worthDrawing(trees, view, reach.trees.far),
         shrubs: worthDrawing(shrubs, view, reach.shrubs.far),
@@ -459,6 +466,7 @@ async function grow(
       };
     },
     draw(eye) {
+      low?.draw(eye);
       const tree = modelled(trees, inSight.trees, eye, reach.trees);
       const shrub = modelled(shrubs, inSight.shrubs, eye, reach.shrubs);
       for (const { shape, near, far } of sets) {

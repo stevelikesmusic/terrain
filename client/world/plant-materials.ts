@@ -7,6 +7,7 @@ import {
   fract,
   length,
   mix,
+  normalWorld,
   positionLocal,
   positionWorld,
   saturate,
@@ -83,6 +84,12 @@ export function swayed({ time }: Scene, at: Node<'vec3'>, amount: number) {
   return vec3(east.mul(bend), float(0), south.mul(bend).mul(0.6));
 }
 
+interface Parts {
+  stem?: number;
+  accent?: [number, number];
+  veins?: boolean;
+}
+
 export function leafMaterial(
   scene: Scene,
   from: number,
@@ -91,13 +98,29 @@ export function leafMaterial(
   spray?: Texture,
   /** Whether the sun shines through the leaves, as on High. */
   translucent = false,
+  /**
+   * The colors of the stem, and of a flower's bells or a mushroom's cap, from shaded to lit. A big leaf shows its
+   * veins.
+   */
+  { stem: stalk = 0x5a4a30, accent, veins = false }: Parts = {},
 ): MeshLambertNodeMaterial {
   const material = new MeshLambertNodeMaterial({ side: DoubleSide });
   const painted = varying(attribute('color', 'vec3'));
   const part = saturate(painted.z.mul(2.2).add(painted.x.mul(0.3)));
   let color = mix(linear(from), linear(to), part);
   const stem = smoothstep(0.3, 0.45, painted.z);
-  color = mix(color, linear(0x5a4a30), stem);
+  color = mix(color, linear(stalk), stem);
+  if (accent) {
+    const [shaded, lit] = accent;
+    const flower = mix(linear(shaded), linear(lit), smoothstep(0.5, 1, painted.y));
+    color = mix(color, flower, smoothstep(0.72, 0.9, painted.z));
+  }
+  if (veins) {
+    const aside = uv().x.sub(0.5).abs();
+    const rib = smoothstep(0.03, 0.008, aside);
+    const sides = smoothstep(0.8, 0.98, sin(uv().y.sub(aside.mul(0.9)).mul(78)));
+    color = color.mul(sides.mul(0.4).add(rib.mul(0.8)).mul(stem.oneMinus()).add(0.92));
+  }
   material.maskNode = outOfTheWay(scene).and(covered());
   // A shadow is of the whole leaf, however much of it is cleared from the eye's view.
   material.maskShadowNode = bool(true);
@@ -124,6 +147,26 @@ export function woodMaterial(scene: Scene, bark: Texture): MeshLambertNodeMateri
   wood.maskNode = outOfTheWay(scene).and(covered());
   wood.maskShadowNode = bool(true);
   return wood;
+}
+
+/** Grey stone, with moss wherever it faces the sky. */
+export function rockMaterial(scene: Scene, stone: Texture): MeshLambertNodeMaterial {
+  const material = new MeshLambertNodeMaterial();
+  const at = positionWorld.mul(0.55);
+  const facing = normalWorld.abs().pow(4);
+  const share = facing.div(facing.x.add(facing.y).add(facing.z));
+  const grain = texture(stone, at.zy)
+    .mul(share.x)
+    .add(texture(stone, at.xz).mul(share.y))
+    .add(texture(stone, at.xy).mul(share.z)).rgb;
+  const moss = smoothstep(0.35, 0.8, normalWorld.y.add(grain.y.mul(0.9)).sub(0.15));
+  const green = mix(linear(0x3f6a1c), linear(0x74962c), grain.y.mul(2).min(1));
+  material.colorNode = mix(grain.mul(vec3(1.5, 1.4, 1.25)), green, moss.mul(0.9)).mul(
+    varying(attribute('color', 'vec3')).y,
+  );
+  material.maskNode = outOfTheWay(scene).and(covered());
+  material.maskShadowNode = bool(true);
+  return material;
 }
 
 /** One model drawn in many places, each with its own share of the screen. */

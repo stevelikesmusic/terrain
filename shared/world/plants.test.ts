@@ -108,6 +108,20 @@ describe('trunks', () => {
   });
 });
 
+describe('the crowns', () => {
+  const share = (crown: number) => trees.filter((t) => t.crown === crown).length / trees.length;
+
+  it('come in four shapes, none of them rare', () => {
+    for (const crown of [0, 1, 2, 3]) expect(share(crown)).toBeGreaterThan(0.15);
+    expect([0, 1, 2, 3].reduce((all, crown) => all + share(crown), 0)).toBe(1);
+  });
+
+  // Low has only two models of tree, which it goes on picking by the shape.
+  it('are each a kind of the shape a tree already had', () => {
+    expect(trees.every((t) => t.crown % 2 === t.shape)).toBe(true);
+  });
+});
+
 describe('the layout', () => {
   // Trunks will stop creatures, so they stay put until the map is meant to change.
   it.each([
