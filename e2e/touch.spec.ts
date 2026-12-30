@@ -48,7 +48,7 @@ async function plant(
             to: at,
             fromRadius: 1,
             toRadius: 1,
-            weight: 1,
+            weight: 0.5,
             going: { x: 1, z: 0 },
           });
         touch.map.pass(1 / 60, { x: 0, z: -10 });
@@ -56,7 +56,8 @@ async function plant(
         for (let i = 0; i < 2; i++) await new Promise((next) => requestAnimationFrame(next));
       };
       touch.map.pass(0, { x: 0, z: -10 });
-      if (pressedAt) {
+      // Stood on for half a second, so that it gets all the way over, and then left alone for this long.
+      for (let i = 0; pressedAt && i < 30; i++) {
         const [x, z] = pressedAt;
         for (const layer of ['ground', 'body'] as const)
           touch.map.press({
@@ -67,9 +68,8 @@ async function plant(
             toRadius: 1.5,
             weight,
           });
+        touch.map.pass(1 / 60, { x: 0, z: -10 });
       }
-      // It gets all the way over, and is then left alone for this long.
-      touch.map.pass(0.5, { x: 0, z: -10 });
       touch.map.pass(age, { x: 0, z: -10 });
       touch.show({ x: 0, z: -10 });
       const scene = { focus: m.uniform(new m.Vector3(0, -1000, 0)), time: m.uniform(0), touch };
@@ -114,7 +114,7 @@ test('a plant that nothing has touched stands upright', async ({ page }) => {
 
 /** How far from the left of the screen the plant begins, level with the upper part of it. */
 async function leftEdge(page: Page) {
-  const row = Array.from({ length: 100 }, (_, i): [number, number] => [150 + i * 2, 135]);
+  const row = Array.from({ length: 150 }, (_, i): [number, number] => [60 + i * 2, 135]);
   const colors = await colorsAt(page, ...row);
   const first = colors.findIndex(({ red, green, blue }) => red + green + blue > 15);
   return first < 0 ? Number.NaN : (row[first]?.[0] ?? Number.NaN);
@@ -131,4 +131,13 @@ test('no plant jumps as a creature walks through it', async ({ page }) => {
   const moved = edges.slice(1).map((edge, i) => Math.abs(edge - (edges[i] as number)));
   expect(Math.max(...edges) - Math.min(...edges)).toBeGreaterThan(20);
   expect(Math.max(...moved)).toBeLessThanOrEqual(10);
+});
+
+test('a plant let go of swings past upright, but not with reduced motion', async ({ page }) => {
+  const pressed = { weight: 0.6, age: 0.55 };
+  await plant(page, [-0.7, -10], { ...pressed, calm: true });
+  const calm = await leftEdge(page);
+  await plant(page, [-0.7, -10], pressed);
+  // Swung back past upright, towards where it was pressed from.
+  expect(calm - (await leftEdge(page))).toBeGreaterThanOrEqual(6);
 });

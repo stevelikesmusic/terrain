@@ -2,19 +2,16 @@ import {
   abs,
   attribute,
   cos,
-  exp,
   float,
   max,
-  mix,
   positionLocal,
+  saturate,
   sin,
   smoothstep,
-  step,
   texture,
   uniform,
   vec2,
   vec3,
-  vec4,
 } from 'three/tsl';
 import {
   DataTexture,
@@ -41,7 +38,7 @@ export interface TouchOptions {
 }
 
 export function newTouch({ calm = false, simple = false }: TouchOptions = {}) {
-  const map = new TouchMap(touch.map);
+  const map = new TouchMap(touch.map, calm);
   const { texels } = touch.map;
   const sheet = (layer: 'ground' | 'body') => {
     const held = new DataTexture(map.data(layer), texels, texels, RGBAFormat, UnsignedByteType);
@@ -59,7 +56,6 @@ export function newTouch({ calm = false, simple = false }: TouchOptions = {}) {
     ground,
     body,
     middle,
-    calm,
     simple,
     /** Hands what has changed to the graphics card. */
     show(around: { x: number; z: number }) {
@@ -73,38 +69,44 @@ export function newTouch({ calm = false, simple = false }: TouchOptions = {}) {
 
 export type Touch = ReturnType<typeof newTouch>;
 
-/** What is felt here: which way it was pushed, how hard and how many seconds ago. */
+/** What is felt here: which way it is pushed, and how far over, from -0.5 to 1.5. */
 function feltAt(touched: Touch, held: DataTexture, at: Node<'vec2'>) {
-  const { metres, memorySeconds } = touch.map;
+  const { metres } = touch.map;
   const here = texture(held, at.div(metres), 0);
   // The map repeats, so what is far from its middle would read a mark from somewhere else.
   const off = abs(at.sub(touched.middle));
-  const inside = step(max(off.x, off.y), float(metres / 2 - 1));
+  const inside = smoothstep(metres / 2 - 3, metres / 2 - 1, max(off.x, off.y)).oneMinus();
   const away = here.xy.mul(255).sub(128).div(127);
-  return vec4(away, here.z.mul(inside), here.w.mul(memorySeconds));
+  return vec3(away, here.z.mul(255).sub(64).div(128).mul(inside));
 }
 
-/** From 1 while it is held down to 0 once it has come back up. */
-const still = (age: Node<'float'>, { holdSeconds, backSeconds }: (typeof give)[Gives]) =>
-  smoothstep(holdSeconds, backSeconds, age).oneMinus();
-
-/** The strongest of what is felt at this spot and, for a wide plant, round it. */
+/**
+ * What is felt at this spot and, for a wide plant, round it. The places are blended, each counting for more the
+ * further over it is, so that the plant never jumps from one to another.
+ */
 function felt(touched: Touch, held: DataTexture, spot: Node<'vec2'>, kind: Gives) {
-  const numbers = give[kind];
-  const reach = touched.simple ? 0 : numbers.reachMetres;
-  let best: Node<'vec4'> = feltAt(touched, held, spot);
-  if (!reach) return best;
-  for (const [east, south] of [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ] as const) {
-    const tap = feltAt(touched, held, spot.add(vec2(east * reach, south * reach)));
-    const stronger = step(best.z.mul(still(best.w, numbers)), tap.z.mul(still(tap.w, numbers)));
-    best = mix(best, tap, stronger);
+  const reach = touched.simple ? 0 : give[kind].reachMetres;
+  const middle = feltAt(touched, held, spot);
+  if (!reach) return middle;
+  const taps = [
+    middle,
+    ...[
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ].map(([east = 0, south = 0]) =>
+      feltAt(touched, held, spot.add(vec2(east * reach, south * reach))),
+    ),
+  ];
+  let sum: Node<'vec3'> = vec3(0, 0, 0);
+  let count: Node<'float'> = float(0.0001);
+  for (const tap of taps) {
+    const counts = tap.z.mul(tap.z);
+    sum = sum.add(tap.mul(counts));
+    count = count.add(counts);
   }
-  return best;
+  return sum.div(count);
 }
 
 /**
@@ -112,21 +114,10 @@ function felt(touched: Touch, held: DataTexture, spot: Node<'vec2'>, kind: Gives
  * plant of its kind goes as one.
  */
 export function bent(touched: Touch, kind: Exclude<Gives, 'grass'>) {
-  const numbers = give[kind];
   const spot = attribute('window', 'vec4').zw;
   const high = max(positionLocal.y.sub(attribute('root', 'float')), 0);
   const found = felt(touched, touched.body, spot, kind);
-  const age = found.w;
-  let angle = found.z.mul(still(age, numbers)).mul(numbers.lean);
-  if (!touched.calm)
-    angle = angle.add(
-      found.z
-        .mul(numbers.wobble)
-        .mul(sin(age.mul(11)))
-        .mul(exp(age.mul(-1.6)))
-        .mul(smoothstep(0, 0.2, age)),
-    );
-  const tipped = angle.mul(smoothstep(0, 0.5, high));
+  const tipped = found.z.mul(give[kind].lean).mul(smoothstep(0, 0.5, high));
   const aside = found.xy.mul(sin(tipped)).mul(high);
   const down = cos(tipped).sub(1).mul(high).mul(found.xy.length().min(1));
   return vec3(aside.x, down, aside.y);
@@ -135,7 +126,8 @@ export function bent(touched: Touch, kind: Exclude<Gives, 'grass'>) {
 /** For a tuft of grass standing here: which way it is laid, and how far, from 0 to 1. */
 export function trodden(touched: Touch, spot: Node<'vec2'>) {
   const found = felt(touched, touched.ground, spot, 'grass');
-  const lain = found.z.mul(still(found.w, give.grass));
+  // Even a small creature's trail shows: grass is soft.
+  const lain = saturate(found.z.mul(2));
   return {
     flat: lain.mul(give.grass.flat),
     aside: found.xy.mul(lain).mul(give.grass.aside),

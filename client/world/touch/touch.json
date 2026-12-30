@@ -1,15 +1,19 @@
 {
   "map": { "metres": 32, "texels": 128, "memorySeconds": 6 },
+  "give": {
+    "ground": { "holdSeconds": 1, "fallSeconds": 3, "quickness": 12, "damping": 1 },
+    "body": { "holdSeconds": 0.15, "fallSeconds": 0, "quickness": 8, "damping": 0.3 }
+  },
   "presses": {
     "spreadMetres": { "ground": 0.35, "body": 0.75 },
     "groundBelowMetres": 0.35,
     "bodyBelowMetres": 2,
     "weight": {
-      "least": 0.35,
-      "bigHeightMetres": 2.5,
-      "ofSize": 0.5,
+      "least": 0.15,
+      "bigHeightMetres": 2.2,
+      "ofSize": 0.75,
       "fastMetresPerSecond": 6,
-      "ofSpeed": 0.25
+      "ofSpeed": 0.2
     }
   }
 }
