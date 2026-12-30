@@ -1,45 +1,38 @@
-# Next task for `builder-2`: a forest all round, then trunks that stop creatures
+# Next task for `builder-2`: tree trunks stop creatures
 
-You build the world of Terrain. Your last pull request, the demo's plants on High, is
-[58](https://github.com/stevelikesmusic/terrain/pull/58), and is merged. [Your last handoff](https://github.com/stevelikesmusic/terrain/pull/58#issuecomment-8208831287).
-Start from main. Your worktree is `terrain-plants`.
+You build the world of Terrain. Your last pull request, the full forest and the wooded distance, is
+[66](https://github.com/stevelikesmusic/terrain/pull/66). Your handoff is in its comments. Your worktree is `terrain-plants`.
 
-**Why:** beside the demo's opening view, the ground near the player is now close, but the distance is bare: thin trees, open hills
-and much sky. The demo feels lush because forest closes you in. The user chose this first, then the trunks.
+**Why:** the user wants this next: "The tree trunks are something we want in this iteration." Today creatures walk through trees.
 
-## First, a small pull request: a cheaper test for High
-"Browser part (2)" now takes up to 9.6 of its 10 minutes, because the new test in `e2e/high.spec.ts` takes 4.7 minutes without a
-graphics card. Everyone's merges wait for it, and a slow day will fail it. Make it cheaper, with the ideas in your handoff, and don't
-raise the limit. It must still fail with the tree models out and with the small plants out: show both in the description. This changes
-a test, so say under "Changed tests" why it still catches the same.
+## First, look at 66
+`reviewer` may still be on it. Fixes for 66 come before the trunks. If it isn't merged yet, start the trunks on a branch from
+`b2-full-forest`, and bring `main` in once it is.
 
-## Pull request 1: a full forest and a living distance
-- In the forest, you're surrounded: trunks, bushes and hanging green in layers, one behind the other, with light and paths between.
-  Where players start, the first look shows forest behind the open ground, not bare hills. The river and the ridge stay open, so that
-  each zone keeps its own look and you can find your way.
-- Far hills and the land beyond the edge are wooded, with haze between the layers. They cost little: they're never seen close.
-- **A tree a player can walk up to stands in the same place for everyone**, on High and Low, because trunks will stop creatures.
-  Such trees come from `shared/world/plants.ts`. What only High shows is what never stops anyone: bushes, saplings, vines, the distance.
-- Saved places stay usable: nobody who comes back stands inside a trunk.
+`reviewer` has measured the frame time of 66 again, with a picture of each view, also deep in the woods: no cost above what varies from
+run to run. The woods take about 7 to 8 ms a frame at the median, with and without 66, so there's hardly any room left at 120.
 
-**Limits:** at 1440×810 at 2× on the user's Mac on mains power, at least 60 frames a second; aim to stay at 120, which leaves about
-1 ms at the 95th percentile. If the look needs more, show both and let the user choose. Low gets no heavier than a few percent and
-looks no barer. Say what it adds to the download. With reduced motion, nothing new moves. Numbers stay in the settings files.
-
-**In the pull request:** pictures beside the demo's opening view, from where players start and deep in the forest, at noon and at
-sunset; a short film, on a branch of its own; frame time, triangles, draw calls and download before and after. Ask `leader` for the
-Mac once, for before and after together.
-
-## Pull request 2: trunks stop creatures
+## The pull request: trunks stop creatures
 - The server decides, as with the edge and the water, and the browser foresees the same, so nothing jerks back.
 - A creature slides along a trunk and never sticks, also between two trunks and in a crowd of them. Nobody can be trapped.
-- Wide bodies need more room than thin ones; the width comes from the saved creature. Bushes, flowers and low rocks stop nobody.
+- Wide bodies need more room than thin ones; the width comes from the saved creature, never from what a device says. A creature
+  that was made wider beside a trunk still gets out.
+- Nobody who joins or comes back stands inside a trunk, and where players start stays clear.
+- Bushes, flowers and low rocks stop nobody. On Low the same trunks stop you as on High, and each of them can be seen.
+- The trunk that stops you is as thick as the one you see, for the width that matters at a creature's height.
 - The demo's `skirt` in `demos/bodies/src/creature.ts` walks round a trunk instead of being pushed sideways: use the idea.
-- `builder` is changing how creatures move at the same time: agree with `builder` before you touch `shared/movement`.
+- The server does this for every player 30 times a second, so it only looks at trunks close by. Say what it costs with 12 players.
+- Numbers stay in the settings files.
 
-## Later, in a task of its own: the world responds to creatures
-The user: "as a snake like creature the grass goes through the body. We can have the grass and environment respond to the creature in a
-separate slice of work." Don't start on it here, but don't make it harder either.
+**`builder` is changing how fast each body walks at the same time**, in `server/world.ts`, `server/sockets.ts`, `client/walk.ts`
+and `shared/tuning`. Agree with `builder` before you touch these or `shared/movement`.
+
+**In the pull request:** a short film, on a branch of its own, of a thin and a wide creature walking and running into a trunk,
+along it and through a crowd of trees. Watch it yourself first, for jerks and for the camera. Say how the user can try it.
+
+## Later, not in this task
+Plants and shrubs that respond to a creature, and grass that moves with its feet. The user put these off as later improvements. Don't
+make them harder: other parts of the game will want to ask which plants are close to a creature.
 
 ## How
 Tests first. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Ask
