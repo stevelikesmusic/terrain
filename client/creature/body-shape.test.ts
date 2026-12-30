@@ -217,6 +217,21 @@ describe('the drawing of a body', () => {
         expect(draw(design, detail, used)).toEqual(draw(design, detail));
   });
 
+  test('keeps its triangles when it moves on the same surface, and gets others when it changes', () => {
+    const surface = new Surface();
+    const trianglesOf = (design: Design, detail: Detail, moved = 0) => {
+      const volumes = quickStanding(design).volumes.map((one) => ({
+        ...one,
+        to: { ...one.to, x: one.to.x + moved },
+      }));
+      return bodyShape(design, volumes, detail, undefined, undefined, surface).index;
+    };
+    const first = trianglesOf(strider, 'low');
+    expect(trianglesOf(strider, 'low', 0.02)).toBe(first);
+    expect(trianglesOf(strider, 'far')).not.toBe(first);
+    expect(trianglesOf(ribbon, 'low')).not.toEqual(first);
+  });
+
   test('has no gaps, faces outward, and is never too much for a phone, whatever the body', async () => {
     const isSound = (design: Design) => {
       const shape = shapeOf(design);
