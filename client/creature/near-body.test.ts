@@ -24,11 +24,12 @@ const ring = fc
 
 type Ring = Parameters<typeof piecesBy>[0];
 
-/** Asks each point of a ring about the pieces near it and about the whole body. Returns how many points it asked. */
+/** What each point of a ring is told, by the pieces near it and by the whole body. */
 function compare(body: Volume[], ring: Ring, reach: number) {
   const { at, side, up, radius, tall } = ring;
   const near = piecesBy(ring, body, reach);
-  let asked = 0;
+  const byNear: ReturnType<typeof nearest>[] = [];
+  const byWhole: ReturnType<typeof nearest>[] = [];
   for (let i = 0; i < 24; i++) {
     const angle = (i / 24) * 2 * Math.PI;
     const across = add(at, side, Math.cos(angle) * radius);
@@ -38,17 +39,18 @@ function compare(body: Volume[], ring: Ring, reach: number) {
     if (answer.away >= reach) continue;
     // From exactly the middle of a piece, no way is out. That is deep inside the body, where nobody sees it.
     if (body.some((one) => nearest(point, [one]).away === Number.POSITIVE_INFINITY)) continue;
-    asked++;
-    expect(nearest(point, near)).toEqual(answer);
+    byNear.push(nearest(point, near));
+    byWhole.push(answer);
   }
-  return asked;
+  return { byNear, byWhole };
 }
 
 test('the pieces near a ring give each of its points the same answer as the whole body', async () => {
   const bodies = fc.array(piece, { minLength: 1, maxLength: 14 });
   await fc.assert(
     fc.property(bodies, ring, metres(0.02, 0.4), (body, one, reach) => {
-      compare(body, one, reach);
+      const { byNear, byWhole } = compare(body, one, reach);
+      expect(byNear).toEqual(byWhole);
     }),
     randomRuns(300),
   );
@@ -77,7 +79,9 @@ test.each([
 ])('of %s, only what is near is asked, at every point of the ring', (_, near, far) => {
   const body = [...far, ...near];
   expect(piecesBy(upright, body, 0.2)).toEqual(near);
-  expect(compare(body, upright, 0.2)).toBe(24);
+  const { byNear, byWhole } = compare(body, upright, 0.2);
+  expect(byWhole).toHaveLength(24);
+  expect(byNear).toEqual(byWhole);
 });
 
 test('a ring further from the body than the reach has no pieces near it', () => {
