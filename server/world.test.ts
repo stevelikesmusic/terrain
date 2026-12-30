@@ -252,5 +252,49 @@ describe('when steps may wait for the next ticks', () => {
     test('the player is always told exactly where the last confirmed step led', () => {
       for (const { own, confirmed: steps } of ticks) expect(own).toBeCloseTo(0.2 * steps);
     });
+
+    // Whether the player stops by letting go, or pushes on into the edge of the valley.
+    test.each([
+      { how: 'stops', edge: false },
+      { how: 'comes to the edge of the valley', edge: true },
+    ])('a friend sees a player who $how stand still at once', ({ edge }) => {
+      const world = new World({ ...settings, stepsKeptWaiting: 2 });
+      const start = edge ? { x: map.half - 3.05, z: map.half - 3.05, heading: 0 } : undefined;
+      const { you } = world.join(start);
+      const { you: friend } = world.join();
+      const seen = () => {
+        const place = world.seenBy(friend).players.find((player) => player.id === you);
+        return { x: place?.x ?? Number.NaN, z: place?.z ?? Number.NaN };
+      };
+      const slant = (number: number) => ({ number, x: Math.SQRT1_2, z: Math.SQRT1_2, run: false });
+      for (let tick = 0; tick < 3; tick++) world.tick();
+      // Two steps too many at once, and then evenly until the server has just taken one of them extra.
+      world.receive(you, { type: 'steps', steps: [1, 2, 3].map(slant) });
+      world.tick();
+      let number = 3;
+      const behind = () => Math.hypot(...offset());
+      const offset = (): [number, number] => {
+        const real = world.placeOf(you) ?? { x: Number.NaN, z: Number.NaN };
+        return [real.x - seen().x, real.z - seen().z];
+      };
+      while (behind() < 0.1) {
+        expect(number).toBeLessThan(30);
+        world.receive(you, { type: 'steps', steps: [slant(++number)] });
+        world.tick();
+      }
+      const places = [seen()];
+      for (let tick = 0; tick < 8; tick++) {
+        if (edge) world.receive(you, { type: 'steps', steps: [slant(++number)] });
+        world.tick();
+        places.push(seen());
+      }
+      const moves = places
+        .slice(1)
+        .map(({ x, z }, i) => Math.hypot(x - (places[i]?.x ?? 0), z - (places[i]?.z ?? 0)));
+      // Never faster than a walk, and then not at all.
+      expect(Math.max(...moves)).toBeLessThan(0.2 * 1.11);
+      expect(Math.max(...moves.slice(4))).toBeLessThan(1e-9);
+      expect(behind()).toBeLessThan(1e-9);
+    });
   });
 });
