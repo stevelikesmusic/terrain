@@ -90,7 +90,8 @@ test('killing the server in the middle of play loses less than 5 seconds', async
   const second = await start();
   const back = await walkFor(second.address, 0);
   back.leave();
-  expect(walked.to - walked.from).toBeGreaterThan(7.9 * pace);
+  // It wades through the stream on the way, which takes a little longer.
+  expect(walked.to - walked.from).toBeGreaterThan(7.5 * pace);
   expect(walked.to - back.from).toBeLessThan(5 * pace);
 }, 60_000);
 

@@ -1,9 +1,11 @@
 import { paceOf } from '@terrain/shared/biology/pace.ts';
+import { swimmingOf } from '@terrain/shared/biology/swimming.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { Vector3 } from 'three/webgpu';
+import { floorOf, type WaterAt } from '../creature/floor.ts';
 import { quickStanding } from '../creature/standing.ts';
 import { type GroundAt, Stroll } from '../creature/strolling.ts';
 
@@ -37,12 +39,16 @@ export function onTheMove(
   {
     frame = 1 / 60,
     groundAt = () => ({ height: 0 }),
-  }: { frame?: number; groundAt?: GroundAt } = {},
+    waterAt,
+    from = { x: 0, z: 0, heading: 0 },
+  }: { frame?: number; groundAt?: GroundAt; waterAt?: WaterAt; from?: Place } = {},
 ) {
   const standing = quickStanding(design);
   const stroll = new Stroll(standing, { random: () => 0.8 });
-  const pace = paceOf(design, tuning);
-  let place: Place = { x: 0, z: 0, heading: 0 };
+  // The ground in most tests is not that of the valley, so they do without its water too.
+  const pace = { ...paceOf(design, tuning), ...(waterAt && swimmingOf(design, tuning)) };
+  const floor = floorOf(design, groundAt, waterAt);
+  let place = from;
   const ends = standing.legs.map(({ hip }) => hip.z);
   const endOf = (z: number) => {
     if (z === Math.min(...ends)) return 'rear';
@@ -77,7 +83,7 @@ export function onTheMove(
     };
   };
 
-  stroll.go(frame, place, groundAt);
+  stroll.go(frame, place, floor);
   return {
     pace,
     /** Pushed this way, or not at all. */
@@ -85,7 +91,7 @@ export function onTheMove(
       Array.from({ length: Math.round(seconds / frame) }, () => {
         const [x, z] = heading === undefined ? [0, 0] : [Math.sin(heading), Math.cos(heading)];
         place = walk(place, { x, z, run }, pace, frame);
-        stroll.go(frame, place, groundAt);
+        stroll.go(frame, place, floor);
         return look();
       }),
   };

@@ -44,13 +44,18 @@ async function openGame() {
   let showFrame = (_now: number) => {};
   const valley = theValley();
   readyTrunks();
-  const shapes = capsules(valley.groundAt);
+  const shapes = capsules(valley.groundAt, valley.surfaceAt);
   const body = chosenBody(location.search, recall('localStorage', BODY));
   const isLookTest = body !== undefined && body !== 'own';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let creatures = shapes;
   if (isLookTest) creatures = lookCreature(body, shapes, valley.groundAt);
-  else if (body) creatures = ownCreature(shapes, valley.groundAt, { calm, trunksNear });
+  else if (body)
+    creatures = ownCreature(shapes, valley.groundAt, {
+      calm,
+      trunksNear,
+      waterAt: valley.surfaceAt,
+    });
   // Browser tests that show plain shapes look for those by their colors, and an animal could be taken for one.
   const animals = body ? livingBodies(valley.groundAt, { calm, trunksNear }) : undefined;
   const walking = startWalking(

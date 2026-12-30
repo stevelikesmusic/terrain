@@ -117,3 +117,11 @@ describe('it stands where a whole creature can be seen', () => {
       expect(Math.abs(Math.atan2(from.y - height, distance) - down)).toBeLessThan(0.36);
   });
 });
+
+test('it follows a creature that floats above the ground', () => {
+  const [low, high] = [new FollowCamera(), new FollowCamera()].map((camera, i) =>
+    camera.behind({ ...nest, ...(i === 1 && { y: 3 }) }, () => ({ height: 0 })),
+  );
+  expect((high?.at.y ?? 0) - (low?.at.y ?? 0)).toBeCloseTo(3);
+  expect((high?.from.y ?? 0) - (low?.from.y ?? 0)).toBeCloseTo(3);
+});

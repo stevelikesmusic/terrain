@@ -5,6 +5,7 @@ import { Object3D } from 'three/webgpu';
 import type { Capsules } from '../view/capsules.ts';
 import { BodyView } from './body-view.ts';
 import { boundsOf } from './bounds.ts';
+import { floorOf, type WaterAt } from './floor.ts';
 import { Moving } from './moving.ts';
 import { settling } from './settle.ts';
 import { quickStanding } from './standing.ts';
@@ -17,7 +18,7 @@ const HIDDEN = -1000;
 export function ownCreature(
   shapes: Capsules,
   groundAt: GroundAt,
-  options: StrollOptions = {},
+  { waterAt, ...options }: StrollOptions & { waterAt?: WaterAt } = {},
   settler: typeof settling = settling,
 ): Capsules {
   const { object } = shapes;
@@ -27,6 +28,7 @@ export function ownCreature(
   let body: BodyView | undefined;
   let own: Place | undefined;
   let made: Moving | undefined;
+  let floor = groundAt;
   let isDrawn = false;
 
   // The best way to stand can take a quarter of a second to find, so until then it stands in a quick one.
@@ -50,6 +52,7 @@ export function ownCreature(
       // The same creature comes again with every new connection, and just goes on.
       if (!made || saveDesign(made.design) !== saveDesign(design)) {
         made = new Moving(design, standing, options);
+        floor = floorOf(design, groundAt, waterAt);
         settle(design);
       }
       const shape = boundsOf(standing.volumes);
@@ -61,7 +64,7 @@ export function ownCreature(
       own = you;
       yours.visible = you !== undefined;
       if (you) {
-        yours.position.set(you.x, groundAt(you.x, you.z).height, you.z);
+        yours.position.set(you.x, floor(you.x, you.z).height, you.z);
         yours.rotation.y = you.heading;
       }
       shapes.show(undefined, others);
@@ -74,7 +77,7 @@ export function ownCreature(
         body.object.position.y = HIDDEN;
         return;
       }
-      made.go(seconds, own, groundAt);
+      made.go(seconds, own, floor);
       made.drawOn(body);
     },
   };

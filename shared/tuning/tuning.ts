@@ -23,6 +23,7 @@ const KIND = [
 export const SETTINGS = {
   sky: ['dayLightSeconds', 'nightSeconds'],
   movement: ['walkMetresPerSecond', 'runMetresPerSecond', 'stopShortOfEdgeMetres'],
+  swimming: ['metresPerSecond', 'underShare'],
   trunks: ['leastRoomMetres', 'mostRoomMetres', 'turnAsideMetres'],
   pace: ['spread', 'slowestShare', 'fastestShare'],
   connection: [

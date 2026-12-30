@@ -46,6 +46,10 @@ const toward = (heading: number, run: boolean) => ({
   run,
 });
 const depthAt = ({ x, z }: { x: number; z: number }) => valley.waterAt(x, z)?.depth ?? 0;
+const steepness = ({ x, z }: Place) => {
+  const { slope } = valley.groundAt(x, z);
+  return Math.hypot(slope.x, slope.z);
+};
 const metres = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Where it is after each tick of being pushed this way, until it has arrived or this much time is over. */
 function going(
@@ -87,13 +91,28 @@ describe.each(WATERS)('across the %s', (_, { z, from, to }) => {
         const [now, before] = [speeds[i] as number, speeds[i - 1] as number];
         expect(Math.abs(now - before)).toBeLessThan(land * 0.2);
       }
-      for (let i = 1; i < heights.length; i++) {
-        const climbs = Math.abs((heights[i] as number) - (heights[i - 1] as number));
-        // The steepest bank here rises less than half a metre for each metre.
-        expect(climbs).toBeLessThan(0.5 * land * TICK);
+      for (const [i, height] of heights.slice(1).entries()) {
+        const [before, at] = [places[i], places[i + 1]] as [Place, Place];
+        const steep = Math.max(...[before, at].map(steepness));
+        // No quicker than the ground itself takes it up or down there. A tick can cross a fold in the ground.
+        const climbs = Math.abs(height - (heights[i] as number));
+        expect(climbs).toBeLessThan(steep * metres(at, before) + 0.03);
       }
     });
   });
+});
+
+test('up a bank of the stream that begins under water, a flat body gets quicker little by little', () => {
+  const pace = moves(legless);
+  // Between two points of the grid the bed ends here, and the ground is still 15 cm under the surface.
+  const edge = { x: -81.5, z: -42.5 };
+  for (const heading of [0, 1, 2, 3].map((quarter) => (quarter * Math.PI) / 2)) {
+    const from = { x: edge.x - 2 * Math.sin(heading), z: edge.z - 2 * Math.cos(heading), heading };
+    const places = going(from, heading, true, pace, (at) => metres(at, from) > 4);
+    const speeds = places.slice(1).map((at, i) => metres(at, places[i] as Place) / TICK);
+    for (const [i, speed] of speeds.slice(1).entries())
+      expect(Math.abs(speed - (speeds[i] as number))).toBeLessThan(0.15 * pace.runMetresPerSecond);
+  }
 });
 
 describe('the deeper the water is on this body', () => {

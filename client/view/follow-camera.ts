@@ -56,13 +56,13 @@ export class FollowCamera {
     this.#looking += shortWay - left;
   }
 
-  /** Where the camera is, and what it looks at, for a creature here. */
+  /** Where the camera is, and what it looks at, for a creature here. Without a height `y`, it stands on the ground. */
   behind(
-    { x, z }: Place,
+    { x, z, y }: Place & { y?: number },
     groundAt: (x: number, z: number) => { height: number },
   ): { from: Point; at: Point } {
     const { looksAtMetres, awayMetres } = this.#place;
-    const at = { x, y: groundAt(x, z).height + looksAtMetres, z };
+    const at = { x, y: (y ?? groundAt(x, z).height) + looksAtMetres, z };
     const across = Math.cos(this.#tilt) * awayMetres;
     const from = {
       x: x - Math.sin(this.#looking) * across,

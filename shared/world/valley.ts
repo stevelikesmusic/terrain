@@ -169,14 +169,15 @@ function streamAt(x: number, z: number, course: Course) {
   return { away: Math.sqrt(nearest), level: levels / weights };
 }
 
-/** The level of the river, stream or pond whose bed is here, if any. The river is at 0. */
-function surfaceAt(x: number, z: number, { course, ponds }: Waters): number | undefined {
+/** The level of the river, stream or pond whose bed is here, or this near, if any. The river is at 0. */
+function levelAt(x: number, z: number, { course, ponds }: Waters, within = 0): number | undefined {
   const { river, stream } = map;
-  if (some(river.halfWidth - awayFrom(x, z, river.course))) return 0;
+  if (some(river.halfWidth + within - awayFrom(x, z, river.course))) return 0;
   for (const pond of ponds)
-    if (some(pond.radius ** 2 - (x - pond.x) ** 2 - (z - pond.z) ** 2)) return pond.level;
+    if (some((pond.radius + within) ** 2 - (x - pond.x) ** 2 - (z - pond.z) ** 2))
+      return pond.level;
   const { away, level } = streamAt(x, z, course);
-  return some(stream.halfWidth - away) ? level : undefined;
+  return some(stream.halfWidth + within - away) ? level : undefined;
 }
 
 function shaped(x: number, z: number, { course, ponds }: Waters): number {
@@ -241,10 +242,17 @@ export function buildValley() {
   }
 
   function waterAt(x: number, z: number): Water | undefined {
-    const level = surfaceAt(x, z, waters) ?? Number.NEGATIVE_INFINITY;
+    const level = levelAt(x, z, waters) ?? Number.NEGATIVE_INFINITY;
     const depth = level - groundAt(x, z).height;
     return some(depth) ? { level, depth } : undefined;
   }
+
+  /**
+   * The level of the water here, or of the water beside a bank here. Between two points of the grid, a bank can begin a
+   * little below the surface. There `waterAt` ends all at once, and this goes on until the ground is higher.
+   */
+  const surfaceAt = (x: number, z: number) =>
+    levelAt(x, z, waters) ?? levelAt(x, z, waters, spacing);
 
   function zoneAt(x: number, z: number): Zone {
     if (!some(map.deepFrom - (waterAt(x, z)?.depth ?? 0))) return 'deep water';
@@ -267,6 +275,7 @@ export function buildValley() {
     ponds: map.ponds,
     groundAt,
     waterAt,
+    surfaceAt,
     zoneAt,
   };
 }

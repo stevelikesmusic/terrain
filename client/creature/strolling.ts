@@ -1,14 +1,14 @@
 import type { Trunk as TreeTrunk } from '@terrain/shared/movement/around-trunks.ts';
-import type { Place } from '@terrain/shared/movement/walk.ts';
 import { add, clamp, type Point } from '@terrain/shared/movement/point.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
+import type { Place } from '@terrain/shared/movement/walk.ts';
 import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { Back, type Foot } from './back.ts';
+import { Feet, type Lie, type WalkingLeg } from './feet.ts';
 import { buildOf } from './gaits/build.ts';
 import type { Gait } from './gaits/gait.ts';
 import { runOf } from './gaits/gaits.ts';
-import { Feet, type Lie, type WalkingLeg } from './feet.ts';
 import { Going } from './going.ts';
 import { Head } from './head.ts';
 import { type Mind, turnTo } from './mind.ts';
@@ -31,7 +31,11 @@ import { Slither } from './slither.ts';
 import { atLeastUp, type StandingBody, type StandingLeg } from './standing.ts';
 import { Tail } from './tail.ts';
 
-export type GroundAt = (x: number, z: number) => { height: number };
+/**
+ * What a body stands on. `afloat` is how far water carries it there, from 0 to 1: then its feet hang, and don't push the
+ * ground away.
+ */
+export type GroundAt = (x: number, z: number) => { height: number; afloat?: number };
 type Under = (x: number, z: number) => number;
 
 /** Whoever is further away than this after one frame was put there, and did not walk. */
@@ -88,6 +92,8 @@ interface Leg extends WalkingLeg {
 /** Everything that swings, from when a creature is put somewhere until it is put somewhere else. */
 interface Life {
   going: Going;
+  /** Where it would be if it had only come as far as its feet took it. Water that carries it takes it further. */
+  treads: Going;
   /** Without legs to stand on, it has a way to slither instead of these two. */
   back: Back | undefined;
   feet: Feet | undefined;
@@ -232,6 +238,7 @@ export class Stroll {
       : undefined;
     return {
       going,
+      treads: new Going(place),
       feet: isCarried
         ? new Feet(this.#walking, this.#run, going, this.#lieAlong(going, groundAt))
         : undefined,
@@ -293,11 +300,12 @@ export class Stroll {
 
   /** One short moment: where it is, its feet, its back, and then all that only follows. */
   #tick(life: Life, seconds: number, place: Place, groundAt: GroundAt) {
-    const { going, back, feet, slither, head, tail } = life;
+    const { going, treads, back, feet, slither, head, tail } = life;
+    this.#tread(life, seconds, place, groundAt);
     going.go(seconds, place);
     life.seconds += seconds;
     const natural = Math.sqrt(9.81 * (this.#legLength || 0.4));
-    const pace = going.speed / natural;
+    const pace = (feet ? treads : going).speed / natural;
     const moving = smooth(0.02, 0.25, pace);
     const run = smooth(0.7, 3, pace);
     life.effort = damp(life.effort, 0.25 * moving + 0.75 * run, 0.9, seconds);
@@ -306,10 +314,10 @@ export class Stroll {
 
     let jolt = 0;
     if (back && feet) {
-      feet.go(seconds, going, this.#lieAlong(going, groundAt), life.hips);
+      feet.go(seconds, treads, this.#lieAlong(going, groundAt), life.hips);
       const pressed = this.#inPairs(feet.pressed);
       const { moves, curl } = feet.rhythm;
-      back.go(seconds, going, { moving, run, time: life.seconds }, pressed, {
+      back.go(seconds, treads, { moving, run, time: life.seconds }, pressed, {
         usual: feet.usualLoad,
         moves,
         curl,
@@ -328,6 +336,17 @@ export class Stroll {
     head.go(seconds, going, moving, jolt, {
       eats,
       watches: watches && turnTo(watches, going, neckOf(this.#rest), groundAt),
+    });
+  }
+
+  /** Takes its feet this much further, but for the share of the way that water carries it. */
+  #tread({ going, treads }: Life, seconds: number, place: Place, groundAt: GroundAt) {
+    const { afloat = 0 } = groundAt(place.x, place.z);
+    const [before, trodden] = [going.goal, treads.goal];
+    treads.go(seconds, {
+      x: trodden.x + (place.x - before.x) * (1 - afloat),
+      z: trodden.z + (place.z - before.z) * (1 - afloat),
+      heading: place.heading,
     });
   }
 
@@ -351,12 +370,17 @@ export class Stroll {
   }
 
   #draw(life: Life, seconds: number, groundAt: GroundAt) {
-    const { going, back, feet, slither, head, tail } = life;
+    const { going, treads, back, feet, slither, head, tail } = life;
     const under = this.#under(this.#lieAlong(going, groundAt), groundAt);
     const rest = this.#rest;
     const { neck, looks, bow } = head;
+    const carried = { x: going.x - treads.x, z: going.z - treads.z };
     const ankles = feet?.placed.map(({ spot, lift }, i) =>
-      this.#inOwnSpace(spot, at(this.#walking, i).ankle.y + lift, groundAt),
+      this.#inOwnSpace(
+        { x: spot.x + carried.x, z: spot.z + carried.z },
+        at(this.#walking, i).ankle.y + lift,
+        groundAt,
+      ),
     );
     let pose: Pose;
     if (slither) {
