@@ -1,3 +1,4 @@
+import type { Body, BodySize } from '@terrain/shared/movement/body-size.ts';
 import type { Pace } from '@terrain/shared/movement/walk.ts';
 import {
   type Activity,
@@ -22,6 +23,8 @@ const ACTIVITIES: readonly Activity[] = [stepAside, graze, wander, rest];
 const NOTHING: Deed = { next: () => undefined };
 const TRIES = 200;
 
+export const bodyOf = ({ place, size }: Animal): Body => ({ ...place, ...size });
+
 /** A group of one kind that lives together. It has one spot at a time where it grazes, and moves on now and then. */
 export class Herd {
   readonly animals: Animal[] = [];
@@ -32,7 +35,7 @@ export class Herd {
   #spot: Spot;
   #staysFor: number;
 
-  constructor({ home }: Kind, temper: Temper, pace: Pace, chance: () => number) {
+  constructor({ home }: Kind, temper: Temper, pace: Pace, size: BodySize, chance: () => number) {
     this.#home = home;
     this.#temper = temper;
     this.#footing = footingFor(pace);
@@ -42,11 +45,12 @@ export class Herd {
     for (let i = 0; i < temper.groupSize; i++) {
       const { x, z } = this.#firmPlace(this.#spot, temper.togetherMetres);
       const place = { x, z, heading: 2 * Math.PI * chance() };
-      this.animals.push({ place, pace, speed: 0, turning: 0, deed: NOTHING });
+      this.animals.push({ place, pace, size, speed: 0, turning: 0, deed: NOTHING });
     }
   }
 
-  tick(seconds: number, players: readonly Spot[]) {
+  /** Lets time pass among these players, and those of other groups. */
+  tick(seconds: number, players: readonly Body[], strangers: readonly Body[]) {
     this.#staysFor -= seconds;
     if (this.#staysFor < 0) {
       this.#spot = this.#newSpot();
@@ -60,6 +64,7 @@ export class Herd {
         mates: mates.map(({ place }) => place),
         taken: mates.flatMap(({ deed }) => deed.goal ?? []),
         players,
+        bodies: [...mates.map(bodyOf), ...players, ...strangers],
         footing: this.#footing,
         chance: this.#chance,
       };

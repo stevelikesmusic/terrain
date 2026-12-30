@@ -4,8 +4,8 @@ import { type Activity, type Animal, type Around, apart, type Spot } from './ani
 const ENOUGH = 1.4;
 /** From a player this close to its middle, away is another way at every moment. It goes on ahead instead, in metres. */
 const INSIDE = 0.4;
-/** Ways to go, from straight away from the player to nearly back past them, in radians. */
-const WAYS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8];
+/** Ways to go, from straight away from the player to right back past them, in radians. */
+const WAYS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4];
 
 const nearestPlayer = ({ place }: Animal, { players }: Around) =>
   players.reduce<Spot | undefined>(

@@ -42,18 +42,29 @@ export function sizeOf(design: Design, limits: RoomLimits): BodySize {
 /** The spot on the line along a body that is nearest to this one. */
 export const nearestSpot = (spot: Point, body: Body): Point => nearestOn(lineOf(body), spot);
 
-/** How far two bodies are from touching. Below nothing, they are in each other. */
-export function gapBetween(one: Body, other: Body): number {
+/**
+ * How far two bodies are from touching, and which way the first has to go to get further from the other, 1 long. Below
+ * nothing, they are in each other.
+ */
+export function between(one: Body, other: Body): Point & { gap: number } {
   const [a, b] = [lineOf(one), lineOf(other)];
   const rooms = one.room + other.room;
-  if (isCrossing(a, b)) return -rooms;
   // Lines that don't cross are nearest at one of their ends.
-  const gaps = [
-    ...a.map((end) => distance(end, nearestOn(b, end))),
-    ...b.map((end) => distance(end, nearestOn(a, end))),
-  ];
-  return Math.min(...gaps) - rooms;
+  const [from, to] = [
+    ...a.map((end) => [nearestOn(b, end), end] as const),
+    ...b.map((end) => [end, nearestOn(a, end)] as const),
+  ].reduce((best, pair) => (distance(...pair) < distance(...best) ? pair : best));
+  const far = distance(from, to);
+  if (far > 0 && !isCrossing(a, b))
+    return { x: (to.x - from.x) / far, z: (to.z - from.z) / far, gap: far - rooms };
+  // One stands across the other, so it goes to the side that its middle is on, or on ahead.
+  const middles = distance(one, other);
+  if (middles > 0)
+    return { x: (one.x - other.x) / middles, z: (one.z - other.z) / middles, gap: -rooms };
+  return { x: Math.sin(one.heading), z: Math.cos(one.heading), gap: -rooms };
 }
+
+export const gapBetween = (one: Body, other: Body) => between(one, other).gap;
 
 type Line = readonly [from: Point, to: Point];
 

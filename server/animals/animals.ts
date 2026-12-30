@@ -1,11 +1,11 @@
 import type { Design } from '@terrain/shared/design/format.ts';
-import { type Body, sizeOf } from '@terrain/shared/movement/body-size.ts';
+import { type Body, type BodySize, sizeOf } from '@terrain/shared/movement/body-size.ts';
 import { Past } from '@terrain/shared/movement/past.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import type { Look, Seen } from '@terrain/shared/protocol/messages.ts';
 import { bodiesSeen } from '@terrain/shared/protocol/seen-bodies.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
-import { Herd } from './herd.ts';
+import { bodyOf, Herd } from './herd.ts';
 import type { Kind } from './kinds.ts';
 
 interface AnimalOptions {
@@ -15,6 +15,8 @@ interface AnimalOptions {
   /** From 0 to 1. Everything that isn't planned comes from here. */
   chance: () => number;
 }
+
+const NO_SIZE: BodySize = { behind: 0, ahead: 0, room: 0 };
 
 /** Devices get places to the millimetre. More digits would only make every message longer. */
 const short = (value: number) => Math.round(value * 1000) / 1000;
@@ -32,20 +34,27 @@ export class Animals {
     const { ticksPerSecond, animalsRememberedSeconds } = tuning.connection;
     this.#past = new Past(Math.ceil(ticksPerSecond * animalsRememberedSeconds));
     this.#herds = kinds.map(({ design, ...kind }) => {
+      const size = sizeOf(design, tuning.trunks);
       const temper = { ...tuning.animals, ...tuning[kind.temper] };
-      const herd = new Herd({ design, ...kind }, temper, paceOf(design), chance);
+      const herd = new Herd({ design, ...kind }, temper, paceOf(design), size, chance);
       // Players count up from 1, and animals down from -1.
       this.looks.push({
         ids: herd.animals.map(() => --id),
         creature: design,
-        size: sizeOf(design, tuning.trunks),
+        size,
       });
       return herd;
     });
   }
 
-  tick(seconds: number, players: readonly Place[]) {
-    for (const herd of this.#herds) herd.tick(seconds, players);
+  /** A player whose size isn't known takes up no ground, but is still given room. */
+  tick(seconds: number, players: readonly (Place & Partial<BodySize>)[]) {
+    const all = players.map((player) => ({ ...NO_SIZE, ...player }));
+    for (const herd of this.#herds) {
+      const others = this.#herds.filter((one) => one !== herd);
+      const strangers = others.flatMap(({ animals }) => animals.map(bodyOf));
+      herd.tick(seconds, all, strangers);
+    }
   }
 
   /** Keeps where they are now as what devices are told about this tick. */

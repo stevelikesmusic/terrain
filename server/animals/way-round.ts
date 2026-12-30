@@ -1,4 +1,5 @@
-import { type Around, apart, type Spot } from './animal.ts';
+import { between } from '@terrain/shared/movement/body-size.ts';
+import { type Animal, type Around, apart, type Spot } from './animal.ts';
 
 /** So far ahead it sees who is in its way, in metres. */
 const LOOKS_AHEAD = 4;
@@ -7,14 +8,17 @@ const ROUND = 2.5;
 const AWAY = 1.5;
 /** It passes a trunk with this much to spare, in metres. */
 const TO_SPARE = 0.4;
+/** How strongly it turns away from a body that it nearly touches, and from how many metres on. */
+const APART = 3;
+const CLOSE = 0.5;
 /** Someone closer than this is on top of it, and then which side they are on changes all the time. */
 const ON_TOP = 0.4;
 
 /** The heading that leads to a place, and in good time round anyone and any tree on the way there. */
 export function wayRound(
-  from: Spot,
+  { place: from, size }: Pick<Animal, 'place' | 'size'>,
   to: Spot,
-  { temper, mates, players, footing }: Around,
+  { temper, mates, players, footing, bodies }: Around,
 ): number {
   const far = apart(from, to) || 1;
   const way = { x: (to.x - from.x) / far, z: (to.z - from.z) / far };
@@ -39,6 +43,12 @@ export function wayRound(
     const aside = (toLeft > 0 ? -1 : 1) * ROUND * inTheWay * (1 - ahead / LOOKS_AHEAD);
     x += way.z * aside;
     z -= way.x * aside;
+  }
+  for (const body of bodies) {
+    const beside = between({ ...from, ...size }, body);
+    const near = APART * Math.max(0, 1 - Math.max(0, beside.gap) / CLOSE);
+    x += beside.x * near;
+    z += beside.z * near;
   }
   return Math.atan2(x, z);
 }
