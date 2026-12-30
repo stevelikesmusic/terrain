@@ -32,6 +32,10 @@ A 3D creature-building survival game for children aged 7 to 13. Design:
   `You are builder in the Terrain team. Run git fetch, then read CLAUDE.md and docs/next/builder.md as they are on origin/main, and do the task there.`
   `leader` writes your next task in `docs/next/<your name>.md`. If what is there is already done, say so and wait.
 - Message `leader` only when blocked, when a pull request is ready or approved, or with a handoff.
+- **Keep everything composable and modular, for later improvements** (asked for by the user). One file does one job, with a small
+  interface that others use without knowing its insides. A new part, plant or way to move is added beside the others, not by
+  changing them all. When a file you work in does several jobs, split it first, in a commit of its own that changes no behavior.
+  Don't build for things nobody has asked for. `reviewer` checks this in every review.
 - Never bypass, loosen or make optional a CI check to get a pull request through. Raise it with `leader`.
 - Numbers that affect play live in the tuning file, never in code. One exception: shape limits that keep a body
   buildable live with the creature design format in `shared/design`, so tuning can never make a saved creature

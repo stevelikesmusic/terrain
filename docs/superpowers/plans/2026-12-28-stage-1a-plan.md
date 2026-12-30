@@ -303,6 +303,9 @@ Then come natural movement and the skin, and the rest of this list.
   and the tree trunks. Grass and small plants part and lie down under a body or a foot, and rise again after it. A legless body
   leaves a trail for a moment, and no grass shows through it. Leaves and bushes stir when a creature brushes past, and water ripples.
   It is only what the screen shows, for every creature in sight. Low gets a simpler version.
+- **Later: the far woods** (user, December 30, 2026: "The angular boulders look a little odd in that they disappear as we get
+  closer"). The simple crowns seen from far off give way to the real trees at 90 to 140 metres. In the look pass, give them a
+  shape closer to a tree's and make the change harder to see. The full forest and its saplings are fine as they are.
 - **Trees, shrubs, ferns and grass come right after the sky** (decided December 29, 2026), starting with the ones made
   for the look tests. They are scenery, dense in the forest and sparse on the ridge. How dense they are on High and on
   Low are easy numbers to change, and the Pixel 6 forest test settles Low. Plants to eat come in B3.
