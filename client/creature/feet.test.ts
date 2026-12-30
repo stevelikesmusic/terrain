@@ -269,6 +269,22 @@ test('a foot that makes room for its knee goes no further than it has to, so tha
   expect(Math.max(...snaps)).toBeLessThan(0.001);
 });
 
+test('long legs that are folded as far as they go stay where they stand while the body shifts its weight', () => {
+  const uneven = change(starter, (d) => {
+    const [, front] = partsOf(d, 'leg');
+    Object.assign(front ?? {}, { length: 1100, knee: 70, around: 110 });
+  });
+  const { go } = creature(uneven);
+  go(1.5, 0.5, true);
+  // Long enough to lean to both sides.
+  const rests = go(10).slice(60);
+  const [first] = rests as [Seen[]];
+  const strayed = rests.flatMap((feet) =>
+    feet.map(({ x, z }, n) => Math.hypot(x - (first[n]?.x ?? 0), z - (first[n]?.z ?? 0))),
+  );
+  expect(Math.max(...strayed)).toBeLessThan(0.002);
+});
+
 test('nearly no body drops to the ground, or puts a leg into it, however suddenly it goes', async () => {
   const bodies = await fc.sample(randomDesign, { numRuns: 100, seed: 5 });
   const seen = bodies.flatMap((design) => {
