@@ -1,6 +1,9 @@
 import { leafMaterial, type Scene } from './plant-materials.ts';
 
-/* What the low plants are made of: flowers, big leaves, mushrooms and clover. */
+/*
+ * What the low plants are made of: flowers, big leaves, mushrooms and clover. Big leaves can hide a small creature,
+ * so they alone thin where they cover yours.
+ */
 
 export function undergrowthMaterials(scene: Scene) {
   const flowers = (from: number, to: number) =>
@@ -13,7 +16,6 @@ export function undergrowthMaterials(scene: Scene) {
     bigleaf: leafMaterial(scene, 0x2f8a48, 0x86d65c, 0.05, undefined, true, {
       stem: 0x8a3a4a,
       veins: true,
-      low: true,
     }),
     capshroom: leafMaterial(scene, 0xd8703a, 0xe89a58, 0, undefined, false, {
       stem: 0xe9d8b8,
