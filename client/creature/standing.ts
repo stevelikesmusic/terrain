@@ -230,6 +230,10 @@ const isBetweenFeet = (weightAt: number, legs: StandingLeg[]) => {
   return Math.min(...places) <= weightAt + 0.001 && Math.max(...places) >= weightAt - 0.001;
 };
 
+const kneeRadius = ({ radius }: Pick<Limb, 'radius'>) => radius * LEG_ENDS.knee;
+/** How many places further out are tried for a foot, up to as far as it reaches. */
+const STEPS_OUT = 12;
+
 /** A leg held like this, and its twin. */
 function pairOf(limb: Limb, hip: Hip, foot: Foot, hold: Hold): Pair {
   const [away, down] = [foot.ankle.x - hip.x, foot.ankle.y - hip.y];
@@ -237,12 +241,19 @@ function pairOf(limb: Limb, hip: Hip, foot: Foot, hold: Hold): Pair {
   const z = clamp(foot.ankle.z - hip.z + hold.ahead * limb.length, -front, front);
   const side = reachBeside(limb, Math.hypot(down, z));
   const x = clamp(away + hold.aside * limb.length, away, Math.max(away, side));
-  const ankle = { x: hip.x + x, y: foot.ankle.y, z: hip.z + z };
+  const ankleAt = (x: number) => ({ x: hip.x + x, y: foot.ankle.y, z: hip.z + z });
+  let ankle = ankleAt(x);
+  let knee = kneeOf(limb, hip, ankle, hold);
+  // Folded, a leg with a long thigh has its knee below its ankle. Its foot goes out until the knee is off the ground.
+  for (let i = 1; i <= STEPS_OUT && knee.y < kneeRadius(limb) - 1e-9; i++) {
+    ankle = ankleAt(x + ((Math.max(x, side) - x) * i) / STEPS_OUT);
+    knee = kneeOf(limb, hip, ankle, hold);
+  }
   const left: StandingLeg = {
     id: limb.id,
     side: 'left',
     hip: { x: hip.x, y: hip.y, z: hip.z },
-    knee: kneeOf(limb, hip, ankle, hold),
+    knee,
     ankle,
     onGround: foot.onGround,
   };
@@ -270,13 +281,24 @@ function kneeOf(limb: Limb, hip: Point, ankle: Point, { forward, out }: Hold): P
   // The further a leg is folded, the more its knee goes up and out, away from the body.
   const folded = clamp((COMFORTABLE - far / limb.length) / (COMFORTABLE - LEAST), 0, 1);
   const wish = { x: out + folded, y: folded, z: forward * (1 - 0.7 * folded) };
+  const middle = add({ x: hip.x, y: hip.y, z: hip.z }, way, along);
   const bend = unit(add(wish, way, -dot(wish, way)));
-  return add(add({ x: hip.x, y: hip.y, z: hip.z }, way, along), bend, off);
+  return add(middle, atLeastUp(bend, way, (kneeRadius(limb) - middle.y) / (off || 1)), off);
+}
+
+/** This way for a knee to point, square to its leg, or the nearest one that goes up by so much. */
+function atLeastUp(bend: Point, leg: Point, up: number): Point {
+  if (bend.y >= up) return bend;
+  const highest = unit(add({ x: 0, y: 1, z: 0 }, leg, -leg.y));
+  if (highest.y <= up) return highest;
+  const aside = unit(add(bend, highest, -dot(bend, highest)));
+  const share = up / highest.y;
+  return add(add({ x: 0, y: 0, z: 0 }, highest, share), aside, Math.sqrt(1 - share ** 2));
 }
 
 function legVolumes({ id, side, hip, knee, ankle }: StandingLeg, { radius, foot }: Limb): Volume[] {
   const same = { limb: `${id} ${side}`, tall: 1 };
-  const atKnee = radius * LEG_ENDS.knee;
+  const atKnee = kneeRadius({ radius });
   const atAnkle = Math.min(radius * LEG_ENDS.ankle, foot.radius * foot.tall);
   const flat = foot.length - 2 * foot.radius;
   const beside = foot.width / 2 - foot.radius;
