@@ -52,6 +52,12 @@ describe('what the ground remembers of where creatures have been', () => {
     expect(map.at(2, 3.4).south).toBeGreaterThan(0.5);
   });
 
+  test('what is walked through is pushed the way the walker goes', () => {
+    const map = fresh();
+    pressed(map, { ...step(2, 3), going: { x: 0, z: 1 } });
+    expect(map.at(2, 3).south).toBeGreaterThan(0.8);
+  });
+
   test('trodden grass stays down for a while, and is up again after a few seconds', () => {
     const map = fresh();
     pressed(map, step(2, 3));
