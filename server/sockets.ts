@@ -50,6 +50,8 @@ export const {
   worldFull: WORLD_FULL,
   signedOut: SIGNED_OUT,
 } = CLOSED_BECAUSE;
+/** What a page calls itself is remembered, so it can't be long. */
+const MOST_PAGE_NAME = 64;
 /** The standard code for closing on a message that breaks the rules. */
 const BROKE_THE_RULES = 1008;
 
@@ -147,9 +149,12 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     }
     const { player } = device;
     const isPlaying = [...connections.values()].some((playing) => playing.device.player === player);
-    const shown = new URLSearchParams(query).get('turn');
-    const turn = shown === null ? turns.open(player) : Number(shown);
-    const isOld = shown !== null && !turns.mayComeBack(player, turn);
+    const { page, turn: shown, openedMsAgo } = readTicket(query);
+    const isAgain = shown !== undefined || openedMsAgo !== undefined;
+    const turn = isAgain
+      ? (shown ?? turns.missedBy(player, page, openedMsAgo ?? Number.NaN))
+      : turns.open(player, page);
+    const isOld = isAgain && !turns.mayComeBack(player, turn, page);
     sockets.handleUpgrade(request, connection, head, (socket) => {
       if (isOld) {
         socket.on('error', () => socket.terminate());
@@ -209,6 +214,20 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     clearInterval(listening);
   });
   return saveAll;
+}
+
+/** What a page says about itself when it joins. It shows a turn, or how long ago it was opened, only when it joins again. */
+function readTicket(query: string | undefined) {
+  const asked = new URLSearchParams(query);
+  const number = (name: string) => {
+    const text = asked.get(name);
+    return text === null ? undefined : text === '' ? Number.NaN : Number(text);
+  };
+  return {
+    page: asked.get('page')?.slice(0, MOST_PAGE_NAME) || undefined,
+    turn: number('turn'),
+    openedMsAgo: number('again'),
+  };
 }
 
 /** Answers a visitor who may not join, and cuts them off soon after, since they may never hang up themselves. */

@@ -1,5 +1,5 @@
 import { plantsOf } from '@terrain/shared/world/plants.ts';
-import { theValley } from '@terrain/shared/world/valley.ts';
+import { theValley, type Zone } from '@terrain/shared/world/valley.ts';
 import { describe, expect, it } from 'vitest';
 import { groundCover } from './ground-cover.ts';
 import { pathsOf } from './paths.ts';
@@ -71,4 +71,40 @@ describe.each(KINDS)('the %s', (kind, plants) => {
 
 it('grows the same for everyone', () => {
   expect(grow()).toEqual(grown);
+});
+
+describe.each(['bushes', 'saplings'] as const)('the forest between the trunks: %s', (kind) => {
+  const perHectare = (zone: Zone) => {
+    let [ground, plants] = [0, 0];
+    for (let x = -248; x < 250; x += 4)
+      for (let z = -248; z < 250; z += 4) if (valley.zoneAt(x, z) === zone) ground += 16 / 10_000;
+    for (const { x, z } of grown[kind]) if (valley.zoneAt(x, z) === zone) plants += 1;
+    return plants / ground;
+  };
+
+  it('close in the forest floor, and leave the river and the ridge open', () => {
+    expect(perHectare('forest floor')).toBeGreaterThan(3 * perHectare('riverbank'));
+    expect(perHectare('forest floor')).toBeGreaterThan(3 * perHectare('ridge'));
+  });
+
+  it('do not hang over the water', () => {
+    // A bush's model is this wide from its middle, and a sapling's, a tree in small.
+    const reach = kind === 'bushes' ? 1.6 : 4.5;
+    const over = grown[kind].filter(({ x, z, size }) =>
+      [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([east = 0, south = 0]) =>
+        // As far as the leaves of one reach from its middle.
+        valley.waterAt(x + east * size * reach, z + south * size * reach),
+      ),
+    );
+    expect(over).toEqual([]);
+  });
+
+  it('are many enough on the forest floor that some are always close by', () => {
+    expect(perHectare('forest floor')).toBeGreaterThan(80);
+  });
 });

@@ -1,3 +1,4 @@
+import map from '@terrain/shared/world/valley.json' with { type: 'json' };
 import type { theValley } from '@terrain/shared/world/valley.ts';
 import {
   BufferAttribute,
@@ -7,8 +8,10 @@ import {
   MeshStandardNodeMaterial,
 } from 'three/webgpu';
 import type { ScenePart } from '../view/view.ts';
+import counts from './plant-counts.json' with { type: 'json' };
+import { beyondMesh, beyondOf } from './distance.ts';
 import { groundMaterial } from './ground-material.ts';
-import { groundMesh, type Patch, type Mesh as Triangles, waterMesh } from './meshes.ts';
+import { groundMesh, type Patch, type Mesh as Triangles, waterMesh, waterSheet } from './meshes.ts';
 
 /** Squares of the grid along one side of a patch: 100 metres, small enough to leave out most of the valley. */
 const PATCH = 50;
@@ -46,10 +49,29 @@ export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
     const surface = waterMesh(valley, patch);
     if (surface.index.length > 0) object.add(new Mesh(geometryOf(surface), water));
   }
+  /** The land past the edge, and the river running on over it. */
+  const addBeyond = () => {
+    const { distance } = counts.high;
+    object.add(
+      new Mesh(geometryOf(beyondMesh(valley, beyondOf(valley, distance), distance)), ground),
+    );
+    const { course, halfWidth } = map.river;
+    for (const [end, out] of [
+      [course[0], -1],
+      [course.at(-1), 1],
+    ] as const) {
+      const x = end?.x ?? 0;
+      const [near, far] = [out * valley.half, out * (valley.half + distance.reach)];
+      const [west, east] = [x - halfWidth - 2, x + halfWidth + 2];
+      const flat = waterSheet(west, east, Math.min(near, far), Math.max(near, far));
+      object.add(new Mesh(geometryOf(flat), water));
+    }
+  };
   return {
     object,
     setup({ quality, renderer }) {
       if (quality !== 'high') return;
+      addBeyond();
       // Plain or textured, it lies in the shadows.
       for (const mesh of grounds) mesh.receiveShadow = true;
       // The game does not wait for the pictures of the ground, and goes on with plain colors without them.
