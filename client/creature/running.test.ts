@@ -220,7 +220,7 @@ test.each([...gallopers, ...trotters])(
  * to give way a little, and a deep breath makes it wide enough to touch the ground. Both were so before it could run.
  */
 const limitsOf = (standing: SeenBody) =>
-  standing.clear < 0.05 ? { slide: 0.01, near: -0.035 } : { slide: 0.005, near: 0.02 };
+  standing.clear < 0.05 ? { slide: 0.01, near: -0.012 } : { slide: 0.005, near: 0.02 };
 
 describe.each(all)('%s, going from one rhythm to another', (_, design) => {
   /** What a child does with the run key, and the way the ground lies. */
