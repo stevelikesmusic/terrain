@@ -8,8 +8,8 @@ import type { Detail } from './fineness.ts';
  */
 const FINE: Record<Quality, { detail: Detail; most: number; within: number }[]> = {
   high: [
-    { detail: 'high', most: 2, within: 8 },
-    { detail: 'low', most: 4, within: 16 },
+    { detail: 'high', most: 2, within: 7 },
+    { detail: 'low', most: 4, within: 14 },
   ],
   low: [{ detail: 'low', most: 2, within: 12 }],
 };
@@ -17,6 +17,8 @@ const FINE: Record<Quality, { detail: Detail; most: number; within: number }[]> 
 const USUAL_REACH = 2.4;
 /** A body keeps its detail until another is clearly nearer, or two side by side would change all the time. */
 const KEEPS = 0.85;
+/** The finer it is drawn, the more often that counts, so that each detail is kept beside the next. */
+const KEPT: Record<Detail, number> = { far: 1, low: KEEPS, high: KEEPS ** 2 };
 
 interface InCrowd {
   moving?: { at: Vector3; reach: number } | undefined;
@@ -31,10 +33,7 @@ export function detailsFor<B extends InCrowd>(
 ): [B, Detail][] {
   const steps = FINE[quality];
   const farness = ({ moving, detail }: B) =>
-    moving
-      ? ((sight.farTo(moving.at) * USUAL_REACH) / moving.reach) *
-        (detail && detail !== 'far' ? KEEPS : 1)
-      : 0;
+    moving ? ((sight.farTo(moving.at) * USUAL_REACH) / moving.reach) * KEPT[detail ?? 'far'] : 0;
   const near = bodies.map((body) => ({ body, far: farness(body) })).sort((a, b) => a.far - b.far);
   let [step, used] = [0, 0];
   return near.map(({ body, far }) => {
