@@ -15,4 +15,7 @@ export const cross = (a: Point, b: Point): Point => ({
 });
 export const mixPoints = (a: Point, b: Point, share: number) => add(a, minus(b, a), share);
 /** From 0 to 1, without a corner at either end. */
-export const smoothly = (x: number) => clamp(x, 0, 1) ** 2 * (3 - 2 * clamp(x, 0, 1));
+export const smoothly = (x: number) => {
+  const share = clamp(x, 0, 1);
+  return share * share * (3 - 2 * share);
+};

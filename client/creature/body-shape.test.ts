@@ -9,8 +9,9 @@ import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
 import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { bodyShape, type Shape } from './body-shape.ts';
+import { bodyShape, type Detail, type Shape } from './body-shape.ts';
 import { quickStanding } from './standing.ts';
+import { Surface } from './surface.ts';
 
 const shapeOf = (design: Design) => bodyShape(design, quickStanding(design).volumes, 'low');
 const axis = ({ positions }: Shape, at: 0 | 1 | 2) => positions.filter((_, i) => i % 3 === at);
@@ -196,6 +197,40 @@ describe('the drawing of a body', () => {
       expect(shapeOf(full).index.length / 3).toBeLessThanOrEqual(12_000);
     },
   );
+
+  test('looks the same on a surface that other bodies were drawn on before', () => {
+    const used = new Surface();
+    const draw = (design: Design, detail: Detail, surface?: Surface) => {
+      const { volumes } = quickStanding(design);
+      const { positions, normals, colors, index } = bodyShape(
+        design,
+        volumes,
+        detail,
+        undefined,
+        undefined,
+        surface,
+      );
+      return [positions, normals, colors, index].map((values) => [...values]);
+    };
+    for (const design of [starter, ribbon, strider, strider])
+      for (const detail of ['high', 'far'] as const)
+        expect(draw(design, detail, used)).toEqual(draw(design, detail));
+  });
+
+  test('keeps its triangles when it moves on the same surface, and gets others when it changes', () => {
+    const surface = new Surface();
+    const trianglesOf = (design: Design, detail: Detail, moved = 0) => {
+      const volumes = quickStanding(design).volumes.map((one) => ({
+        ...one,
+        to: { ...one.to, x: one.to.x + moved },
+      }));
+      return bodyShape(design, volumes, detail, undefined, undefined, surface).index;
+    };
+    const first = trianglesOf(strider, 'low');
+    expect(trianglesOf(strider, 'low', 0.02)).toBe(first);
+    expect(trianglesOf(strider, 'far')).not.toBe(first);
+    expect(trianglesOf(ribbon, 'low')).not.toEqual(first);
+  });
 
   test('has no gaps, faces outward, and is never too much for a phone, whatever the body', async () => {
     const isSound = (design: Design) => {

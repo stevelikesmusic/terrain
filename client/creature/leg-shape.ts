@@ -1,7 +1,8 @@
-import { add, clamp, type Point } from '@terrain/shared/movement/point.ts';
+import { add, type Point } from '@terrain/shared/movement/point.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { Fineness } from './fineness.ts';
 import { blend } from './paint.ts';
+import { nearest, piecesBy } from './near-body.ts';
 import { cross, dot, minus, mixPoints, size, smoothly, unit } from './point.ts';
 import { capped, type Paint, type Ring, type Surface } from './surface.ts';
 
@@ -52,13 +53,17 @@ export function drawLeg(
   });
   // Near the body, a leg takes the light as the body does, which hides the seam between them.
   const lastNear = fine.cap + steps;
+  const reach = thigh.fromRadius * 0.9;
+  const all = capped(rings, fine.cap);
+  const beside = all.slice(0, lastNear + 1).map((ring) => piecesBy(ring, trunk, reach));
   const melt = (at: Point, normal: Point, ring: number): Point => {
-    if (ring > lastNear) return normal;
-    const { away, outward } = nearest(at, trunk);
-    const share = smoothly(1 - away / (thigh.fromRadius * 0.9));
+    const pieces = beside[ring] as Volume[];
+    if (pieces.length === 0) return normal;
+    const { away, outward } = nearest(at, pieces);
+    const share = smoothly(1 - away / reach);
     return unit(add(add({ x: 0, y: 0, z: 0 }, normal, 1 - share), outward, share));
   };
-  surface.tube(capped(rings, fine.cap), fine.leg.around, () => color, melt);
+  surface.tube(all, fine.leg.around, { all: color }, melt, lastNear + 1);
   drawFoot(surface, foot, blend(color, [0, 0, 0], 0.12), fine);
 }
 
@@ -74,34 +79,5 @@ function drawFoot(
   const up = { x: 0, y: 1, z: 0 };
   const ring = { side: unit(cross(up, way)), up, radius: fromRadius, tall };
   const rings = [0, 1].map((share): Ring => ({ ...ring, at: mixPoints(from, to, share) }));
-  surface.tube(capped(rings, fine.cap), fine.leg.around, () => color);
-}
-
-/**
- * How far a place is outside the body, and which way is out there. Every point near the top of a leg asks this about
- * every piece of the body, in every frame, so it makes no objects on the way.
- */
-function nearest({ x, y, z }: Point, trunk: Volume[]) {
-  let away = Number.POSITIVE_INFINITY;
-  let [outX, outY, outZ, far] = [0, 1, 0, 1];
-  for (const { from, to, fromRadius, toRadius } of trunk) {
-    const lineX = to.x - from.x;
-    const lineY = to.y - from.y;
-    const lineZ = to.z - from.z;
-    const along = (x - from.x) * lineX + (y - from.y) * lineY + (z - from.z) * lineZ;
-    const long = lineX * lineX + lineY * lineY + lineZ * lineZ;
-    const share = clamp(along / (long || 1), 0, 1);
-    const offX = x - (from.x + lineX * share);
-    const offY = y - (from.y + lineY * share);
-    const offZ = z - (from.z + lineZ * share);
-    const off = Math.sqrt(offX * offX + offY * offY + offZ * offZ);
-    const outside = off - (fromRadius + (toRadius - fromRadius) * share);
-    if (outside >= away || off === 0) continue;
-    away = outside;
-    outX = offX;
-    outY = offY;
-    outZ = offZ;
-    far = off;
-  }
-  return { away, outward: { x: outX / far, y: outY / far, z: outZ / far } };
+  surface.tube(capped(rings, fine.cap), fine.leg.around, { all: color });
 }
