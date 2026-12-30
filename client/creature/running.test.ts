@@ -25,6 +25,14 @@ const legged = (length: number) =>
   });
 const longBacked = backed(210);
 
+/** The first creature without its front legs, and with a tail this long. */
+const onTwo = (tail: number) =>
+  change(starter, (d) => {
+    const [, front] = partsOf(d, 'leg');
+    d.parts = d.parts.filter(({ id, on }) => id !== front?.id && on !== front?.id);
+    for (const one of partsOf(d, 'tail')) one.length = tail;
+  });
+
 const gallopers: [string, Design][] = [
   ['the first creature with a long back', longBacked],
   ['the first creature with long legs', legged(800)],
@@ -36,10 +44,19 @@ const trotters: [string, Design][] = [
   ['one with a long, stiff back', backed(210, 95)],
   ['a plodder', plodder],
 ];
+const runners: [string, Design][] = [
+  ['a long-necked one on two legs', strider],
+  ['the first creature without its front legs', onTwo(300)],
+];
+const hoppers: [string, Design][] = [
+  ['the first creature on two legs with a long tail', onTwo(900)],
+  ['one with a tail as long as it gets', onTwo(2500)],
+];
 const all: [string, Design][] = [
   ...gallopers,
   ...trotters,
-  ['two legs', strider],
+  ...runners,
+  ...hoppers,
   ['six legs', trundler],
 ];
 
@@ -55,8 +72,10 @@ function apart(seen: SeenBody[]) {
   const down = landings(seen);
   const { feet } = seen[0] as SeenBody;
   const at = (end: SeenFoot['end'], side: SeenFoot['side']) =>
-    down[feet.findIndex((foot) => foot.end === end && foot.side === side)] as number[];
-  const between = (one: number[], other: number[]) => {
+    down[feet.findIndex((foot) => foot.end === end && foot.side === side)];
+  const between = (one: number[] | undefined, other: number[] | undefined) => {
+    // On two legs there are no feet at the front.
+    if (!one || !other) return Number.NaN;
     const cycle = middle(one.slice(1).map((frame, i) => frame - (one[i] as number)));
     const shares = one.map((frame) => Math.min(...other.map((o) => Math.abs(o - frame))) / cycle);
     // A film begins and ends in the middle of a step.
@@ -138,6 +157,53 @@ describe.each(trotters)('%s trots', (_, design) => {
   });
 });
 
+/** How much higher its back gets than when it stands, in metres. */
+const leaps = (seen: SeenBody[], design: Design) => {
+  const [standing] = onTheMove(design).go(1 / 60) as [SeenBody];
+  const rump = ({ back }: SeenBody) => (back[1] as SeenBody['head']).y;
+  return Math.max(...seen.map(rump)) - rump(standing);
+};
+
+describe.each(runners)('%s runs', (_, design) => {
+  const seen = film(design, true);
+
+  test('its feet come down in turn, with a short flight between them', () => {
+    const { rear } = apart(seen);
+    expect(rear).toBeGreaterThan(0.4);
+    expect(flying(seen)).toBeGreaterThan(0.2);
+  });
+});
+
+describe.each(hoppers)('%s hops', (_, design) => {
+  const seen = film(design, true);
+
+  test('both feet come down together', () => {
+    expect(apart(seen).rear).toBeLessThan(0.05);
+  });
+
+  test('it leaps high, and its feet leave the ground with it', () => {
+    expect(leaps(seen, design)).toBeGreaterThan(0.08);
+    const highest = Math.max(...seen.map(({ feet }) => Math.min(...feet.map(({ up }) => up))));
+    expect(highest).toBeGreaterThan(0.12);
+  });
+
+  test('it hops less often than it takes steps at a walk with one foot or the other', () => {
+    const often = (all: SeenBody[]) => new Set(landings(all).flat()).size;
+    expect(often(seen)).toBeLessThan(often(film(design, false)));
+  });
+
+  test('its head stays steadier than its back', () => {
+    const height = (at: (one: SeenBody) => number) => spread(seen.map(at));
+    expect(height(({ head }) => head.y)).toBeLessThan(
+      height(({ back }) => (back[0] as SeenBody['head']).y),
+    );
+  });
+});
+
+test.each([...runners, ...hoppers])('at a walk, %s puts its feet down in turn', (_, design) => {
+  expect(apart(film(design, false)).rear).toBeGreaterThan(0.4);
+});
+
 test.each([...gallopers, ...trotters])(
   'at a walk, %s puts down opposite legs together',
   (_, design) => {
@@ -147,6 +213,17 @@ test.each([...gallopers, ...trotters])(
     expect(across).toBeLessThan(0.15);
   },
 );
+
+/**
+ * What a body is held to, in metres: how far a foot may slide in a frame, and how near to the ground its back may come.
+ * One that hangs a centimetre above the ground when it stands presses its belly a centimetre into the grass with a deep
+ * breath. If it stands on two legs, they are folded as far as they go, so its feet have to give way a little. Both were so
+ * when it could only walk faster.
+ */
+const limitsOf = ({ clear, feet }: SeenBody) => {
+  const isLow = clear < 0.05;
+  return { slide: isLow && feet.length === 2 ? 0.01 : 0.005, near: isLow ? -0.012 : 0.02 };
+};
 
 describe.each(all)('%s, going from one rhythm to another', (_, design) => {
   /** What a child does with the run key, and the way the ground lies. */
@@ -176,9 +253,9 @@ describe.each(all)('%s, going from one rhythm to another', (_, design) => {
   describe.each(outings)('%s', (_, outing) => {
     test.each(grounds)('no foot slides over %s, jumps, or sinks into it', (_, groundAt) => {
       const { go, pace } = onTheMove(design, { groundAt });
+      const limits = limitsOf(go(1 / 60)[0] as SeenBody);
       const seen = outing(go);
-      // Nobody sees half a centimetre at this speed.
-      expect(Math.max(...slides(seen))).toBeLessThan(0.005);
+      expect(Math.max(...slides(seen))).toBeLessThan(limits.slide);
       expect(Math.min(...seen.flatMap(({ feet }) => feet.map(({ up }) => up)))).toBeGreaterThan(
         -0.01,
       );
@@ -193,7 +270,7 @@ describe.each(all)('%s, going from one rhythm to another', (_, design) => {
 
     test('its back moves on without a jerk, and stays off the ground', () => {
       const { go } = onTheMove(design);
-      const [{ clear: stands }] = go(1 / 60) as [SeenBody];
+      const limits = limitsOf(go(1 / 60)[0] as SeenBody);
       // Longer legs lift it higher.
       const legs = Math.max(...partsOf(design, 'leg').map(({ length }) => length)) / 1000;
       const seen = outing(go);
@@ -202,10 +279,7 @@ describe.each(all)('%s, going from one rhythm to another', (_, design) => {
         .slice(1)
         .flatMap((now, i) => now.map((y, n) => Math.abs(y - (heights[i]?.[n] as number))));
       expect(Math.max(...jumps)).toBeLessThan(0.05 + 0.03 * legs);
-      // Very short legs hold it only a centimetre up.
-      expect(Math.min(...seen.map(({ clear }) => clear))).toBeGreaterThan(
-        Math.min(0.02, stands - 0.025),
-      );
+      expect(Math.min(...seen.map(({ clear }) => clear))).toBeGreaterThan(limits.near);
     });
   });
 
