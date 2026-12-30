@@ -1,6 +1,8 @@
 import type { Point } from '@terrain/shared/movement/point.ts';
 import type { Vector3 } from 'three/webgpu';
 import { type Foot, USUAL_LOAD } from './back.ts';
+import { Rhythm } from './gaits/rhythm.ts';
+import { walks } from './gaits/walk.ts';
 import type { Going } from './going.ts';
 import { clamp, damp, mix, smooth, wrap } from './numbers.ts';
 
@@ -20,8 +22,6 @@ const ON_GROUND = { slow: 0.62, fast: 0.32 };
  * instead. Legs swing as pendulums do: the longer, the slower, with the root of their length.
  */
 const MOST_STEPS = { slow: 1.27, fast: 2.75 };
-/** How high a foot is lifted, as a share of the leg's length. */
-const LIFT = 0.22;
 /** It walks from this speed on, in metres a second. Slower than the second one, it has stopped, unless it is asked to go. */
 const GOES = 0.05;
 const STOPPED = 0.35;
@@ -96,8 +96,7 @@ export class Feet {
   /** Metres that a body can go on over a foot on the ground without lifting it. */
   readonly #mostUnder: number;
   readonly #feet: Placed[];
-  /** How many steps each leg has taken. */
-  #rhythm = 0;
+  readonly #rhythm: Rhythm;
   #isMoving = false;
   /** Metres that the body goes on while a foot is on the ground. */
   #far = 0;
@@ -107,6 +106,7 @@ export class Feet {
 
   constructor(legs: WalkingLeg[], going: Going, lie: Lie) {
     this.#legs = legs;
+    this.#rhythm = new Rhythm(legs.map(({ begins }) => begins));
     this.#legLength = Math.min(...legs.map(({ long }) => long));
     this.#mostUnder = Math.max(2 * Math.min(...legs.map(roomOf)), LEAST_UNDER * this.#legLength);
     this.#feet = legs.map((leg) => ({
@@ -133,7 +133,7 @@ export class Feet {
   get pressed(): Foot[] {
     const [far, down] = [this.#far / this.#legLength, this.#onGround];
     return this.#feet.map(({ load }, i) => {
-      const { now } = this.#turnOf(i);
+      const { now } = this.#rhythm.turnOf(i);
       const inAir = (now - down) / (1 - down);
       return { load, ahead: far * (now < down ? 0.5 - now / down : smooth(0, 1, inAir) - 0.5) };
     });
@@ -147,18 +147,18 @@ export class Feet {
     const down = this.#onGround;
     // The first feet are lifted at once. Those that would be in the air already wait for their next turn.
     if (isMoving && !this.#isMoving) {
-      this.#rhythm = Math.ceil(this.#rhythm) + down;
+      this.#rhythm.begin(down);
       this.#feet.forEach((foot, i) => {
-        const { round, now } = this.#turnOf(i);
+        const { round, now } = this.#rhythm.turnOf(i);
         foot.round = now > down + 0.01 ? round : round - 1;
       });
     }
     this.#isMoving = isMoving;
-    if (isMoving) this.#rhythm += often * seconds;
+    if (isMoving) this.#rhythm.go(seconds, often);
     const goHome = isMoving ? [] : this.#outOfPlace(going, lie);
 
     this.#feet.forEach((foot, i) => {
-      const { round, now } = this.#turnOf(i);
+      const { round, now } = this.#rhythm.turnOf(i);
       if (!foot.swing) {
         const isDue = isMoving && now >= down && foot.round < round;
         if (isDue || goHome.includes(i) || (isMoving && this.#isTooFar(i, going, lie)))
@@ -180,13 +180,6 @@ export class Feet {
       foot.load = damp(foot.load, isMoving ? stepping : USUAL_LOAD, 60, seconds);
       foot.yaw = going.yaw + clamp(wrap(foot.yaw - going.yaw), -MOST_TWIST, MOST_TWIST);
     });
-  }
-
-  /** The round of the rhythm that a leg is in, and how much of it is over. */
-  #turnOf(i: number) {
-    const all = this.#rhythm + (this.#legs[i] as WalkingLeg).begins;
-    const round = Math.floor(all);
-    return { round, now: all - round };
   }
 
   /** The speed of the foot's place that goes fastest. In a turn, that is one on the outside. */
@@ -291,7 +284,7 @@ export class Feet {
     const far = Math.hypot(wished.x - from.x, wished.z - from.z) / leg.long;
     const effort = Math.min(1, Math.max(far * 3, isMoving ? this.#effort : 0));
     swing.high = swing.high === 0 ? effort : damp(swing.high, effort, 12, seconds);
-    foot.lift = lands ? 0 : Math.sin(Math.PI * swing.done) * LIFT * leg.long * swing.high;
+    foot.lift = lands ? 0 : Math.sin(Math.PI * swing.done) * walks.lifts * leg.long * swing.high;
     if (lands) foot.swing = undefined;
   }
 }

@@ -1,4 +1,6 @@
 import { add, type Point } from '@terrain/shared/movement/point.ts';
+import type { Moves } from './gaits/gait.ts';
+import { walks } from './gaits/walk.ts';
 import type { Going } from './going.ts';
 import { clamp, damp, mix, Spring, smooth } from './numbers.ts';
 import { size } from './point.ts';
@@ -15,12 +17,7 @@ export interface Foot {
 /** The load on each foot, on average, for each share of the time that it is on the ground. */
 export const USUAL_LOAD = 0.637;
 
-// How far it moves, as shares of the length of its legs, or in radians.
-const RISES = 0.055;
-const SWAYS = 0.14;
-const ROLLS = 0.09;
-const TWISTS = 0.32;
-const ARCHES = 0.05;
+// How far it moves besides its steps, as shares of the length of its legs, or in radians.
 const CROUCHES = { moving: 0.03, run: 0.045 };
 /** How much a start lifts its front, and a stop lowers it. */
 const LEADS = 0.13;
@@ -49,6 +46,7 @@ export class Back {
   readonly #lively: number;
   readonly #arch = new Spring(30, 0.6);
   readonly #lead = new Spring(8, 0.6);
+  #moves: Moves = walks;
   #crouch = 0;
   #bend = 0;
   #lean = 0;
@@ -141,13 +139,14 @@ export class Back {
 
   /** How far the steps lift its rear and its front now, in metres. */
   get rises() {
-    const rise = (pair: number) => at(this.#pairs, pair).up.value * RISES * this.#legLength;
+    const rise = (pair: number) =>
+      at(this.#pairs, pair).up.value * this.#moves.rises * this.#legLength;
     return { rear: rise(0), front: rise(this.#pairs.length - 1) };
   }
 
   /** How far a hip on this side is lifted by the weight on the other one. */
   hipRise(pair: number, x: number) {
-    return at(this.#pairs, pair).side.value * ROLLS * x;
+    return at(this.#pairs, pair).side.value * this.#moves.rolls * x;
   }
 
   #joints(steps: number, look: Turn) {
@@ -160,10 +159,13 @@ export class Back {
       const share = clamp((2 * z) / long, -1, 1);
       const inNeck = smooth(front, Math.max(neck, front + 0.05), z);
       return {
-        yaw: this.#bend * share - steps * this.#between(z, 'twist') * TWISTS + look.yaw * inNeck,
+        yaw:
+          this.#bend * share -
+          steps * this.#between(z, 'twist') * this.#moves.twists +
+          look.yaw * inNeck,
         pitch:
           this.#lead.value * LEADS +
-          steps * this.#arch.value * ARCHES * share +
+          steps * this.#arch.value * this.#moves.sags * share +
           look.pitch * inNeck,
       };
     });
@@ -185,8 +187,8 @@ export class Back {
       turns,
       joints: joints.map(({ x, y, z }, i): Point => {
         const from = at(trunk, i).z;
-        const sway = steps * this.#between(from, 'side') * SWAYS;
-        const rise = steps * this.#between(from, 'up') * RISES - this.#crouch;
+        const sway = steps * this.#between(from, 'side') * this.#moves.sways;
+        const rise = steps * this.#between(from, 'up') * this.#moves.rises - this.#crouch;
         return {
           x: x + sway * length + this.#idle * this.#shifts + this.#lean * y,
           y: y + rise * length,
