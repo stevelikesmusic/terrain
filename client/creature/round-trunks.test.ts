@@ -88,6 +88,13 @@ function longest(depths: number[], metres: number) {
 
 const tree: Trunk = { x: 0, z: 0, keep: THICK };
 
+/** The trunks of trees within some metres of here, without the saplings' stems. */
+const everyTree = plantsOf(theValley(), 'tree');
+const treesNear: Near = (x, z, metres) =>
+  trunksNear(x, z, metres).filter((one) =>
+    everyTree.some((tree) => tree.x === one.x && tree.z === one.z),
+  );
+
 /** The tree that is nearest to here, and not one of the saplings, which stop a creature too. */
 function realTree(x: number, z: number): Trunk {
   const away = (one: { x: number; z: number }) => Math.hypot(one.x - x, one.z - z);
@@ -250,7 +257,7 @@ describe.each([
           return you;
         });
         const course: Course = (seconds) => places[Math.round(seconds / FRAME)] as Place;
-        const frames = follow(design, course, 10, trunksNear);
+        const frames = follow(design, course, 10, treesNear);
         // Without any tree, the longest one moves up to 0.31 m in a frame.
         expect(Math.max(...moves(frames))).toBeLessThan(0.45);
         expect(Math.max(...frames.map(sharpest))).toBeLessThan(110);
