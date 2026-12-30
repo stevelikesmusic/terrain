@@ -1,16 +1,13 @@
-# Next task for `builder`: finish the walk, then friends see each other's creatures
+# Next task for `builder`: friends see each other's creatures
 
-You build the creatures of Terrain. Your worktree is `terrain-own-walk`, on the branch `a2-own-walk`.
+You build the creatures of Terrain. Your worktree is `terrain-own-walk`.
 
-## First: finish 68, and only finish it
-[68](https://github.com/stevelikesmusic/terrain/pull/68), every body walks its own way at its own pace, is built.
-**[Your handoff](https://github.com/stevelikesmusic/terrain/pull/68#issuecomment-8210983326) says where it stands. Don't begin the walk again.**
-What's left: `reviewer` looks at what changed since 71384ee, any fixes from that, and green checks. Nobody has watched it in the valley
-since the last change, so do that before the approval. Then send `leader` the link with the steps for the user to try it.
-`builder-2` waits for 68 with the tree trunks, so it comes before everything else.
+Your last pull request, every body walks its own way at its own pace, is
+[68](https://github.com/stevelikesmusic/terrain/pull/68), and is merged. [Your handoff](https://github.com/stevelikesmusic/terrain/pull/68#issuecomment-8210983326)
+and [the last review](https://github.com/stevelikesmusic/terrain/pull/68#issuecomment-8211068209) say what is left. Take its first two small points
+along where they fit. Knees of odd bodies that flick wait until the user has tried it.
 
-## Then: friends see each other's creatures
-Start from main once 68 is merged, on a new branch. Two pull requests.
+Start from main on a new branch. Two pull requests.
 
 **1. The glide.** After a network hiccup, a friend who stops goes on gliding, up to 27 cm over 8 seconds. With legs, that shows as feet
 that slide. It's in `#waitLess` and `#eased` in `server/world.ts`; see [45](https://github.com/stevelikesmusic/terrain/pull/45). `builder-2` puts
