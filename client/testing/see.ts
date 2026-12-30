@@ -15,7 +15,11 @@ export async function seenAt(page: Page, ...spots: Spot[]) {
 
 /** The average colors of small patches of the screen as a player sees them, from 0 to 255 each. */
 export async function colorsAt(page: Page, ...spots: Spot[]) {
-  const picture = await page.screenshot({ scale: 'css' });
+  return colorsIn(page, await page.screenshot({ scale: 'css' }), ...spots);
+}
+
+/** The same, from a screenshot already taken, where one look has to do for several things. */
+export function colorsIn(page: Page, picture: Buffer, ...spots: Spot[]) {
   return page.evaluate(
     async ({ png, places }) => {
       const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
