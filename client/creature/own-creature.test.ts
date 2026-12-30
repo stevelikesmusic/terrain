@@ -103,3 +103,18 @@ test('the plants are told how you lie and how big you are', () => {
   become?.(strider);
   expect(yours.userData.shape).not.toEqual(small);
 });
+
+test('your body is there to press on plants once it is in the picture, and not before', () => {
+  const { become, show, update, inPicture, body } = creature();
+  update?.(frame);
+  expect(inPicture?.()).toEqual([]);
+  become?.(strider);
+  show(you, new Map());
+  update?.(frame);
+  const [one] = inPicture?.() ?? [];
+  expect(one?.object).toBe(body);
+  expect(one?.volumes.some(({ of }) => of === 'foot')).toBe(true);
+  show(undefined, new Map());
+  update?.(frame);
+  expect(inPicture?.()).toEqual([]);
+});
