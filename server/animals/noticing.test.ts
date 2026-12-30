@@ -232,8 +232,9 @@ describe('a player who runs at the grazers', () => {
       expect(apart(one, grazers.home)).toBeLessThan(grazers.numbers.homeMetres + 1);
   });
 
-  test('and never stops is not run from for ever, so that nobody is worn out', () => {
-    for (const seed of [1, 2]) {
+  test.each([1, 2])(
+    'and never stops is not run from for ever, so that nobody is worn out (day %i)',
+    (seed) => {
       const world = valleyFor(seed);
       const walks = paceOf(grazers.design).walkMetresPerSecond;
       const first = () => world.of(grazers)[0] as Spot;
@@ -252,8 +253,8 @@ describe('a player who runs at the grazers', () => {
       player.stand();
       world.pass(150, [player]);
       expect(apart(first(), grazers.home)).toBeLessThan(grazers.numbers.homeMetres + 1);
-    }
-  });
+    },
+  );
 
   test('from two sides with a friend drives none of them into water or a trunk', () => {
     for (const seed of SEEDS) {
