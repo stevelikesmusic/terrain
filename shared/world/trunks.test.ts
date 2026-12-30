@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import { inside, type Pace, type Place, type Push, walk } from '../movement/walk.ts';
+import { tuning } from '../testing/bodies.ts';
+import { plantsOf } from './plants.ts';
+import map from './valley.json' with { type: 'json' };
+import { theValley } from './valley.ts';
+
+const TICK = 1 / 30;
+const valley = theValley();
+const trees = plantsOf(valley, 'tree');
+const { stops } = map.plants.tree;
+const { leastRoomMetres: thin, mostRoomMetres: wide, turnAsideMetres } = tuning.movement;
+
+const pace = (roomMetres: number, run = 8): Pace => ({
+  walkMetresPerSecond: 3,
+  runMetresPerSecond: run,
+  stopShortOfEdgeMetres: tuning.movement.stopShortOfEdgeMetres,
+  turnAsideMetres,
+  roomMetres,
+});
+
+/** How far a creature of this width is from touching the nearest trunk. Below nothing, it is inside one. */
+function clearance({ x, z }: Place, room: number): number {
+  return Math.min(
+    ...trees.map((tree) => Math.hypot(x - tree.x, z - tree.z) - stops * tree.size - room),
+  );
+}
+
+/** Where a creature is after each tick of pushing one way. */
+function pushing(from: Place, push: Push, with_: Pace, ticks: number): Place[] {
+  const places = [from];
+  for (let i = 0; i < ticks; i++)
+    places.push(walk(places.at(-1) as Place, push, with_, TICK));
+  return places;
+}
+
+/** A tree well away from the edge of the valley. */
+const tree = trees.find(({ x, z }) => Math.abs(x) < 100 && Math.abs(z) < 100) as (typeof trees)[0];
+const south = (metres: number, aside = 0): Place => ({
+  x: tree.x + aside,
+  z: tree.z - metres,
+  heading: 0,
+});
+const NORTH = { x: 0, z: 1, run: false };
+
+describe.each([
+  ['a thin', thin],
+  ['a wide', wide],
+])('%s creature that walks into a tree', (_, room) => {
+  it.each([0, 0.05, -0.05, 0.4])('goes round it, %s m off its middle', (aside) => {
+    for (const run of [false, true]) {
+      const places = pushing(south(4, aside), { ...NORTH, run }, pace(room), run ? 40 : 100);
+      for (const place of places) expect(clearance(place, room)).toBeGreaterThan(-0.001);
+      expect((places.at(-1) as Place).z).toBeGreaterThan(tree.z + 1);
+    }
+  });
+
+  it('goes on without ever stepping back, so that its feet have nothing to tremble about', () => {
+    const places = pushing(south(4), NORTH, pace(room), 100);
+    for (const [i, place] of places.slice(1).entries())
+      expect(place.z).toBeGreaterThanOrEqual((places[i] as Place).z - 1e-9);
+  });
+});
+
+it('keeps a wide creature further from the trunk than a thin one', () => {
+  const nearest = (room: number) =>
+    Math.min(
+      ...pushing(south(4), NORTH, pace(room), 100).map(({ x, z }) =>
+        Math.hypot(x - tree.x, z - tree.z),
+      ),
+    );
+  expect(nearest(wide) - nearest(thin)).toBeCloseTo(wide - thin, 1);
+});
+
+it('cannot jump over a trunk, however fast it runs', () => {
+  const room = thin;
+  const fast = pace(room, 30);
+  for (const aside of [0, 0.2, 0.4]) {
+    let from = south(3, aside);
+    for (let i = 0; i < 8; i++) {
+      const to = walk(from, { ...NORTH, run: true }, fast, TICK);
+      // Also half way through the tick it is clear, so it did not pass through.
+      const half = { ...from, x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 };
+      expect(clearance(half, room)).toBeGreaterThan(-0.15);
+      expect(clearance(to, room)).toBeGreaterThan(-0.001);
+      from = to;
+    }
+  }
+});
+
+it('moves a creature that stands in a trunk out of it, as one that grew wider beside it', () => {
+  for (const [x, z] of [
+    [tree.x, tree.z],
+    [tree.x + 0.2, tree.z - 0.1],
+  ] as const) {
+    const out = inside({ x, z, heading: 1 }, pace(wide));
+    expect(clearance(out, wide)).toBeGreaterThan(-0.001);
+    expect(Math.hypot(out.x - x, out.z - z)).toBeLessThan(stops * tree.size + wide + 0.01);
+    expect(out.heading).toBe(1);
+  }
+});
+
+it('never traps anyone: between any two trunks there is room for the widest creature', () => {
+  for (const [i, one] of trees.entries())
+    for (const other of trees.slice(i + 1)) {
+      if (Math.abs(one.x - other.x) > 5) continue;
+      const between =
+        Math.hypot(one.x - other.x, one.z - other.z) - stops * (one.size + other.size);
+      expect(between).toBeGreaterThan(2 * wide + 0.2);
+    }
+});
+
+it('never leaves a creature in a trunk, also where one stands at the edge of the valley', () => {
+  const limit = valley.half - tuning.movement.stopShortOfEdgeMetres;
+  const atEdge = trees.filter(
+    ({ x, z, size }) => Math.max(Math.abs(x), Math.abs(z)) + stops * size + wide > limit,
+  );
+  expect(atEdge.length).toBeGreaterThan(0);
+  for (const one of atEdge)
+    for (let turn = 0; turn < 16; turn++) {
+      const angle = (turn / 16) * 2 * Math.PI;
+      const from = inside(
+        { x: one.x + Math.sin(angle), z: one.z + Math.cos(angle), heading: 0 },
+        pace(wide),
+      );
+      const push = { x: -Math.sin(angle), z: -Math.cos(angle), run: true };
+      for (const place of pushing(from, push, pace(wide), 30)) {
+        expect(clearance(place, wide)).toBeGreaterThan(-0.001);
+        expect(Math.max(Math.abs(place.x), Math.abs(place.z))).toBeLessThanOrEqual(limit);
+      }
+    }
+});
+
+it('leaves where players start clear', () => {
+  expect(clearance({ x: 0, z: 0, heading: 0 }, wide)).toBeGreaterThan(5);
+});
+
+it('lets everyone walk through bushes and ferns', () => {
+  for (const kind of ['shrub', 'fern'] as const) {
+    const plant = plantsOf(valley, kind).find(
+      ({ x, z }) =>
+        [-1, -0.5, 0, 0.5, 1].every(
+          (south) => clearance({ x, z: z + south, heading: 0 }, wide) > turnAsideMetres,
+        ),
+    );
+    if (!plant) throw new Error(`no ${kind} in the open`);
+    const from = { x: plant.x, z: plant.z - 1, heading: 0 };
+    const to = pushing(from, NORTH, pace(wide), 20).at(-1) as Place;
+    expect(to.x).toBe(from.x);
+    expect(to.z).toBeCloseTo(from.z + 2, 6);
+  }
+});
+
+it('lets a creature wander through the woods for a long time and always get on', () => {
+  let n = 7;
+  const roll = () => (n = (n * 48271) % 2147483647) / 2147483647;
+  for (const room of [thin, wide]) {
+    let from: Place = { x: tree.x + 2, z: tree.z + 2, heading: 0 };
+    for (let leg = 0; leg < 200; leg++) {
+      const angle = roll() * 2 * Math.PI;
+      const push = { x: Math.sin(angle), z: Math.cos(angle), run: roll() < 0.5 };
+      const places = pushing(from, push, pace(room), 30);
+      for (const place of places) expect(clearance(place, room)).toBeGreaterThan(-0.001);
+      const to = places.at(-1) as Place;
+      // A second of pushing gets it somewhere, unless the edge of the valley is in the way.
+      if (Math.max(Math.abs(to.x), Math.abs(to.z)) < 240)
+        expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeGreaterThan(2);
+      from = to;
+    }
+  }
+});
