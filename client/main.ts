@@ -1,4 +1,4 @@
-import { readyTrunks } from '@terrain/shared/world/trunks.ts';
+import { readyTrunks, trunksNear } from '@terrain/shared/world/trunks.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { livingBodies } from './creature/bodies.ts';
 import { ownCreature } from './creature/own-creature.ts';
@@ -50,9 +50,9 @@ async function openGame() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let creatures = shapes;
   if (isLookTest) creatures = lookCreature(body, shapes, valley.groundAt);
-  else if (body) creatures = ownCreature(shapes, valley.groundAt, { calm });
+  else if (body) creatures = ownCreature(shapes, valley.groundAt, { calm, trunksNear });
   // Browser tests that show plain shapes look for those by their colors, and an animal could be taken for one.
-  const animals = body ? livingBodies(valley.groundAt, { calm }) : undefined;
+  const animals = body ? livingBodies(valley.groundAt, { calm, trunksNear }) : undefined;
   const walking = startWalking(
     creatures,
     valley.groundAt,
