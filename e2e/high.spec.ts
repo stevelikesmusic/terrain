@@ -35,12 +35,6 @@ const NEAR_SPOTS: Spot[] = Array.from({ length: 240 }, (_, i) => [
   20 + (i % 24) * 33,
   290 + Math.floor(i / 24) * 11,
 ]);
-/** High on the screen, where nothing that grows low can be seen. */
-const HIGH_SPOTS: Spot[] = Array.from({ length: 80 }, (_, i) => [
-  20 + (i % 16) * 50,
-  30 + Math.floor(i / 16) * 25,
-]);
-
 /** How many of these points of the screen differ clearly between the two. */
 const changed = async (page: Page, before: Awaited<ReturnType<typeof colorsAt>>, spots: Spot[]) =>
   (await colorsAt(page, ...spots)).filter((now, i) => {
@@ -50,6 +44,29 @@ const changed = async (page: Page, before: Awaited<ReturnType<typeof colorsAt>>,
     );
   }).length;
 
+/**
+ * Which points of the screen are blue sky, and how many are the purple or pink of a flower, which nothing else in
+ * the valley is.
+ */
+async function skyAndFlowers(page: Page) {
+  const png = (await page.screenshot({ scale: 'css' })).toString('base64');
+  return page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes]));
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    context?.drawImage(bitmap, 0, 0);
+    const { data = [] } = context?.getImageData(0, 0, bitmap.width, bitmap.height) ?? {};
+    const sky: boolean[] = [];
+    let flowers = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const [red = 0, green = 0, blue = 0] = [data[i], data[i + 1], data[i + 2]];
+      sky.push(blue > green + 20 && green > red + 10);
+      if (red > green + 25 && blue > green + 25 && blue > 140) flowers++;
+    }
+    return { sky, flowers };
+  }, png);
+}
+
 async function faceTheForest(page: Page) {
   await page.mouse.move(400, 300);
   await page.mouse.down();
@@ -58,7 +75,9 @@ async function faceTheForest(page: Page) {
   await page.waitForTimeout(3000);
 }
 
-test('High grows trees, and thick grass round your creature', async ({ page }, running) => {
+test('High grows trees, flowers, and thick grass round your creature', async ({
+  page,
+}, running) => {
   running.setTimeout(400_000);
   const patient = { timeout: 90_000 };
   // Grass that sways changes which points it covers from one moment to the next, so it is held still.
@@ -70,7 +89,7 @@ test('High grows trees, and thick grass round your creature', async ({ page }, r
   await page.waitForTimeout(3000);
   const bareNear = await colorsAt(page, ...NEAR_SPOTS);
   await faceTheForest(page);
-  const bareForest = await colorsAt(page, ...HIGH_SPOTS);
+  const bareForest = await skyAndFlowers(page);
 
   await letPlantsArrive(page);
   await page.goto('/?body=four');
@@ -79,5 +98,13 @@ test('High grows trees, and thick grass round your creature', async ({ page }, r
   // Most of the near ground is covered. With only the grass further out, far less of it would be.
   await expect.poll(() => changed(page, bareNear, NEAR_SPOTS), patient).toBeGreaterThan(130);
   await faceTheForest(page);
-  await expect.poll(() => changed(page, bareForest, HIGH_SPOTS), patient).toBeGreaterThan(8);
+  // Only trees stand high enough to hide much of the sky.
+  const hidden = async () => {
+    const { sky } = await skyAndFlowers(page);
+    const was = bareForest.sky.filter(Boolean).length;
+    return bareForest.sky.filter((blue, i) => blue && !sky[i]).length / was;
+  };
+  await expect.poll(hidden, patient).toBeGreaterThan(0.25);
+  const flowers = async () => (await skyAndFlowers(page)).flowers - bareForest.flowers;
+  await expect.poll(flowers, patient).toBeGreaterThan(150);
 });
