@@ -1,4 +1,5 @@
-import { type Body, NO_SIZE } from '@terrain/shared/movement/body-size.ts';
+import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
+import { NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import type { Pace } from '@terrain/shared/movement/walk.ts';
 import {
   type Activity,
@@ -24,6 +25,11 @@ const NOTHING: Deed = { next: () => undefined };
 const TRIES = 200;
 
 export const bodyOf = ({ place, size }: Animal): Body => ({ ...place, ...size });
+
+function begin(animal: Animal, activity: Activity, around: Around) {
+  animal.activity = activity;
+  animal.deed = activity.begin(animal, around);
+}
 
 /** A group of one kind that lives together. It has one spot at a time where it grazes, and moves on now and then. */
 export class Herd {
@@ -70,10 +76,11 @@ export class Herd {
         chance: this.#chance,
       };
       const urgent = ACTIVITIES.find((one) => one.isUrgent?.(animal, around));
-      if (urgent) animal.deed = urgent.begin(animal, around);
+      // Already at it, it goes on with it, and doesn't forget what it had in mind.
+      if (urgent && urgent !== animal.activity) begin(animal, urgent, around);
       let wish = animal.deed.next(animal, around, seconds);
       if (!wish) {
-        animal.deed = this.#choose(animal, around).begin(animal, around);
+        begin(animal, this.#choose(animal, around), around);
         wish = animal.deed.next(animal, around, seconds);
       }
       go(animal, wish ?? { share: 0 }, around, seconds);

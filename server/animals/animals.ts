@@ -1,5 +1,6 @@
 import type { Design } from '@terrain/shared/design/format.ts';
-import { type Body, type BodySize, NO_SIZE } from '@terrain/shared/movement/body-size.ts';
+import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
+import { type BodySize, NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import { Past } from '@terrain/shared/movement/past.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import type { Look, Seen } from '@terrain/shared/protocol/messages.ts';

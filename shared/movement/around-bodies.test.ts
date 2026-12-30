@@ -3,7 +3,9 @@ import { starter } from '../design/starter.ts';
 import { tuning } from '../testing/bodies.ts';
 import { strider } from '../testing/examples.ts';
 import { nearestTrunk } from '../world/trunks.ts';
-import { type Body, gapBetween, sizeOf } from './body-size.ts';
+import { bodiesNear, entersBody, roundBodies } from './around-bodies.ts';
+import { type Body, gapBetween } from './bodies-apart.ts';
+import { sizeOf } from './body-size.ts';
 import { roomOf } from './room.ts';
 import { type Pace, type Place, type Push, walk } from './walk.ts';
 
@@ -149,6 +151,113 @@ test('a body beside a tree pushes nobody into the trunk', () => {
           expect(gap(place, body)).toBeGreaterThan(-0.001);
         }
     }
+});
+
+/** Someone as long as they are wide. */
+const round = (x: number, z: number, wide = 0.25): Body => ({
+  ...{ x, z, heading: 0, behind: 0, ahead: 0 },
+  room: wide,
+});
+
+test('only those who could be touched on the way matter', () => {
+  const near = (body: Body) => bodiesNear({ x: 0, z: 0, heading: 0 }, [body], 0.5, 0.25).length;
+  expect(near(round(0.99, 0))).toBe(1);
+  // At exactly this distance they only just don't touch.
+  expect(near(round(1, 0))).toBe(0);
+  // Its rear is far off, but not its front.
+  expect(near({ ...round(0, -3), ahead: 2.1 })).toBe(1);
+});
+
+test('a step enters a body when it goes into it or deeper, and not when it stays or leaves', () => {
+  const at = (z: number): Place => ({ x: 0, z, heading: 0 });
+  const enters = (from: number, to: number) => entersBody(at(from), at(to), [round(0, 0)], 0.5);
+  expect(enters(-0.8, -0.749)).toBe(true);
+  expect(enters(-0.8, -0.75)).toBe(false);
+  expect(enters(-0.5, -0.499)).toBe(true);
+  expect(enters(-0.5, -0.5)).toBe(false);
+  expect(enters(-0.5, -0.501)).toBe(false);
+});
+
+describe('the way that a creature takes among bodies', () => {
+  const options = { room: 0.5, turnAsideMetres: 0.5 };
+  const wayAmong = (from: Place, asked: { x: number; z: number }, ...bodies: Body[]) =>
+    roundBodies(from, asked, bodies, undefined, options);
+
+  test('leads out of a body as much as along it, once it is 15 cm deep in it, and less before that', () => {
+    const half = Math.SQRT1_2;
+    // Around a body that isn't in the middle of the world, on each side of it.
+    for (const [x, z] of [
+      [1, 0],
+      [0, 1],
+      [-half, half],
+      [-half, -half],
+    ] as const) {
+      const outAt = (far: number) => {
+        const from = { x: 3 + x * far, z: 5 + z * far, heading: Math.atan2(z, -x) };
+        const way = wayAmong(from, { x: z, z: -x }, round(3, 5));
+        expect(Math.hypot(way.x, way.z)).toBeCloseTo(1, 9);
+        const [along, out] = [way.x * z - way.z * x, way.x * x + way.z * z];
+        return out / along;
+      };
+      expect(outAt(0.8)).toBeCloseTo(0, 9);
+      expect(outAt(0.75)).toBeCloseTo(0, 9);
+      expect(outAt(0.675)).toBeCloseTo(0.5, 9);
+      expect(outAt(0.6)).toBeCloseTo(1, 9);
+      expect(outAt(0.3)).toBeCloseTo(1, 9);
+    }
+  });
+
+  test('is clear of the body that is nearest, in whatever order they come', () => {
+    const from = { x: 0, z: 0, heading: 0 };
+    // The wide one is nearer, though its middle is further away.
+    const [wide, small] = [round(-1.1, 0.9, 0.9), round(0.65, 0.65, 0.25)];
+    const way = wayAmong(from, { x: 0, z: 1 }, wide, small);
+    expect(wayAmong(from, { x: 0, z: 1 }, small, wide)).toEqual(way);
+    const middle = Math.hypot(wide.x, wide.z);
+    const alone = wayAmong(from, wayAmong(from, { x: 0, z: 1 }, small), wide);
+    expect(way).toEqual(alone);
+    // It doesn't lead into it.
+    expect((way.x * wide.x + way.z * wide.z) / middle).toBeLessThan(0.3);
+  });
+
+  /** Which side it goes round a body right ahead: 1 for its left, and -1 for its right. */
+  const sideFor = (asked: number, { heading = 0, middle = 0 }) => {
+    // Its flank is 1 m wide to either side, unless its middle is off to one side.
+    const flank: Body = {
+      ...{ x: middle, z: 0.8, heading: Math.PI / 2, room: 0.25 },
+      behind: 1 + middle,
+      ahead: 1 - middle,
+    };
+    const push = { x: asked, z: Math.sqrt(1 - asked ** 2) };
+    return Math.sign(wayAmong({ x: 0, z: 0, heading }, push, flank).x);
+  };
+
+  test('goes to the side that a push clearly leans to, whichever way it was going', () => {
+    expect(sideFor(0.4, { heading: -1, middle: 0.5 })).toBe(1);
+    expect(sideFor(-0.4, { heading: 1, middle: -0.5 })).toBe(-1);
+  });
+
+  test('goes on to the side that it is going to when the push leans to neither', () => {
+    expect(sideFor(0.2, { heading: -0.5, middle: -0.5 })).toBe(-1);
+    expect(sideFor(-0.2, { heading: 0.5, middle: 0.5 })).toBe(1);
+    // It faces a little to its left of the body, but not as far to its left as the push does.
+    expect(sideFor(0.3, { heading: 0.1, middle: -0.5 })).toBe(-1);
+    // It faces nearly all the way to its left.
+    expect(sideFor(0.3, { heading: 1.4, middle: 0.5 })).toBe(1);
+  });
+
+  test('goes round the nearer end when it is going to neither side', () => {
+    expect(sideFor(0, { middle: 0.5 })).toBe(-1);
+    expect(sideFor(0, { middle: -0.5 })).toBe(1);
+  });
+
+  test('leans, or is going to a side, only from beyond the limit', () => {
+    const push = { x: 0.35, z: Math.sqrt(1 - 0.35 ** 2) };
+    const way = wayAmong({ x: 0, z: 0, heading: -1 }, push, round(0, 0.5));
+    expect(Math.sign(way.x)).toBe(-1);
+    expect(sideFor(0.1, { middle: -0.5 })).toBe(1);
+    expect(sideFor(-0.1, { middle: 0.5 })).toBe(-1);
+  });
 });
 
 describe('the ground that a body takes up', () => {

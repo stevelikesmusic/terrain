@@ -1,5 +1,5 @@
 import { starter } from '@terrain/shared/design/starter.ts';
-import { type Body, gapBetween } from '@terrain/shared/movement/body-size.ts';
+import { type Body, gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { describe, expect, test } from 'vitest';
@@ -71,8 +71,7 @@ function chase({ delay, uneven }: Link, run: boolean, seed: number, seconds: num
     down.deliver();
     if (frame % 2 === 0) {
       world.tick();
-      const place = world.placeOf(welcome.you) as Place;
-      animals.tick(TICK, [place]);
+      animals.tick(TICK, world.bodies());
       const seen = world.seenBy(welcome.you);
       animals.remember(seen.tick);
       const message = { ...seen, animals: animals.seen() };
@@ -98,10 +97,11 @@ const gapTo = (place: Place, body: Body) =>
 const far = (a: Place | undefined, b: Place) => (a ? Math.hypot(a.x - b.x, a.z - b.z) : 0);
 
 describe.each([
-  ['good', { delay: 0.005, uneven: 0.005 }],
-  ['slow', { delay: 0.12, uneven: 0.01 }],
-  ['very slow and uneven', { delay: 0.25, uneven: 0.08 }],
-])('chasing an animal over a %s link', (_, link) => {
+  ['good', { delay: 0.005, uneven: 0.005 }, 0.0001],
+  ['slow', { delay: 0.12, uneven: 0.01 }, 0.02],
+  // Someone who runs round a walking animal crosses its way once a second, and it hears of that over half a second later.
+  ['very slow and uneven', { delay: 0.25, uneven: 0.08 }, 0.1],
+])('chasing an animal over a %s link', (_, link, often) => {
   describe.each([
     ['at a walk', false],
     ['at a run', true],
@@ -112,7 +112,8 @@ describe.each([
     test('nobody sees their creature in the animal, but for a moment when it could not know they were there', () => {
       const deep = (metres: number) => all.filter(({ gap }) => gap < -metres).length / all.length;
       // On a slow link, an animal makes way for where the player was a while ago, and may walk into where they are.
-      expect(deep(0.1)).toBeLessThan(link.delay > 0.05 ? 0.02 : 0.0001);
+      expect(deep(0.1)).toBeLessThan(often);
+      expect(deep(0.25)).toBe(0);
       let stretch = 0;
       let longest = 0;
       for (const { gap } of all) {

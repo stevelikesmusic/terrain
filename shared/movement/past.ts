@@ -1,4 +1,4 @@
-import type { Body } from './body-size.ts';
+import type { Body } from './bodies-apart.ts';
 
 /** Where bodies were at one tick of the server. */
 export interface Moment {

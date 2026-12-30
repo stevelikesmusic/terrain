@@ -1,8 +1,9 @@
 import { nearestTrunk } from '../world/trunks.ts';
 import map from '../world/valley.json' with { type: 'json' };
 import { besideBodies, bodiesNear, entersBody, roundBodies } from './around-bodies.ts';
-import { outOfTrunk, roundTrunk } from './around-trunks.ts';
-import type { Body, BodySize } from './body-size.ts';
+import { outOfTrunk } from './around-trunks.ts';
+import type { Body } from './bodies-apart.ts';
+import type { BodySize } from './body-size.ts';
 
 /** Where a creature stands, in metres, and which way it faces, in radians. Heading 0 looks along +z. */
 export interface Place {
@@ -43,7 +44,7 @@ export function walk(
   push: Push,
   pace: Pace,
   seconds: number,
-  bodies: readonly Body[] = [],
+  bodies?: readonly Body[],
 ): Place {
   // A push longer than 1 in one direction is cut down first, or a huge one would have no length to measure.
   const most = Math.max(1, Math.abs(push.x), Math.abs(push.z));
@@ -56,13 +57,11 @@ export function walk(
   const straight = { x: east / size, z: south / size };
   const pieces = pace.roomMetres === undefined ? 1 : Math.ceil(length / LONGEST_PIECE);
   const { roomMetres: room = 0, turnAsideMetres = LONGEST_PIECE } = pace;
-  const near = bodiesNear(from, bodies, room, length + turnAsideMetres);
+  const near = bodies ? bodiesNear(from, bodies, room, length + turnAsideMetres) : [];
   let place = from;
   for (let i = 0; i < pieces; i++) {
     const trunk = trunkBy(place, pace);
-    let way = straight;
-    if (near.length > 0) way = roundBodies(place, straight, near, trunk, { room, turnAsideMetres });
-    else if (trunk) way = roundTrunk(place, straight, trunk, turnAsideMetres);
+    const way = roundBodies(place, straight, near, trunk, { room, turnAsideMetres });
     const next = {
       x: place.x + (way.x * length) / pieces,
       z: place.z + (way.z * length) / pieces,

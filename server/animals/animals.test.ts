@@ -1,9 +1,12 @@
 import { isAllowed } from '@terrain/shared/biology/allowance.ts';
 import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
+import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
-import { type Body, gapBetween, sizeOf } from '@terrain/shared/movement/body-size.ts';
+import { type Body, gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
+import { sizeOf } from '@terrain/shared/movement/body-size.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
+import { ribbon, strider } from '@terrain/shared/testing/examples.ts';
 import { nearestTrunk } from '@terrain/shared/world/trunks.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
@@ -373,5 +376,43 @@ describe('animals are solid', () => {
       }
       expect(most).toBeGreaterThanOrEqual(tuning.animals.asideMetres);
     }
+  });
+
+  test.each<[string, Design]>([
+    ['the first creature', starter],
+    ['a long one', ribbon],
+    ['a tall one', strider],
+  ])('one that is followed goes on its way, and not round in circles: by %s', (_, design) => {
+    const pace = paceOf(design);
+    const { size } = pace;
+    const chases = Array.from({ length: 9 }, (_, seed) => {
+      const animals = crowded(seed + 1, 4);
+      watch(animals, MINUTE / 4);
+      const one = () => animals.seen()[0] as Place;
+      let you: Place = {
+        ...one(),
+        x: one().x + 4 * Math.sin(seed),
+        z: one().z + 4 * Math.cos(seed),
+      };
+      const places: Place[] = [];
+      for (let i = 0; i < 20 / TICK; i++) {
+        const far = apart(you, one()) || 1;
+        const push = { x: (one().x - you.x) / far, z: (one().z - you.z) / far, run: false };
+        you = walk(you, push, pace, TICK, bodies(animals));
+        tick(animals, [{ ...you, ...size }]);
+        // The first moments are for getting there.
+        if (i > 3 / TICK) places.push(one());
+      }
+      const turned = places
+        .slice(1)
+        .reduce((sum, to, i) => sum + signedTurn(places[i] as Place, to), 0);
+      const away = Math.max(...farFrom(places[0] as Place, places));
+      return { turns: Math.abs(turned) / (2 * Math.PI), away };
+    });
+    const middle = (of: (chase: (typeof chases)[0]) => number) =>
+      chases.map(of).sort((a, b) => a - b)[4] as number;
+    // Without anything against it, it is nearly five turns in these 17 seconds.
+    expect(middle(({ turns }) => turns)).toBeLessThan(1);
+    expect(middle(({ away }) => away)).toBeGreaterThan(12);
   });
 });
