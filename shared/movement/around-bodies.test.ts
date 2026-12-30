@@ -153,6 +153,45 @@ test('a body beside a tree pushes nobody into the trunk', () => {
     }
 });
 
+describe('a creature between a tree and a body that has walked into it', () => {
+  const trunk = nearestTrunk(0, -50, room) ?? nearestTrunk(-20, -50, room);
+  if (!trunk) throw new Error('no tree there');
+
+  test.each(COMPASS)('gets out by its own steps, and is not held there (%s)', (way) => {
+    for (const run of [false, true])
+      for (const aside of [-0.8, -0.4, 0, 0.4, 0.8])
+        for (const heading of COMPASS) {
+          // It was going round the body, and came to the trunk.
+          let place: Place = {
+            x: trunk.x + Math.sin(way) * trunk.keep,
+            z: trunk.z + Math.cos(way) * trunk.keep,
+            heading: way + Math.PI,
+          };
+          // From the other side, or from a little beside that, 20 cm deep.
+          const [east, south] = [Math.sin(way + aside), Math.cos(way + aside)];
+          const reach = (far: number) => ({
+            ...{ ...across, heading },
+            x: place.x + east * far,
+            z: place.z + south * far,
+          });
+          let far = 2;
+          while (gap(place, reach(far)) > -0.2) far -= 0.01;
+          const body = reach(far);
+          for (let tick = 0; tick < 15; tick++) {
+            const [x, z] = [body.x - place.x, body.z - place.z];
+            const push = { x: x / Math.hypot(x, z), z: z / Math.hypot(x, z), run };
+            const next = walk(place, push, pace, TICK, [body]);
+            expect(gap(next, body)).toBeGreaterThan(Math.min(0, gap(place, body)) - 0.001);
+            const off = Math.hypot(next.x - trunk.x, next.z - trunk.z);
+            expect(off).toBeGreaterThan(trunk.keep - 0.001);
+            expect(Math.max(...steps([place, next]))).toBeLessThan((run ? 8 : 3) * TICK * 1.05);
+            place = next;
+          }
+          expect(gap(place, body)).toBeGreaterThan(-0.02);
+        }
+  });
+});
+
 /** Someone as long as they are wide. */
 const round = (x: number, z: number, wide = 0.25): Body => ({
   ...{ x, z, heading: 0, behind: 0, ahead: 0 },
