@@ -91,5 +91,5 @@ function drawSmile(surface: Surface, head: Volume, width: number, base: Paint) {
     return { at, side: cross(up, way), up, radius: radius * 0.045, tall: 1 };
   });
   const dark = blend(base, BLACK, 0.8);
-  surface.tube(capped(rings, 2), 6, () => dark);
+  surface.tube(capped(rings, 2), 6, { all: dark });
 }

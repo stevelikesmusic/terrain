@@ -22,7 +22,7 @@ tablet or phone.
 | A3 Growing and healing | builder | Watch a baby grow; lick a scratch better |
 | B4 Animals and danger | builder-2 | Meet grazers, fish, insects and predators |
 | J2 First life | both | **Live a whole life, die gently, hatch the next generation** |
-| J3 Skills | both | Climb, swim, dig, hide, and discover combinations |
+| J3 Skills | both | Climb, dive, dig, hide, and discover combinations |
 | J4 Ready for kids | both | **1A finished** |
 
 `builder-2` does F0 first. `builder` starts F1 from it, and when F1 passes review the two tracks run side by side.
@@ -34,6 +34,9 @@ writes that format first and shares it early.
 
 **Changed on December 30, 2026** (user): friends seeing each other's creatures is on hold. A first version of the animals in B4 comes
 now, before B3: peaceful grazers that wander, graze, rest and shy away. `builder` makes it.
+
+**Also changed on December 30, 2026** (user): basic swimming moves from J3 into J1, in one piece with water and the view under it.
+Galloping is added to J1 after it. Both come after the work already lined up, and before B3.
 
 **The biggest risk goes first.** A1 decides how free the creature builder can be. If it fails its checks
 after two review rounds, stop and report. The fallback is limits on allowed shapes, and the user chooses.
@@ -351,6 +354,13 @@ is hurt and nothing is eaten up yet. Predators wait until creatures have health 
 
 - **J1 First walk.** builder: creature in the real world, camera, controls. builder-2: ground, water and
   collision. The user builds a creature and explores the valley.
+  - **Water, one piece:** creatures wade and slow down in the shallows, then float and swim in deep water, at the swimming speed
+    the biology already gives each body. Swimming has its own movement. Under the surface the light is murky, and the camera
+    works there too. The server decides where a creature is, as on land. Diving skills, running out of air and
+    combinations come later.
+  - **Galloping, the next piece:** the body decides the style. Long, bendy four-legged creatures gallop, short-legged ones trot, and
+    some two-legged ones may hop. Feet don't slide while one rhythm turns into another. This replaces "later, if at all" in
+    [How bodies move](https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/specs/2026-12-29-body-movement.md).
 - **Playtest question for J2:** do meals and drinks feel like constant errands? If so, make each last longer.
 - **J2 First life.** builder: nest, egg, redesign, family tree. builder-2: needs, health, aging, danger and
   the balance of a 45-minute life. Skills, parts, designs and discoveries all survive death.
