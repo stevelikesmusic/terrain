@@ -16,6 +16,12 @@ import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseDesign } from '@terrain/shared/design/save.ts';
+import type {
+  ServerMessage,
+  WelcomeMessage,
+  WorldMessage,
+} from '@terrain/shared/protocol/messages.ts';
 import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
@@ -353,4 +359,45 @@ test("on the home network, the game is reached there, and the administrator's pa
   expect([game, player, administrator]).toEqual(['192.168.77.20', '192.168.77.20', '127.0.0.1']);
   // It knows its new name, and still no other.
   expect(statuses).toEqual([401, 403]);
+});
+
+test('two devices see the same animals in the valley, with their bodies, and see them move', async () => {
+  const about = 'Changed for this test.';
+  // Always on the move, so that the test doesn't have to wait until one has eaten enough.
+  const restless = {
+    ...file,
+    grazers: {
+      ...file.grazers,
+      grazeSeconds: { value: 0.1, min: 0, max: 1, about },
+      restSeconds: { value: 0.1, min: 0, max: 1, about },
+    },
+  };
+  await start(JSON.stringify(restless), async (address) => {
+    const devices = await Promise.all(
+      ['Fern', 'Moss'].map(async (nickname) => {
+        const cookie = await signInAt(address, join(folder, 'data'), nickname);
+        const socket = new WebSocket(`${address.replace('http', 'ws')}/world`, {
+          origin: address,
+          headers: { cookie },
+        });
+        const messages: ServerMessage[] = [];
+        socket.on('message', (data) => messages.push(JSON.parse(String(data))));
+        const animalsAt = (tick: number) =>
+          messages.find((one): one is WorldMessage => one.type === 'world' && one.tick === tick)
+            ?.animals;
+        return { messages, animalsAt };
+      }),
+    );
+    const [one, two] = devices as [(typeof devices)[0], (typeof devices)[0]];
+    await expect.poll(() => Math.min(one.messages.length, two.messages.length)).toBeGreaterThan(60);
+    const welcome = one.messages[0] as WelcomeMessage;
+    const last = two.messages.at(-10) as WorldMessage;
+    expect(last.animals).toHaveLength(file.grazers.groupSize.value);
+    expect(one.animalsAt(last.tick)).toEqual(last.animals);
+    const known = welcome.animals?.flatMap(({ ids }) => ids);
+    expect(last.animals?.map(({ id }) => id)).toEqual(known);
+    expect(welcome.animals?.every(({ creature }) => parseDesign(creature).ok)).toBe(true);
+    const first = two.messages[1] as WorldMessage;
+    expect(last.animals).not.toEqual(first.animals);
+  });
 });
