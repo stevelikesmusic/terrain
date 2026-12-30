@@ -1,6 +1,9 @@
+import type { Design } from '@terrain/shared/design/format.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
+import { ribbon, strider } from '@terrain/shared/testing/examples.ts';
 import { Object3D } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
+import { standing } from '../../creature/standing.ts';
 import { pressesOf } from './presses.ts';
 
 type Spot = [x: number, y: number, z: number];
@@ -55,5 +58,23 @@ describe('what a creature presses on', () => {
     expect(weight(large, 0)).toBeGreaterThan(weight(small, 0));
     expect(weight(small, 5)).toBeGreaterThan(weight(small, 0));
     expect(weight(large, 100)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('real bodies', () => {
+  const stood = (design: Design) => {
+    const object = new Object3D();
+    return pressesOf({ object, volumes: standing(design).volumes }, 0);
+  };
+
+  test('a walker treads with its feet, and a body with no legs lies along the ground', () => {
+    const feet = on('ground', stood(strider));
+    expect(feet.length).toBeGreaterThanOrEqual(2);
+    const lying = on('ground', stood(ribbon));
+    const long = (presses: typeof lying) => {
+      const all = presses.flatMap(({ from, to }) => [from.z, to.z]);
+      return Math.max(...all) - Math.min(...all);
+    };
+    expect(long(lying)).toBeGreaterThan(long(on('body', stood(ribbon))) * 0.7);
   });
 });

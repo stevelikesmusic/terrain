@@ -20,6 +20,8 @@ export interface Living {
 export interface LivingBodies extends ScenePart {
   /** Says where everyone is now, by their numbers in the world. Anyone who is not mentioned is gone. */
   show(all: ReadonlyMap<number, Living>): void;
+  /** The bodies that are in the picture now. */
+  inPicture(): BodyView[];
 }
 
 interface Body {
@@ -77,6 +79,8 @@ export function livingBodies(
 
   return {
     object,
+    inPicture: () =>
+      [...bodies.values()].flatMap(({ view }) => (view?.object.visible ? [view] : [])),
     show(all) {
       for (const [id, body] of bodies) {
         if (all.has(id)) continue;
