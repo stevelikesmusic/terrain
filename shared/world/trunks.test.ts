@@ -244,7 +244,9 @@ it('a trunk that is just out of reach is not near', () => {
   // Any tree as far from the others as this one.
   const only = (metres: number) =>
     trunksNear(tree.x + 3, tree.z, metres).filter(({ x, z }) => x === tree.x && z === tree.z);
-  const gap = 3 - stops * tree.size;
+  // Worked out from the spot itself, since adding 3 m to it can round.
+  const gap = Math.hypot(tree.x - (tree.x + 3), 0) - stops * tree.size;
   expect(only(gap + 0.001)).toHaveLength(1);
+  expect(only(gap)).toHaveLength(0);
   expect(only(gap - 0.001)).toHaveLength(0);
 });
