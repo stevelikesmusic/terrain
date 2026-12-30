@@ -32,7 +32,8 @@ export function go(animal: Animal, wish: Wish, around: Around, seconds: number) 
     run: false,
   };
   const next = walk(place, push, pace, seconds);
-  if (footing.isFirm(next)) animal.place = next;
+  // At a trunk, `walk` turns a body at once. An animal has seen it coming, and turns no faster than it can.
+  if (footing.isFirm(next)) animal.place = { ...next, heading };
   else animal.speed = 0;
 }
 
