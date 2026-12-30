@@ -2,7 +2,7 @@ import { plantsOf } from '@terrain/shared/world/plants.ts';
 import { theValley, type Zone } from '@terrain/shared/world/valley.ts';
 import { describe, expect, it } from 'vitest';
 import { groundCover } from './ground-cover.ts';
-import { pathsOf } from './paths.ts';
+import { pathsOf } from '@terrain/shared/world/paths.ts';
 import counts from './plant-counts.json' with { type: 'json' };
 import { type Sprig, undergrowthOf } from './undergrowth.ts';
 

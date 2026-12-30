@@ -1,6 +1,6 @@
 import type { Plant } from '@terrain/shared/world/plants.ts';
 import type { theValley } from '@terrain/shared/world/valley.ts';
-import type { Step } from './paths.ts';
+import type { Step } from '@terrain/shared/world/paths.ts';
 
 type Valley = ReturnType<typeof theValley>;
 
