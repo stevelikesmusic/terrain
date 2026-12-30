@@ -132,11 +132,9 @@ describe.each(trotters)('%s trots', (_, design) => {
     expect(across).toBeLessThan(0.1);
   });
 
-  test('it springs from step to step', () => {
-    const height = (seen: SeenBody[]) =>
-      spread(seen.map(({ back }) => (back[1] as SeenBody['head']).y));
+  test('it springs from step to step with a level back', () => {
     expect(flying(seen)).toBeGreaterThan(0.1);
-    expect(height(seen)).toBeGreaterThan(height(film(design, false)) * 1.25);
+    expect(bending(seen)).toBeLessThan(0.2);
   });
 });
 
@@ -196,12 +194,14 @@ describe.each(all)('%s, going from one rhythm to another', (_, design) => {
     test('its back moves on without a jerk, and stays off the ground', () => {
       const { go } = onTheMove(design);
       const [{ clear: stands }] = go(1 / 60) as [SeenBody];
+      // Longer legs lift it higher.
+      const legs = Math.max(...partsOf(design, 'leg').map(({ length }) => length)) / 1000;
       const seen = outing(go);
       const heights = seen.map(({ back }) => back.map(({ y }) => y));
       const jumps = heights
         .slice(1)
         .flatMap((now, i) => now.map((y, n) => Math.abs(y - (heights[i]?.[n] as number))));
-      expect(Math.max(...jumps)).toBeLessThan(0.065);
+      expect(Math.max(...jumps)).toBeLessThan(0.05 + 0.03 * legs);
       // Very short legs hold it only a centimetre up.
       expect(Math.min(...seen.map(({ clear }) => clear))).toBeGreaterThan(
         Math.min(0.02, stands - 0.025),

@@ -1,11 +1,18 @@
-import type { Moves } from './gait.ts';
+import type { Gait } from './gait.ts';
 
-/** How every body on legs walks, and how those run that have no other way to. */
-export const walks: Moves = {
-  rises: 0.055,
-  sways: 0.14,
-  rolls: 0.09,
-  twists: 0.32,
-  sags: 0.05,
-  lifts: 0.22,
+/** How every body on legs walks, and how those run that have no other way to, only quicker. */
+export const walk: Gait = {
+  suits: () => true,
+  // Each leg takes turns with the one across from it and with its neighbors.
+  begins: ({ begins }) => begins,
+  moves: {
+    rises: 0.055,
+    sways: 0.14,
+    rolls: 0.09,
+    twists: 0.32,
+    sags: 0.05,
+    curls: 0,
+    lifts: 0.22,
+  },
+  curl: () => 0,
 };

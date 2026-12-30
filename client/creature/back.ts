@@ -1,6 +1,6 @@
 import { add, type Point } from '@terrain/shared/movement/point.ts';
 import type { Moves } from './gaits/gait.ts';
-import { walks } from './gaits/walk.ts';
+import { walk } from './gaits/walk.ts';
 import type { Going } from './going.ts';
 import { clamp, damp, mix, Spring, smooth } from './numbers.ts';
 import { size } from './point.ts';
@@ -45,20 +45,29 @@ export class Back {
   /** 0 when nothing should sway. */
   readonly #lively: number;
   readonly #arch = new Spring(30, 0.6);
+  readonly #curl = new Spring(45, 0.9);
   readonly #lead = new Spring(8, 0.6);
-  #moves: Moves = walks;
+  #moves: Moves = walk.moves;
   #crouch = 0;
   #bend = 0;
   #lean = 0;
   readonly #shifts: number;
+  /** From 0 for a back that never curls to 1 for the softest. */
+  readonly #soft: number;
   #idle = 0;
 
-  /** `shifts` is how far it leans to each side as it stands, in metres. */
-  constructor(rest: Rest, legLength: number, hips: number[], lively: number, shifts: number) {
+  /** `shifts` is how far it leans to each side as it stands, in metres, and `stiff` how hard it is, from 0 to 1. */
+  constructor(
+    rest: Rest,
+    legLength: number,
+    hips: number[],
+    { lively, shifts, stiff }: { lively: number; shifts: number; stiff: number },
+  ) {
     this.#rest = rest;
     this.#legLength = legLength;
     this.#lively = lively;
     this.#shifts = shifts;
+    this.#soft = 1 - stiff;
     this.#pairs = hips.map((z) => ({
       z,
       up: new Spring(40, 0.6),
@@ -67,15 +76,20 @@ export class Back {
     }));
   }
 
-  /** Lets a short time pass. `feet` has the left and right foot of each pair, and `usual` the load they share. */
+  /**
+   * Lets a short time pass. `feet` has the left and right foot of each pair, and `usual` the load they share. `moves` is
+   * how far they move it, and `curl` how far it is curled up, from 1 to -1 for stretched.
+   */
   go(
     seconds: number,
     going: Going,
     { moving, run, time }: { moving: number; run: number; time: number },
     feet: [Foot, Foot][],
-    usual: number,
+    { usual, moves, curl }: { usual: number; moves: Moves; curl: number },
   ) {
     const lively = this.#lively;
+    this.#moves = moves;
+    this.#curl.go(curl * moves.curls * this.#soft * moving * lively, seconds);
     let pressed = 0;
     this.#pairs.forEach(({ up, side, twist }, i) => {
       const [left, right] = at(feet, i);
@@ -154,6 +168,7 @@ export class Back {
     const [rump, neck] = [at(trunk, 0).z, at(trunk, trunk.length - 1).z];
     const long = Math.max(0.1, neck - rump);
     const front = at(this.#pairs, this.#pairs.length - 1).z;
+    const curl = steps * this.#curl.value;
     const turns = trunk.slice(1).map((joint, i): Turn => {
       const z = (joint.z + at(trunk, i).z) / 2;
       const share = clamp((2 * z) / long, -1, 1);
@@ -165,7 +180,8 @@ export class Back {
           look.yaw * inNeck,
         pitch:
           this.#lead.value * LEADS +
-          steps * this.#arch.value * this.#moves.sags * share +
+          steps * this.#arch.value * this.#moves.sags * share -
+          curl * this.#curls(z) +
           look.pitch * inNeck,
       };
     });
@@ -183,6 +199,7 @@ export class Back {
     for (let i = middle; i < trunk.length - 1; i++) step(i, i + 1);
     for (let i = middle; i > 0; i--) step(i, i - 1);
     const length = this.#legLength;
+    const raised = curl * this.#dips();
     return {
       turns,
       joints: joints.map(({ x, y, z }, i): Point => {
@@ -191,11 +208,35 @@ export class Back {
         const rise = steps * this.#between(from, 'up') * this.#moves.rises - this.#crouch;
         return {
           x: x + sway * length + this.#idle * this.#shifts + this.#lean * y,
-          y: y + rise * length,
+          y: y + rise * length + raised,
           z,
         };
       }),
     };
+  }
+
+  /** How far this place tips when the back curls up: the front down, the rear up, and the neck less and less. */
+  #curls(z: number) {
+    const [rear, front] = [at(this.#pairs, 0).z, at(this.#pairs, this.#pairs.length - 1).z];
+    const neck = at(this.#rest.trunk, this.#rest.trunk.length - 1).z;
+    const ahead = clamp((2 * (z - rear)) / Math.max(0.1, front - rear) - 1, -1, 1);
+    return ahead * (1 - smooth(front, Math.max(neck, front + 0.05), z));
+  }
+
+  /** How far its hips and shoulders go down as its back curls up by one radian. It is held up by them, not by its middle. */
+  #dips() {
+    const { trunk, middle } = this.#rest;
+    const dip = ({ z: hip }: Pair) => {
+      const way = Math.sign(hip - at(trunk, middle).z);
+      let metres = 0;
+      for (let i = middle; at(trunk, i + way) && (at(trunk, i).z - hip) * way < 0; i += way) {
+        const [from, to] = [at(trunk, i).z, at(trunk, i + way).z];
+        const end = way > 0 ? Math.min(to, hip) : Math.max(to, hip);
+        metres += (end - from) * this.#curls((from + to) / 2);
+      }
+      return metres;
+    };
+    return (dip(at(this.#pairs, 0)) + dip(at(this.#pairs, this.#pairs.length - 1))) / 2;
   }
 
   /** What the pairs of legs do to a place between them. */
