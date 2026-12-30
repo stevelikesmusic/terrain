@@ -1,0 +1,135 @@
+import { describe, expect, test } from 'vitest';
+import { starter } from '../design/starter.ts';
+import { tuning } from '../testing/bodies.ts';
+import { strider } from '../testing/examples.ts';
+import { nearestTrunk } from '../world/trunks.ts';
+import { type Body, gapBetween, sizeOf } from './body-size.ts';
+import { roomOf } from './room.ts';
+import { type Pace, type Place, type Push, walk } from './walk.ts';
+
+const TICK = 1 / 30;
+const room = 0.4;
+const pace: Pace = {
+  walkMetresPerSecond: 3,
+  runMetresPerSecond: 8,
+  turnAsideMetres: 0.5,
+  roomMetres: room,
+};
+/** Someone who stands across the way of a creature that walks towards +z. */
+const across: Body = { x: 0, z: 0, heading: Math.PI / 2, behind: 0.3, ahead: 0.6, room: 0.3 };
+const COMPASS = [0, 1, 2, 3, 4, 5, 6, 7].map((eighth) => (eighth * Math.PI) / 4);
+
+/** How far a creature that is only as long as it is wide is from touching this body. Below nothing, it is in it. */
+const gap = (place: Place, body: Body) =>
+  gapBetween({ ...place, behind: 0, ahead: 0, room }, body);
+
+function pushing(from: Place, push: Push, bodies: Body[], ticks: number) {
+  const places = [from];
+  for (let i = 0; i < ticks; i++)
+    places.push(walk(places.at(-1) as Place, push, pace, TICK, bodies));
+  return places;
+}
+const steps = (places: Place[]) =>
+  places.slice(1).map((to, i) => {
+    const from = places[i] as Place;
+    return Math.hypot(to.x - from.x, to.z - from.z);
+  });
+
+describe.each([
+  ['walks', false],
+  ['runs', true],
+])('a creature that %s at a body', (_, run) => {
+  const metres = (run ? 8 : 3) * TICK;
+
+  test.each(COMPASS)('goes round it by itself, whichever way it stands (%s)', (heading) => {
+    for (const aside of [0, 0.05, -0.05, 0.4, -0.4]) {
+      const body = { ...across, heading };
+      const from = { x: aside, z: -3, heading: 0 };
+      const places = pushing(from, { x: 0, z: 1, run }, [body], Math.ceil(9 / metres));
+      for (const place of places) expect(gap(place, body)).toBeGreaterThan(-0.001);
+      expect(places.at(-1)?.z).toBeGreaterThan(1.5);
+      // It never stops on the way, and is never thrown further than it goes.
+      expect(Math.max(...steps(places))).toBeLessThan(metres * 1.05);
+      expect(Math.min(...steps(places))).toBeGreaterThan(metres * 0.5);
+    }
+  });
+});
+
+test('nobody is shoved: a creature that a body has walked into stays where it is, and can walk out any way', () => {
+  for (const [x, z] of [
+    [0, -0.35],
+    [0.2, 0.1],
+    [0, 0],
+  ] as const) {
+    const inside = { x, z, heading: 0 };
+    expect(walk(inside, { x: 0, z: 0, run: false }, pace, TICK, [across])).toEqual(inside);
+    for (const way of COMPASS) {
+      const push = { x: Math.sin(way), z: Math.cos(way), run: false };
+      const places = pushing(inside, push, [across], 90);
+      expect(Math.max(...steps(places))).toBeLessThan(3 * TICK * 1.05);
+      for (const [i, place] of places.slice(1).entries()) {
+        const before = gap(places[i] as Place, across);
+        expect(gap(place, across)).toBeGreaterThan(Math.min(0, before) - 0.001);
+      }
+      expect(gap(places.at(-1) as Place, across)).toBeGreaterThan(0);
+    }
+  }
+});
+
+test('a creature between bodies that leave no way through waits, without trembling or getting into one', () => {
+  const wall = [-1.2, 0, 1.2].map((x) => ({ ...across, x }));
+  const places = pushing({ x: 0.1, z: -2, heading: 0 }, { x: 0, z: 1, run: false }, wall, 150);
+  for (const place of places)
+    for (const body of wall) expect(gap(place, body)).toBeGreaterThan(-0.001);
+  const turns = places
+    .slice(1)
+    .map(({ heading }, i) => heading - (places[i] as Place).heading)
+    .filter((turn) => Math.abs(turn) > 0.001);
+  const back = turns.filter((turn, i) => turn * (turns[i - 1] ?? turn) < 0);
+  expect(back.length).toBeLessThan(3);
+});
+
+test('a body beside a tree pushes nobody into the trunk', () => {
+  let from: Place | undefined;
+  for (let x = -60; x < 60 && !from; x += 1) {
+    const trunk = nearestTrunk(x, -50, room);
+    if (trunk) from = { x: trunk.x, z: trunk.z - 3, heading: 0 };
+  }
+  if (!from) throw new Error('no tree there');
+  const trunk = nearestTrunk(from.x, from.z + 3, room);
+  if (!trunk) throw new Error('no tree there');
+  for (const side of [-1, 1])
+    for (const off of [0.9, 1.3, 1.8]) {
+      const body = { ...across, x: trunk.x + side * off, z: trunk.z };
+      for (const lean of [-0.1, 0, 0.1])
+        for (const place of pushing(from, { x: lean, z: 1, run: true }, [body], 60)) {
+          expect(Math.hypot(place.x - trunk.x, place.z - trunk.z)).toBeGreaterThan(
+            trunk.keep - 0.001,
+          );
+          expect(gap(place, body)).toBeGreaterThan(-0.001);
+        }
+    }
+});
+
+describe('the ground that a body takes up', () => {
+  test.each([
+    ['the first creature', starter],
+    ['one on long legs', strider],
+  ])('is as wide as it needs between trees, and as long as it is: %s', (_, design) => {
+    const size = sizeOf(design, tuning.trunks);
+    expect(size.room).toBe(roomOf(design, tuning.trunks));
+    const long = size.behind + size.ahead + 2 * size.room;
+    const back = design.spine.reduce((sum, { length }) => sum + length, 0) / 1000;
+    expect(long).toBeGreaterThan(back * 0.9);
+    expect(long).toBeLessThan(back * 2);
+  });
+
+  test('two of them touch where their sides or their ends meet', () => {
+    const other = (x: number, z: number, heading: number) => ({ ...across, x, z, heading });
+    // Side by side, end to end, and with the front of one at the side of the other.
+    expect(gapBetween(across, other(0, 0.6, Math.PI / 2))).toBeCloseTo(0, 9);
+    expect(gapBetween(across, other(1.5, 0, Math.PI / 2))).toBeCloseTo(0, 9);
+    expect(gapBetween(across, other(0, -1.5, 0))).toBeCloseTo(0.3, 9);
+    expect(gapBetween(across, other(0, -0.2, 0))).toBeCloseTo(-0.6, 9);
+  });
+});
