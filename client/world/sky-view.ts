@@ -152,7 +152,9 @@ export function skyView(
     const under = depth === undefined ? undefined : sunken(open, depth);
     const light = under?.light ?? open;
     waterAir.under.value = under ? 1 : 0;
-    if (under) paint(waterAir.surface.value, under.water).multiplyScalar(water.underside.brighter);
+    // The surface is as bright as the light at it, however deep the eye is.
+    if (under)
+      paint(waterAir.surface.value, sunken(open, 0).water).multiplyScalar(water.underside.brighter);
     // Nothing in the sky is seen through the water.
     faraway.visible = clouds.visible = !under;
     haze.near = under ? 0 : counts.low.haze.from;

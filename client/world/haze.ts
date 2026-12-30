@@ -36,18 +36,13 @@ export function makeHaze() {
     .oneMinus()
     .mul(0.92);
   const up = normalize(positionWorldDirection);
-  // Under water, the same color fills everything that is far: brighter toward the surface than toward the bed.
-  const murk = (direction: Node<'vec3'>) =>
-    air.mul(mix(0.6, 1.35, smoothstep(-0.5, 0.8, direction.y)));
+  // Under water, one color fills everything that is far, and the empty water too, so that nothing far off shows.
   const murkAmount = exp(length(view).mul(-water.murkPerMetre)).oneMinus();
   const { under } = waterAir;
   return {
     /** For every material that the air is in front of. */
-    fogNode: fog(
-      mix(toward(normalize(view)), murk(normalize(view)), under),
-      mix(amount, murkAmount, under),
-    ),
-    background: mix(mix(toward(up), air, smoothstep(0, 0.35, up.y)), murk(up), under),
+    fogNode: fog(mix(toward(normalize(view)), air, under), mix(amount, murkAmount, under)),
+    background: mix(mix(toward(up), air, smoothstep(0, 0.35, up.y)), air, under),
     /** The sky's color, the light's, and where the light is. */
     show(sky: Color, lamp: Color, from: Vector3, strength: number) {
       air.value.copy(sky);

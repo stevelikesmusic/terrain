@@ -9,7 +9,16 @@ import {
   MeshBasicNodeMaterial,
   MeshStandardNodeMaterial,
 } from 'three/webgpu';
-import { attribute, cameraPosition, mix, normalize, positionWorld, smoothstep } from 'three/tsl';
+import {
+  attribute,
+  cameraPosition,
+  mix,
+  normalize,
+  positionWorld,
+  sin,
+  smoothstep,
+  time,
+} from 'three/tsl';
 import type { ScenePart } from '../view/view.ts';
 import counts from './plant-counts.json' with { type: 'json' };
 import { beyondMesh, beyondOf } from './distance.ts';
@@ -40,13 +49,28 @@ function geometryOf({
 
 /** The surface seen from below: the sky comes through it straight overhead, and hardly at all further off. */
 function underside(): MeshBasicNodeMaterial {
-  const { straightUp, grazing } = water.underside;
+  const { straightUp, grazing, ripples } = water.underside;
   const material = new MeshBasicNodeMaterial({
     side: BackSide,
     transparent: true,
     depthWrite: false,
   });
-  material.colorNode = waterAir.surface;
+  // Ripples, which show where the surface is.
+  const { x, z } = positionWorld;
+  const ripple = sin(
+    x
+      .mul(2.3)
+      .add(sin(z.mul(1.1)).mul(2))
+      .add(time),
+  ).mul(
+    sin(
+      z
+        .mul(1.9)
+        .add(sin(x.mul(0.7)).mul(2))
+        .sub(time.mul(0.8)),
+    ),
+  );
+  material.colorNode = waterAir.surface.mul(ripple.mul(ripples).add(1));
   const up = normalize(positionWorld.sub(cameraPosition)).y;
   material.opacityNode = mix(grazing, straightUp, smoothstep(0.45, 0.8, up));
   return material;
@@ -85,10 +109,13 @@ export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
     const surface = waterMesh(valley, patch);
     if (surface.index.length > 0) addWater(surface);
   }
+  /** What is past the edge. Nobody sees that far through water, so it is left out under it. */
+  const beyond = new Group();
+  object.add(beyond);
   /** The land past the edge, and the river running on over it. */
   const addBeyond = () => {
     const { distance } = counts.high;
-    object.add(
+    beyond.add(
       new Mesh(geometryOf(beyondMesh(valley, beyondOf(valley, distance), distance)), ground),
     );
     const { course, halfWidth } = map.river;
@@ -107,6 +134,7 @@ export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
     object,
     update({ camera }) {
       undersides.visible = depthUnder(valley, camera.position) !== undefined;
+      beyond.visible = !undersides.visible;
     },
     setup({ quality, renderer }) {
       if (quality !== 'high') return;
