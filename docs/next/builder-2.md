@@ -1,10 +1,17 @@
 # Next task for `builder-2`: a forest all round, then trunks that stop creatures
 
 You build the world of Terrain. Your last pull request, the demo's plants on High, is
-[58](https://github.com/stevelikesmusic/terrain/pull/58), with your handoff in its comments. Start from main once it is merged.
+[58](https://github.com/stevelikesmusic/terrain/pull/58), and is merged. [Your last handoff](https://github.com/stevelikesmusic/terrain/pull/58#issuecomment-8208831287).
+Start from main. Your worktree is `terrain-plants`.
 
 **Why:** beside the demo's opening view, the ground near the player is now close, but the distance is bare: thin trees, open hills
 and much sky. The demo feels lush because forest closes you in. The user chose this first, then the trunks.
+
+## First, a small pull request: a cheaper test for High
+"Browser part (2)" now takes up to 9.6 of its 10 minutes, because the new test in `e2e/high.spec.ts` takes 4.7 minutes without a
+graphics card. Everyone's merges wait for it, and a slow day will fail it. Make it cheaper, with the ideas in your handoff, and don't
+raise the limit. It must still fail with the tree models out and with the small plants out: show both in the description. This changes
+a test, so say under "Changed tests" why it still catches the same.
 
 ## Pull request 1: a full forest and a living distance
 - In the forest, you're surrounded: trunks, bushes and hanging green in layers, one behind the other, with light and paths between.
