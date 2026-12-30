@@ -4,12 +4,14 @@ import { clamp, damp, wrap } from './numbers.ts';
 import { at, type Pose, type Rest } from './posing.ts';
 
 /** It stays this far from a trunk, in metres, so that it still clears it while it is on its way there. */
-const TO_SPARE = 0.05;
+export const TO_SPARE = 0.05;
 /** How quickly it goes aside, and how gently it comes back, for each second. */
-const ASIDE = 45;
+const ASIDE = 80;
 const BACK = 5;
-/** How far a piece turns aside at most, in radians: of a tail or a lying body, and of a back that stands on legs. */
-const MOST = { loose: 1.7, onLegs: 0.4 };
+/** How far a piece turns aside at most, in radians: of a tail, and of a back, which stands on its legs. */
+const MOST = { tail: 2.6, back: 0.4 };
+/** How much further it turns to get out, for a joint that is in the very middle of a trunk. */
+const OUT = 1.2;
 /** How far one piece turns from the one before it at most. */
 const MOST_JOINT = 0.9;
 
@@ -21,19 +23,17 @@ interface Link {
 }
 type Side = 1 | -1;
 
-/** Bends the rear of a body and its tail round trunks. It only changes the picture, and never where a creature is. */
+/** Bends the rear of a body on legs, and its tail, round trunks. It only changes the picture, and never where a creature is. */
 export class RoundTrunks {
   readonly #rest: Rest;
   readonly #radii: { trunk: number[]; tail: number[] };
-  readonly #isOnLegs: boolean;
   /** How far each piece is turned aside now, from the middle of the back to the tip of the tail. */
   #turned: number[] = [];
   /** On which side it lies of each trunk that it can reach. It stays there until it is past it. */
   #sides = new Map<string, Side>();
 
-  constructor(rest: Rest, isOnLegs: boolean) {
+  constructor(rest: Rest) {
     this.#rest = rest;
-    this.#isOnLegs = isOnLegs;
     const back = rest.volumes.filter(({ of }) => of === 'trunk');
     this.#radii = {
       trunk: back.map(({ fromRadius }) => fromRadius),
@@ -52,13 +52,12 @@ export class RoundTrunks {
     for (const name of this.#sides.keys()) if (!trunks.has(name)) this.#sides.delete(name);
     if (trunks.size === 0 && this.#turned.every((turn) => Math.abs(turn) < 1e-4)) return pose;
     const { middle } = this.#rest;
-    const most = this.#isOnLegs ? MOST.onLegs : MOST.loose;
     const links: Link[] = [
       ...pose.trunk
         .slice(0, middle + 1)
-        .map((spot, i) => ({ spot, radius: at(this.#radii.trunk, i) ?? 0, most }))
+        .map((spot, i) => ({ spot, radius: at(this.#radii.trunk, i) ?? 0, most: MOST.back }))
         .reverse(),
-      ...pose.tail.map((spot, i) => ({ spot, radius: at(this.#radii.tail, i), most: MOST.loose })),
+      ...pose.tail.map((spot, i) => ({ spot, radius: at(this.#radii.tail, i), most: MOST.tail })),
     ];
     const spots = this.#follow(links, trunks, seconds);
     return {
@@ -134,19 +133,19 @@ export class RoundTrunks {
     const isFirst = !asked.has(name);
     asked.add(name);
     let side = this.#sides.get(name);
-    if (isFirst && (!side || side * off < -MOST.loose)) {
+    if (isFirst && (!side || side * off < -MOST.tail)) {
       // Where it lies now. One that would have to bend right round the trunk lets go of it instead.
       side = wrap(way + was - to) < 0 ? -1 : 1;
       this.#sides.set(name, side);
     }
-    if (!side || side * off < -MOST.loose) return 0;
+    if (!side || side * off < -MOST.tail) return 0;
     return side * Math.max(0, shadow(far, clear, left) - side * off);
   }
 }
 
 /** The angle beside the middle of a round thing at which a line of this length just touches it. */
 function shadow(far: number, clear: number, long: number) {
-  if (far <= clear) return Math.PI / 2;
+  if (far <= clear) return Math.PI / 2 + OUT * (1 - far / clear);
   const touches = Math.sqrt(far ** 2 - clear ** 2);
   if (long >= touches) return Math.asin(clear / far);
   return Math.acos(clamp((far ** 2 + long ** 2 - clear ** 2) / (2 * far * long), -1, 1));

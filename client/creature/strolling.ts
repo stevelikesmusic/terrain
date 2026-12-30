@@ -21,6 +21,7 @@ import {
   type Turn,
   turned,
 } from './posing.ts';
+import { LieRoundTrunks } from './lie-round-trunks.ts';
 import { RoundTrunks } from './round-trunks.ts';
 import { Slither } from './slither.ts';
 import { atLeastUp, type StandingBody, type StandingLeg } from './standing.ts';
@@ -92,7 +93,7 @@ interface Life {
   tail: Tail;
   head: Head;
   slither: Slither | undefined;
-  round: RoundTrunks;
+  round: RoundTrunks | LieRoundTrunks;
   seconds: number;
   breaths: number;
   effort: number;
@@ -224,7 +225,7 @@ export class Stroll {
             winds,
             this.#legs.map(({ piece }) => piece),
           ),
-      round: new RoundTrunks(rest, isCarried),
+      round: isCarried ? new RoundTrunks(rest) : new LieRoundTrunks(rest),
       tail: new Tail(rest, going.yaw, lively * amounts.tail.value),
       head: new Head(rest, this.#random, amounts.head.value * (this.#calm ? CALM.head : 1)),
       seconds: 0,
@@ -332,7 +333,7 @@ export class Stroll {
         tail: tail.joints(at(standing.trunk, 0), root, going.yaw),
       };
     }
-    pose = life.round.bend(pose, this.#trunksBy(life, groundAt), seconds);
+    pose = life.round.bend(pose, this.#trunksBy(life, groundAt), seconds, going.yaw);
     const deep = mix(BREATHS.resting, BREATHS.running, life.effort) * amounts.breath.value;
     const breath = deep * (0.5 - 0.5 * Math.cos(life.breaths * 2 * Math.PI));
     this.volumes = posed(rest, pose, under, breath).concat(
