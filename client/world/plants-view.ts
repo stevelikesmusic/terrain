@@ -3,7 +3,6 @@ import type { theValley } from '@terrain/shared/world/valley.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   attribute,
-  float,
   fract,
   length,
   mix,
@@ -97,6 +96,17 @@ interface Grass {
   look(around: { x: number; z: number }, view: View): void;
 }
 
+/** Broad patches of fresher and of drier grass, as a meadow has: what the color is multiplied by. */
+function patches(at: Node<'vec2'>) {
+  const patch = varying(
+    sin(at.x.mul(0.21).add(sin(at.y.mul(0.13)).mul(2))).mul(
+      sin(at.y.mul(0.17).add(at.x.mul(0.07))),
+    ),
+  );
+  const fresher = patch.mul(0.22).add(1);
+  return vec3(fresher, fresher, patch.mul(-0.2).add(1));
+}
+
 /**
  * Tufts of grass that stay where they are in the world, while the square of them that is drawn moves with your
  * creature: a tuft that drops off one side comes back on the other.
@@ -166,23 +176,19 @@ function grass(
   const painted = varying(attribute('color', 'vec3'));
   const own = varying(tuft.w);
   // Fresher and brighter on High.
-  const [pale, deep, root] = lush ? [0xa9c94a, 0x63a838, 0x35581c] : [0x8fa443, 0x558a36, 0x26401a];
+  const [pale, deep, yellowed, root] = lush
+    ? [0xa9c94a, 0x63a838, 0xc4c058, 0x35581c]
+    : [0x8fa443, 0x558a36, 0xb9b45a, 0x26401a];
   // Some tufts have gone a little yellow, as in any meadow.
   const tip = mix(
     mix(linear(pale), linear(deep), own),
-    linear(0xc4c058),
+    linear(yellowed),
     smoothstep(0.72, 1, fract(own.mul(5.7))).mul(0.7),
   );
-  // Broad patches of fresher and of drier grass, as a meadow has.
-  const patch = varying(
-    sin(at.x.mul(0.21).add(sin(at.y.mul(0.13)).mul(2))).mul(
-      sin(at.y.mul(0.17).add(at.x.mul(0.07))),
-    ),
+  const blade = mix(linear(root), tip, painted.x.mul(0.9).add(0.06)).mul(
+    painted.z.mul(0.8).add(0.85),
   );
-  const patched = lush ? patch.mul(0.22).add(1) : float(1);
-  material.colorNode = mix(linear(root), tip, painted.x.mul(0.9).add(0.06))
-    .mul(painted.z.mul(0.8).add(0.85))
-    .mul(vec3(patched, patched, patch.mul(lush ? -0.2 : 0).add(1)));
+  material.colorNode = lush ? blade.mul(patches(at)) : blade;
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
   // The sun comes through the blades, most at their thin tips.
   if (lush) material.emissiveNode = shining(tip).mul(painted.x);
