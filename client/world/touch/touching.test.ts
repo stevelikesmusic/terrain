@@ -27,6 +27,7 @@ describe('creatures leaving their mark as they go', () => {
     touching.pass(0.1, HERE, [standing, running]);
     running.object.position.set(0, 0, 0.5);
     touching.pass(0.1, HERE, [standing, running]);
+    map.pass(0.5, HERE);
     expect(map.at(0, 0.5, 'ground').strength).toBeGreaterThan(map.at(-5, 0, 'ground').strength);
   });
 
@@ -39,6 +40,7 @@ describe('creatures leaving their mark as they go', () => {
     touching.pass(0.1, HERE, [standing, jumped]);
     jumped.object.position.set(0, 0, 0);
     touching.pass(0.1, HERE, [standing, jumped]);
+    map.pass(0.5, HERE);
     expect(map.at(0, 0, 'ground').strength).toBeCloseTo(map.at(-5, 0, 'ground').strength, 2);
   });
 });

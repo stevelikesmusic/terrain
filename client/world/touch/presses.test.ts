@@ -58,6 +58,13 @@ describe('what a creature presses on', () => {
     expect(press?.from.z).toBeCloseTo(19.5);
   });
 
+  test('a large creature presses at least twice as hard as a tiny one', () => {
+    const tiny = piece('trunk', [0, 0.2, 0], [0, 0.2, 0.2], 0.1);
+    const huge = piece('trunk', [0, 1.6, 0], [0, 1.6, 1], 0.7);
+    const weight = (volume: Volume) => pressesOf(creature([volume]), 1.5)[0]?.weight ?? 0;
+    expect(weight(huge)).toBeGreaterThan(weight(tiny) * 2.5);
+  });
+
   test('a large creature presses harder than a small one, and a fast one harder than a slow one', () => {
     const small = piece('trunk', [0, 0.2, 0], [0, 0.2, 0.3], 0.15);
     const large = piece('trunk', [0, 1.6, 0], [0, 1.6, 1], 0.8);

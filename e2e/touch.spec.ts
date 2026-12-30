@@ -7,6 +7,8 @@ import { colorsAt, drawn } from '../client/testing/see.ts';
 declare global {
   interface Window {
     materials: typeof Materials;
+    /** A creature is now this far to the side of the plant, a frame after it was last placed. */
+    walk: (x: number) => Promise<void>;
   }
 }
 
@@ -37,6 +39,22 @@ async function plant(
     async ({ pressedAt, weight, age, calm }) => {
       const m = window.materials;
       const touch = m.newTouch({ calm });
+      window.walk = async (x) => {
+        const at = { x, z: -10 };
+        for (const layer of ['ground', 'body'] as const)
+          touch.map.press({
+            layer,
+            from: at,
+            to: at,
+            fromRadius: 1,
+            toRadius: 1,
+            weight: 1,
+            going: { x: 1, z: 0 },
+          });
+        touch.map.pass(1 / 60, { x: 0, z: -10 });
+        touch.show({ x: 0, z: -10 });
+        for (let i = 0; i < 2; i++) await new Promise((next) => requestAnimationFrame(next));
+      };
       touch.map.pass(0, { x: 0, z: -10 });
       if (pressedAt) {
         const [x, z] = pressedAt;
@@ -50,6 +68,8 @@ async function plant(
             weight,
           });
       }
+      // It gets all the way over, and is then left alone for this long.
+      touch.map.pass(0.5, { x: 0, z: -10 });
       touch.map.pass(age, { x: 0, z: -10 });
       touch.show({ x: 0, z: -10 });
       const scene = { focus: m.uniform(new m.Vector3(0, -1000, 0)), time: m.uniform(0), touch };
@@ -100,14 +120,15 @@ async function leftEdge(page: Page) {
   return first < 0 ? Number.NaN : (row[first]?.[0] ?? Number.NaN);
 }
 
-test('a plant just let go of swings past where it is held, but not with reduced motion', async ({
-  page,
-}) => {
-  const pressed = { weight: 0.6 };
-  await plant(page, [-0.7, -10], pressed);
-  const held = await leftEdge(page);
-  await plant(page, [-0.7, -10], { ...pressed, age: 0.15, calm: true });
-  expect(Math.abs((await leftEdge(page)) - held)).toBeLessThanOrEqual(2);
-  await plant(page, [-0.7, -10], { ...pressed, age: 0.15 });
-  expect((await leftEdge(page)) - held).toBeGreaterThanOrEqual(6);
+test('no plant jumps as a creature walks through it', async ({ page }) => {
+  await plant(page, undefined);
+  const edges: number[] = [];
+  // Walks from one side of the plant to the other, a sixtieth of a second at a time.
+  for (let i = 0; i < 120; i++) {
+    await page.evaluate((x) => window.walk(x), -3 + i * 0.05);
+    edges.push(await leftEdge(page));
+  }
+  const moved = edges.slice(1).map((edge, i) => Math.abs(edge - (edges[i] as number)));
+  expect(Math.max(...edges) - Math.min(...edges)).toBeGreaterThan(20);
+  expect(Math.max(...moved)).toBeLessThanOrEqual(10);
 });
