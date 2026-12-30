@@ -78,6 +78,7 @@ function curve(way: readonly [number, number][]): Step[] {
 function wound(steps: readonly Step[]): Step[] {
   return steps.map((step, i) => {
     const [before, after] = [steps[i - 1] ?? step, steps[i + 1] ?? step];
+    // Stryker disable next-line LogicalOperator,ConditionalExpression: two steps of a curve are never in one place
     const along = Math.hypot(after.x - before.x, after.z - before.z) || 1;
     const aside = 3 * Math.sin(i * 0.15) + 1.1 * Math.sin(i * 0.33 + 1);
     return {
@@ -101,8 +102,10 @@ function round(steps: Step[], trees: readonly Plant[]): Step[] {
     let best = Number.POSITIVE_INFINITY;
     steps.forEach(({ x, z }, i) => {
       const away = Math.hypot(x - tree.x, z - tree.z);
+      // Stryker disable next-line EqualityOperator: which of two equally near steps makes no difference
       if (away < best) [best, nearest] = [away, i];
     });
+    // Stryker disable next-line EqualityOperator: a path exactly as far off as it may be is not moved either way
     if (best >= clear) continue;
     const [at, before, after] = [
       steps[nearest] as Step,
@@ -112,13 +115,17 @@ function round(steps: Step[], trees: readonly Plant[]): Step[] {
     const along = Math.hypot(after.x - before.x, after.z - before.z) || 1;
     const normal = { x: -(after.z - before.z) / along, z: (after.x - before.x) / along };
     const off = (at.x - tree.x) * normal.x + (at.z - tree.z) * normal.z;
+    // Stryker disable next-line EqualityOperator: a trunk dead on the path may be passed on either side
     const side = off < 0 ? -1 : 1;
     const needed = clear - side * off;
     for (let n = -BEND; n <= BEND; n++) {
+      // Stryker disable next-line ArithmeticOperator: the bend is the same to both sides, so counting it backwards is too
       const step = steps[nearest + n];
       if (!step) continue;
       const share = Math.cos((n / (BEND + 1)) * (Math.PI / 2)) ** 2;
+      // Stryker disable next-line ArithmeticOperator: to divide by a side, which is 1 or -1, is to multiply by it
       step.x += normal.x * side * needed * share;
+      // Stryker disable next-line ArithmeticOperator: to divide by a side, which is 1 or -1, is to multiply by it
       step.z += normal.z * side * needed * share;
     }
   }

@@ -51,3 +51,55 @@ describe('the dirt paths', () => {
     expect(wet.every((p) => (valley.waterAt(p.x, p.z)?.depth ?? 0) < 0.8)).toBe(true);
   });
 });
+
+describe('a trunk that stands in the way of a path', () => {
+  const RADIUS = 0.6;
+  const [open = []] = pathsOf(valley, []);
+  /** Far enough from the start of the path that there is path to both sides. */
+  const AT = 100;
+  const step = open[AT] as (typeof open)[0];
+  const [before, after] = [open[AT - 1] as typeof step, open[AT + 1] as typeof step];
+  const along = Math.hypot(after.x - before.x, after.z - before.z);
+  /** Straight out from the path at that step. */
+  const out = { x: -(after.z - before.z) / along, z: (after.x - before.x) / along };
+  const trunkAt = (aside: number) => ({
+    ...(trees[0] as (typeof trees)[0]),
+    x: step.x + out.x * aside,
+    z: step.z + out.z * aside,
+    radius: RADIUS,
+  });
+  const around = (aside: number) => pathsOf(valley, [trunkAt(aside)])[0] ?? [];
+  const sideOf = (p: typeof step, aside: number) =>
+    Math.sign((p.x - trunkAt(aside).x) * out.x + (p.z - trunkAt(aside).z) * out.z);
+
+  it.each([0.5, -0.5])('is passed on the side the path was already on (%f m aside)', (aside) => {
+    const bent = around(aside);
+    const trunk = trunkAt(aside);
+    for (const p of bent)
+      expect(Math.hypot(p.x - trunk.x, p.z - trunk.z)).toBeGreaterThan(RADIUS + 0.8);
+    expect(sideOf(bent[AT] as typeof step, aside)).toBe(-Math.sign(aside));
+  });
+
+  it('bends the path gently, and only near it', () => {
+    const bent = around(0.5);
+    const moved = bent.map((p, i) => Math.hypot(p.x - (open[i]?.x ?? 0), p.z - (open[i]?.z ?? 0)));
+    // It eases into the bend and out of it, with no corner.
+    for (const [i, far] of moved.slice(1).entries())
+      expect(Math.abs(far - (moved[i] as number))).toBeLessThan(0.4);
+    expect(moved.filter((far) => far > 0.05).length).toBeGreaterThan(6);
+    expect(Math.max(...moved.slice(0, AT - 10), ...moved.slice(AT + 10))).toBe(0);
+  });
+
+  it('that is well clear of the path leaves it as it was', () => {
+    expect(around(4)).toEqual(open);
+  });
+});
+
+it('are trodden in even steps, none on top of another', () => {
+  for (const path of pathsOf(valley, []))
+    for (const [i, p] of path.slice(1).entries()) {
+      const apart = Math.hypot(p.x - (path[i]?.x ?? 0), p.z - (path[i]?.z ?? 0));
+      expect(apart).toBeGreaterThan(0.3);
+      expect(apart).toBeLessThan(2);
+    }
+});
