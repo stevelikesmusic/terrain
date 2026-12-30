@@ -106,7 +106,9 @@ describe.each<[string, Design, number]>([
   test('swings back gently, and is soon as if there had been no trunk', () => {
     const course = around(near, 3, 1.6, 1);
     const [with_, without] = [[tree], []].map((trunks) => tips(follow(design, course, 6, trunks)));
-    const off = (with_ as Vector3[]).map((tip, i) => tip.distanceTo((without as Vector3[])[i] as Vector3));
+    const off = (with_ as Vector3[]).map((tip, i) =>
+      tip.distanceTo((without as Vector3[])[i] as Vector3),
+    );
     expect(Math.max(...off)).toBeGreaterThan(0.1);
     expect(off.at(-1)).toBeLessThan(0.01);
   });
