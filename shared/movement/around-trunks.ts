@@ -1,0 +1,65 @@
+/*
+ * How a creature gets about a round thing that stands in its way. It knows nothing of the valley or of what the thing
+ * is: it is given where it is and how near to its middle the middle of the creature may come.
+ */
+import type { Place } from './walk.ts';
+
+export interface Trunk {
+  x: number;
+  z: number;
+  /** How near to its middle the middle of the creature can come, in metres. */
+  keep: number;
+}
+
+/** As much of the push as has to point at a trunk for the creature to turn fully aside. */
+const AT_IT = 0.3;
+
+const share = (value: number) => Math.max(0, Math.min(1, value));
+
+/**
+ * Which way to go when this is the way asked for, 1 long. A trunk ahead turns the creature along its side, so that it
+ * walks round it instead of being shoved by it, and is never held by one that it walks straight at. It begins to turn
+ * `turnAsideMetres` short of touching.
+ */
+export function roundTrunk(
+  from: Place,
+  way: { x: number; z: number },
+  trunk: Trunk,
+  turnAsideMetres: number,
+) {
+  const far = Math.hypot(trunk.x - from.x, trunk.z - from.z) || 1;
+  const [ox, oz] = [(trunk.x - from.x) / far, (trunk.z - from.z) / far];
+  const near = share(1 - (far - trunk.keep) / turnAsideMetres);
+  const turned = near * share((way.x * ox + way.z * oz) / AT_IT);
+  // Round the side that the push already leans to. Going that way only makes it lean further, so it never wavers.
+  const [tx, tz] = way.x * oz - way.z * ox < 0 ? [-oz, ox] : [oz, -ox];
+  const x = way.x + (tx - way.x) * turned;
+  const z = way.z + (tz - way.z) * turned;
+  const size = Math.hypot(x, z);
+  return { x: x / size, z: z / size };
+}
+
+/**
+ * The nearest place clear of the trunk, for a creature that is at most `limit` metres from the middle of the valley
+ * in each direction, and stays so.
+ */
+export function outOfTrunk(place: Place, trunk: Trunk, limit: number): Place {
+  const [east, south] = [place.x - trunk.x, place.z - trunk.z];
+  const far = Math.hypot(east, south);
+  // Straight out from the middle of the trunk, or back the way it faces from the very middle.
+  const [ux, uz] =
+    far > 0 ? [east / far, south / far] : [-Math.sin(place.heading), -Math.cos(place.heading)];
+  const deeper = Math.max(0, trunk.keep - far);
+  const out = { ...place, x: place.x + ux * deeper, z: place.z + uz * deeper };
+  // Where that is beyond the edge of the valley, it goes round the trunk along the edge instead.
+  const beside = (off: number) => Math.sqrt(trunk.keep ** 2 - off ** 2);
+  if (Math.abs(out.x) > limit) {
+    const x = Math.sign(out.x) * limit;
+    return { ...out, x, z: trunk.z + (Math.sign(south) || 1) * beside(x - trunk.x) };
+  }
+  if (Math.abs(out.z) > limit) {
+    const z = Math.sign(out.z) * limit;
+    return { ...out, z, x: trunk.x + (Math.sign(east) || 1) * beside(z - trunk.z) };
+  }
+  return out;
+}

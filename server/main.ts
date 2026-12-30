@@ -1,8 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
-import { paceOf } from '@terrain/shared/biology/pace.ts';
-import type { Design } from '@terrain/shared/design/format.ts';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
 import { createAdministrator } from './administrator.ts';
 import { Animals } from './animals/animals.ts';
@@ -14,6 +12,7 @@ import { Connections } from './connections.ts';
 import { finishDeletions } from './deletion.ts';
 import { dataFolder, inRepository, makePrivate } from './folders.ts';
 import { Gate } from './gate.ts';
+import { gettingAbout } from './getting-about.ts';
 import { homeAddress } from './home.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
@@ -73,7 +72,7 @@ const app = createApp({
   limits: tuning.connection,
   allowance: tuning,
 });
-const howItMoves = (design: Design) => paceOf(design, tuning);
+const howItMoves = gettingAbout(tuning);
 const saveAll = openWorld(app, {
   ...tuning.connection,
   ...tuning.saving,

@@ -1,4 +1,6 @@
+import { nearestTrunk } from '../world/trunks.ts';
 import map from '../world/valley.json' with { type: 'json' };
+import { outOfTrunk, roundTrunk } from './around-trunks.ts';
 
 /** Where a creature stands, in metres, and which way it faces, in radians. Heading 0 looks along +z. */
 export interface Place {
@@ -19,30 +21,57 @@ export interface Pace {
   runMetresPerSecond: number;
   /** Creatures stop this far short of where the ground ends. */
   stopShortOfEdgeMetres?: number;
+  /** How far round its middle this body needs, for tree trunks. Without it, nothing stands in the way. */
+  roomMetres?: number;
+  /** A creature walking at a trunk starts to go round it this far off. */
+  turnAsideMetres?: number;
 }
+
+/** A tick is walked in pieces no longer than this, so that no speed carries a creature through a trunk. */
+const LONGEST_PIECE = 0.1;
 
 /** One tick of movement. The server and the client both use this, so the client can predict what the server will say. */
 export function walk(from: Place, push: Push, pace: Pace, seconds: number): Place {
-  const size = Math.hypot(push.x, push.z);
+  // A push longer than 1 in one direction is cut down first, or a huge one would have no length to measure.
+  const most = Math.max(1, Math.abs(push.x), Math.abs(push.z));
+  const [east, south] = [push.x / most, push.z / most];
+  const size = Math.hypot(east, south);
   if (size === 0) return from;
   const metresPerSecond = push.run ? pace.runMetresPerSecond : pace.walkMetresPerSecond;
   const distance = (metresPerSecond * seconds) / Math.max(1, size);
-  return inside(
-    {
-      x: from.x + push.x * distance,
-      z: from.z + push.z * distance,
-      heading: Math.atan2(push.x, push.z),
-    },
-    pace,
-  );
+  const length = distance * size;
+  const straight = { x: east / size, z: south / size };
+  const pieces = pace.roomMetres === undefined ? 1 : Math.ceil(length / LONGEST_PIECE);
+  let place = from;
+  for (let i = 0; i < pieces; i++) {
+    const trunk = trunkBy(place, pace);
+    const way = trunk
+      ? roundTrunk(place, straight, trunk, pace.turnAsideMetres ?? LONGEST_PIECE)
+      : straight;
+    place = inside(
+      {
+        x: place.x + (way.x * length) / pieces,
+        z: place.z + (way.z * length) / pieces,
+        heading: Math.atan2(way.x, way.z),
+      },
+      pace,
+    );
+  }
+  return place;
 }
+
+/** The trunk that could be in this body's way here. */
+const trunkBy = ({ x, z }: Place, { roomMetres }: Pace) =>
+  roomMetres === undefined ? undefined : nearestTrunk(x, z, roomMetres);
 
 /**
  * The nearest place to this one that a creature may stand. Each direction is limited by itself, so that a creature
  * pushing at an edge at a slant slides along it.
  */
-export function inside(place: Place, { stopShortOfEdgeMetres = 0 }: Pace): Place {
-  const limit = map.half - stopShortOfEdgeMetres;
+export function inside(place: Place, pace: Pace): Place {
+  const limit = map.half - (pace.stopShortOfEdgeMetres ?? 0);
   const held = (metres: number) => Math.max(-limit, Math.min(limit, metres));
-  return { ...place, x: held(place.x), z: held(place.z) };
+  const within = { ...place, x: held(place.x), z: held(place.z) };
+  const trunk = trunkBy(within, pace);
+  return trunk ? outOfTrunk(within, trunk, limit) : within;
 }

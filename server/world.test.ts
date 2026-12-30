@@ -1,4 +1,7 @@
+import type { Place } from '@terrain/shared/movement/walk.ts';
 import type { Step } from '@terrain/shared/protocol/messages.ts';
+import { type Plant, plantsOf } from '@terrain/shared/world/plants.ts';
+import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
 import map from '../shared/world/valley.json' with { type: 'json' };
 import { World } from './world.ts';
@@ -181,6 +184,41 @@ test('a creature saved outside the valley comes back inside before anyone sees i
   const world = new World(short);
   const { you } = world.join({ x: 900, z: -251, heading: 1 });
   expect(world.placeOf(you)).toEqual({ x: map.half - 8, z: -(map.half - 8), heading: 1 });
+});
+
+describe('tree trunks', () => {
+  const tree = plantsOf(theValley(), 'tree').find(
+    ({ x, z }) => Math.abs(x) < 100 && Math.abs(z) < 100,
+  ) as Plant;
+  const body = (roomMetres: number) => ({ ...settings.pace, roomMetres, turnAsideMetres: 0.5 });
+  const fromTrunk = (world: World, id: number) => {
+    const { x, z } = world.placeOf(id) as Place;
+    return Math.hypot(x - tree.x, z - tree.z) - map.plants.tree.stops * tree.size;
+  };
+
+  test('stop a player who walks into one, whatever the device says', () => {
+    const world = new World(settings);
+    const { you } = world.join({ x: tree.x, z: tree.z - 3, heading: 0 }, body(0.4));
+    for (let number = 1; number <= 30; number++) {
+      world.receive(you, { type: 'steps', steps: forward(number, number) });
+      world.tick();
+      expect(fromTrunk(world, you)).toBeGreaterThan(0.399);
+    }
+  });
+
+  test('are not stood in by a player who comes back', () => {
+    const world = new World(settings);
+    const { you } = world.join({ x: tree.x, z: tree.z, heading: 0 }, body(0.4));
+    expect(fromTrunk(world, you)).toBeGreaterThan(0.399);
+  });
+
+  test('let out a creature that was made wider beside one', () => {
+    const world = new World(settings);
+    const stops = map.plants.tree.stops * tree.size;
+    const { you } = world.join({ x: tree.x + stops + 0.3, z: tree.z, heading: 0 }, body(0.25));
+    world.joinAgain(you, body(1));
+    expect(fromTrunk(world, you)).toBeGreaterThan(0.999);
+  });
 });
 
 describe('when steps may wait for the next ticks', () => {

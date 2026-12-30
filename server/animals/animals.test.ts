@@ -1,10 +1,11 @@
 import { isAllowed } from '@terrain/shared/biology/allowance.ts';
-import { paceOf } from '@terrain/shared/biology/pace.ts';
 import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
+import { nearestTrunk } from '@terrain/shared/world/trunks.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
+import { gettingAbout } from '../getting-about.ts';
 import { Animals } from './animals.ts';
 import { type Kind, kinds } from './kinds.ts';
 
@@ -13,7 +14,8 @@ const MINUTE = 60 / TICK;
 const valley = theValley();
 const [grazer] = kinds as [Kind];
 const { home } = grazer;
-const pace = paceOf(grazer.design, tuning);
+const paceOf = gettingAbout(tuning);
+const pace = paceOf(grazer.design);
 const far = { x: -200, z: -200, heading: 0 };
 
 /** The same uneven numbers from 0 to 1 every time. */
@@ -28,7 +30,7 @@ function chances(seed: number) {
 function valleyWithAnimals(seed = 1) {
   return new Animals(kinds, {
     tuning,
-    paceOf: (design) => paceOf(design, tuning),
+    paceOf,
     chance: chances(seed),
   });
 }
@@ -80,6 +82,21 @@ describe('left alone for ten minutes, animals', () => {
     const places = all.flat();
     expect(places.filter(({ x, z }) => valley.waterAt(x, z))).toEqual([]);
     expect(Math.max(...farFrom(home, places))).toBeLessThan(tuning.grazers.homeMetres + 1);
+  });
+
+  test('go round the trees, and never into a trunk or along one that they push at', () => {
+    const { roomMetres = 0 } = pace;
+    const clear = (places: Place[]) =>
+      places.map(({ x, z }) => {
+        const trunk = nearestTrunk(x, z, roomMetres);
+        return trunk ? apart(trunk, { x, z }) - trunk.keep : Number.POSITIVE_INFINITY;
+      });
+    const gaps = all.flatMap(clear);
+    const share = (metres: number) => gaps.filter((gap) => gap < metres).length / gaps.length;
+    expect(share(-0.001)).toBe(0);
+    // They do come by them.
+    expect(share(1.5)).toBeGreaterThan(0.001);
+    expect(share(0.01)).toBeLessThan(0.001);
   });
 
   test('walk about and stand still by turns, each for a good while', () => {
