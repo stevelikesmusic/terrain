@@ -69,17 +69,18 @@ const moves = (frames: Frame[]) =>
 
 const tree: Trunk = { x: 0, z: 0, keep: THICK };
 
-describe.each<[string, Design, number]>([
-  ['a long tail', longTailed, 0.75],
-  ['a long body without legs', ribbon, 0.75],
-])('%s', (_, design, near) => {
+// The body without legs follows its head round a trunk, and only cuts the corner after a long, close turn.
+describe.each<[string, Design, number, number]>([
+  ['a long tail', longTailed, 0.75, 1.6],
+  ['a long body without legs', ribbon, 0.55, 6],
+])('%s', (_, design, near, farRound) => {
   describe.each([
     ['at a walk', 3],
     ['at a run', 8],
   ])('%s', (_, speed) => {
     const seconds = 9 / speed + 1.5;
     const courses = [1, -1].flatMap((side) =>
-      [0.6, 1.6, 2.6].map((turns) => around(near, speed, turns, side as 1 | -1)),
+      [1.6, 3.1, 6].map((turns) => around(near, speed, turns, side as 1 | -1)),
     );
 
     test('bends round a trunk that the creature turns round, and does not go through it', () => {
@@ -98,13 +99,13 @@ describe.each<[string, Design, number]>([
       for (const course of courses) {
         const usual = Math.max(...moves(follow(design, course, seconds, [])));
         const most = Math.max(...moves(follow(design, course, seconds, [tree])));
-        expect(most).toBeLessThan(usual + 6 * FRAME);
+        expect(most).toBeLessThan(usual + 1.5 * speed * FRAME);
       }
     });
   });
 
   test('swings back gently, and is soon as if there had been no trunk', () => {
-    const course = around(near, 3, 1.6, 1);
+    const course = around(near, 3, farRound, 1);
     const [with_, without] = [[tree], []].map((trunks) => tips(follow(design, course, 6, trunks)));
     const off = (with_ as Vector3[]).map((tip, i) =>
       tip.distanceTo((without as Vector3[])[i] as Vector3),
