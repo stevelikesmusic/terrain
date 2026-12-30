@@ -1,0 +1,145 @@
+import type { Design } from '@terrain/shared/design/format.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
+import { change } from '@terrain/shared/testing/bodies.ts';
+import { ribbon, strider } from '@terrain/shared/testing/examples.ts';
+import { type Mesh, PerspectiveCamera, Vector3 } from 'three/webgpu';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Frame, Picture } from '../view/view.ts';
+import { type Living, livingBodies } from './bodies.ts';
+import { type StandingBody, standing } from './standing.ts';
+
+const groundAt = () => ({ height: 2 });
+/** At the middle of the world, looking along +z, as when a player starts. */
+const camera = new PerspectiveCamera(45, 1.5, 0.1, 1000);
+camera.position.set(0, 4, 0);
+camera.lookAt(0, 4, 10);
+const frame: Frame = { seconds: 1 / 60, camera, quality: 'high', serverSeconds: 0 };
+
+let complaints: unknown[];
+beforeEach(() => {
+  complaints = [];
+  vi.spyOn(console, 'error').mockImplementation((complaint) => complaints.push(complaint));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function drawing(stanceOf = async (design: Design): Promise<StandingBody> => standing(design)) {
+  const bodies = livingBodies(groundAt, {}, stanceOf);
+  void bodies.setup?.({ quality: 'high' } as Picture);
+  const all = new Map<number, Living>();
+  /** Shows them all for some frames, with time between for what is worked out elsewhere. */
+  const play = async (frames = 20) => {
+    for (let i = 0; i < frames; i++) {
+      bodies.show(all);
+      bodies.update?.(frame);
+      await Promise.resolve();
+    }
+  };
+  const drawn = () => bodies.object.children.filter(({ visible }) => visible) as Mesh[];
+  const at = (x: number, z: number) =>
+    drawn().find(({ position }) => position.distanceTo(new Vector3(x, 2, z)) < 0.01);
+  return { all, play, drawn, at, object: bodies.object };
+}
+const living = (creature: Design, x: number, z: number): Living => ({
+  creature,
+  place: { x, z, heading: 0 },
+});
+const corners = (mesh: Mesh | undefined) => mesh?.geometry.getAttribute('position')?.count ?? 0;
+
+test('every creature is drawn as its own body, where it is', async () => {
+  const { all, play, drawn, at } = drawing();
+  all.set(-1, living(strider, 0, 8)).set(-2, living(ribbon, 2, 9));
+  await play();
+  expect(drawn()).toHaveLength(2);
+  expect(corners(at(0, 8))).toBeGreaterThan(1000);
+  expect(corners(at(0, 8))).not.toBe(corners(at(2, 9)));
+  all.set(-1, living(strider, 0, 8.05));
+  await play(60);
+  expect(at(0, 8.05)).toBeDefined();
+});
+
+test('until its body is ready, nothing is drawn, and the others go on', async () => {
+  let ready = () => {};
+  const { all, play, at } = drawing(
+    (design) =>
+      new Promise((found) => {
+        if (design === strider) ready = () => found(standing(design));
+        else found(standing(design));
+      }),
+  );
+  all.set(-1, living(strider, 0, 8)).set(-2, living(ribbon, 2, 9));
+  await play();
+  expect(at(0, 8)).toBeUndefined();
+  expect(at(2, 9)).toBeDefined();
+  ready();
+  await play();
+  expect(at(0, 8)).toBeDefined();
+});
+
+test('no more than one new body is made in one frame, so that the picture never stops for a herd', async () => {
+  const { all, play, drawn } = drawing();
+  for (let i = 0; i < 6; i++) all.set(-1 - i, living(strider, i - 3, 15));
+  let before = 0;
+  for (let i = 0; i < 30; i++) {
+    await play(1);
+    expect(drawn().length - before).toBeLessThanOrEqual(1);
+    before = drawn().length;
+  }
+  expect(before).toBe(6);
+});
+
+test('one that cannot be drawn is left out and told about once, and all others go on', async () => {
+  const broken = change(strider, (d) => {
+    d.parts = [];
+  });
+  const { all, play, drawn, at } = drawing(async (design) => {
+    if (design === ribbon) throw new Error('No way to stand');
+    return design === broken ? { ...standing(strider), volumes: [] } : standing(design);
+  });
+  all
+    .set(-1, living(broken, -2, 9))
+    .set(-2, living(ribbon, 2, 9))
+    .set(-3, living(starter, 0, 8));
+  await play();
+  expect(drawn()).toHaveLength(1);
+  expect(at(0, 8)).toBeDefined();
+  expect(complaints).toHaveLength(2);
+});
+
+test('one that is gone leaves nothing behind', async () => {
+  const { all, play, object } = drawing();
+  all.set(-1, living(strider, 0, 8));
+  await play();
+  const [mesh] = object.children as [Mesh];
+  let isFreed = false;
+  mesh.geometry.addEventListener('dispose', () => {
+    isFreed = true;
+  });
+  all.clear();
+  await play(1);
+  expect(object.children).toHaveLength(0);
+  expect(isFreed).toBe(true);
+});
+
+test('behind the camera, nothing is drawn, and it is where it should be when the camera turns', async () => {
+  const { all, play, drawn, at } = drawing();
+  all.set(-1, living(strider, 0, -8));
+  await play();
+  expect(drawn()).toHaveLength(0);
+  all.set(-1, living(strider, 0, 8));
+  await play(1);
+  expect(at(0, 8)).toBeDefined();
+});
+
+test('far away and in a crowd, bodies are simpler, and the nearest is the finest', async () => {
+  const { all, play, at } = drawing();
+  for (let i = 0; i < 12; i++) all.set(-1 - i, living(strider, 0, 6 + i * 2));
+  all.set(-20, living(strider, 0, 90));
+  await play(30);
+  const counts = [6, 12, 28, 90].map((z) => corners(at(0, z)));
+  expect(counts[0]).toBeGreaterThan((counts[1] ?? 0) * 1.5);
+  expect(counts[1]).toBeGreaterThan((counts[2] ?? 0) * 1.5);
+  expect(counts[3]).toBe(counts[2]);
+  expect(counts[3]).toBeGreaterThan(200);
+});

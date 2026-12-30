@@ -10,7 +10,8 @@ const skin = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.62 
 /** One creature in the picture: a single mesh that is reshaped in place. */
 export class BodyView {
   readonly object = new Mesh(new BufferGeometry(), skin);
-  readonly #detail: Detail;
+  /** How fine it is drawn from the next time on. */
+  detail: Detail;
   #design: Design | undefined;
   #volumes: Volume[] = [];
   #goal: Volume[] = [];
@@ -20,7 +21,7 @@ export class BodyView {
   #isDrawn = false;
 
   constructor(detail: Detail) {
-    this.#detail = detail;
+    this.detail = detail;
     this.object.castShadow = true;
     this.object.receiveShadow = true;
     // Its size changes all the time, and it is nearly always in view.
@@ -62,7 +63,7 @@ export class BodyView {
 
   /** Draws these pieces at once. For a body that moves in every frame, which needs neither `show` nor `update`. */
   draw(design: Design, volumes: Volume[]) {
-    const shape = bodyShape(design, volumes, this.#detail, this.#chosen, this.#lit);
+    const shape = bodyShape(design, volumes, this.detail, this.#chosen, this.#lit);
     const { geometry } = this.object;
     const isSameSize =
       geometry.getAttribute('position')?.count === shape.positions.length / 3 &&

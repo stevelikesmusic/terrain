@@ -1,4 +1,5 @@
-export type Detail = 'high' | 'low';
+/** `far` is for bodies that are small on the screen, or part of a crowd. */
+export type Detail = 'high' | 'low' | 'far';
 export interface Fineness {
   /** Rings along each piece of the body, and points around it. */
   trunk: { tail: number; back: number; head: number; around: number };
@@ -19,5 +20,11 @@ export const FINENESS: Record<Detail, Fineness> = {
     leg: { along: 4, around: 12 },
     cap: 5,
     eye: { along: 8, around: 14 },
+  },
+  far: {
+    trunk: { tail: 2, back: 2, head: 4, around: 14 },
+    leg: { along: 2, around: 7 },
+    cap: 3,
+    eye: { along: 5, around: 8 },
   },
 };

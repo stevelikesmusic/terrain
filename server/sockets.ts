@@ -12,6 +12,7 @@ import {
 } from '@terrain/shared/protocol/messages.ts';
 import type { SkyLengths } from '@terrain/shared/world/sky.ts';
 import { type WebSocket, WebSocketServer } from 'ws';
+import type { Animals } from './animals/animals.ts';
 import { newComplaints } from './complaints.ts';
 import type { Gate } from './gate.ts';
 import type { Saves } from './saves.ts';
@@ -31,6 +32,8 @@ export interface SocketOptions extends Omit<WorldSettings, 'pace'> {
   saves: Saves;
   signIn: SignIn;
   gate: Gate;
+  /** Those who live here. Time only passes for them while someone plays. */
+  animals?: Animals;
 }
 
 interface Connection {
@@ -60,7 +63,7 @@ const BROKE_THE_RULES = 1008;
  * Returns a function that saves everyone now.
  */
 export function openWorld(server: Server, options: SocketOptions): () => void {
-  const { saves, signIn, gate, paceOf } = options;
+  const { saves, signIn, gate, paceOf, animals } = options;
   const world = new World({ ...options, pace: paceOf(starter) });
   const turns = new Turns(Date.now);
   const sockets = new WebSocketServer({
@@ -168,7 +171,10 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       }
       const { friendsBehindSeconds, sky } = options;
       const welcome = letIn(socket, device, paceOf(creature), place);
-      send(socket, { ...welcome, turn, friendsBehindSeconds, sky, creature });
+      send(socket, {
+        ...{ ...welcome, turn, friendsBehindSeconds, sky, creature },
+        ...(animals && { animals: animals.looks }),
+      });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
         if (!playing) return;
@@ -192,7 +198,13 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
 
   const moving = everyTick(options.ticksPerSecond, () => {
     world.tick();
-    for (const [socket, { id }] of connections) send(socket, world.seenBy(id));
+    if (connections.size === 0) return;
+    animals?.tick(
+      1 / options.ticksPerSecond,
+      [...connections.values()].flatMap(({ id }) => world.placeOf(id) ?? []),
+    );
+    const seen = animals && { animals: animals.seen() };
+    for (const [socket, { id }] of connections) send(socket, { ...world.seenBy(id), ...seen });
   });
   const listening = setInterval(() => {
     for (const [socket, connection] of connections) {

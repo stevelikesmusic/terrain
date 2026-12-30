@@ -1,4 +1,5 @@
 import type { Camera } from 'three/webgpu';
+import type { LivingBodies } from './creature/bodies.ts';
 import { Controls } from './input/controls.ts';
 import { pushFrom } from './input/push.ts';
 import { Company } from './net/company.ts';
@@ -18,6 +19,8 @@ export function startWalking(
   groundAt: (x: number, z: number) => { height: number },
   before?: Ticket,
   cameraPlace?: CameraPlace,
+  /** Draws the animals. Without it, nobody sees them. */
+  animals?: LivingBodies,
 ) {
   const surface = document.createElement('div');
   surface.className = 'surface';
@@ -55,6 +58,7 @@ export function startWalking(
     const walks = push.x !== 0 || push.z !== 0;
     follow.turn(passed, asked.look, walks ? you?.heading : undefined);
     creatures.show(you, company.others(now));
+    animals?.show(company.animals(now));
     const { from, at } = follow.behind(you ?? START, groundAt);
     camera.position.set(from.x, from.y, from.z);
     camera.lookAt(at.x, at.y, at.z);

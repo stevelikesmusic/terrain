@@ -1,5 +1,6 @@
 import { readyTrunks } from '@terrain/shared/world/trunks.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
+import { livingBodies } from './creature/bodies.ts';
 import { ownCreature } from './creature/own-creature.ts';
 import { log } from './log.ts';
 import { chosenBody, LOOK_CAMERAS, lookCreature } from './look-creature/look-creature.ts';
@@ -50,11 +51,14 @@ async function openGame() {
   let creatures = shapes;
   if (isLookTest) creatures = lookCreature(body, shapes, valley.groundAt);
   else if (body) creatures = ownCreature(shapes, valley.groundAt, { calm });
+  // Browser tests that show plain shapes look for those by their colors, and an animal could be taken for one.
+  const animals = body ? livingBodies(valley.groundAt, { calm }) : undefined;
   const walking = startWalking(
     creatures,
     valley.groundAt,
     ticketBefore(),
     isLookTest ? LOOK_CAMERAS[body] : undefined,
+    animals,
   );
   const { drawnWith } = await openView(
     settings,
@@ -65,6 +69,7 @@ async function openGame() {
         calm,
       }),
       creatures,
+      ...(animals ? [animals] : []),
     ],
     {
       beforeFrame: walking.beforeFrame,
