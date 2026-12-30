@@ -60,7 +60,7 @@ describe('pulling a dot', () => {
 
   test.each([
     ['head length', { right: -20, down: 0 }],
-    ['head width', { right: 0, down: -20 }],
+    ['head width', { right: 0, down: -10 }],
     ['tail length', { right: 20, down: 0 }],
     ['tail width', { right: 0, down: -4 }],
   ])(
@@ -120,7 +120,9 @@ test('every pair of legs has its dots on the side that the player sees', () => {
 describe('grabbing the body itself', () => {
   test('works like the dot for that part', () => {
     expect(grab(middleOf(piece('head')))?.name).toBe('head length');
-    expect(grab(middleOf(piece('tail')))?.name).toBe('tail length');
+    expect(grab(volumes.findLast(({ of }) => of === 'tail')?.to as Point)?.name).toBe(
+      'tail length',
+    );
     expect(grab(middleOf(piece('thigh', `${front} left`)))).toMatchObject({
       ...{ does: 'slide', leg: front },
     });

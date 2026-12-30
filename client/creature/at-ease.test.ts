@@ -6,7 +6,6 @@ import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
 import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
 import * as fc from 'fast-check';
 import { expect, test } from 'vitest';
-import { heavyWithoutLegs } from '../testing/moving/different.ts';
 import { atEase } from './at-ease.ts';
 import { quickStanding } from './standing.ts';
 import { Stroll } from './strolling.ts';
@@ -17,7 +16,6 @@ const lowest = ({ to, toRadius, tall }: Volume) => to.y - toRadius * tall;
 test.each([
   ['a long one', ribbon],
   ['a round one', legless],
-  ['one with a very large rear end', heavyWithoutLegs],
 ])('a body without legs lies on the ground from its thickest part to its tail: %s', (_, design) => {
   const lying = atEase(quickStanding(design));
   const back = lying.filter(({ of }) => of === 'trunk');

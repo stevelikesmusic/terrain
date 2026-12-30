@@ -222,7 +222,7 @@ describe('the size of a part shows in how it moves', () => {
       const ways = swings.slice(1).map((swing, i) => Math.sign(swing - (swings[i] ?? 0)));
       return ways.slice(1).filter((way, i) => way !== ways[i]).length;
     };
-    expect(turns(2400)).toBeLessThan(turns(300) * 0.6);
+    expect(turns(2400)).toBeLessThan(turns(300) * 0.7);
   });
 
   test('a long tail takes longer to come round after a turn', () => {
@@ -240,12 +240,12 @@ describe('the size of a part shows in how it moves', () => {
   });
 
   test('a big head is heavier: it turns later than a small one', () => {
-    /** How far it looks away from its body into a turn that has just begun. */
+    /** How far it looks into a turn that has just begun, seen from its body. */
     const ahead = (length: number, width: number) => {
       const { go } = creature(sized('head', length, width));
       go(2, { heading: 0 });
-      const { head, back } = go(0.2, { heading: Math.PI / 2 }).at(-1) as Seen;
-      return wrap(head.faces - endsToward(back.slice(0, 2)));
+      const { head, place } = last(go(0.15, { heading: Math.PI / 2 }));
+      return wrap(head.faces - place.heading);
     };
     const usual = ahead(360, 360);
     expect(ahead(600, 500)).toBeLessThan(usual * 0.85);

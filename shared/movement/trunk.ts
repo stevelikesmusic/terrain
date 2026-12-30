@@ -13,6 +13,8 @@ export interface Volume {
   toRadius: number;
   /** Height as a share of width. */
   tall: number;
+  /** Only for a head: how far it reaches beyond `to`. That is as far as its radius there, or further for a snout. */
+  snout?: number;
 }
 
 /** The body without its legs, tilted and lifted. Everything lies in the plane x = 0. */
@@ -29,8 +31,16 @@ export interface Trunk {
 
 const TAIL_PIECES = 6;
 const HEAD_TALL = 0.9;
+/** How wide the front of a head is, as a share of its size. A long one narrows to a snout. */
+const NOSE = { round: 0.7, long: 0.42 };
+/** How far any head reaches beyond the end of its skull, as a share of its size. */
+const SNOUT = 0.35;
 /** The rump and the base of the neck are a little narrower than the segments beside them. */
 const END = 0.7;
+
+/** A tail is never thicker than the end of the back that it grows from, in millimetres. */
+export const mostTailWidth = ({ spine }: Pick<Design, 'spine'>) =>
+  Math.floor((spine[0] as Segment).width * END);
 
 export function trunkAt(design: Design, tilt: number, height: number): Trunk {
   const { spine, parts } = design;
@@ -60,14 +70,17 @@ export function trunkAt(design: Design, tilt: number, height: number): Trunk {
   }));
 
   const head = parts.find((part): part is PartOf<'head'> => part.type === 'head') as PartOf<'head'>;
-  const headRadius = Math.min(head.width, head.length) / 2000;
+  // One that is wider than long still gets its whole width, and its front is as small as its length asks for.
+  const headSize = Math.min(head.width, head.length) / 1000;
+  const noseRadius = (NOSE[head.style] * headSize) / 2;
   const skull: Volume = {
     of: 'head',
     from: at,
-    to: add(at, { x: 0, y: 0, z: 1 }, Math.max(0.001, head.length / 1000 - headRadius)),
-    fromRadius: headRadius,
-    toRadius: headRadius * 0.7,
+    to: add(at, { x: 0, y: 0, z: 1 }, Math.max(0.001, head.length / 1000 - headSize / 2)),
+    fromRadius: head.width / 2000,
+    toRadius: noseRadius,
     tall: HEAD_TALL,
+    snout: SNOUT * headSize,
   };
   const bottom = (volumes: Volume[]) =>
     Math.min(

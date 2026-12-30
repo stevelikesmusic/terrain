@@ -64,8 +64,10 @@ test('a player stretches a body with a mouse, takes it back and does it again', 
 
 const partOf = (design: Design, type: 'head' | 'tail') =>
   design.parts.find((part) => part.type === type);
-const used = async (page: Page) =>
-  Number(await page.getByRole('meter', { name: 'Growth used' }).getAttribute('aria-valuenow'));
+const used = (page: Page) =>
+  page
+    .getByRole('meter', { name: 'Growth used' })
+    .evaluate((meter) => (meter as HTMLMeterElement).value);
 
 test('a tail is pulled on its own, and the growth bar shows what that takes before letting go', async ({
   page,
@@ -136,7 +138,7 @@ async function expectToFill(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await open(page);
   const long = async () =>
-    (await middleOf(page, 'Stretch the back')).x - (await middleOf(page, 'Stretch the front')).x;
+    (await middleOf(page, 'Stretch the back')).x - (await middleOf(page, 'Head length')).x;
   await expect.poll(long).toBeGreaterThan(width / 3);
 }
 test('the creature fills a large window', ({ page }) => expectToFill(page, 1920, 970));

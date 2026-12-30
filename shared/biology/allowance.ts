@@ -11,13 +11,19 @@ export type AllowanceTuning = Pick<Tuning, 'body' | 'growth' | 'organs'>;
 const IN_CHEST = ['heart', 'lungs', 'gills', 'stomach'] as const;
 const inChest = ({ organs }: Design) => IN_CHEST.reduce((sum, organ) => sum + organs[organ], 0);
 
+/** How much of the growth budget a design takes. */
+export const growthUsed = (design: Design, tuning: AllowanceTuning) =>
+  growthOf(design, { dryWeightKg: dryWeightOf(design, tuning) }, tuning);
+
 /**
  * Whether a player may make this: within the growth budget, with room in the chest for its organs. Only for new and
  * changed designs. A creature that is saved already lives on, even when these numbers change.
  */
 export function isAllowed(design: Design, tuning: AllowanceTuning): boolean {
-  const growth = growthOf(design, { dryWeightKg: dryWeightOf(design, tuning) }, tuning);
-  return growth <= tuning.growth.budget && inChest(design) <= chestRoom(design, tuning);
+  return (
+    growthUsed(design, tuning) <= tuning.growth.budget &&
+    inChest(design) <= chestRoom(design, tuning)
+  );
 }
 
 /** Sizes are tried in steps of this share of the whole, which is finer than a millimetre. */

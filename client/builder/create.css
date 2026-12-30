@@ -47,6 +47,14 @@
   transition: inset 0.15s;
 }
 
+/* The head and the tail have dots of their own, so that it's clear they don't pull the body. */
+.dot[data-part="head"]::before,
+.dot[data-part="tail"]::before {
+  border-radius: 4px;
+  background: #4a86e0;
+  transform: rotate(45deg);
+}
+
 .dot:hover::before,
 .dot.held::before {
   inset: 9px;
@@ -66,6 +74,12 @@
   animation: wobble 0.35s;
 }
 
+/* Turned like the dot itself, so that it wobbles to the side. */
+.dot[data-part="head"].stopped::before,
+.dot[data-part="tail"].stopped::before {
+  animation-name: wobble-turned;
+}
+
 .stage.holding,
 .stage.holding .dot {
   cursor: grabbing;
@@ -80,8 +94,105 @@
   }
 }
 
+@keyframes wobble-turned {
+  25% {
+    transform: translateX(-5px) rotate(45deg);
+  }
+  75% {
+    transform: translateX(5px) rotate(45deg);
+  }
+}
+
+.growth {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  /* Between the way back to the game and the tools. */
+  right: calc(max(0.75rem, env(safe-area-inset-right)) + 7.5rem);
+  left: calc(max(0.75rem, env(safe-area-inset-left)) + 12.5rem);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  max-width: 24rem;
+  height: 48px;
+  margin: 0 auto;
+  padding: 0 0.9rem 0 0.6rem;
+  border-radius: 1.1rem;
+  background: var(--card);
+  box-shadow: 0 2px 0 rgb(36 64 44 / 0.2);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* The browser's own is only for screen readers, since it can't show what a pull will take. */
+.growth meter {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.growth svg {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: #5fae4b;
+  stroke: #3d7a2e;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.track {
+  flex: 1;
+  display: flex;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #e2e0d0;
+  box-shadow: inset 0 0 0 2px rgb(36 64 44 / 0.25);
+}
+
+.track i {
+  flex: none;
+  width: 0;
+}
+
+.used {
+  background: #5fae4b;
+}
+
+/* What a pull takes stands out, also for someone who can't tell these colors apart. */
+.taking {
+  background: repeating-linear-gradient(-45deg, #ffb52e 0 6px, #e88a00 6px 12px);
+  opacity: 0;
+}
+
+.giving {
+  background: repeating-linear-gradient(-45deg, #cfe9c2 0 6px, #a5d392 6px 12px);
+  opacity: 0;
+}
+
+.growth.changing :is(.taking, .giving) {
+  opacity: 1;
+}
+
+.growth.full .taking {
+  background: repeating-linear-gradient(-45deg, #e8604c 0 6px, #b93a28 6px 12px);
+}
+
+.growth.stopped {
+  animation: wobble 0.35s;
+}
+
+.left {
+  min-width: 3.9rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
 .tools,
-.colors {
+.panel {
   position: fixed;
   display: grid;
   gap: 0.5rem;
@@ -215,10 +326,9 @@
   opacity: 1;
 }
 
-.colors {
+.panel {
   right: calc(max(0.75rem, env(safe-area-inset-right)) + 7.75rem);
   top: 50%;
-  grid-template-columns: repeat(3, 52px);
   padding: 0.75rem;
   border-radius: 1.4rem;
   background: var(--card);
@@ -226,7 +336,31 @@
   transform: translateY(-50%);
 }
 
-.colors[hidden] {
+.colors {
+  grid-template-columns: repeat(3, 52px);
+}
+
+.heads {
+  grid-template-columns: repeat(2, 72px);
+}
+
+.heads .card {
+  justify-content: center;
+  height: 72px;
+  padding: 0;
+}
+
+.heads .card svg {
+  width: 3rem;
+  height: 3rem;
+  stroke-width: 1.6;
+}
+
+.heads .card[aria-pressed="true"] {
+  background: var(--sun);
+}
+
+.panel[hidden] {
   display: none;
 }
 
@@ -235,8 +369,8 @@
   outline-offset: 2px;
 }
 
-/* A phone held sideways has no room for six large buttons in one column. */
-@media (max-height: 500px) {
+/* A phone held sideways has no room for seven large buttons in one column. */
+@media (max-height: 640px) {
   .tools {
     grid-template-columns: 1fr 1fr;
     width: 11.5rem;
@@ -244,8 +378,11 @@
   .tools .card {
     font-size: 0.85rem;
   }
-  .colors {
+  .panel {
     right: calc(max(0.75rem, env(safe-area-inset-right)) + 12.25rem);
+  }
+  .growth {
+    right: calc(max(0.75rem, env(safe-area-inset-right)) + 12rem);
   }
   .play.card {
     min-height: 48px;
@@ -267,17 +404,30 @@
   .tools {
     inset: auto max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
       max(0.75rem, env(safe-area-inset-left));
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     width: auto;
     transform: none;
   }
+  .tools .card {
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .growth {
+    right: max(0.75rem, env(safe-area-inset-right));
+    left: calc(max(0.75rem, env(safe-area-inset-left)) + 6.25rem);
+  }
+  /* Leaves more room for the bar, and is still read aloud. */
+  .back .more {
+    position: absolute;
+    clip-path: inset(50%);
+  }
   .zoom {
     inset: auto max(0.75rem, env(safe-area-inset-right))
-      calc(max(0.75rem, env(safe-area-inset-bottom)) + 10.5rem) auto;
+      calc(max(0.75rem, env(safe-area-inset-bottom)) + 11.25rem) auto;
   }
   .play.card {
     inset: auto calc(max(0.75rem, env(safe-area-inset-right)) + 10.75rem)
-      calc(max(0.75rem, env(safe-area-inset-bottom)) + 10.5rem)
+      calc(max(0.75rem, env(safe-area-inset-bottom)) + 11.25rem)
       max(0.75rem, env(safe-area-inset-left));
     width: auto;
     margin: 0;
@@ -285,11 +435,13 @@
     min-height: 48px;
     font-size: 1.05rem;
   }
-  .colors {
-    inset: auto 50% calc(max(0.75rem, env(safe-area-inset-bottom)) + 10.5rem) auto;
-    grid-template-columns: repeat(6, 48px);
+  .panel {
+    inset: auto 50% calc(max(0.75rem, env(safe-area-inset-bottom)) + 11.25rem) auto;
     gap: 0.4rem;
     transform: translateX(50%);
+  }
+  .colors {
+    grid-template-columns: repeat(6, 48px);
   }
   .swatch {
     width: 48px;
@@ -298,7 +450,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot.stopped::before {
+  .growth.stopped,
+  .dot[data-part].stopped::before {
     animation: none;
   }
 }
