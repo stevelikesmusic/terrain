@@ -7,7 +7,14 @@ import { Touching } from './touching.ts';
 const SIZE = { metres: 32, texels: 128, memorySeconds: 6 };
 const HERE = { x: 0, z: 0 };
 const point = { x: 0, y: 0.1, z: 0 };
-const foot: Volume = { of: 'foot', from: point, to: point, fromRadius: 0.2, toRadius: 0.2, tall: 1 };
+const foot: Volume = {
+  of: 'foot',
+  from: point,
+  to: point,
+  fromRadius: 0.2,
+  toRadius: 0.2,
+  tall: 1,
+};
 
 const walker = () => ({ object: new Object3D(), volumes: [foot] });
 
@@ -20,9 +27,7 @@ describe('creatures leaving their mark as they go', () => {
     touching.pass(0.1, HERE, [standing, running]);
     running.object.position.set(0, 0, 0.5);
     touching.pass(0.1, HERE, [standing, running]);
-    expect(map.at(0, 0.5, 'ground').strength).toBeGreaterThan(
-      map.at(-5, 0, 'ground').strength,
-    );
+    expect(map.at(0, 0.5, 'ground').strength).toBeGreaterThan(map.at(-5, 0, 'ground').strength);
   });
 
   test('one that appears from far off is not taken to have run here', () => {

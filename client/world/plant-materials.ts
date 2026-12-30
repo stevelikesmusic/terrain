@@ -130,7 +130,11 @@ export function leafMaterial(
   // Light comes from the shape of the crown, the same from either side of a leaf.
   material.normalNode = transformNormalToView(vec3(0, 1, 0));
   // The position as already placed in the world, so that each plant stays where it is.
-  material.positionNode = givingWay(scene, positionLocal.add(swayed(scene, positionLocal, wind)), gives);
+  material.positionNode = givingWay(
+    scene,
+    positionLocal.add(swayed(scene, positionLocal, wind)),
+    gives,
+  );
   return material;
 }
 

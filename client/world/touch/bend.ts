@@ -1,4 +1,21 @@
-import { abs, attribute, cos, exp, float, max, mix, positionLocal, sin, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import {
+  abs,
+  attribute,
+  cos,
+  exp,
+  float,
+  max,
+  mix,
+  positionLocal,
+  sin,
+  smoothstep,
+  step,
+  texture,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl';
 import {
   DataTexture,
   LinearFilter,
@@ -75,14 +92,16 @@ const still = (age: Node<'float'>, { holdSeconds, backSeconds }: (typeof give)[G
 function felt(touched: Touch, held: DataTexture, spot: Node<'vec2'>, kind: Gives) {
   const numbers = give[kind];
   const reach = touched.simple ? 0 : numbers.reachMetres;
-  let best = feltAt(touched, held, spot);
+  let best: Node<'vec4'> = feltAt(touched, held, spot);
   if (!reach) return best;
-  for (const [east, south] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+  for (const [east, south] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const) {
     const tap = feltAt(touched, held, spot.add(vec2(east * reach, south * reach)));
-    const stronger = step(
-      best.z.mul(still(best.w, numbers)),
-      tap.z.mul(still(tap.w, numbers)),
-    );
+    const stronger = step(best.z.mul(still(best.w, numbers)), tap.z.mul(still(tap.w, numbers)));
     best = mix(best, tap, stronger);
   }
   return best;
