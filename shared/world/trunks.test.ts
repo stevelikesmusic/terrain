@@ -3,6 +3,7 @@ import { inside, type Pace, type Place, type Push, walk } from '../movement/walk
 import { tuning } from '../testing/bodies.ts';
 import { plantsOf } from './plants.ts';
 import map from './valley.json' with { type: 'json' };
+import { nearestTrunk } from './trunks.ts';
 import { theValley } from './valley.ts';
 
 const TICK = 1 / 30;
@@ -171,4 +172,50 @@ it('lets a creature wander through the woods for a long time and always get on',
       from = to;
     }
   }
+});
+
+it('finds the trunk nearest to touching, also one in the next square of ground', () => {
+  for (const one of trees.slice(0, 300))
+    for (let eighth = 0; eighth < 8; eighth++) {
+      const angle = (eighth * Math.PI) / 4;
+      const [x, z] = [one.x + 2 * Math.sin(angle), one.z + 2 * Math.cos(angle)];
+      const gap = (tree: (typeof trees)[0]) =>
+        Math.hypot(x - tree.x, z - tree.z) - stops * tree.size;
+      const least = trees.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+      expect(nearestTrunk(x, z, 0.5)).toEqual({
+        x: least.x,
+        z: least.z,
+        keep: stops * least.size + 0.5,
+      });
+    }
+});
+
+it('takes a creature the whole way round, however far one tick would carry it', () => {
+  const from = south(2);
+  const to = walk(from, { ...NORTH, run: true }, pace(thin, 120), TICK);
+  expect(clearance(to, thin)).toBeGreaterThan(-0.001);
+  expect(Math.abs(to.x - from.x)).toBeGreaterThan(0.5);
+});
+
+it('starts to turn a walking creature aside before it touches', () => {
+  const short = stops * tree.size + thin + turnAsideMetres / 2;
+  const to = walk(south(short), NORTH, pace(thin), 0.001);
+  expect(Math.abs(to.heading)).toBeCloseTo(Math.PI / 4, 1);
+});
+
+it('counts from the bark, so that a thick trunk can be nearer than a thin one whose middle is closer', () => {
+  let pairs = 0;
+  for (const thick of trees)
+    for (const slim of trees) {
+      const apart = Math.hypot(slim.x - thick.x, slim.z - thick.z);
+      if (thick.size - slim.size < 0.2 || apart > 5) continue;
+      // Between them, this much closer to the middle of the thin one than to that of the thick one.
+      const closer = (stops * (thick.size - slim.size)) / 2;
+      const share = (apart + closer) / 2 / apart;
+      const x = thick.x + (slim.x - thick.x) * share;
+      const z = thick.z + (slim.z - thick.z) * share;
+      expect(nearestTrunk(x, z, 0.5)).toMatchObject({ x: thick.x, z: thick.z });
+      pairs++;
+    }
+  expect(pairs).toBeGreaterThan(10);
 });

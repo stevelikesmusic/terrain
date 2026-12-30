@@ -15,6 +15,7 @@ export interface RoomLimits {
 export function roomOf(design: Design, { leastRoomMetres, mostRoomMetres }: RoomLimits): number {
   const stance = stanceOf(design);
   const onLegs = stance.carriedBy === 'legs' ? stance.poses[0] : undefined;
+  // As it stands: that decides how far its legs go out to the side.
   const trunk = trunkAt(design, onLegs?.tilt ?? 0, onLegs?.height ?? 0);
   const back = trunk.widest(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY);
   const feet = onLegs

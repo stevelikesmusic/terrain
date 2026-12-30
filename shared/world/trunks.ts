@@ -1,4 +1,5 @@
-import { type Plant, plantIn } from './plants.ts';
+import type { Trunk } from '../movement/around-trunks.ts';
+import { type Plant, plantsOf } from './plants.ts';
 import map from './valley.json' with { type: 'json' };
 import { theValley } from './valley.ts';
 
@@ -10,40 +11,28 @@ import { theValley } from './valley.ts';
 
 const { cell, stops } = map.plants.tree;
 
-export interface Trunk {
-  x: number;
-  z: number;
-  /** How near to its middle the middle of a creature of this width can come, in metres. */
-  keep: number;
+/** The trees by the square of ground they stand on, so that only those close by are looked at. */
+let squares: Map<string, Plant[]> | undefined;
+
+function sorted() {
+  const found = new Map<string, Plant[]>();
+  for (const tree of plantsOf(theValley(), 'tree')) {
+    const key = `${Math.floor(tree.x / cell)},${Math.floor(tree.z / cell)}`;
+    found.set(key, [...(found.get(key) ?? []), tree]);
+  }
+  return found;
 }
 
-/** The squares already asked about, so that each is worked out once. */
-const known = new Map<number, Plant | undefined>();
-
-function treeIn(column: number, row: number): Plant | undefined {
-  const valley = theValley();
-  const across = Math.floor((valley.half * 2) / cell);
-  if (column < 0 || row < 0 || column >= across || row >= across) return undefined;
-  const key = row * across + column;
-  if (!known.has(key)) known.set(key, plantIn(valley, 'tree', column, row));
-  return known.get(key);
-}
-
-/** The trunk that is nearest to touching a creature of this width here. Only those close by are looked at. */
+/** The trunk that is nearest to touching a creature of this width here, if one is close by. */
 export function nearestTrunk(x: number, z: number, room: number): Trunk | undefined {
-  const { half } = theValley();
-  const [column, row] = [Math.floor((x + half) / cell), Math.floor((z + half) / cell)];
-  let nearest: Trunk | undefined;
-  let least = Number.POSITIVE_INFINITY;
-  for (let east = -1; east <= 1; east++)
-    for (let south = -1; south <= 1; south++) {
-      const tree = treeIn(column + east, row + south);
-      if (!tree) continue;
-      const keep = stops * tree.size + room;
-      const gap = Math.hypot(x - tree.x, z - tree.z) - keep;
-      if (gap >= least) continue;
-      least = gap;
-      nearest = { x: tree.x, z: tree.z, keep };
-    }
-  return nearest;
+  squares ??= sorted();
+  const [column, row] = [Math.floor(x / cell), Math.floor(z / cell)];
+  const close: Plant[] = [];
+  for (let east = column - 1; east <= column + 1; east++)
+    for (let south = row - 1; south <= row + 1; south++)
+      close.push(...(squares.get(`${east},${south}`) ?? []));
+  // How wide the creature is does not change which is nearest.
+  const gaps = close.map((tree) => Math.hypot(x - tree.x, z - tree.z) - stops * tree.size);
+  const tree = close[gaps.indexOf(Math.min(...gaps))];
+  return tree && { x: tree.x, z: tree.z, keep: stops * tree.size + room };
 }

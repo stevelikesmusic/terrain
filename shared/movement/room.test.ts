@@ -21,6 +21,10 @@ describe('how much room a body needs between the trees', () => {
     expect(room()).toBeGreaterThanOrEqual(Math.max(leastRoomMetres, half));
   });
 
+  it('reaches to the outside of the feet of the first creature, 38 cm from its middle', () => {
+    expect(room()).toBeCloseTo(0.38, 2);
+  });
+
   it('counts feet that stand out beside the body', () => {
     const bigFeet = change(starter, (design) => {
       for (const foot of partsOf(design, 'foot')) foot.width = 400;

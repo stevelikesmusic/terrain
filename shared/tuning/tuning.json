@@ -48,7 +48,7 @@
     },
     "turnAsideMetres": {
       "value": 0.5,
-      "min": 0,
+      "min": 0.1,
       "max": 1,
       "about": "A creature that walks at a tree trunk starts to go round it this far off."
     }
