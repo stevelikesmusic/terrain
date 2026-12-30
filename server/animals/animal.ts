@@ -18,8 +18,9 @@ export interface Animal {
   speed: number;
   /** How fast it turns now, to its left, in radians a second. */
   turning: number;
-  /** What it is doing. */
+  /** What it is doing, and which of the things that it can do that is. */
   deed: Deed;
+  activity?: Activity;
 }
 
 /** What an animal knows when it decides what to do. */

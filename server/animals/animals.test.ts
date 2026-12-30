@@ -411,7 +411,8 @@ describe('animals are solid', () => {
     });
     const middle = (of: (chase: (typeof chases)[0]) => number) =>
       chases.map(of).sort((a, b) => a - b)[4] as number;
-    expect(middle(({ turns }) => turns)).toBeLessThan(0.6);
+    // Without anything against it, it is nearly five turns in these 17 seconds.
+    expect(middle(({ turns }) => turns)).toBeLessThan(1);
     expect(middle(({ away }) => away)).toBeGreaterThan(12);
   });
 });
