@@ -13,6 +13,7 @@ import { openView } from '../view/view.ts';
 import { lookThrough, newSight } from '../world/clearance.ts';
 import { outlineOf } from '../world/covering.ts';
 import { leafMaterial, many, woodMaterial } from '../world/plant-materials.ts';
+import { newTouch } from '../world/touch/bend.ts';
 import { undergrowthMaterials } from '../world/undergrowth-materials.ts';
 
 export {
@@ -26,6 +27,7 @@ export {
   Matrix4,
   many,
   newSight,
+  newTouch,
   openView,
   outlineOf,
   undergrowthMaterials,
