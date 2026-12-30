@@ -82,3 +82,13 @@ describe('at the edge of the valley', () => {
     expect(walk(start, push(1, 0), short, 0.5)).toEqual(walk(start, push(1, 0), pace, 0.5));
   });
 });
+
+test('moves no further and stays in the valley for a push beyond all measure, as a forged message could send', () => {
+  const pace = { walkMetresPerSecond: 3, runMetresPerSecond: 8 };
+  const from = { x: 0, z: 0, heading: 0 };
+  for (const roomMetres of [undefined, 0.5]) {
+    const to = walk(from, { x: 1e308, z: 1e308, run: false }, { ...pace, roomMetres }, 1);
+    expect(Math.hypot(to.x, to.z)).toBeCloseTo(3, 6);
+    expect(to.heading).toBeCloseTo(Math.PI / 4, 6);
+  }
+});
