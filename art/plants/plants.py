@@ -39,7 +39,9 @@ def fern(fronds=11,L=.85,n=22,seg=5,cols=3):
 def trunk(H=6.2,seed=1,spread=1.0,rise=1.0,limbs=6):
     rr=random.Random(seed); m=M(); tips=[]
     n=18; bend=rr.uniform(.4,.9); yaw=rr.random()*6
-    P=[Vector((math.cos(yaw)*bend*math.sin(i/(n-1)*2.4),H*.55*i/(n-1)-.3,math.sin(yaw)*bend*math.sin(i/(n-1)*2.4))) for i in range(n)]
+    # Straight as high as a creature reaches, where the rules stop it on the plant's own spot. It bends above that.
+    def lean(u): y=H*.55*u-.3; s=max(0,min(1,(y-1.4)/(H*.55-.3-1.4))); return bend*math.sin(u*2.4)*s*s*(3-2*s)
+    P=[Vector((math.cos(yaw)*lean(i/(n-1)),H*.55*i/(n-1)-.3,math.sin(yaw)*lean(i/(n-1)))) for i in range(n)]
     tube(m,P,[.17+.30*math.exp(-i*.55)+.06*(1-i/n) for i in range(n)],22,col=(0,1,.5),uvs=2,cap=False,
          disp=lambda u,a:.42*math.exp(-u*7)*max(0,math.sin(a*5+u*3))+.05*math.sin(a*3+u*9))
     for b in range(limbs):

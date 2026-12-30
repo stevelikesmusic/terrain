@@ -9,7 +9,7 @@ const TICK = 1 / 30;
 const valley = theValley();
 const trees = plantsOf(valley, 'tree');
 const { stops } = map.plants.tree;
-const { leastRoomMetres: thin, mostRoomMetres: wide, turnAsideMetres } = tuning.movement;
+const { leastRoomMetres: thin, mostRoomMetres: wide, turnAsideMetres } = tuning.trunks;
 
 const pace = (roomMetres: number, run = 8): Pace => ({
   walkMetresPerSecond: 3,
@@ -29,8 +29,7 @@ function clearance({ x, z }: Place, room: number): number {
 /** Where a creature is after each tick of pushing one way. */
 function pushing(from: Place, push: Push, with_: Pace, ticks: number): Place[] {
   const places = [from];
-  for (let i = 0; i < ticks; i++)
-    places.push(walk(places.at(-1) as Place, push, with_, TICK));
+  for (let i = 0; i < ticks; i++) places.push(walk(places.at(-1) as Place, push, with_, TICK));
   return places;
 }
 
@@ -154,7 +153,10 @@ it('lets everyone walk through bushes and ferns', () => {
 
 it('lets a creature wander through the woods for a long time and always get on', () => {
   let n = 7;
-  const roll = () => (n = (n * 48271) % 2147483647) / 2147483647;
+  const roll = () => {
+    n = (n * 48271) % 2147483647;
+    return n / 2147483647;
+  };
   for (const room of [thin, wide]) {
     let from: Place = { x: tree.x + 2, z: tree.z + 2, heading: 0 };
     for (let leg = 0; leg < 200; leg++) {

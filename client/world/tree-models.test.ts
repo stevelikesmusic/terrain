@@ -13,7 +13,12 @@ function models(file: string): Map<string, Point[][]> {
   const start = (accessor: number) => {
     const { bufferView, byteOffset = 0, componentType, count } = scene.accessors[accessor];
     const view = scene.bufferViews[bufferView];
-    return { at: (view.byteOffset ?? 0) + byteOffset, stride: view.byteStride, componentType, count };
+    return {
+      at: (view.byteOffset ?? 0) + byteOffset,
+      stride: view.byteStride,
+      componentType,
+      count,
+    };
   };
   return new Map(
     scene.nodes.map(({ name, mesh }: { name: string; mesh: number }) => {

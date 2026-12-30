@@ -3,8 +3,8 @@ import { starter } from '../design/starter.ts';
 import { change, partsOf, tuning, withoutParts } from '../testing/bodies.ts';
 import { roomOf } from './room.ts';
 
-const { leastRoomMetres, mostRoomMetres } = tuning.movement;
-const room = (design = starter) => roomOf(design, tuning.movement);
+const { leastRoomMetres, mostRoomMetres } = tuning.trunks;
+const room = (design = starter) => roomOf(design, tuning.trunks);
 const widened = (by: number, design = starter) =>
   change(design, ({ spine }) => {
     for (const segment of spine) segment.width = Math.round(segment.width * by);
