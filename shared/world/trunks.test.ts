@@ -3,7 +3,7 @@ import { inside, type Pace, type Place, type Push, walk } from '../movement/walk
 import { tuning } from '../testing/bodies.ts';
 import { plantsOf } from './plants.ts';
 import map from './valley.json' with { type: 'json' };
-import { nearestTrunk, readyTrunks } from './trunks.ts';
+import { nearestTrunk, readyTrunks, trunksNear } from './trunks.ts';
 import { theValley } from './valley.ts';
 
 const TICK = 1 / 30;
@@ -222,4 +222,31 @@ it('counts from the bark, so that a thick trunk can be nearer than a thin one wh
 
 it('has every tree ready to stop creatures before anyone takes a step', () => {
   expect(readyTrunks()).toBe(plantsOf(theValley(), 'tree').length);
+});
+
+it('all the trunks that are within some metres of a spot are found, each as thick as it is', () => {
+  for (const [x, z] of [
+    [tree.x + 0.5, tree.z - 1],
+    [-40, 35],
+    [170, -170],
+  ] as const)
+    for (const metres of [1, 6, 14]) {
+      const near = trees
+        .map((one) => ({ x: one.x, z: one.z, keep: stops * one.size }))
+        .filter((one) => Math.hypot(one.x - x, one.z - z) - one.keep < metres);
+      const byPlace = (a: Place | (typeof near)[0], b: typeof a) => a.x - b.x || a.z - b.z;
+      expect(trunksNear(x, z, metres).toSorted(byPlace)).toEqual(near.toSorted(byPlace));
+    }
+  expect(trunksNear(tree.x, tree.z, 14).length).toBeGreaterThan(2);
+});
+
+it('a trunk that is just out of reach is not near', () => {
+  // Any tree as far from the others as this one.
+  const only = (metres: number) =>
+    trunksNear(tree.x + 3, tree.z, metres).filter(({ x, z }) => x === tree.x && z === tree.z);
+  // Worked out from the spot itself, since adding 3 m to it can round.
+  const gap = Math.hypot(tree.x - (tree.x + 3), 0) - stops * tree.size;
+  expect(only(gap + 0.001)).toHaveLength(1);
+  expect(only(gap)).toHaveLength(0);
+  expect(only(gap - 0.001)).toHaveLength(0);
 });
