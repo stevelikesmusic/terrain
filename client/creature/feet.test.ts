@@ -1,0 +1,165 @@
+import { paceOf } from '@terrain/shared/biology/pace.ts';
+import type { Design } from '@terrain/shared/design/format.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
+import { type Place, walk } from '@terrain/shared/movement/walk.ts';
+import { tuning } from '@terrain/shared/testing/bodies.ts';
+import { strider, trundler } from '@terrain/shared/testing/examples.ts';
+import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
+import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
+import * as fc from 'fast-check';
+import { Vector3 } from 'three/webgpu';
+import { describe, expect, test } from 'vitest';
+import { eightLegs, tall } from '../testing/moving/different.ts';
+import { quickStanding } from './standing.ts';
+import { type GroundAt, Stroll } from './strolling.ts';
+
+const FRAME = 1 / 60;
+const flat: GroundAt = () => ({ height: 0 });
+
+interface Seen {
+  x: number;
+  z: number;
+  /** Of the sole, above the ground below it. */
+  up: number;
+}
+
+/** A creature that goes at its own pace, moved as the server would. */
+function creature(design: Design, groundAt = flat) {
+  const stroll = new Stroll(quickStanding(design), { random: () => 0.8 });
+  const pace = paceOf(design, tuning);
+  let place: Place = { x: 0, z: 0, heading: 0 };
+  const look = (): Seen[] =>
+    stroll.volumes
+      .filter(({ of }) => of === 'foot')
+      .map(({ from, fromRadius, tall: high }) => {
+        const { x, y, z } = new Vector3(from.x, from.y, from.z)
+          .applyQuaternion(stroll.turn)
+          .add(stroll.at);
+        return { x, z, up: y - fromRadius * high - groundAt(x, z).height };
+      });
+  const frame = () => {
+    stroll.go(FRAME, place, groundAt);
+    return look();
+  };
+  const during = (seconds: number, move: (time: number) => void) =>
+    Array.from({ length: Math.round(seconds / FRAME) }, (_, i) => {
+      move((i + 1) * FRAME);
+      return frame();
+    });
+  frame();
+  return {
+    pace,
+    /** Pushed this way, or not at all, and gives where its feet are in every frame. */
+    go: (seconds: number, heading?: number, run = false) =>
+      during(seconds, () => {
+        const [x, z] = heading === undefined ? [0, 0] : [Math.sin(heading), Math.cos(heading)];
+        place = walk(place, { x, z, run }, pace, FRAME);
+      }),
+    /** Turns on the spot, this many radians a second. */
+    spin: (seconds: number, rate: number) => {
+      const { heading } = place;
+      return during(seconds, (time) => {
+        place = { ...place, heading: heading + rate * time };
+      });
+    },
+  };
+}
+
+const DOWN = 0.002;
+/** How many metres each foot slides over the ground from frame to frame, for every time that it is down in both. */
+const slides = (frames: Seen[][]) =>
+  frames.slice(1).flatMap((feet, i) =>
+    feet.flatMap(({ x, z, up }, n) => {
+      const before = frames[i]?.[n] as Seen;
+      return up < DOWN && before.up < DOWN ? [Math.hypot(x - before.x, z - before.z)] : [];
+    }),
+  );
+/** How often each foot leaves the ground. */
+const lifts = (frames: Seen[][]) =>
+  (frames[0] as Seen[]).map(
+    (_, n) =>
+      frames.filter((feet, i) => {
+        const [now, before] = [feet[n] as Seen, frames[i - 1]?.[n]];
+        return before && before.up < DOWN && now.up >= DOWN;
+      }).length,
+  );
+
+const legged: [string, Design][] = [
+  ['two legs', strider],
+  ['four legs', starter],
+  ['four very long legs', tall],
+  ['six legs', trundler],
+  ['eight legs', eightLegs],
+];
+const GROUNDS: [string, GroundAt][] = [
+  ['level ground', flat],
+  ['a slope', (x, z) => ({ height: 0.3 * z - 0.15 * x })],
+];
+
+describe.each(legged)('on %s', (_, design) => {
+  describe.each(GROUNDS)('feet stay exactly where they are put on %s', (_, groundAt) => {
+    test.each<[string, (go: ReturnType<typeof creature>) => Seen[][]]>([
+      ['starting and walking', ({ go }) => go(2.5, 0)],
+      ['running', ({ go }) => go(2.5, 0, true)],
+      ['stopping', ({ go }) => [...go(1.5, 0, true), ...go(1.5)]],
+      ['turning', ({ go }) => [...go(1, 0), ...go(1, 1.2), ...go(1, -0.6)]],
+      ['turning on the spot', ({ spin }) => spin(2, 2)],
+    ])('%s', (_, move) => {
+      const seen = slides(move(creature(design, groundAt)));
+      expect(seen.length).toBeGreaterThan(20);
+      expect(Math.max(...seen)).toBeLessThan(0.003);
+    });
+  });
+
+  test('every leg steps at its own pace, and none so often that it is a blur', () => {
+    for (const run of [false, true]) {
+      const { go } = creature(design);
+      go(1, 0, run);
+      for (const times of lifts(go(3, 0, run))) {
+        expect(times).toBeGreaterThanOrEqual(3);
+        expect(times).toBeLessThanOrEqual(14);
+      }
+    }
+  });
+
+  test('steps round when it turns on the spot', () => {
+    const { spin } = creature(design);
+    for (const times of lifts(spin(1.5, 2))) expect(times).toBeGreaterThan(0);
+  });
+
+  test('a foot is off the ground at once when it starts', () => {
+    const { go } = creature(design);
+    go(2);
+    const early = go(0.15, 0).at(-1) as Seen[];
+    expect(Math.max(...early.map(({ up }) => up))).toBeGreaterThan(0.01);
+  });
+
+  test('no foot jumps, also when it turns right round at a run', () => {
+    const { go, pace } = creature(design);
+    const seen = [...go(1, 0, true), ...go(0.8, Math.PI, true), ...go(0.8)];
+    const fastest = seen.slice(1).flatMap((feet, i) =>
+      feet.map(({ x, z }, n) => {
+        const before = seen[i]?.[n] as Seen;
+        return Math.hypot(x - before.x, z - before.z) / FRAME;
+      }),
+    );
+    expect(Math.max(...fastest)).toBeLessThan(pace.runMetresPerSecond * 3.5);
+  });
+});
+
+test('any body that stops has every foot down again within a second, and leaves it there', async () => {
+  const stops = (design: Design) => {
+    const standing = quickStanding(design);
+    if (standing.carriedBy === 'belly') return;
+    const { go } = creature(design);
+    go(1.5, 0.5, true);
+    const rests = go(2).slice(60);
+    standing.legs.forEach(({ onGround }, n) => {
+      if (!onGround) return;
+      const [first, last] = [rests[0]?.[n] as Seen, rests.at(-1)?.[n] as Seen];
+      expect(first.up).toBeLessThan(0.01);
+      expect(Math.hypot(first.x - last.x, first.z - last.z)).toBeLessThan(0.005);
+    });
+  };
+  await fc.assert(fc.property(randomDesign, stops), randomRuns(30));
+});
