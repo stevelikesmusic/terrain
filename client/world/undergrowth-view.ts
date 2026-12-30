@@ -22,15 +22,17 @@ type Place = { x: number; z: number };
 type Kind = keyof typeof counts.high.undergrowth.kinds;
 
 /** What is tall enough to give shade. */
-const SHADING: Kind[] = ['flowers', 'bigleaves', 'mushrooms', 'rocks'];
+const SHADING: Kind[] = ['flowers', 'bigleaves', 'mushrooms', 'rocks', 'bushes', 'saplings'];
 
-/** Flowers, big-leaved plants, mushrooms, clover and rocks, which only High draws. */
+/** Flowers, big-leaved plants, mushrooms, clover, rocks, bushes and saplings, which only High draws. */
 export function undergrowthView(
   valley: Valley,
   scene: Scene,
   model: (name: string) => BufferGeometry,
   rock: Texture,
   trees: readonly Plant[],
+  /** What the trees and shrubs are made of. */
+  { wood, leaves, bush }: Record<'wood' | 'leaves' | 'bush', MeshLambertNodeMaterial>,
 ) {
   const { open, kinds } = counts.high.undergrowth;
   const grown = undergrowthOf(valley, kinds as Record<Kind, Growth>, {
@@ -42,58 +44,76 @@ export function undergrowthView(
   const flowers = (from: number, to: number) =>
     leafMaterial(scene, 0x3f7a2a, 0x8abc44, 0.1, undefined, true, { accent: [from, to] });
   const stone = rockMaterial(scene, rock);
-  /** For each kind, its two looks: a model and what it is made of. */
-  const looks: Record<Kind, [string, MeshLambertNodeMaterial][]> = {
+  /** For each kind, its looks: the parts of each, which are a model and what it is made of. */
+  type Part = [string, MeshLambertNodeMaterial];
+  const looks: Record<Kind, Part[][]> = {
     flowers: [
-      ['bellflower', flowers(0x8a44d6, 0xe6a8fa)],
-      ['bellflower', flowers(0xd44a92, 0xffc4e0)],
+      [['bellflower', flowers(0x8a44d6, 0xe6a8fa)]],
+      [['bellflower', flowers(0xd44a92, 0xffc4e0)]],
     ],
     bigleaves: [
       [
-        'bigleaf',
-        leafMaterial(scene, 0x2f8a48, 0x86d65c, 0.05, undefined, true, {
-          stem: 0x8a3a4a,
-          veins: true,
-        }),
+        [
+          'bigleaf',
+          leafMaterial(scene, 0x2f8a48, 0x86d65c, 0.05, undefined, true, {
+            stem: 0x8a3a4a,
+            veins: true,
+          }),
+        ],
       ],
     ],
     mushrooms: [
       [
-        'capshroom',
-        leafMaterial(scene, 0xd8703a, 0xe89a58, 0, undefined, false, {
-          stem: 0xe9d8b8,
-          accent: [0xc4461f, 0xffb04c],
-        }),
+        [
+          'capshroom',
+          leafMaterial(scene, 0xd8703a, 0xe89a58, 0, undefined, false, {
+            stem: 0xe9d8b8,
+            accent: [0xc4461f, 0xffb04c],
+          }),
+        ],
       ],
     ],
     clover: [
       [
-        'clover',
-        leafMaterial(scene, 0x41902a, 0x93cc44, 0.012, undefined, true, { stem: 0x4d7a2a }),
+        [
+          'clover',
+          leafMaterial(scene, 0x41902a, 0x93cc44, 0.012, undefined, true, { stem: 0x4d7a2a }),
+        ],
       ],
     ],
-    rocks: [
-      ['rock0', stone],
-      ['rock1', stone],
+    bushes: [[['shrubFar', bush]]],
+    // A tree in small, from the simple models.
+    saplings: [
+      [
+        ['trunkFar0', wood],
+        ['canopyFar0', leaves],
+      ],
+      [
+        ['trunkFar1', wood],
+        ['canopyFar1', leaves],
+      ],
     ],
+    rocks: [[['rock0', stone]], [['rock1', stone]]],
   };
 
   const beds = (Object.keys(looks) as Kind[]).map((kind) => {
     const { far, fade } = kinds[kind];
     const plants = placed(valley, grown[kind]);
     const reach: Reach = { near: far, far, fade };
-    const meshes = looks[kind].map(([name, material], shape, all) => {
+    const meshes = looks[kind].flatMap((parts, shape, all) => {
       const mine = (entries: Entry[]) =>
         all.length === 1 ? entries : entries.filter((e) => plants[e.plant]?.shape === shape);
-      const mesh = many(model(name), material, plants.length);
-      mesh.receiveShadow = true;
-      let shadow: InstancedMesh | undefined;
-      if (SHADING.includes(kind)) {
-        shadow = many(model(name), material, plants.length);
-        shadow.layers.set(SHADOWS_ONLY);
-        shadow.castShadow = true;
-      }
-      return { mesh, shadow, mine };
+      return parts.map(([name, material]) => {
+        const mesh = many(model(name), material, plants.length);
+        mesh.receiveShadow = true;
+        let shadow: InstancedMesh | undefined;
+        if (SHADING.includes(kind)) {
+          shadow = many(model(name), material, plants.length);
+          shadow.layers.set(SHADOWS_ONLY);
+          shadow.castShadow = true;
+        }
+        return { mesh, shadow, mine };
+      });
     });
     return { plants, reach, meshes, inSight: [] as number[] };
   });

@@ -161,3 +161,19 @@ export function waterMesh(valley: Valley, patch: Patch): Mesh {
   };
   return meshOf(patch, corner, (column, row) => around(column, row).length > 0);
 }
+
+/** A flat sheet of water, where there is no valley under it to ask about. */
+export function waterSheet(west: number, east: number, north: number, south: number): Mesh {
+  const corners: Triple[] = [
+    [west, 0, north],
+    [east, 0, north],
+    [west, 0, south],
+    [east, 0, south],
+  ];
+  return {
+    positions: Float32Array.from(corners.flat()),
+    normals: Float32Array.from(corners.flatMap(() => UP)),
+    colors: Float32Array.from(corners.flatMap(() => WATER)),
+    index: [0, 2, 1, 1, 2, 3],
+  };
+}

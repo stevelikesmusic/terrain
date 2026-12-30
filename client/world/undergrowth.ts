@@ -20,6 +20,10 @@ export interface Growth {
   count: number[];
   /** The smallest and the largest, beside its model. */
   size: number[];
+  /** Where this kind keeps further from where players start than the others. */
+  open?: number;
+  /** How far its leaves reach from its middle at size 1. None of it hangs over water. */
+  spread?: number;
   /** The share of squares with a group, in each zone. */
   density: Record<Zone, number>;
 }
@@ -65,7 +69,7 @@ function trunks(trees: readonly Plant[]) {
 
 function groups(
   { half, waterAt, zoneAt }: Valley,
-  { salt, cell, radius, count, size, density }: Growth,
+  { salt, cell, radius, count, size, density, spread = 0 }: Growth,
   clear: (x: number, z: number) => boolean,
 ): Sprig[] {
   const across = Math.floor((half * 2) / cell);
@@ -87,9 +91,16 @@ function groups(
         const angle = own(1) * 2 * Math.PI;
         const px = x + Math.cos(angle) * away;
         const pz = z + Math.sin(angle) * away;
-        if (Math.abs(px) >= half || Math.abs(pz) >= half || waterAt(px, pz) || !clear(px, pz))
-          continue;
         const scale = smallest + own(2) * (largest - smallest);
+        const reach = spread * scale;
+        const wet = [
+          [0, 0],
+          [reach, 0],
+          [-reach, 0],
+          [0, reach],
+          [0, -reach],
+        ].some(([east = 0, south = 0]) => waterAt(px + east, pz + south));
+        if (Math.abs(px) >= half || Math.abs(pz) >= half || wet || !clear(px, pz)) continue;
         grown.push({ x: px, z: pz, size: scale, turn: own(3), shape });
       }
     }
@@ -105,6 +116,9 @@ export function undergrowthOf<Kind extends string>(
   const clear = (x: number, z: number) =>
     Math.hypot(x, z) >= open && dirtAt(x, z).dirt === 0 && !inTrunk(x, z);
   return Object.fromEntries(
-    Object.entries<Growth>(kinds).map(([kind, growth]) => [kind, groups(valley, growth, clear)]),
+    Object.entries<Growth>(kinds).map(([kind, growth]) => [
+      kind,
+      groups(valley, growth, (x, z) => Math.hypot(x, z) >= (growth.open ?? open) && clear(x, z)),
+    ]),
   ) as Record<Kind, Sprig[]>;
 }
