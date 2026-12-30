@@ -8,6 +8,7 @@ import {
   type Object3D,
   SphereGeometry,
 } from 'three/webgpu';
+import type { Toucher } from '../world/touch/presses.ts';
 import type { ScenePart } from './view.ts';
 
 // Plain shapes that stand in for creatures until bodies are here.
@@ -33,6 +34,8 @@ export interface Capsules extends ScenePart {
   show(you: Place | undefined, others: ReadonlyMap<number, Place>): void;
   /** Gives your own creature this body. Returns how long and high it is, in metres. Plain shapes have no body. */
   become?(design: Design): { long: number; high: number };
+  /** The bodies that are in the picture now, which press on what they touch. Plain shapes have none. */
+  inPicture?(): Toucher[];
 }
 
 export function capsules(groundAt: (x: number, z: number) => { height: number }): Capsules {

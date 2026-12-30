@@ -313,6 +313,8 @@ Then come natural movement and the skin, and the rest of this list.
   trunks.
 - **Later: a second round on collisions** (user, December 30, 2026, on solid animals: "We'll improve the collision system in another
   iteration, but this is good for now"). Ask what they'd like to change before it starts.
+  Known so far: at a run a tail can cut through a trunk for a moment, a legless body bends sharply round a tree, and creatures can
+  still get deep into an animal on a slow connection.
 - **Changed after the user tried plants that move** (December 30, 2026): grass that parts and lies flat stays. Saplings don't tip: they
   stop a creature as trees do. Bushes, flowers, ferns and big leaves stay still until something else is designed with the user.
 - **The world responds to creatures** (approved by the user, December 30, 2026), right after that. Grass parts and lies down under a

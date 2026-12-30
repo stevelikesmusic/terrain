@@ -39,7 +39,7 @@ function drawing(stanceOf = async (design: Design): Promise<StandingBody> => sta
   const drawn = () => bodies.object.children.filter(({ visible }) => visible) as Mesh[];
   const at = (x: number, z: number) =>
     drawn().find(({ position }) => position.distanceTo(new Vector3(x, 2, z)) < 0.01);
-  return { all, play, drawn, at, object: bodies.object };
+  return { all, play, drawn, at, object: bodies.object, inPicture: () => bodies.inPicture() };
 }
 const living = (creature: Design, x: number, z: number): Living => ({
   creature,
@@ -142,4 +142,12 @@ test('far away and in a crowd, bodies are simpler, and the nearest is the finest
   expect(counts[1]).toBeGreaterThan((counts[2] ?? 0) * 1.5);
   expect(counts[3]).toBe(counts[2]);
   expect(counts[3]).toBeGreaterThan(200);
+});
+
+test('only the bodies in the picture are there to press on plants', async () => {
+  const { all, play, inPicture } = drawing();
+  all.set(-1, living(strider, 0, 8)).set(-2, living(ribbon, 0, -30));
+  await play();
+  expect(inPicture().map(({ object }) => object.position.z)).toEqual([8]);
+  expect(inPicture()[0]?.volumes.length).toBeGreaterThan(0);
 });

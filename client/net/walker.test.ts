@@ -238,3 +238,30 @@ test('pushing against the edge over a slow, lossy link never pulls the creature 
   expect(furthest).toBeCloseTo(3, 9);
   expect(link.walker.shown().x).toBeCloseTo(3, 9);
 });
+
+describe('a creature that is told it is nowhere, or works that out itself', () => {
+  const start = { x: 5, z: 6, heading: 0 };
+  // This is what a place that is no number looks like once it has been in a message.
+  const nowhere = { x: null, z: 6, heading: 0 } as unknown as Place;
+  const TICK_SECONDS = 1 / settings.ticksPerSecond;
+
+  test('stays where it is, and goes by the next good word', () => {
+    const walker = new Walker({ start, pace: settings.pace, tickSeconds: TICK_SECONDS });
+    walker.correct(nowhere, 0);
+    walker.correct({ ...start, x: Number.NaN }, 0);
+    expect(walker.shown()).toEqual(start);
+    walker.correct({ ...start, x: 7 }, 0);
+    for (let i = 0; i < 120; i++) walker.pass(FRAME, still);
+    expect(walker.shown().x).toBeCloseTo(7, 3);
+  });
+
+  test('takes no step that leads nowhere, and still sends it for the server to decide', () => {
+    const pace = { ...settings.pace, walkMetresPerSecond: Number.NaN };
+    const walker = new Walker({ start, pace, tickSeconds: TICK_SECONDS });
+    const sent = Array.from({ length: 4 }, () => walker.pass(FRAME, forward));
+    expect(walker.shown()).toEqual(start);
+    expect(sent.some((message) => message !== undefined)).toBe(true);
+    walker.correct({ ...start, z: 6.1 }, 2);
+    expect(Number.isFinite(walker.shown().z)).toBe(true);
+  });
+});

@@ -3,11 +3,20 @@
 You build the creatures of Terrain. Your worktree is `terrain-own-walk`. In the game so far: four grazers that wander, graze and rest
 ([73](https://github.com/stevelikesmusic/terrain/pull/73)), cheaper bodies ([75](https://github.com/stevelikesmusic/terrain/pull/75)), and
 animals that are solid ([77](https://github.com/stevelikesmusic/terrain/pull/77)). Your handoff is
-[in the comments of 80](https://github.com/stevelikesmusic/terrain/pull/80#issuecomment-8223864209).
+[in the comments of 83](https://github.com/stevelikesmusic/terrain/pull/83#issuecomment-8224530579).
 
-**First, what is still open:** [79](https://github.com/stevelikesmusic/terrain/pull/79) (the browser test for animals) and
-[80](https://github.com/stevelikesmusic/terrain/pull/80) (tails and long bodies bend round trunks). If `reviewer` asks for changes in
-either, make those before anything else. `leader` merges them.
+**First, what is still open.** If `reviewer` asks for changes, make them before anything else, in this order. `leader` merges them.
+- [83](https://github.com/stevelikesmusic/terrain/pull/83): a player at the edge of the valley loses their place. Urgent.
+- [81](https://github.com/stevelikesmusic/terrain/pull/81): nobody is held between a tree and an animal on a slow link. Approved, and read by
+  `leader`. Once 83 is merged, bring main in: they conflict in `around-bodies.test.ts`, so keep the tests of both. Then tell `leader`.
+- [80](https://github.com/stevelikesmusic/terrain/pull/80): tails bend round trunks. The user wants to move on from it, so no more polishing. What
+  isn't perfect waits for a later round on collisions.
+
+**Then a small pull request, before the new kinds: animals never stop dead.** `builder-2`'s solid saplings wait for it. `going.ts` sets the
+speed to 0 at once when an animal has no way on, for example with a trunk ahead and a mate behind. The test "never jump, spin on the spot,
+or start or stop suddenly" finds that with saplings, and with other seeds also without them (seed 7: 21 hard stops, seed 10: 1). An animal
+should see it coming and slow down gently, or find another way. Let the test try more seeds, and don't weaken it. `builder-2` puts the
+measurements and two fixes that failed in the draft pull request for `b2-solid-saplings`. Check yours with that branch too.
 
 **Why:** the user wants animals in the valley before friends' creatures, and liked the first four: "This is looking good."
 
@@ -29,10 +38,6 @@ Keep `dist-before` and `dist-after` in `tmp-look/` until then. Making bodies che
   hardly cares, and a small curious one that comes a little closer if you stand still. Each lives in another zone. About 12 in all.
 - Following an animal closely at a walk, a player can't quite catch it now. The user is asked whether that feels right, and `leader` tells you
   the answer. Pace and temper are numbers for each kind, so it can differ between them.
-- Follow-up to 77: on a 120 ms link, a creature that chases an animal at a run was 25 to 86 cm deep in it for 0.2 to 0.8 seconds in 7 of
-  24 runs, ordinary widths too. Before the last fix it was 13 cm at most. Make it shallow again, with a test, using only bodies that can
-  be made in the game ([numbers](https://github.com/stevelikesmusic/terrain/pull/77#issuecomment-8223868875)). As a small pull request of
-  its own, before the new kinds.
 - Show the user pictures of the three kinds in the pull request, since taste decides here.
 
 ## For all of them

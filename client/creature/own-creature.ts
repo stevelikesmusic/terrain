@@ -27,6 +27,7 @@ export function ownCreature(
   let body: BodyView | undefined;
   let own: Place | undefined;
   let made: Moving | undefined;
+  let isDrawn = false;
 
   // The best way to stand can take a quarter of a second to find, so until then it stands in a quick one.
   const { settle } = settler((design, best) => {
@@ -65,8 +66,10 @@ export function ownCreature(
       }
       shapes.show(undefined, others);
     },
+    inPicture: () => (isDrawn && body ? [body] : []),
     update({ seconds }) {
       if (!body) return;
+      isDrawn = own !== undefined && made !== undefined;
       if (!own || !made) {
         body.object.position.y = HIDDEN;
         return;

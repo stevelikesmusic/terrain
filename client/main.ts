@@ -67,6 +67,7 @@ async function openGame() {
       valleyView(valley),
       plantsView(valley, creatures.yours, {
         calm,
+        touchers: () => [...(creatures.inPicture?.() ?? []), ...(animals?.inPicture() ?? [])],
       }),
       creatures,
       ...(animals ? [animals] : []),
