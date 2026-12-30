@@ -1,11 +1,9 @@
 import {
   attribute,
   bool,
-  cameraPosition,
   dot,
   float,
   fract,
-  length,
   mix,
   normalWorld,
   positionLocal,
@@ -33,17 +31,13 @@ import {
   type Texture,
   type Vector3,
 } from 'three/webgpu';
+import { outOfTheWay } from './clearance.ts';
 import { shining } from './shine.ts';
 
-/** How far round the line from the eye to your creature leaves and bark are cleared away, in metres. */
-const CLEAR_METRES = 1.7;
 export const linear = (hex: number) => {
   const { r, g, b } = new Color(hex);
   return vec3(r, g, b);
 };
-
-/** A made-up number from 0 to 1 that differs from one point of the screen to the next. */
-const speckle = () => fract(sin(dot(screenCoordinate.xy.floor(), vec2(12.99, 78.23))).mul(43758.5));
 
 /**
  * True where this plant's share of this model covers the screen. The pattern differs from the one that clears the
@@ -60,20 +54,6 @@ export interface Scene {
   focus: ReturnType<typeof uniform<'vec3', Vector3>>;
   /** Seconds, for the wind. */
   time: ReturnType<typeof uniform<'float', number>>;
-}
-
-/** False where a point stands between the eye and your creature, so that nothing hides it. */
-function outOfTheWay({ focus }: Scene) {
-  const toPoint = positionWorld.sub(cameraPosition);
-  const toFocus = focus.sub(cameraPosition);
-  const share = dot(toPoint, toFocus).div(dot(toFocus, toFocus));
-  const beside = length(toPoint.sub(toFocus.mul(saturate(share))));
-  const thinned = beside.div(CLEAR_METRES).greaterThan(speckle().mul(0.4).add(0.6));
-  // Behind the creature it hides nothing. Right in front of the eye it would fill the screen.
-  return share
-    .greaterThan(1)
-    .or(thinned)
-    .and(length(toPoint).greaterThan(speckle().add(0.8)));
 }
 
 /** Moves the tops of plants in the wind, by their vertex colour's first part. */
