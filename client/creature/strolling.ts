@@ -58,6 +58,8 @@ const CROUCH = 0.08;
 /** The chest of a resting and of a running creature gets this much wider with each breath, as a share. */
 const BREATHS = { resting: 0.045, running: 0.075 };
 const BREATHS_PER_SECOND = { resting: 0.32, running: 2 };
+/** How much of a leap the neck takes away before it reaches the head. */
+const STEADIES_LEAP = 0.5;
 /** Without any of the extra sway, some of the winding and of the looking around stays. */
 const CALM = { slither: 0.4, head: 0.5 };
 
@@ -180,7 +182,7 @@ export class Stroll {
     this.#walking = this.#legs.filter(({ foot }) => foot >= 0);
     this.#stiff = stiff;
     const back = moved.filter(({ of }) => of === 'trunk');
-    this.#run = runOf(buildOf(back, this.#walking, stiff));
+    this.#run = runOf(buildOf(back, this.#walking, { stiff, tail: this.#rest.tailLong }));
     const ends = this.#rest.trunk.map(({ z }) => Math.abs(z));
     this.#half = {
       long: Math.max(0.1, ...ends),
@@ -366,7 +368,11 @@ export class Stroll {
       const yaw = ahead + soft(wrap(looks.yaw - ahead), 0.9);
       pose = { ...lying, head: { yaw, pitch: looks.pitch } };
     } else {
-      const upright = (back as Back).pose(neck, bow);
+      const leap = feet?.leap ?? 0;
+      // As the body goes up in a leap, the neck goes down a little, so that the head goes less far.
+      const dips = (leap * STEADIES_LEAP) / this.#half.long;
+      const held = (back as Back).pose({ ...neck, pitch: neck.pitch - dips }, bow);
+      const upright = { ...held, trunk: held.trunk.map((one) => ({ ...one, y: one.y + leap })) };
       life.sunk = Math.max(
         damp(life.sunk, 0, COMES_UP, seconds),
         this.#sinks(life, upright, ankles ?? [], under),
