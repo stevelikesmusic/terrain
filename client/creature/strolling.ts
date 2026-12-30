@@ -21,7 +21,7 @@ import {
   turned,
 } from './posing.ts';
 import { Slither } from './slither.ts';
-import type { StandingBody, StandingLeg } from './standing.ts';
+import { atLeastUp, type StandingBody, type StandingLeg } from './standing.ts';
 import { Tail } from './tail.ts';
 
 export type GroundAt = (x: number, z: number) => { height: number };
@@ -300,8 +300,9 @@ export class Stroll {
       this.#legs.flatMap((leg) => {
         const ankle = ankles?.[leg.foot];
         if (!back || !feet || !ankle) return this.#carry(leg, pose, under);
-        const twist = wrap(at(feet.placed, leg.foot).yaw - going.yaw);
-        return this.#reach(leg, this.#hip(leg, back, pose, under), ankle, twist);
+        const { yaw } = at(feet.placed, leg.foot);
+        const foot = { at: ankle, twist: wrap(yaw - going.yaw) };
+        return this.#reach(leg, this.#hip(leg, back, pose, under), foot, under);
       }),
     );
   }
@@ -347,7 +348,10 @@ export class Stroll {
     return { ...hip, y: hip.y + under(hip.x, hip.z) + back.hipRise(leg.pair, leg.hip.x) };
   }
 
-  /** How far a body has to sink for every leg to reach its foot, unless it would touch the ground. */
+  /**
+   * How far a body sinks for its legs to reach their feet, but no further than its steps count on. A foot that is still
+   * too far away then follows, or a body that suddenly goes fast would be pulled down to the ground.
+   */
   #sinks({ back }: Life, pose: Omit<Pose, 'head' | 'tail'>, ankles: Point[], under: Under) {
     const still = { ...pose, head: { yaw: 0, pitch: 0 }, tail: [] };
     const wished = this.#walking.map((leg, i) => {
@@ -358,7 +362,8 @@ export class Stroll {
       return hip.y - ankle.y - down;
     });
     const room = pose.trunk.map(({ y }, i) => y - at(this.#rest.thick, i) - CLEAR);
-    return Math.max(0, Math.min(Math.max(...wished), ...room));
+    const most = Math.min(...this.#walking.map(({ sinks }) => sinks));
+    return Math.max(0, Math.min(Math.max(...wished), most, ...room));
   }
 
   /** A leg that hangs goes where the body goes. */
@@ -366,6 +371,16 @@ export class Stroll {
     const at = (place: Point) => carried(place, leg.piece, this.#rest, pose);
     const hip = at(leg.hip);
     const up = { x: 0, y: under(hip.x, hip.z), z: 0 };
+    const ankle = add(at(leg.ankle), up);
+    // A body that crouches could press a foot that hangs just above the ground into it.
+    const deep = under(ankle.x, ankle.z) + leg.pieces.shin.toRadius - ankle.y;
+    if (deep > 0)
+      return this.#reach(
+        leg,
+        add(hip, up),
+        { at: { ...ankle, y: ankle.y + deep }, twist: 0 },
+        under,
+      );
     return Object.values(leg.pieces).map((one) => ({
       ...one,
       from: add(at(one.from), up),
@@ -374,24 +389,51 @@ export class Stroll {
   }
 
   /** A leg from its hip to its foot, which is turned this far to its left. */
-  #reach(leg: Leg, hip: Point, wish: Point, twist: number): Volume[] {
-    const line = minus(wish, hip);
-    const least = Math.abs(leg.thigh - leg.shin) * 1.01;
-    const reach = clamp(size(line), least, leg.long * STRAIGHT);
-    const down = unit(line);
-    const ankle = add(hip, down, reach);
-    const along = (leg.thigh ** 2 - leg.shin ** 2 + reach ** 2) / (2 * reach);
-    const off = Math.sqrt(Math.max(0, leg.thigh ** 2 - along ** 2));
-    const bend = unit(add(leg.bend, down, -dot(leg.bend, down)));
-    const knee = add(add(hip, down, along), bend, off);
-    const { thigh, shin, foot } = leg.pieces;
+  /** A leg from its hip to where its foot should be, or as little further out as it takes to keep it off the ground. */
+  #reach(leg: Leg, hip: Point, foot: { at: Point; twist: number }, under: Under): Volume[] {
+    let bent = this.#bent(leg, hip, foot.at, under);
+    if (bent.deep > 0) {
+      const { x, y, z } = minus(foot.at, hip);
+      const out = leg.side === 'left' ? 1 : -1;
+      const most = Math.sqrt(Math.max(0, (leg.long * STRAIGHT) ** 2 - y ** 2 - z ** 2)) - x * out;
+      let [near, far] = [0, Math.max(0, most)];
+      for (let i = 0; i < 6; i++) {
+        const metres = (near + far) / 2;
+        const { deep } = this.#bent(leg, hip, add(foot.at, { x: out, y: 0, z: 0 }, metres), under);
+        if (deep > 0) near = metres;
+        else far = metres;
+      }
+      bent = this.#bent(leg, hip, add(foot.at, { x: out, y: 0, z: 0 }, far), under);
+    }
+    const { knee, ankle } = bent;
+    const { twist } = foot;
+    const { thigh, shin, foot: own } = leg.pieces;
     const sole = (place: Point) =>
       add(ankle, turned(minus(place, leg.ankle), { yaw: twist, pitch: 0 }));
     return [
       { ...thigh, from: hip, to: knee },
       { ...shin, from: knee, to: ankle },
-      { ...foot, from: sole(foot.from), to: sole(foot.to) },
+      { ...own, from: sole(own.from), to: sole(own.to) },
     ];
+  }
+
+  /** The knee and the ankle of a leg that goes from its hip toward a place, and how much too deep they are. */
+  #bent(leg: Leg, hip: Point, wish: Point, under: Under) {
+    const line = minus(wish, hip);
+    const shortest = Math.abs(leg.thigh - leg.shin) * 1.01;
+    const reach = clamp(size(line), shortest, leg.long * STRAIGHT);
+    const down = unit(line);
+    const along = (leg.thigh ** 2 - leg.shin ** 2 + reach ** 2) / (2 * reach);
+    const off = Math.sqrt(Math.max(0, leg.thigh ** 2 - along ** 2));
+    const bend = unit(add(leg.bend, down, -dot(leg.bend, down)));
+    const middle = add(hip, down, along);
+    // A knee that would go into the ground turns up.
+    const wished = add(middle, bend, off);
+    const lowest = under(wished.x, wished.z) + leg.pieces.thigh.toRadius;
+    const knee = add(middle, atLeastUp(bend, down, (lowest - middle.y) / (off || 1)), off);
+    const ankle = add(hip, down, reach);
+    // A leg can only be folded so far. Then its foot ends up below the place where it should be.
+    return { knee, ankle, deep: Math.max(lowest - knee.y, wish.y - ankle.y) - 0.001 };
   }
 }
 
