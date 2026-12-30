@@ -14,6 +14,10 @@ export interface Moves {
   curls: number;
   /** How high a foot is lifted. */
   lifts: number;
+  /** How high the whole body is halfway through a leap, when no foot is on the ground. */
+  leaps: number;
+  /** How often each leg steps at most, as a share of what legs of its length can do. Fewer steps make longer leaps. */
+  often: number;
 }
 
 /** What decides how a body runs. */
@@ -25,6 +29,9 @@ export interface Build {
   high: number;
   /** From 0 for the softest back to 1 for the hardest. */
   stiff: number;
+  /** How long its tail is, and how thick its thinnest thigh, as shares of its shortest legs. */
+  tail: number;
+  thigh: number;
 }
 
 /** A leg that a body goes on. */
@@ -59,5 +66,7 @@ export function mixed(from: Moves, to: Moves, share: number): Moves {
     sags: between('sags'),
     curls: between('curls'),
     lifts: between('lifts'),
+    leaps: between('leaps'),
+    often: between('often'),
   };
 }
