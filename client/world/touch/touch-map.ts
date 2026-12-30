@@ -122,14 +122,14 @@ export class TouchMap {
         const i = wrap(row, texels) * texels + wrap(column, texels);
         const fresh = 1 - (sheet.ages[i] as number) / memorySeconds;
         const there = sheet.marked.has(i) ? ((sheet.data[i * 4 + 2] as number) / 255) * fresh : 0;
-        if (weight < there - 1 / 255) continue;
         // Right in the middle it is pressed straight down.
         const out = Math.min(1, away / side) / (away || 1);
         sheet.data.set(
           [
             STILL + Math.round(east * out * 127),
             STILL + Math.round(south * out * 127),
-            Math.round(weight * 255),
+            // A lighter step takes nothing from a heavier mark that is still there, and keeps it down.
+            Math.round(Math.max(weight, there) * 255),
             0,
           ],
           i * 4,
