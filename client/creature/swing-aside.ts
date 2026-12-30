@@ -9,7 +9,7 @@ import type { Bender } from './round-trunks.ts';
 const ASIDE = 80;
 const BACK = 5;
 /** How far a piece turns aside at most, in radians: of a tail, and of a back, which stands on its legs. */
-const MOST = { tail: 2.6, back: 0.4 };
+const MOST = { tail: 2.6, back: 0.8 };
 /** How much further it turns to get out, for a joint that is in the very middle of a trunk. */
 const OUT = 1.2;
 /** How far one piece turns from the one before it at most. */
@@ -95,12 +95,13 @@ export class SwingAside implements Bender {
       wanted = clamp(wanted, -most, most);
       const isBack = Math.abs(wanted) < Math.abs(was) && wanted * was >= 0;
       let turned = damp(was, wanted, isBack ? BACK : ASIDE, seconds);
-      if (facing !== undefined && turned !== 0) {
+      if (facing !== undefined) {
         // How far it bends here anyway doesn't count.
         const bend = wrap(way + turned - facing);
         const usual = Math.abs(wrap(way - facing));
         const most = Math.max(MOST_JOINT, usual);
-        turned += clamp(bend, -most, most) - bend;
+        // Always the short way round, or it would wind itself up.
+        turned = wrap(turned + clamp(bend, -most, most) - bend);
       }
       facing = way + turned;
       from = { x: from.x + Math.sin(facing) * long, y, z: from.z + Math.cos(facing) * long };

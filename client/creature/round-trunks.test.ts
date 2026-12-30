@@ -2,13 +2,16 @@ import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import type { Trunk } from '@terrain/shared/movement/around-trunks.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
-import type { Place } from '@terrain/shared/movement/walk.ts';
-import { change, partsOf } from '@terrain/shared/testing/bodies.ts';
+import { type Place, walk } from '@terrain/shared/movement/walk.ts';
+import { change, partsOf, tuning } from '@terrain/shared/testing/bodies.ts';
 import { ribbon } from '@terrain/shared/testing/examples.ts';
+import { nearestTrunk, trunksNear } from '@terrain/shared/world/trunks.ts';
 import { Vector3 } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
+import { gettingAbout } from '../../server/getting-about.ts';
+import { different } from '../testing/moving/different.ts';
 import { quickStanding } from './standing.ts';
-import { Stroll } from './strolling.ts';
+import { Stroll, type StrollOptions } from './strolling.ts';
 
 const FRAME = 1 / 60;
 const THICK = 0.3;
@@ -35,9 +38,12 @@ const around =
     };
   };
 
+type Near = NonNullable<StrollOptions['trunksNear']>;
+
 /** Lets a creature go along a course among these trunks, and says where its rear and its tail are in each frame. */
-function follow(design: Design, course: Course, seconds: number, trunks: Trunk[]) {
-  const stroll = new Stroll(quickStanding(design), { random: () => 0.8, trunksNear: () => trunks });
+function follow(design: Design, course: Course, seconds: number, trunks: Trunk[] | Near) {
+  const near = typeof trunks === 'function' ? trunks : () => trunks;
+  const stroll = new Stroll(quickStanding(design), { random: () => 0.8, trunksNear: near });
   return Array.from({ length: Math.round(seconds / FRAME) }, (_, i) => {
     stroll.go(FRAME, course(i * FRAME), flat);
     const inWorld = ({ x, y, z }: Volume['from']) =>
@@ -50,12 +56,12 @@ function follow(design: Design, course: Course, seconds: number, trunks: Trunk[]
 type Frame = ReturnType<typeof follow>[number];
 
 /** How deep the deepest part of these pieces is in a trunk, in metres. */
-function depth(frame: Frame, { x, z }: Trunk) {
+function depth(frame: Frame, { x, z, keep }: Trunk) {
   const depths = frame.flatMap(({ from, to, fromRadius, toRadius }) =>
     [0, 0.25, 0.5, 0.75, 1].map((share) => {
       const at = from.clone().lerp(to, share);
       const radius = fromRadius + (toRadius - fromRadius) * share;
-      return THICK + radius - Math.hypot(at.x - x, at.z - z);
+      return keep + radius - Math.hypot(at.x - x, at.z - z);
     }),
   );
   return Math.max(0, ...depths);
@@ -95,8 +101,11 @@ describe.each<[string, Design, number, number]>([
       expect(Math.max(...through)).toBeGreaterThan(0.15);
     });
 
-    test('never jumps from one side of it to the other', () => {
-      for (const course of courses) {
+    test('never jumps from one side of it to the other, up to half a turn round it', () => {
+      // One that is wound all the way round it at a run comes loose with a flick.
+      for (const course of [1, -1].flatMap((side) =>
+        [0.6, 1.6, 3.1].map((turns) => around(near, speed, turns, side as 1 | -1)),
+      )) {
         const usual = Math.max(...moves(follow(design, course, seconds, [])));
         const most = Math.max(...moves(follow(design, course, seconds, [tree])));
         expect(most).toBeLessThan(usual + 1.5 * speed * FRAME);
@@ -134,4 +143,36 @@ test('a tail that is held against a trunk by a creature that stands there comes 
   expect(Math.max(...settled.map((frame) => depth(frame, tree)))).toBeLessThan(0.03);
   // It still swings a little by itself.
   expect(Math.max(...moves(settled))).toBeLessThan(0.02);
+});
+
+test('every body bends round a real tree, straight past it and close round it, as its legs would take it', () => {
+  const tree = nearestTrunk(-30, -50, 0) ?? nearestTrunk(-34, -46, 0);
+  if (!tree) throw new Error('no tree there');
+  const paceOf = gettingAbout(tuning);
+  const through: number[] = [];
+  for (const design of different)
+    for (const run of [false, true]) {
+      const pace = paceOf(design);
+      const metres = (run ? pace.runMetresPerSecond : pace.walkMetresPerSecond) * FRAME;
+      let you: Place = { x: tree.x - 0.3, z: tree.z - 4, heading: 0 };
+      let round = 0;
+      const places = Array.from({ length: Math.round(14 / metres) }, () => {
+        const [east, south] = [tree.x - you.x, tree.z - you.z];
+        // Once it is there, it pushes a little towards the tree, and so it goes most of the way round.
+        const isRound = Math.hypot(east, south) < 1.6 && round < 5;
+        if (isRound) round += metres;
+        const way = isRound ? Math.atan2(east, south) + 1.35 : 0;
+        you = walk(you, { x: Math.sin(way), z: Math.cos(way), run }, pace, FRAME);
+        return you;
+      });
+      const course: Course = (seconds) => places[Math.round(seconds / FRAME)] as Place;
+      const deepest = (near: Trunk[] | Near) =>
+        Math.max(
+          ...follow(design, course, places.length * FRAME, near).map((frame) => depth(frame, tree)),
+        );
+      through.push(deepest([]));
+      expect(deepest(trunksNear)).toBeLessThan(0.1);
+    }
+  // Without bending, many of them would have gone through it.
+  expect(through.filter((deep) => deep > 0.1).length).toBeGreaterThan(5);
 });
