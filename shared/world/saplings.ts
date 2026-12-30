@@ -3,6 +3,7 @@
  * alike where they stand. They grow in groups, but never so close to a tree, to each other or to water that the widest
  * creature could be held between, and never on a path.
  */
+import { bedWithin } from './beds.ts';
 import { pathsOf } from './paths.ts';
 import { type Plant, plantsOf } from './plants.ts';
 import map from './valley.json' with { type: 'json' };
@@ -94,7 +95,7 @@ export function saplingsOf(valley: Valley): Sapling[] {
         if (px * px + pz * pz < map.plants.clearing ** 2 || !taken.roomFor(px, pz, radius))
           continue;
         // Its leaves hang over no water, and there is room to pass between its stem and any.
-        if (valley.bedWithin(px, pz, Math.max(size * kind.spread, radius + kind.clear))) continue;
+        if (bedWithin(px, pz, Math.max(size * kind.spread, radius + kind.clear))) continue;
         if (onPath(px, pz)) continue;
         const sapling = { x: px, z: pz, size, turn: own(3), shape, radius } as const;
         taken.add(sapling);
