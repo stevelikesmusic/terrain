@@ -38,7 +38,9 @@ export function ownCreature(
   // The best way to stand can take a quarter of a second to find, so until then it stands in a quick one.
   const { settle } = settler((design, best) => {
     if (made?.design !== design) return;
-    easing = { volumes: made.stroll.volumes, seconds: SETTLES_FOR_SECONDS };
+    const { volumes } = made.stroll;
+    // On a quick computer, it can be found before the creature was ever drawn. Then there is nothing to go from.
+    easing = volumes.length > 0 ? { volumes, seconds: SETTLES_FOR_SECONDS } : undefined;
     made.stroll.take(best);
   });
 
