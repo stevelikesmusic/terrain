@@ -20,13 +20,20 @@ import { neckOf, noseOver, reachDown } from './reach-down.ts';
 import { type Bender, benderFor } from './round-trunks.ts';
 import { Slither } from './slither.ts';
 import type { StandingBody } from './standing.ts';
+import { Swimming, type Water } from './swims/swimming.ts';
 import { Tail } from './tail.ts';
 
 /**
- * What a body stands on. `afloat` is how far water carries it there, from 0 to 1: then its feet hang, and don't push the
- * ground away.
+ * What a body stands on. `afloat` is how far water carries it there, from 0 to 1, and `surface` the height of that water.
  */
-export type GroundAt = (x: number, z: number) => { height: number; afloat?: number };
+export type GroundAt = (
+  x: number,
+  z: number,
+) => {
+  height: number;
+  afloat?: number;
+  surface?: number;
+};
 
 /** Whoever is further away than this after one frame was put there, and did not walk. */
 const FAR_METRES = 2;
@@ -48,7 +55,7 @@ const BREATHS_PER_SECOND = { resting: 0.32, running: 2 };
 /** How much of a leap the neck takes away before it reaches the head. */
 const STEADIES_LEAP = 0.5;
 /** Without any of the extra sway, some of the winding and of the looking around stays. */
-const CALM = { slither: 0.4, head: 0.5 };
+const CALM = { slither: 0.4, head: 0.5, bob: 0.4 };
 
 const amounts = tuningFile.liveliness;
 
@@ -74,6 +81,7 @@ interface Life {
   tail: Tail;
   head: Head;
   slither: Slither | undefined;
+  swimming: Swimming;
   /** Bends its rear and its tail round trunks. */
   round: Bender;
   seconds: number;
@@ -224,6 +232,12 @@ export class Stroll {
             winds,
             this.#legs.map(({ piece }) => piece),
           ),
+      swimming: new Swimming(rest, {
+        stiff: this.#stiff,
+        winds: !isCarried,
+        legLength: this.#legLength,
+        lively: this.#calm ? CALM.bob : 1,
+      }),
       hips: this.#walking.map(({ hip }) => hip),
       round: benderFor(rest, isCarried),
       tail: new Tail(rest, going.yaw, lively * amounts.tail.value),
@@ -305,6 +319,7 @@ export class Stroll {
       tail.go(seconds, this.#tailRoot(life, pose.turns), moving);
     }
     slither?.go(seconds, going);
+    life.swimming.go(seconds, going.speed);
     const { eats, watches } = this.#mind;
     head.go(seconds, going, moving, jolt, {
       eats,
@@ -382,6 +397,8 @@ export class Stroll {
         tail: tail.joints(at(standing.trunk, 0), root, going.yaw),
       };
     }
+    const water = this.#waterAt(going, groundAt);
+    pose = life.swimming.pose(pose, water);
     pose = life.round.bend(pose, this.#trunksBy(life, groundAt), seconds, going.yawRate);
     const deep = mix(BREATHS.resting, BREATHS.running, life.effort) * amounts.breath.value;
     const breath = deep * (0.5 - 0.5 * Math.cos(life.breaths * 2 * Math.PI));
@@ -390,10 +407,18 @@ export class Stroll {
         const ankle = ankles?.[leg.foot];
         if (!back || !feet || !ankle) return this.#carry(leg, pose, under);
         const { yaw } = at(feet.placed, leg.foot);
-        const foot = { at: ankle, twist: wrap(yaw - going.yaw) };
-        return reach(leg, this.#hip(leg, back, pose, under), foot, under);
+        const hip = this.#hip(leg, back, pose, under);
+        const twist = wrap(yaw - going.yaw) * (1 - water.afloat);
+        const foot = { at: life.swimming.ankle(leg, hip, ankle, water), twist };
+        return reach(leg, hip, foot, under);
       }),
     );
+  }
+
+  /** The water under its middle, seen in its own space. */
+  #waterAt({ x, z }: Going, groundAt: GroundAt): Water {
+    const { afloat = 0, surface = 0 } = groundAt(x, z);
+    return { afloat, surface: surface - this.at.y };
   }
 
   /** The trunks that its rear could reach, in its own space. */
