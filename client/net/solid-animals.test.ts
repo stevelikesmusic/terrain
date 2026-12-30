@@ -160,7 +160,7 @@ describe.each([
 describe('running after an animal over a slow link, past trees too', () => {
   // On long legs, with the longest tail, and with a big head.
   test.each([3, 8, 9])('a body of another shape is never held in it (%s)', (n) => {
-    const design = different[n];
+    const design = different[n] as Design;
     const link = { delay: 0.12, uneven: 0.01 };
     for (let seed = 1; seed <= 24; seed++) {
       const frames = chase({ link, run: true, seed, seconds: 20, design, isFull: true });

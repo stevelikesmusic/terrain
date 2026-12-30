@@ -34,8 +34,6 @@ export interface Pace {
 
 /** A tick is walked in pieces no longer than this, so that no speed carries a creature through a trunk. */
 const LONGEST_PIECE = 0.1;
-/** A creature that gets no further than this share of its step is held by something. */
-const HARDLY_MOVES = 0.5;
 
 /**
  * One tick of movement. The server and the client both use this, so the client can predict what the server will say.
@@ -74,8 +72,10 @@ export function walk(
       return inside(besideBodies(at, next, near, room, limitOf(pace)), pace);
     };
     const free = stepTo(way);
-    const isStuck = Math.hypot(free.x - at.x, free.z - at.z) < (HARDLY_MOVES * length) / pieces;
-    // Something behind it, such as a trunk, may hold it in a body that has walked into it.
+    const moved = (Math.hypot(free.x - at.x, free.z - at.z) * pieces) / length;
+    const isStuck = Math.round(moved) === 0;
+    // Something behind it, such as a trunk, may hold it in a body that has walked into it. Then it gets less than half as
+    // far as it would.
     const next = isStuck ? (wayOut(at, near, room, stepTo) ?? free) : free;
     // Between things that leave no way through, it waits.
     if (entersBody(at, next, near, room)) return at;

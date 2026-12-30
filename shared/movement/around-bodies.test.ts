@@ -3,7 +3,7 @@ import { starter } from '../design/starter.ts';
 import { tuning } from '../testing/bodies.ts';
 import { strider } from '../testing/examples.ts';
 import { nearestTrunk } from '../world/trunks.ts';
-import { bodiesNear, entersBody, roundBodies } from './around-bodies.ts';
+import { bodiesNear, entersBody, roundBodies, wayOut } from './around-bodies.ts';
 import { type Body, gapBetween } from './bodies-apart.ts';
 import { sizeOf } from './body-size.ts';
 import { roomOf } from './room.ts';
@@ -196,6 +196,45 @@ describe('a creature between a tree and a body that has walked into it', () => {
 const round = (x: number, z: number, wide = 0.25): Body => ({
   ...{ x, z, heading: 0, behind: 0, ahead: 0 },
   room: wide,
+});
+
+test.each([
+  ['walk', false, 3],
+  ['run', true, 8],
+])(
+  'a creature in a body that can go the way it pushes does so at a %s, and is not led straight out',
+  (_, run, speed) => {
+    // 20 cm deep in its side, and pushing along it: it goes along as much as out.
+    const long: Body = { x: 0, z: 0, heading: Math.PI / 2, behind: 9, ahead: 9, room: 0.3 };
+    const from = { x: 0, z: -0.5, heading: Math.PI / 2 };
+    const to = walk(from, { x: 1, z: 0, run }, pace, TICK, [long]);
+    expect(to.x).toBeGreaterThan(0.6 * speed * TICK);
+  },
+);
+
+describe('the way out of a body', () => {
+  const at = (x: number, z: number): Place => ({ x, z, heading: 0 });
+  const from = at(0.4, 0);
+  const step = ({ x, z }: { x: number; z: number }) => at(from.x + x * 0.1, from.z + z * 0.1);
+
+  test('is the one that leads furthest out', () => {
+    const out = wayOut(from, [round(0, 0)], 0.5, step);
+    expect(out?.x).toBeCloseTo(0.5, 9);
+    expect(out?.z).toBeCloseTo(0, 9);
+  });
+
+  test('never leads into another body, not even one that is less deep in it', () => {
+    const other = round(1.15, 0);
+    const out = wayOut(from, [round(0, 0), other], 0.5, step) as Place;
+    expect(Math.hypot(out.x, out.z)).toBeGreaterThan(0.4);
+    expect(Math.hypot(out.x - other.x, out.z)).toBeGreaterThan(0.75 - 1e-6);
+  });
+
+  test('is none for a creature in nobody, or when every way leads deeper', () => {
+    expect(wayOut(at(2, 0), [round(0, 0)], 0.5, () => at(3, 0))).toBeUndefined();
+    expect(wayOut(from, [round(0, 0)], 0.5, () => at(0.3, 0))).toBeUndefined();
+    expect(wayOut(from, [round(0, 0)], 0.5, () => from)).toBeUndefined();
+  });
 });
 
 test('only those who could be touched on the way matter', () => {

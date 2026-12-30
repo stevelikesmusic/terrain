@@ -105,16 +105,12 @@ export function wayOut(
 ): Place | undefined {
   const depth = (place: Place) =>
     Math.max(0, ...bodies.map((body) => body.room + room - far(place, partOf(place, body, room))));
-  let best: Place | undefined;
-  let least = depth(from) - HARDLY;
-  for (let i = 0; i < WAYS_OUT; i++) {
-    const turn = (2 * Math.PI * i) / WAYS_OUT;
-    const to = stepTo({ x: Math.sin(turn), z: Math.cos(turn) });
-    if (depth(to) >= least || entersBody(from, to, bodies, room)) continue;
-    best = to;
-    least = depth(to);
-  }
-  return best;
+  const isBetter = (to: Place) => Math.round((depth(from) - depth(to)) / HARDLY) > 0;
+  const ways = Array.from({ length: WAYS_OUT }, (_, i) => (2 * Math.PI * i) / WAYS_OUT)
+    .map((turn) => stepTo({ x: Math.sin(turn), z: Math.cos(turn) }))
+    .filter((to) => isBetter(to) && !entersBody(from, to, bodies, room));
+  const least = Math.min(...ways.map(depth));
+  return ways.find((to) => depth(to) === least);
 }
 
 const nearestAllowed = (from: Place, body: Body, room: number) =>
