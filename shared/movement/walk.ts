@@ -1,6 +1,6 @@
 import { nearestTrunk } from '../world/trunks.ts';
 import map from '../world/valley.json' with { type: 'json' };
-import { besideBodies, bodiesNear, entersBody, roundBodies } from './around-bodies.ts';
+import { besideBodies, bodiesNear, entersBody, roundBodies, wayOut } from './around-bodies.ts';
 import { outOfTrunk } from './around-trunks.ts';
 import type { Body } from './bodies-apart.ts';
 import type { BodySize } from './body-size.ts';
@@ -62,15 +62,24 @@ export function walk(
   for (let i = 0; i < pieces; i++) {
     const trunk = trunkBy(place, pace);
     const way = roundBodies(place, straight, near, trunk, { room, turnAsideMetres });
-    const next = {
-      x: place.x + (way.x * length) / pieces,
-      z: place.z + (way.z * length) / pieces,
-      heading: Math.atan2(way.x, way.z),
+    const at = place;
+    const stepTo = ({ x, z }: { x: number; z: number }) => {
+      const next = {
+        x: at.x + (x * length) / pieces,
+        z: at.z + (z * length) / pieces,
+        heading: Math.atan2(x, z),
+      };
+      return inside(besideBodies(at, next, near, room, limitOf(pace)), pace);
     };
-    const free = inside(besideBodies(place, next, near, room, limitOf(pace)), pace);
+    const free = stepTo(way);
+    const moved = (Math.hypot(free.x - at.x, free.z - at.z) * pieces) / length;
+    const isStuck = Math.round(moved) === 0;
+    // Something behind it, such as a trunk, may hold it in a body that has walked into it. Then it gets less than half as
+    // far as it would.
+    const next = isStuck ? (wayOut(at, near, room, stepTo) ?? free) : free;
     // Between things that leave no way through, it waits.
-    if (entersBody(place, free, near, room)) return place;
-    place = free;
+    if (entersBody(at, next, near, room)) return at;
+    place = next;
   }
   return place;
 }
