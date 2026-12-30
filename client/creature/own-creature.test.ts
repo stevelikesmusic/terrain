@@ -74,3 +74,18 @@ test('it goes softly to its best pose once that is found', () => {
   const farthest = Math.max(...pointsOf(body).map((p, i) => Math.abs(p - (quick[i] ?? 0))));
   expect(farthest).toBeLessThan(0.05);
 });
+
+test('it is drawn whole when its best pose is found before the first picture', () => {
+  const { become, show, update, body, settle } = creature();
+  become?.(strider);
+  settle();
+  show(you, new Map());
+  // No time has passed yet in the very first picture.
+  update?.({ ...frame, seconds: 0 });
+  const points = pointsOf(body);
+  expect(points.every(Number.isFinite)).toBe(true);
+  update?.({ ...frame, seconds: 0 });
+  expect(pointsOf(body)).toEqual(points);
+  const highest = Math.max(...points.filter((_, i) => i % 3 === 1));
+  expect(highest).toBeGreaterThan(0.5);
+});
