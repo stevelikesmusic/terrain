@@ -25,6 +25,11 @@ const NOTHING: Deed = { next: () => undefined };
 const TRIES = 200;
 
 export const bodyOf = ({ place, size }: Animal): Body => ({ ...place, ...size });
+/** The ground that others leave free for an animal: where it is, and where it would stop. */
+export const groundOf = (animal: Animal): Body[] => {
+  const { place, stopsAt, size } = animal;
+  return stopsAt === place ? [bodyOf(animal)] : [bodyOf(animal), { ...stopsAt, ...size }];
+};
 
 function begin(animal: Animal, activity: Activity, around: Around) {
   animal.activity = activity;
@@ -52,7 +57,17 @@ export class Herd {
       const { x, z } = this.#firmPlace(this.#spot, temper.togetherMetres);
       const place = { x, z, heading: 2 * Math.PI * chance() };
       const { size = NO_SIZE } = pace;
-      this.animals.push({ place, pace, size, speed: 0, turning: 0, deed: NOTHING });
+      this.animals.push({
+        place,
+        stopsAt: place,
+        pace,
+        size,
+        speed: 0,
+        covered: 0,
+        turning: 0,
+        slant: 0,
+        deed: NOTHING,
+      });
     }
   }
 
@@ -71,7 +86,7 @@ export class Herd {
         mates: mates.map(({ place }) => place),
         taken: mates.flatMap(({ deed }) => deed.goal ?? []),
         players,
-        bodies: [...mates.map(bodyOf), ...players, ...strangers],
+        bodies: [...mates.flatMap(groundOf), ...players, ...strangers],
         footing: this.#footing,
         chance: this.#chance,
       };

@@ -376,3 +376,53 @@ describe('at the edge of the valley', () => {
     },
   );
 });
+
+describe('a creature that someone has walked into, and that pushes on into them', () => {
+  /** Whether it stands still for good although pushing another way would get it at least a centimetre further out. */
+  const isHeld = (from: Place, way: number, bodies: Body[]) => {
+    const pushTo = (at: Place, to: number) =>
+      walk(at, { x: Math.sin(to), z: Math.cos(to), run: false }, pace, TICK, bodies);
+    const deepest = (at: Place) => Math.min(...bodies.map((body) => gap(at, body)));
+    const at = pushing(from, { x: Math.sin(way), z: Math.cos(way), run: false }, bodies, 30).at(
+      -1,
+    ) as Place;
+    const isStill = Math.max(...steps([at, pushTo(at, way)])) < 0.001;
+    if (!isStill || deepest(at) > -0.02) return false;
+    return COMPASS.some((other) => deepest(pushTo(at, other)) > deepest(at) + 0.01);
+  };
+  /** Bodies all round it at this distance, every way they can stand. */
+  const round = (place: Place, far: number, way: number) =>
+    COMPASS.map((heading) => ({
+      ...{ ...across, heading },
+      x: place.x + Math.sin(way) * far,
+      z: place.z + Math.cos(way) * far,
+    }));
+
+  test('is never held between two of them while there is a way out', () => {
+    const from = { x: 0, z: 0, heading: 0 };
+    const held = COMPASS.flatMap((side) =>
+      round(from, 0.6, 0).flatMap((one) =>
+        round(from, 0.6, side).flatMap((other) =>
+          COMPASS.filter((way) => isHeld(from, way, [one, other])),
+        ),
+      ),
+    );
+    expect(held).toEqual([]);
+  });
+
+  test('is never held against a tree while there is a way out', () => {
+    const trunk = nearestTrunk(0, -50, room) ?? nearestTrunk(-20, -50, room);
+    if (!trunk) throw new Error('no tree there');
+    const held = COMPASS.flatMap((side) => {
+      const from = {
+        x: trunk.x + Math.sin(side) * trunk.keep,
+        z: trunk.z + Math.cos(side) * trunk.keep,
+        heading: 0,
+      };
+      return COMPASS.flatMap((at) =>
+        round(from, 0.6, at).flatMap((body) => COMPASS.filter((way) => isHeld(from, way, [body]))),
+      );
+    });
+    expect(held).toEqual([]);
+  });
+});

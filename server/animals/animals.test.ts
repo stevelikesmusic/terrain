@@ -1,6 +1,6 @@
 import { isAllowed } from '@terrain/shared/biology/allowance.ts';
-import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
+import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { type Body, gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
 import { sizeOf } from '@terrain/shared/movement/body-size.ts';
@@ -56,6 +56,9 @@ const farFrom = (spot: { x: number; z: number }, places: Place[]) =>
   places.reduce<number[]>(([most = 0], place) => [Math.max(most, apart(place, spot))], []);
 const steps = (places: Place[]) =>
   places.slice(1).map((place, i) => apart(place, places[i] as Place));
+/** How much further, or less far, it goes in one tick than in the one before, at most. */
+const mostChange = (moves: number[]) =>
+  Math.max(...moves.slice(1).map((metres, i) => Math.abs(metres - (moves[i] as number))));
 const signedTurn = (a: Place, b: Place) =>
   Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading));
 const turnOf = (a: Place, b: Place) => Math.abs(signedTurn(a, b));
@@ -157,6 +160,29 @@ describe('left alone for ten minutes, animals', () => {
       expect(onTheSpot).toEqual([]);
     }
   });
+
+  // It takes rare moments to be held, such as with a trunk ahead and another animal behind. Some of these have them.
+  test.each([
+    [5, 6],
+    [7, 8],
+    [9, 10],
+    [11, 12],
+    [15, 20],
+    [23, 40],
+  ])(
+    'go just as gently in other valleys, where something is in their way (%i and %i)',
+    (...seeds) => {
+      const walk = pace.walkMetresPerSecond * TICK;
+      for (const places of seeds.flatMap((seed) => watch(valleyWithAnimals(seed), 10 * MINUTE))) {
+        const moves = steps(places);
+        const turns = places.slice(1).map((place, i) => turnOf(place, places[i] as Place));
+        expect(Math.max(...moves)).toBeLessThan(walk * 1.05);
+        expect(Math.max(...turns)).toBeLessThan(tuning.animals.turnSpeed * TICK * 1.05);
+        expect(mostChange(moves)).toBeLessThan(walk * 0.1);
+        expect(turns.filter((turn, i) => turn > 0.002 && (moves[i] as number) < 0.001)).toEqual([]);
+      }
+    },
+  );
 
   test('stay loosely together, without standing in each other', () => {
     for (const herd of days) {
@@ -300,6 +326,13 @@ describe('animals are solid', () => {
     }
   });
 
+  test('and slow down in time for each other, instead of stopping dead', () => {
+    const step = pace.walkMetresPerSecond * TICK;
+    for (const seed of [3, 4])
+      for (const places of watch(crowded(seed), 5 * MINUTE))
+        expect(mostChange(steps(places))).toBeLessThan(step * 0.1);
+  });
+
   test('to a player who stands among them: none walks into them or turns its head into them', () => {
     for (const seed of [1, 2, 3, 4]) {
       const animals = crowded(seed);
@@ -315,6 +348,28 @@ describe('animals are solid', () => {
         least = gaps.map((gap, n) => Math.max(gap, least[n] as number));
       }
     }
+  });
+
+  test('and one that a player has got into makes room at once, also in a crowd', () => {
+    const times: number[] = [];
+    for (let seed = 1; seed <= 24; seed++) {
+      const animals = crowded(seed);
+      watch(animals, MINUTE / 4);
+      // As on a slow link, where the animal hears of them late: they are in its side before it knows.
+      const { x, z, heading } = animals.seen()[seed % 10] as Place;
+      const you: Body = {
+        x: x + 0.3 * Math.cos(heading),
+        z: z - 0.3 * Math.sin(heading),
+        heading,
+        ...size,
+      };
+      const deepest = () => Math.min(...bodies(animals).map((one) => gapBetween(one, you)));
+      let ticks = 0;
+      for (; ticks < MINUTE && deepest() < -0.1; ticks++) tick(animals, [you]);
+      times.push(ticks * TICK);
+    }
+    // One that is hemmed in may take a little longer.
+    expect(times.reduce((sum, time) => sum + time, 0) / times.length).toBeLessThan(0.25);
   });
 
   test('and yet a player always gets by, also where water, trees and several of them are in the way', () => {

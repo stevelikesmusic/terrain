@@ -6,7 +6,7 @@ import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import type { Look, Seen } from '@terrain/shared/protocol/messages.ts';
 import { bodiesSeen } from '@terrain/shared/protocol/seen-bodies.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
-import { bodyOf, Herd } from './herd.ts';
+import { groundOf, Herd } from './herd.ts';
 import type { Kind } from './kinds.ts';
 
 interface AnimalOptions {
@@ -52,7 +52,7 @@ export class Animals {
     const all = players.map((player) => ({ ...NO_SIZE, ...player }));
     for (const herd of this.#herds) {
       const others = this.#herds.filter((one) => one !== herd);
-      const strangers = others.flatMap(({ animals }) => animals.map(bodyOf));
+      const strangers = others.flatMap(({ animals }) => animals.flatMap(groundOf));
       herd.tick(seconds, all, strangers);
     }
   }
