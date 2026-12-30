@@ -1,7 +1,7 @@
 {
   "map": { "metres": 32, "texels": 128, "memorySeconds": 6 },
   "presses": {
-    "spreadMetres": 0.15,
+    "spreadMetres": { "ground": 0.15, "body": 0.6 },
     "groundBelowMetres": 0.35,
     "bodyBelowMetres": 2,
     "weight": {

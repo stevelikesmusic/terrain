@@ -57,8 +57,9 @@ export function pressesOf({ object, volumes }: Toucher, speed: number): Press[] 
       layer,
       from: placed(volume.from),
       to: placed(volume.to),
-      fromRadius: volume.fromRadius + spreadMetres,
-      toRadius: volume.toRadius + spreadMetres,
+      // Leaves stand out from their plant, so a body meets them from further off than it treads on grass.
+      fromRadius: volume.fromRadius + spreadMetres[layer],
+      toRadius: volume.toRadius + spreadMetres[layer],
       weight,
     }));
   });
