@@ -1,5 +1,5 @@
-import type { Plant } from '@terrain/shared/world/plants.ts';
-import type { theValley } from '@terrain/shared/world/valley.ts';
+import type { Plant } from './plants.ts';
+import type { theValley } from './valley.ts';
 
 /** Dirt paths are only how the ground looks: nothing in the rules knows of them. */
 
