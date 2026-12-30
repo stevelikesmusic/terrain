@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { paceOf } from '@terrain/shared/biology/pace.ts';
+import { roomOf } from '@terrain/shared/movement/room.ts';
 import { readTuning } from '@terrain/shared/tuning/tuning.ts';
 import { createAdministrator } from './administrator.ts';
 import { createApp, listen } from './app.ts';
@@ -73,7 +74,12 @@ const app = createApp({
 const saveAll = openWorld(app, {
   ...tuning.connection,
   ...tuning.saving,
-  paceOf: (design) => paceOf(design, tuning),
+  // How a creature gets about: how fast, and how much room it needs between the trees.
+  paceOf: (design) => ({
+    ...paceOf(design, tuning),
+    roomMetres: roomOf(design, tuning.trunks),
+    turnAsideMetres: tuning.trunks.turnAsideMetres,
+  }),
   sky: tuning.sky,
   saves,
   signIn,
