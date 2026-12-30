@@ -86,9 +86,15 @@ test('grass lies flat where something stands on it, and stays up elsewhere', asy
   expect(await standing(page)).toBeGreaterThan(whole * 0.9);
 });
 
+/** Lower down, where grass that is only half laid still stands. */
+const HALFWAY = Array.from({ length: 60 }, (_, i): [number, number] => [80 + i * 4, 196]);
+const halfway = async (page: Page) =>
+  (await colorsAt(page, ...HALFWAY)).filter(({ red, green, blue }) => red + green + blue > 15)
+    .length;
+
 test('a small creature lays grass as flat as a large one', async ({ page }) => {
   await meadow(page, [0, -8]);
-  const underHeavy = await standing(page);
+  const underHeavy = await halfway(page);
   await meadow(page, [0, -8], 0.5);
-  expect(await standing(page)).toBeLessThanOrEqual(underHeavy + 2);
+  expect(await halfway(page)).toBeLessThanOrEqual(underHeavy + 2);
 });
