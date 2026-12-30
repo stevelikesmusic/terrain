@@ -400,6 +400,17 @@
   }
 }
 
+/* Leaves more room for the growth bar, and is still read aloud. */
+@media (orientation: portrait), (max-width: 700px) {
+  .back .more {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .growth {
+    left: calc(max(0.75rem, env(safe-area-inset-left)) + 6.25rem);
+  }
+}
+
 @media (orientation: portrait) {
   .tools {
     inset: auto max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
@@ -414,12 +425,6 @@
   }
   .growth {
     right: max(0.75rem, env(safe-area-inset-right));
-    left: calc(max(0.75rem, env(safe-area-inset-left)) + 6.25rem);
-  }
-  /* Leaves more room for the bar, and is still read aloud. */
-  .back .more {
-    position: absolute;
-    clip-path: inset(50%);
   }
   .zoom {
     inset: auto max(0.75rem, env(safe-area-inset-right))

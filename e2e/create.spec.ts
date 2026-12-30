@@ -95,6 +95,37 @@ test('a tail is pulled on its own, and the growth bar shows what that takes befo
   expect(await used(page)).toBe(before);
 });
 
+async function expectBarInSight(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await open(page);
+  const bar = await page.locator('.growth').boundingBox();
+  const track = await page.locator('.growth .track').boundingBox();
+  if (!bar || !track) throw new Error('There is no growth bar');
+  expect(track.width).toBeGreaterThan(80);
+  expect(Math.min(bar.x, bar.y)).toBeGreaterThanOrEqual(0);
+  expect(bar.x + bar.width).toBeLessThanOrEqual(width);
+  const boxes = await Promise.all(
+    (await page.locator('.card').all()).map((button) => button.boundingBox()),
+  );
+  const covered = boxes.filter(
+    (box) =>
+      box &&
+      box.x < bar.x + bar.width &&
+      box.x + box.width > bar.x &&
+      box.y < bar.y + bar.height &&
+      box.y + box.height > bar.y,
+  );
+  expect(boxes.length).toBeGreaterThan(10);
+  expect(covered).toEqual([]);
+}
+test('the growth bar is in sight and covers no button on a small phone', ({ page }) =>
+  expectBarInSight(page, 360, 640));
+test('the growth bar is in sight and covers no button on the smallest phone held sideways', ({
+  page,
+}) => expectBarInSight(page, 568, 320));
+test('the growth bar is in sight and covers no button in a large window', ({ page }) =>
+  expectBarInSight(page, 1280, 720));
+
 test('a head gets another style, which can be undone', async ({ page }) => {
   await open(page);
   await press(page, 'Head');

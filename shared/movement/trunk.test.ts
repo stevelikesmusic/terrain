@@ -5,7 +5,7 @@ import { change, partsOf, withoutParts } from '../testing/bodies.ts';
 import { strider, trundler } from '../testing/examples.ts';
 import { randomDesign } from '../testing/random-designs.ts';
 import { randomRuns } from '../testing/random-runs.ts';
-import { trunkAt } from './trunk.ts';
+import { mostTailWidth, trunkAt } from './trunk.ts';
 
 /** A straight round body without a tail: three segments, each 400 mm long and 200 mm wide, and a small head. */
 const straight = change(withoutParts(trundler, 'tail'), (d) => {
@@ -119,6 +119,48 @@ describe('the head and the tail', () => {
     const { from, to, fromRadius } = skull as NonNullable<typeof skull>;
     expect(to.y).toBe(from.y);
     expect(to.z - from.z + fromRadius).toBeCloseTo((head?.length ?? 0) / 1000, 9);
+  });
+
+  describe('a head', () => {
+    const skull = (head: object) => {
+      const design = change(straight, (d) => {
+        for (const part of partsOf(d, 'head')) Object.assign(part, head);
+      });
+      const found = trunkAt(design, 0, 0).volumes.find(({ of }) => of === 'head');
+      return found as NonNullable<typeof found>;
+    };
+
+    test('is as wide as the player made it, also when that is wider than it is long', () => {
+      expect(skull({ length: 300, width: 200 }).fromRadius).toBeCloseTo(0.1, 9);
+      expect(skull({ length: 200, width: 500 }).fromRadius).toBeCloseTo(0.25, 9);
+    });
+
+    test('has a front as small as the shorter of its two sizes', () => {
+      expect(skull({ length: 200, width: 500 }).toRadius).toBeCloseTo(0.07, 9);
+      expect(skull({ length: 500, width: 200 }).toRadius).toBeCloseTo(0.07, 9);
+    });
+
+    test('ends in a narrow snout when it is long, and reaches as far as a round one', () => {
+      const [round, long] = ['round', 'long'].map((style) =>
+        skull({ style, length: 300, width: 200 }),
+      ) as [ReturnType<typeof skull>, ReturnType<typeof skull>];
+      expect(round.snout).toBeCloseTo(round.toRadius, 9);
+      expect(long.toRadius).toBeLessThan(round.toRadius * 0.7);
+      expect([long.to.z, long.snout]).toEqual([round.to.z, round.snout]);
+    });
+  });
+
+  test('a tail is as thick as the player made it, up to the end of the back that it grows from', () => {
+    const root = (width: number) => {
+      const design = change(strider, (d) => {
+        for (const part of partsOf(d, 'tail')) part.width = width;
+      });
+      return trunkAt(design, 0, 2).volumes.find(({ of }) => of === 'tail')?.fromRadius ?? 0;
+    };
+    const most = mostTailWidth(strider);
+    expect(root(most - 50)).toBeCloseTo((most - 50) / 2000, 9);
+    expect(root(most)).toBeCloseTo(most / 2000, 9);
+    expect(root(most + 100)).toBeLessThan((most + 2) / 2000);
   });
 
   test('a tail hangs down behind a body that points up, and levels out towards its tip', () => {
