@@ -76,6 +76,8 @@ export class World {
     player.waiting = [];
     player.confirmed = 0;
     player.pace = pace ?? player.pace;
+    // A creature that was made wider may now reach into the trunk beside it.
+    player.place = inside(player.place, player.pace);
     return this.#welcome(id, player.pace);
   }
 
