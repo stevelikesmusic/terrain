@@ -38,16 +38,21 @@ export interface StandingBody {
   legs: StandingLeg[];
   carriedBy: 'legs' | 'belly';
   weightAt: Point;
+  /** How hard its back is, from 0 to 1. */
+  stiff: number;
 }
+
+/** How the pieces of a body are held, whatever they are made of. */
+type Held = Omit<StandingBody, 'stiff'>;
 
 /** Poses to try before settling for legs that touch. */
 const MOST_POSES = 24;
 export function standing(design: Design): StandingBody {
   const limbs = limbsOf(design);
   const stance = stanceOf(design);
-  return stance.carriedBy === 'legs'
-    ? onLegs(design, limbs, stance.poses)
-    : onBelly(design, limbs).body;
+  const held =
+    stance.carriedBy === 'legs' ? onLegs(design, limbs, stance.poses) : onBelly(design, limbs).body;
+  return { ...held, stiff: stiffnessOf(design) };
 }
 
 /**
@@ -56,14 +61,24 @@ export function standing(design: Design): StandingBody {
  */
 export function quickStanding(design: Design): StandingBody {
   const limbs = limbsOf(design);
+  return { ...quicklyHeld(design, limbs), stiff: stiffnessOf(design) };
+}
+
+function quicklyHeld(design: Design, limbs: Limb[]): Held {
   const stance = stanceOf(design);
   if (stance.carriedBy === 'belly') return onBelly(design, limbs, STEADY).body;
   const { tilt, height } = stance.poses[0] as Pose;
   return arrange(trunkAt(design, tilt, height), limbs, 'legs', STEADY).body;
 }
 
+/** How hard its back is, where long pieces count for more. */
+function stiffnessOf({ spine }: Design) {
+  const long = spine.reduce((sum, { length }) => sum + length, 0);
+  return spine.reduce((sum, { length, hardness }) => sum + length * hardness, 0) / long / 100;
+}
+
 /** The first pose in which no leg touches anything, or else the one in which they touch least. */
-function onLegs(design: Design, limbs: Limb[], poses: Pose[]): StandingBody {
+function onLegs(design: Design, limbs: Limb[], poses: Pose[]): Held {
   const longest = Math.max(...limbs.map(({ length }) => length));
   let best: Arranged | undefined;
   const tried: Pose[] = [];
@@ -95,7 +110,7 @@ function onBelly(design: Design, limbs: Limb[], holds = HOLDS): Arranged {
 }
 
 interface Arranged {
-  body: StandingBody;
+  body: Held;
   /** Metres that legs reach into something, all added up. */
   touching: number;
 }

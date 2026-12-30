@@ -1,57 +1,55 @@
-# Next task for `builder`: bodies that gallop, trot or hop
+# Next task for `builder`: creatures that wade, float and swim
 
 You build the creatures of Terrain. Your worktree is `terrain-own-walk`. Your last pull request is
-[88](https://github.com/stevelikesmusic/terrain/pull/88), three kinds of animals that notice you. Your handoff is in its comments: read it
-first. If `reviewer` or a failing check needs something on 88, that goes first. `leader` merges it.
+[91](https://github.com/stevelikesmusic/terrain/pull/91), two legs that run or hop. Your handoff is in its comments: read it first. If
+`reviewer` or a failing check needs something on 91, that goes first. `leader` merges it.
 
-**Why:** the user wants "different animations for running (ex. walking gate vs. galloping-like gate)". Today a run is a faster walk. The plan
-has this in J1 of the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md), and
-[How bodies move](../superpowers/specs/2026-12-29-body-movement.md) is the base to build on.
+**Why:** the user asked for "water collisions, the underwater view, and swimming". Today a creature walks along the riverbed as if the
+water weren't there. It's in J1 of the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). `builder-2` makes how the water
+looks, above and below, in [87](https://github.com/stevelikesmusic/terrain/pull/87). You make how creatures get about in it. Two pull
+requests, in this order.
 
-**Done when** a child can see from the running alone that a creature is built differently, and it looks natural.
+## First: the rules
+- **Wading:** the deeper the water on this body, the slower it goes. A tall creature wades where a small one swims.
+- **Floating and swimming:** once the water would carry it, the body floats at the surface and moves at its own `swimSpeed`
+  (`shared/biology/body.ts`). Any body can swim. From wading to swimming and back is gradual, with no jump in height or speed.
+- **The server decides**, by one shared rule that the device foresees with, as on land (`shared/movement/walk.ts`, and `waterAt` in
+  `shared/world/valley.ts`). Trunks, saplings, animals and the edge of the valley go on stopping a swimmer.
+- **Nobody gets stuck in the water.** Every body can get out again on some side of the river, the stream and each pond.
+- **How high a floating body lies** (your question): one shared function works it out from the place, the body and the water there, so the
+  server and every device get the same answer, and nothing new is sent or saved. A place stays `x`, `z` and heading. The bob and the lean
+  are only on the screen.
+- A saved creature that wakes on the riverbed comes up to the surface.
+- Animals go on staying out of the water. Their rules don't change, and one that runs away still never runs into it.
+- Numbers for balance go in the tuning files.
+- Until the second pull request, a swimmer simply floats along: its legs mustn't run on the spot.
 
-## What to make
-- **The body decides the style**, by its shape and by rules, not by a list of creatures:
-  - Four legs with a long, bendy back: a gallop. The back bends and stretches with it, and there's a moment with no foot on the ground.
-  - Four short legs or a stiff back: a trot, with opposite legs together.
-  - Two legs: a run with a short flight. Some bodies hop with both feet together, such as strong legs with a big tail behind.
-  - More than four legs: the wave of today, only quicker. Legless bodies go on slithering.
-- **From one rhythm to another is smooth.** Feet don't slide on the ground, legs don't cross over in a jerk, and speeding up or slowing down
-  in the middle of a change works too. At a walk, everything stays as it is.
-- Tail, neck and head follow the new rhythm, and the head stays steadier than the body.
-- **Animals use the same**, so frightened grazers gallop off. Nothing special for them.
-- It's only what the screen shows. The server's places and speeds don't change, and neither do the solid bodies that others bump into.
+It changes the server's rules, so say so in the pull request: `leader` reads it too.
 
-## Modular, a rule from the user
-A style is a small piece of its own, tested alone: which feet go when, and how the body moves with it. A new one fits in beside the others
-without changes to them. Swimming movement comes after this and should fit in the same way. Numbers to tune have names, in one place.
+## Then: how bodies swim
+Beside the gaits in `client/creature/gaits/`, each way to swim a small piece of its own:
+- With a long body or a tail that can push: a wave through the back and tail, faster with speed.
+- With legs: paddling, in turn. With no legs: the slither goes on, in the water.
+- In shallows the feet still walk on the ground, and lift off when the water carries the body. Change over smoothly, both ways.
+- Standing still, it floats: a slow bob, and small strokes. The head stays above the surface.
+- It's only what the screen shows.
 
 ## Checks
-- Tests first, for **real use cases** (rule 7 in CLAUDE.md): the first creature, a long-backed and a short-legged four-legged one, a hopper, a
-  six-legged and a legless one. Each starts, walks, runs, turns, stops, and goes up and down a slope. Add a few named edge cases that a child
-  could build or do. No sweeps over thousands of bodies.
-- Feet don't slide, no leg stretches past its reach, no foot sinks into the ground, and it's the same at 30, 60 and 120 frames a second.
-- Look at each of them in the game, frame by frame through a change of rhythm, and beside `main`.
-- Drawing must not cost clearly more for each body. Exact frame times wait until `leader` says the Mac is quiet.
-
-## In the pull request
-- A short film for each style, on a branch of its own, and steps with which the user can try it, with bodies that they can make in the creature
-  builder or start from. The user judges by eye, so list what to look at.
-- If it gets large, make it two: gallop and trot first, then two-legged running and hopping.
-
-## Left over from 75, only when `leader` writes "measure now"
-[Your handoff on 75](https://github.com/stevelikesmusic/terrain/pull/75#issuecomment-8218148404) has the commands:
-- Frame times in fixed places, old and new, in the description of 75 in place of the rough ones.
-- Whether the slow frames of 40 to 60 ms, seen with no animals on High, also come at the normal frame rate.
-- The herd at full speed for a few minutes.
-Keep `dist-before` and `dist-after` in `tmp-look/` until then.
+- Tests first, for **real use cases** (rule 7 in CLAUDE.md): a small, a tall and a legless creature going into the river, the stream and a pond,
+  across, and out again, walking and running. Add a few named edge cases a player could reach: joining in the water, stopping halfway,
+  swimming along a steep bank, meeting another player in the water. A slow link once: the device and the server agree, and nobody is
+  pulled back.
+- No sweeps over thousands of cases, and no test over 30 seconds on GitHub, which is four to five times slower than here.
+- Look at it in the game yourself, on High and Low. No exact speed tests until `leader` says the Mac is quiet.
+- Short films on a branch of its own, and steps with which the user can try it.
 
 ## Not in this task
-New speeds, stamina, jumping as a skill, sounds, dust, swimming, and the tails at trees and saplings (they wait for the later round on
-collisions).
+Diving down, running out of air, drowning, currents, fins as a part, splashes and ripples, fish, and sounds. Swimmers stay at the surface.
+
+## Left over from 75, only when `leader` writes "measure now"
+[Your handoff on 75](https://github.com/stevelikesmusic/terrain/pull/75#issuecomment-8218148404) has the commands: frame times in fixed
+places, the slow frames of 40 to 60 ms on High, and the herd at full speed. Keep `dist-before` and `dist-after` in `tmp-look/` until then.
 
 ## How
-Commit and push after each working step. Run the tests that touch your change here, and let GitHub run the full suites: a test may take 30
-seconds there, where it runs four to five times slower than here. The repository is public: no names of children, invites, addresses or
-personal folder paths in anything you post. Ask `reviewer` for each review, and message `leader` when a pull request is approved and green, or
-when you're blocked.
+Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in
+anything you post. Ask `reviewer` for each review, and message `leader` when a pull request is approved and green, or when you're blocked.

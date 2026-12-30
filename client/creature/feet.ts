@@ -1,6 +1,8 @@
 import type { Point } from '@terrain/shared/movement/point.ts';
 import type { Vector3 } from 'three/webgpu';
 import { type Foot, USUAL_LOAD } from './back.ts';
+import type { Gait, Stepping } from './gaits/gait.ts';
+import { Rhythm } from './gaits/rhythm.ts';
 import type { Going } from './going.ts';
 import { clamp, damp, mix, smooth, wrap } from './numbers.ts';
 
@@ -20,8 +22,6 @@ const ON_GROUND = { slow: 0.62, fast: 0.32 };
  * instead. Legs swing as pendulums do: the longer, the slower, with the root of their length.
  */
 const MOST_STEPS = { slow: 1.27, fast: 2.75 };
-/** How high a foot is lifted, as a share of the leg's length. */
-const LIFT = 0.22;
 /** It walks from this speed on, in metres a second. Slower than the second one, it has stopped, unless it is asked to go. */
 const GOES = 0.05;
 const STOPPED = 0.35;
@@ -34,6 +34,10 @@ const SHORTEST_SECONDS = 0.13;
 const OUT_OF_PLACE = 0.004;
 /** A foot on the ground is lifted early when its leg would have to be longer than this, as a share of its length. */
 const TOO_FAR = 0.99;
+/** How much of its round has to be over for a foot that is lifted early at a run to wait for the end of it. */
+const WAITS_FROM = 0.25;
+/** How fast it goes up and down in a leap at most, as a share of how fast its legs swing by themselves. */
+const LEAPS = 1.1;
 /** The furthest from its hip that a foot lands, on the same scale. */
 const REACHES = 0.97;
 /** How far a foot on the ground can be turned against its body, in radians. */
@@ -42,15 +46,13 @@ const MOST_TWIST = 0.7;
 const NEW_PLAN = 25;
 
 /** A leg that walks, in the creature's own space. */
-export interface WalkingLeg {
+export interface WalkingLeg extends Stepping {
   /** Where its hip and its ankle are when it stands. */
   hip: Point;
   ankle: Point;
   long: number;
   /** How far its hip can sink while it goes, so that its foot reaches further. */
   sinks: number;
-  /** Where in the rhythm its step begins, from 0 to 1. */
-  begins: number;
 }
 
 /** How the ground lies under a creature: which way is left and ahead along it. */
@@ -93,21 +95,26 @@ export class Feet {
   readonly #legs: WalkingLeg[];
   /** Of the shortest leg. */
   readonly #legLength: number;
+  /** The speed at which legs of that length swing by themselves, in metres a second. */
+  readonly #natural: number;
   /** Metres that a body can go on over a foot on the ground without lifting it. */
   readonly #mostUnder: number;
   readonly #feet: Placed[];
-  /** How many steps each leg has taken. */
-  #rhythm = 0;
+  readonly #rhythm: Rhythm;
   #isMoving = false;
   /** Metres that the body goes on while a foot is on the ground. */
   #far = 0;
   /** The share of the time that a foot is on the ground, and from 0, standing, to 1 for whole steps. */
   #onGround = 1;
   #effort = 0;
+  /** How high the body is in a leap now, in metres. */
+  #leap = 0;
 
-  constructor(legs: WalkingLeg[], going: Going, lie: Lie) {
+  constructor(legs: WalkingLeg[], run: Gait, going: Going, lie: Lie) {
     this.#legs = legs;
+    this.#rhythm = new Rhythm(legs, run);
     this.#legLength = Math.min(...legs.map(({ long }) => long));
+    this.#natural = Math.sqrt(9.81 * this.#legLength);
     this.#mostUnder = Math.max(2 * Math.min(...legs.map(roomOf)), LEAST_UNDER * this.#legLength);
     this.#feet = legs.map((leg) => ({
       spot: placeOf(leg.ankle, going, going.yaw, lie),
@@ -124,22 +131,33 @@ export class Feet {
     return this.#feet;
   }
 
+  /** How high the body is in a leap now, in metres. Feet in the air go up with it. */
+  get leap() {
+    return this.#leap;
+  }
+
   /** The load that feet share now. */
   get usualLoad() {
     return mix(1, this.#onGround, this.#effort) * USUAL_LOAD;
+  }
+
+  /** How far the back moves with the steps now, and how far it is curled up. */
+  get rhythm(): Pick<Rhythm, 'moves' | 'curl' | 'running'> {
+    return this.#rhythm;
   }
 
   /** What each foot does to the back: from half a step ahead to half a step behind, and back through the air. */
   get pressed(): Foot[] {
     const [far, down] = [this.#far / this.#legLength, this.#onGround];
     return this.#feet.map(({ load }, i) => {
-      const { now } = this.#turnOf(i);
+      const { now } = this.#rhythm.turnOf(i);
       const inAir = (now - down) / (1 - down);
       return { load, ahead: far * (now < down ? 0.5 - now / down : smooth(0, 1, inAir) - 0.5) };
     });
   }
 
-  go(seconds: number, going: Going, lie: Lie) {
+  /** Lets a short time pass. `hips` is where the back holds each hip now. */
+  go(seconds: number, going: Going, lie: Lie, hips: readonly Point[]) {
     const fastest = this.#fastest(going, lie);
     const isAsked = going.goalSpeed > GOES || Math.abs(going.goalYaw - going.yaw) > TURNS;
     const isMoving = fastest > STOPPED || (isAsked && fastest > GOES);
@@ -147,32 +165,39 @@ export class Feet {
     const down = this.#onGround;
     // The first feet are lifted at once. Those that would be in the air already wait for their next turn.
     if (isMoving && !this.#isMoving) {
-      this.#rhythm = Math.ceil(this.#rhythm) + down;
+      this.#rhythm.begin(down);
       this.#feet.forEach((foot, i) => {
-        const { round, now } = this.#turnOf(i);
+        const { round, now } = this.#rhythm.turnOf(i);
         foot.round = now > down + 0.01 ? round : round - 1;
       });
     }
     this.#isMoving = isMoving;
-    if (isMoving) this.#rhythm += often * seconds;
+    this.#rhythm.go(seconds, isMoving ? often : 0, going.speed / this.#natural);
+    // A foot that is still on the ground holds the body back.
+    const flies = isMoving && this.#feet.every(({ swing }) => swing);
+    const leap = flies ? this.#rhythm.leap(down) * this.#legLength * this.#effort : 0;
+    // One that begins or ends out of the rhythm, such as at a stop, does it no quicker than any other.
+    const most = LEAPS * this.#natural * seconds;
+    this.#leap += clamp(leap - this.#leap, -most, most);
     const goHome = isMoving ? [] : this.#outOfPlace(going, lie);
 
     this.#feet.forEach((foot, i) => {
-      const { round, now } = this.#turnOf(i);
+      const { round, now } = this.#rhythm.turnOf(i);
+      const hip = this.#hipOf(i, hips[i] as Point);
       if (!foot.swing) {
         const isDue = isMoving && now >= down && foot.round < round;
-        if (isDue || goHome.includes(i) || (isMoving && this.#isTooFar(i, going, lie)))
-          this.#lift(foot, isDue, round);
+        if (isDue || goHome.includes(i) || (isMoving && this.#isTooFar(i, going, lie, hip)))
+          this.#lift(foot, isDue || (isMoving && this.#isNearlyDue(now)), round);
       }
       const { swing } = foot;
       if (swing) {
         const inRhythm = isMoving && swing.inRhythm;
-        const left = foot.round === round ? (1 - now) / often : 0;
+        const left = foot.round === round ? (1 - now) / this.#rhythm.oftenOf(i) : 0;
         const least = (inRhythm ? SHORTEST_SECONDS : HOME_SECONDS) * (1 - swing.done);
         this.#swing(foot, i, seconds, {
-          ...{ going, lie, isMoving },
+          ...{ going, lie, isMoving, hip },
           landsIn: Math.max(inRhythm ? left : 0, least),
-          downSeconds: isMoving ? down / often : 0,
+          downSeconds: isMoving ? down / this.#rhythm.oftenOf(i) : 0,
         });
       }
       const pressed = now < down ? Math.sin((Math.PI * now) / down) : 0;
@@ -180,13 +205,6 @@ export class Feet {
       foot.load = damp(foot.load, isMoving ? stepping : USUAL_LOAD, 60, seconds);
       foot.yaw = going.yaw + clamp(wrap(foot.yaw - going.yaw), -MOST_TWIST, MOST_TWIST);
     });
-  }
-
-  /** The round of the rhythm that a leg is in, and how much of it is over. */
-  #turnOf(i: number) {
-    const all = this.#rhythm + (this.#legs[i] as WalkingLeg).begins;
-    const round = Math.floor(all);
-    return { round, now: all - round };
   }
 
   /** The speed of the foot's place that goes fastest. In a turn, that is one on the outside. */
@@ -214,7 +232,8 @@ export class Feet {
     if (far === 0) return 0;
     // Under a body that goes on, a foot on the ground falls behind exactly as fast.
     const wished = (this.#onGround * speed) / far;
-    const most = mix(MOST_STEPS.slow, MOST_STEPS.fast, stride) / Math.sqrt(length);
+    const quick = mix(MOST_STEPS.slow, MOST_STEPS.fast, stride) / Math.sqrt(length);
+    const most = quick * this.#rhythm.moves.often;
     const often = Math.min(wished, most);
     this.#onGround *= often / wished;
     return often;
@@ -239,12 +258,25 @@ export class Feet {
     return placeOf((this.#legs[i] as WalkingLeg).ankle, going.goal, going.goalYaw, lie);
   }
 
-  #isTooFar(i: number, going: Going, lie: Lie) {
-    const { hip, ankle, long, sinks } = this.#legs[i] as WalkingLeg;
+  /** Whether a foot that a run lifts early can wait for its turn to come down. If that is far off, it takes a quick step. */
+  #isNearlyDue(now: number) {
+    return this.#rhythm.running > 0 && now > WAITS_FROM;
+  }
+
+  #isTooFar(i: number, going: Going, lie: Lie, hip: Point) {
+    const { ankle, long, sinks } = this.#legs[i] as WalkingLeg;
     const { spot } = this.#feet[i] as Placed;
     const above = placeOf(hip, going, going.yaw, lie);
     const across = Math.hypot(spot.x - above.x, spot.z - above.z);
     return Math.hypot(across, hip.y - sinks - ankle.y) > long * TOO_FAR;
+  }
+
+  /** Where a hip is for its foot to reach out from. At a run, the back moves it up and down too far to be left out. */
+  #hipOf(i: number, held: Point): Point {
+    const { hip } = this.#legs[i] as WalkingLeg;
+    const { running } = this.#rhythm;
+    if (running === 0) return hip;
+    return { x: hip.x, y: mix(hip.y, held.y, running), z: mix(hip.z, held.z, running) };
   }
 
   #lift(foot: Placed, inRhythm: boolean, round: number) {
@@ -259,9 +291,16 @@ export class Feet {
     foot: Placed,
     i: number,
     seconds: number,
-    how: { going: Going; lie: Lie; isMoving: boolean; landsIn: number; downSeconds: number },
+    how: {
+      going: Going;
+      lie: Lie;
+      hip: Point;
+      isMoving: boolean;
+      landsIn: number;
+      downSeconds: number;
+    },
   ) {
-    const { going, lie, isMoving, landsIn, downSeconds } = how;
+    const { going, lie, hip, isMoving, landsIn, downSeconds } = how;
     const leg = this.#legs[i] as WalkingLeg;
     const swing = foot.swing as Swing;
     const lands = landsIn <= seconds;
@@ -271,7 +310,7 @@ export class Feet {
     const middle = going.after(left + downSeconds / 2);
     const yaw = isMoving ? middle.yaw : going.goalYaw;
     const wished = isMoving
-      ? withinReach(leg, placeOf(leg.ankle, middle, yaw, lie), going.after(left), lie)
+      ? withinReach({ ...leg, hip }, placeOf(leg.ankle, middle, yaw, lie), going.after(left), lie)
       : this.#rests(i, going, lie);
 
     const { from, off } = swing;
@@ -291,7 +330,8 @@ export class Feet {
     const far = Math.hypot(wished.x - from.x, wished.z - from.z) / leg.long;
     const effort = Math.min(1, Math.max(far * 3, isMoving ? this.#effort : 0));
     swing.high = swing.high === 0 ? effort : damp(swing.high, effort, 12, seconds);
-    foot.lift = lands ? 0 : Math.sin(Math.PI * swing.done) * LIFT * leg.long * swing.high;
+    const lift = Math.sin(Math.PI * swing.done) * this.#rhythm.moves.lifts * leg.long * swing.high;
+    foot.lift = lands ? 0 : lift + this.#leap;
     if (lands) foot.swing = undefined;
   }
 }
