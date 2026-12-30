@@ -305,6 +305,9 @@ Then come natural movement and the skin, and the rest of this list.
 - **Plants stay when you reach them** (approved by the user, December 30, 2026), right after the tree trunks. Nothing beside or
   behind your creature is cleared, and low plants never are. A tree that hides your creature fades to partly see-through, and the
   camera never moves because of a plant. The user tries this before the next part starts.
+- **From the user's try-out** (December 30, 2026): the plants, trunks and first animals feel good. Plants with big leaves thin out like
+  bushes too. Creatures and animals no longer pass through each other, and nobody can be trapped. Tails and long bodies bend round
+  trunks. Saplings give way under a creature and spring back, rather than stopping it.
 - **The world responds to creatures** (approved by the user, December 30, 2026), right after that. Grass and small plants part and lie down under a body or a foot, and rise again after it. A legless body
   leaves a trail for a moment, and no grass shows through it. Leaves and bushes stir when a creature brushes past, and saplings
   spring back. Ripples in water, falling leaves and rustling come later.
