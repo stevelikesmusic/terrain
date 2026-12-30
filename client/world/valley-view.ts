@@ -12,6 +12,7 @@ import {
 import {
   attribute,
   cameraPosition,
+  float,
   mix,
   normalize,
   positionWorld,
@@ -60,17 +61,18 @@ function underside(calm: boolean): MeshBasicNodeMaterial {
   });
   // Ripples, which show where the surface is.
   const { x, z } = positionWorld;
+  const moved = calm ? float(0) : time;
   const ripple = sin(
     x
       .mul(2.3)
       .add(sin(z.mul(1.1)).mul(2))
-      .add(time),
+      .add(moved),
   ).mul(
     sin(
       z
         .mul(1.9)
         .add(sin(x.mul(0.7)).mul(2))
-        .sub(time.mul(0.8)),
+        .sub(moved.mul(0.8)),
     ),
   );
   material.colorNode = waterAir.surface.mul(ripple.mul(ripples).add(1));
@@ -80,7 +82,10 @@ function underside(calm: boolean): MeshBasicNodeMaterial {
 }
 
 /** The ground and water of the valley. */
-export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
+export function valleyView(
+  valley: ReturnType<typeof theValley>,
+  { calm }: { calm: boolean },
+): ScenePart {
   const ground = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
   const surfaces = new MeshStandardNodeMaterial({
     vertexColors: true,
@@ -88,7 +93,7 @@ export function valleyView(valley: ReturnType<typeof theValley>): ScenePart {
     transparent: true,
   });
   surfaces.opacityNode = attribute('opacity', 'float');
-  const fromBelow = underside();
+  const fromBelow = underside(calm);
   const undersides = new Group();
   undersides.visible = false;
   const addWater = (surface: Triangles & { opacities: Float32Array }) => {

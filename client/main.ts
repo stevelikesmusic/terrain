@@ -66,7 +66,7 @@ async function openGame() {
     settings,
     [
       skyView(settings.skyHeldAt, walking.sky, (place) => depthUnder(valley, place)),
-      valleyView(valley),
+      valleyView(valley, { calm }),
       plantsView(valley, creatures.yours, {
         calm,
         touchers: () => [...(creatures.inPicture?.() ?? []), ...(animals?.inPicture() ?? [])],
