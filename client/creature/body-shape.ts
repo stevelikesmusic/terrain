@@ -263,7 +263,7 @@ interface Knot {
   part: LitPart;
 }
 
-const MANY_PIECES = 9;
+const MANY_PIECES = 8;
 
 /** Rings from the tip of the tail, over the back, to the front of the head. */
 function backbone(trunk: Volume[], steps: Fineness['trunk']): { rings: Ring[]; parts: LitPart[] } {
