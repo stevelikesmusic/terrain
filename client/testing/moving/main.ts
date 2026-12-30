@@ -1,10 +1,12 @@
 /**
  * A page for watching very different bodies move side by side: standing, walking, turning, running, turning round and
- * stopping. It is only there in `pnpm dev`, and never part of the built game. `?body=2` shows only the second, and
- * `?calm` is with reduced motion. With `?film`, time stands still until `window.film(seconds)` is called.
+ * stopping, each at its own pace. It is only there in `pnpm dev`, and never part of the built game. `?body=2` shows only
+ * the second, `?body=1,12` those two, `?slope` is on a hillside, and `?calm` is with reduced motion. With `?film`, time stands still until `window.film(seconds)` is called.
  */
 import { starter } from '@terrain/shared/design/starter.ts';
+import { paceOf } from '@terrain/shared/biology/pace.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
+import { tuning } from '@terrain/shared/testing/bodies.ts';
 import {
   Color,
   DirectionalLight,
@@ -13,6 +15,7 @@ import {
   Mesh,
   MeshStandardNodeMaterial,
   PlaneGeometry,
+  Vector3,
 } from 'three/webgpu';
 import { BodyView } from '../../creature/body-view.ts';
 import { boundsOf } from '../../creature/bounds.ts';
@@ -28,7 +31,6 @@ declare global {
 }
 
 const settings = new URLSearchParams(location.search);
-const PACE = { walkMetresPerSecond: 3, runMetresPerSecond: 8 };
 const TICK = 1 / 60;
 /** Seconds, which way, and whether it runs. */
 const COURSE: [number, number | undefined, boolean][] = [
@@ -44,8 +46,12 @@ const COURSE: [number, number | undefined, boolean][] = [
 ];
 const chosen = settings.get('body');
 const designs =
-  chosen === null ? different.slice(0, 5) : [different[Number(chosen) - 1] ?? starter];
+  chosen === null
+    ? different.slice(0, 5)
+    : chosen.split(',').map((number) => different[Number(number) - 1] ?? starter);
 const APART = 2.8;
+const UP = new Vector3(0, 1, 0);
+const SLANT = new Vector3(0.1, 1, -0.3).normalize();
 
 const bodies = designs.map((design, i) => {
   const pose = standing(design);
@@ -54,14 +60,22 @@ const bodies = designs.map((design, i) => {
     design,
     view: new BodyView('high'),
     stroll: new Stroll(pose, { calm: settings.has('calm') }),
-    aside: (i - (designs.length - 1) / 2) * APART,
+    pace: paceOf(design, tuning),
+    place: { x: (i - (designs.length - 1) / 2) * APART, z: 0, heading: 0 } as Place,
     long: front - back,
     high: top,
   };
 });
 let time = 0;
-let place: Place = { x: 0, z: 0, heading: 0 };
-const flat = () => ({ height: 0 });
+const isSloping = settings.has('slope');
+const groundAt = (x: number, z: number) => ({ height: isSloping ? 0.3 * z - 0.1 * x : 0 });
+/** The middle of them all, which the camera follows. */
+const middle = () => {
+  const mean = (of: (place: Place) => number) =>
+    bodies.reduce((sum, { place }) => sum + of(place), 0) / bodies.length;
+  const [x, z] = [mean((place) => place.x), mean((place) => place.z)];
+  return { x, z, y: groundAt(x, z).height };
+};
 
 /** What the course asks for at this time. It starts again when it is over. */
 function askedAt(time: number) {
@@ -82,9 +96,11 @@ function pass(seconds: number) {
       heading === undefined
         ? { x: 0, z: 0, run }
         : { x: Math.sin(heading), z: Math.cos(heading), run };
-    place = walk(place, push, PACE, TICK);
     time += TICK;
-    for (const { stroll, aside } of bodies) stroll.go(TICK, { ...place, x: place.x + aside }, flat);
+    for (const body of bodies) {
+      body.place = walk(body.place, push, body.pace, TICK);
+      body.stroll.go(TICK, body.place, groundAt);
+    }
   }
   for (const { stroll, view, design } of bodies) {
     view.object.position.copy(stroll.at);
@@ -105,7 +121,8 @@ function herd(): ScenePart {
         new PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
         (x + z) % 2 === 0 ? light : dark,
       );
-      check.position.set(x * 2, 0, z * 2);
+      check.position.set(x * 2, groundAt(x * 2, z * 2).height, z * 2);
+      if (isSloping) check.quaternion.setFromUnitVectors(UP, SLANT);
       check.receiveShadow = true;
       checks.add(check);
     }
@@ -124,15 +141,18 @@ function herd(): ScenePart {
     },
     update() {
       // The ground goes along, in whole squares, so that it never ends.
-      checks.position.set(Math.round(place.x / 4) * 4, 0, Math.round(place.z / 4) * 4);
-      sun.target.position.set(place.x, 0, place.z);
-      sun.position.set(place.x - 8, 20, place.z + 6);
+      const { x, y, z } = middle();
+      const [squareX, squareZ] = [Math.round(x / 4) * 4, Math.round(z / 4) * 4];
+      checks.position.set(squareX, groundAt(squareX, squareZ).height, squareZ);
+      sun.target.position.set(x, y, z);
+      sun.position.set(x - 8, y + 20, z + 6);
     },
   };
 }
 
 const [first] = bodies;
-const wide = bodies.length > 1 ? 11 : 0.4 + (first?.long ?? 1) + (first?.high ?? 1);
+const wide =
+  bodies.length > 1 ? 1 + 2 * bodies.length : 0.4 + (first?.long ?? 1) + (first?.high ?? 1);
 let angle = Number(settings.get('angle') ?? 0.9);
 let height = 0.35;
 let away = wide;
@@ -159,13 +179,14 @@ await openView(
         waiting -= ticks * TICK;
         pass(ticks * TICK);
       }
+      const { x, y, z } = middle();
       const across = Math.cos(height) * away;
       camera.position.set(
-        place.x + Math.sin(angle) * across,
-        Math.sin(height) * away + 0.4,
-        place.z + Math.cos(angle) * across,
+        x + Math.sin(angle) * across,
+        y + Math.sin(height) * away + 0.4,
+        z + Math.cos(angle) * across,
       );
-      camera.lookAt(place.x, 0.5, place.z);
+      camera.lookAt(x, y + 0.5, z);
       return 0;
     },
     onFrame() {},

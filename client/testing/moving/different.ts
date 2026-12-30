@@ -2,7 +2,7 @@ import type { Design, Part } from '@terrain/shared/design/format.ts';
 import { nearestValid } from '@terrain/shared/design/nearest.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { change, partsOf, withoutParts } from '@terrain/shared/testing/bodies.ts';
-import { ribbon, trundler } from '@terrain/shared/testing/examples.ts';
+import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
 
 const painted = (design: Design, base: string) =>
   nearestValid(change(design, (d) => void Object.assign(d.color, { base }))).design;
@@ -45,8 +45,8 @@ const withEnds = (head: object, tail: object) =>
   });
 
 /**
- * Bodies as different as the builder can make them. Three have no legs, and two a very large rear end. The last three
- * have the longest tail, the biggest head, and a long, thin head.
+ * Bodies as different as the builder can make them. Three have no legs, and two a very large rear end. Then come the
+ * longest tail, the biggest head, and a long, thin head, and last those on two, six and eight legs.
  */
 export const different = [
   starter,
@@ -60,4 +60,7 @@ export const different = [
   painted(withEnds({}, { length: 2500, width: 230 }), '#5cc3e8'),
   painted(withEnds({ length: 600, width: 500 }, {}), '#b5cf3f'),
   painted(withEnds({ style: 'long', length: 600, width: 260 }, {}), '#9a6a42'),
+  strider,
+  trundler,
+  painted(eightLegs, '#d98a2b'),
 ];
