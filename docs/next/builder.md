@@ -3,13 +3,14 @@
 You build the creatures of Terrain. Your worktree is `terrain-own-walk`. In the game so far: four grazers that wander, graze and rest
 ([73](https://github.com/stevelikesmusic/terrain/pull/73)), cheaper bodies ([75](https://github.com/stevelikesmusic/terrain/pull/75)), and
 animals that are solid ([77](https://github.com/stevelikesmusic/terrain/pull/77)). Your handoff is
-[in the comments of 80](https://github.com/stevelikesmusic/terrain/pull/80#issuecomment-8223864209).
+[in the comments of 83](https://github.com/stevelikesmusic/terrain/pull/83#issuecomment-8224530579).
 
-**First, what is still open:** [79](https://github.com/stevelikesmusic/terrain/pull/79) (the browser test for animals) and
-[80](https://github.com/stevelikesmusic/terrain/pull/80) (tails and long bodies bend round trunks). If `reviewer` asks for changes in
-either, make those before anything else. `leader` merges them.
-
-[81](https://github.com/stevelikesmusic/terrain/pull/81) (nobody is held between a tree and an animal on a slow link) counts among these.
+**First, what is still open.** If `reviewer` asks for changes, make them before anything else, in this order. `leader` merges them.
+- [83](https://github.com/stevelikesmusic/terrain/pull/83): a player at the edge of the valley loses their place. Urgent.
+- [81](https://github.com/stevelikesmusic/terrain/pull/81): nobody is held between a tree and an animal on a slow link. Approved, and read by
+  `leader`. Once 83 is merged, bring main in: they conflict in `around-bodies.test.ts`, so keep the tests of both. Then tell `leader`.
+- [80](https://github.com/stevelikesmusic/terrain/pull/80): tails bend round trunks. The user wants to move on from it, so no more polishing. What
+  isn't perfect waits for a later round on collisions.
 
 **Then a small pull request, before the new kinds: animals never stop dead.** `builder-2`'s solid saplings wait for it. `going.ts` sets the
 speed to 0 at once when an animal has no way on, for example with a trunk ahead and a mate behind. The test "never jump, spin on the spot,
