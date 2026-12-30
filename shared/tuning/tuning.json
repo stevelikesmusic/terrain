@@ -1325,6 +1325,60 @@
       "min": 0.2,
       "max": 1,
       "about": "How fast an animal steps aside, as a share of its walk."
+    },
+    "briskness": {
+      "value": 2,
+      "min": 1,
+      "max": 5,
+      "about": "A frightened animal turns, starts and stops this many times quicker than a calm one."
+    },
+    "calmMetresPerSecond": {
+      "value": 4,
+      "min": 1,
+      "max": 12,
+      "about": "Someone who comes at an animal no faster than this never frightens it. The first creature walks at 3 and runs at 8."
+    },
+    "stillMetresPerSecond": {
+      "value": 0.3,
+      "min": 0.05,
+      "max": 2,
+      "about": "Someone slower than this counts as standing still."
+    },
+    "alarmSeconds": {
+      "value": 0.4,
+      "min": 0.05,
+      "max": 5,
+      "about": "About how long it takes until the others of a group run too when one of them runs."
+    },
+    "fleeSeconds": {
+      "value": 8,
+      "min": 2,
+      "max": 30,
+      "about": "An animal runs for this long at most, however long someone runs after it. It never gets exhausted."
+    },
+    "braveSeconds": {
+      "value": 20,
+      "min": 5,
+      "max": 300,
+      "about": "After that it isn't frightened for this long, and only steps aside."
+    },
+    "usedToSeconds": {
+      "value": 14,
+      "min": 2,
+      "max": 300,
+      "about": "An animal that has looked at someone near it goes on with what it did for about this long before it looks up again."
+    },
+    "trustsAfterSeconds": {
+      "value": 2.5,
+      "min": 0.5,
+      "max": 30,
+      "about": "A curious animal comes closer to someone who has stood still for this long."
+    },
+    "boredSeconds": {
+      "value": 30,
+      "min": 5,
+      "max": 600,
+      "about": "About how long a curious animal has seen enough before it comes closer again."
     }
   },
   "grazers": {
@@ -1381,6 +1435,262 @@
       "min": 0.1,
       "max": 1,
       "about": "How fast they wander, as a share of their walk."
+    },
+    "roomMetres": {
+      "value": 0,
+      "min": 0,
+      "max": 3,
+      "about": "So much more room than other animals they keep to each other and to players, since their bodies are bigger."
+    },
+    "noticeMetres": {
+      "value": 14,
+      "min": 2,
+      "max": 40,
+      "about": "They look up at a player who is nearer than this."
+    },
+    "watchSeconds": {
+      "value": 4,
+      "min": 0.5,
+      "max": 30,
+      "about": "About how long they look at a player before they go on with what they did."
+    },
+    "startleSeconds": {
+      "value": 3.2,
+      "min": 0,
+      "max": 6,
+      "about": "How shy they are. They run from someone who comes at them faster than is calm, from this many metres away for each metre a second above that. At 0 they never run."
+    },
+    "fleeShare": {
+      "value": 2.5,
+      "min": 1,
+      "max": 4,
+      "about": "How fast they run away, as a share of their walk. Never faster than their body can run."
+    },
+    "fleeMetres": {
+      "value": 20,
+      "min": 4,
+      "max": 40,
+      "about": "Once they are this far from who frightened them, they stop and look back."
+    },
+    "calmSeconds": {
+      "value": 6,
+      "min": 1,
+      "max": 60,
+      "about": "About how long they stand and look before they are calm again."
+    },
+    "curiousMetres": {
+      "value": 0,
+      "min": 0,
+      "max": 10,
+      "about": "They come this near to someone who stands still. At 0 they aren't curious."
+    }
+  },
+  "plodders": {
+    "groupSize": {
+      "value": 3,
+      "min": 1,
+      "max": 8,
+      "about": "How many of them live together."
+    },
+    "homeMetres": {
+      "value": 18,
+      "min": 5,
+      "max": 60,
+      "about": "How far from the middle of their home they go."
+    },
+    "togetherMetres": {
+      "value": 7,
+      "min": 2,
+      "max": 20,
+      "about": "How far from each other they spread while they graze."
+    },
+    "staySeconds": {
+      "value": 120,
+      "min": 10,
+      "max": 600,
+      "about": "About how long the group stays at one spot before it goes to another."
+    },
+    "grazeSeconds": {
+      "value": 24,
+      "min": 3,
+      "max": 120,
+      "about": "About how long one of them grazes at a time."
+    },
+    "mouthfulSeconds": {
+      "value": 9,
+      "min": 1,
+      "max": 60,
+      "about": "About how long one eats in one place before it steps on."
+    },
+    "stepMetres": {
+      "value": 0.8,
+      "min": 0.2,
+      "max": 5,
+      "about": "How far it steps on to its next mouthful."
+    },
+    "restSeconds": {
+      "value": 30,
+      "min": 3,
+      "max": 300,
+      "about": "About how long one of them rests at a time."
+    },
+    "strollShare": {
+      "value": 0.25,
+      "min": 0.1,
+      "max": 1,
+      "about": "How fast they wander, as a share of their walk."
+    },
+    "roomMetres": {
+      "value": 0.5,
+      "min": 0,
+      "max": 3,
+      "about": "So much more room than other animals they keep to each other and to players, since their bodies are bigger."
+    },
+    "noticeMetres": {
+      "value": 7,
+      "min": 2,
+      "max": 40,
+      "about": "They look up at a player who is nearer than this."
+    },
+    "watchSeconds": {
+      "value": 3,
+      "min": 0.5,
+      "max": 30,
+      "about": "About how long they look at a player before they go on with what they did."
+    },
+    "startleSeconds": {
+      "value": 0.2,
+      "min": 0,
+      "max": 6,
+      "about": "How shy they are. They run from someone who comes at them faster than is calm, from this many metres away for each metre a second above that. At 0 they never run."
+    },
+    "fleeShare": {
+      "value": 1.1,
+      "min": 1,
+      "max": 4,
+      "about": "How fast they run away, as a share of their walk. Never faster than their body can run."
+    },
+    "fleeMetres": {
+      "value": 8,
+      "min": 4,
+      "max": 40,
+      "about": "Once they are this far from who frightened them, they stop and look back."
+    },
+    "calmSeconds": {
+      "value": 4,
+      "min": 1,
+      "max": 60,
+      "about": "About how long they stand and look before they are calm again."
+    },
+    "curiousMetres": {
+      "value": 0,
+      "min": 0,
+      "max": 10,
+      "about": "They come this near to someone who stands still. At 0 they aren't curious."
+    }
+  },
+  "peepers": {
+    "groupSize": {
+      "value": 5,
+      "min": 1,
+      "max": 8,
+      "about": "How many of them live together."
+    },
+    "homeMetres": {
+      "value": 14,
+      "min": 5,
+      "max": 60,
+      "about": "How far from the middle of their home they go."
+    },
+    "togetherMetres": {
+      "value": 5,
+      "min": 2,
+      "max": 20,
+      "about": "How far from each other they spread while they graze."
+    },
+    "staySeconds": {
+      "value": 50,
+      "min": 10,
+      "max": 600,
+      "about": "About how long the group stays at one spot before it goes to another."
+    },
+    "grazeSeconds": {
+      "value": 8,
+      "min": 3,
+      "max": 120,
+      "about": "About how long one of them grazes at a time."
+    },
+    "mouthfulSeconds": {
+      "value": 3.5,
+      "min": 1,
+      "max": 60,
+      "about": "About how long one eats in one place before it steps on."
+    },
+    "stepMetres": {
+      "value": 0.6,
+      "min": 0.2,
+      "max": 5,
+      "about": "How far it steps on to its next mouthful."
+    },
+    "restSeconds": {
+      "value": 9,
+      "min": 3,
+      "max": 300,
+      "about": "About how long one of them rests at a time."
+    },
+    "strollShare": {
+      "value": 0.55,
+      "min": 0.1,
+      "max": 1,
+      "about": "How fast they wander, as a share of their walk."
+    },
+    "roomMetres": {
+      "value": 0,
+      "min": 0,
+      "max": 3,
+      "about": "So much more room than other animals they keep to each other and to players, since their bodies are bigger."
+    },
+    "noticeMetres": {
+      "value": 11,
+      "min": 2,
+      "max": 40,
+      "about": "They look up at a player who is nearer than this."
+    },
+    "watchSeconds": {
+      "value": 3,
+      "min": 0.5,
+      "max": 30,
+      "about": "About how long they look at a player before they go on with what they did."
+    },
+    "startleSeconds": {
+      "value": 1.2,
+      "min": 0,
+      "max": 6,
+      "about": "How shy they are. They run from someone who comes at them faster than is calm, from this many metres away for each metre a second above that. At 0 they never run."
+    },
+    "fleeShare": {
+      "value": 2.3,
+      "min": 1,
+      "max": 4,
+      "about": "How fast they run away, as a share of their walk. Never faster than their body can run."
+    },
+    "fleeMetres": {
+      "value": 11,
+      "min": 4,
+      "max": 40,
+      "about": "Once they are this far from who frightened them, they stop and look back."
+    },
+    "calmSeconds": {
+      "value": 4,
+      "min": 1,
+      "max": 60,
+      "about": "About how long they stand and look before they are calm again."
+    },
+    "curiousMetres": {
+      "value": 2.5,
+      "min": 0,
+      "max": 10,
+      "about": "They come this near to someone who stands still. At 0 they aren't curious."
     }
   }
 }

@@ -12,11 +12,13 @@ import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
 import { gettingAbout } from '../getting-about.ts';
 import { Animals } from './animals.ts';
-import { type Kind, kinds } from './kinds.ts';
+import { type Kind, kinds as everyKind } from './kinds.ts';
 
 const TICK = 1 / 30;
 const MINUTE = 60 / TICK;
 const valley = theValley();
+/** The grazers alone. */
+const kinds = everyKind.filter(({ temper }) => temper === 'grazers');
 const [grazer] = kinds as [Kind];
 const { home } = grazer;
 const paceOf = gettingAbout(tuning);

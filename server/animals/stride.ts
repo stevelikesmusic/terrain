@@ -36,9 +36,12 @@ export function stride(
   const turning = turnsOn(from.turning, aim.turning, temper, seconds);
   const heading = from.place.heading + turning * seconds;
   const way = heading + aim.slant;
-  const push = { x: Math.sin(way) * speed, z: Math.cos(way) * speed, run: false };
+  // Faster than its walk it runs, which is a push of 1 at its fastest.
+  const run = speed > 1;
+  const push = run ? (speed * pace.walkMetresPerSecond) / pace.runMetresPerSecond : speed;
+  const ahead = { x: Math.sin(way) * push, z: Math.cos(way) * push, run };
   // At a trunk, `walk` turns a body at once. An animal has seen it coming, and turns no faster than it can.
-  const next = { ...walk(from.place, push, pace, seconds), heading };
+  const next = { ...walk(from.place, ahead, pace, seconds), heading };
   const full = pace.walkMetresPerSecond * seconds;
   const place = besideAll(from.place, next, size, bodies, temper.asideShare * full);
   if (!place || !footing.isFirm(place)) return undefined;

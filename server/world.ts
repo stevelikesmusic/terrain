@@ -97,8 +97,9 @@ export class World {
   }
 
   /** The ground that all players take up now. */
-  bodies(): Body[] {
-    return [...this.#players.values()].map(({ place, pace }) => ({
+  bodies(): (Body & { id: number })[] {
+    return [...this.#players].map(([id, { place, pace }]) => ({
+      id,
       ...place,
       ...(pace.size ?? NO_SIZE),
     }));
