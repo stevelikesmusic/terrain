@@ -47,8 +47,11 @@ function geometryOf({
   return geometry;
 }
 
-/** The surface seen from below: the sky comes through it straight overhead, and hardly at all further off. */
-function underside(): MeshBasicNodeMaterial {
+/**
+ * The surface seen from below: the sky comes through it straight overhead, and hardly at all further off. Its ripples
+ * move, but for a device that asks for less motion.
+ */
+function underside(calm: boolean): MeshBasicNodeMaterial {
   const { straightUp, grazing, ripples } = water.underside;
   const material = new MeshBasicNodeMaterial({
     side: BackSide,
