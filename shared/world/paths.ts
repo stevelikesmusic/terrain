@@ -1,5 +1,5 @@
-import type { Plant } from '@terrain/shared/world/plants.ts';
-import type { theValley } from '@terrain/shared/world/valley.ts';
+import type { Plant } from './plants.ts';
+import type { theValley } from './valley.ts';
 
 /** Where the dirt paths run. Creatures walk them like any ground, but no sapling grows on one. */
 

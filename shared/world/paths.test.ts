@@ -1,5 +1,5 @@
-import { plantsOf } from '@terrain/shared/world/plants.ts';
-import { theValley } from '@terrain/shared/world/valley.ts';
+import { plantsOf } from './plants.ts';
+import { theValley } from './valley.ts';
 import { describe, expect, it } from 'vitest';
 import { pathsOf } from './paths.ts';
 
