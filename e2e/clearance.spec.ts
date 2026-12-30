@@ -13,7 +13,7 @@ declare global {
 test.use({ viewport: { width: 400, height: 300 } });
 
 interface Look {
-  kind: 'leaves' | 'low' | 'trunk';
+  kind: 'leaves' | 'low' | 'trunk' | 'bigleaf' | 'flowers' | 'mushrooms';
   /** How far ahead of the eye the block stands. */
   block?: number;
   /** Where the middle of a large creature is, to the side and ahead. */
@@ -36,7 +36,7 @@ async function block(page: Page, look: Look) {
   await page.setContent('<style>body{margin:0;background:#000}</style><body></body>');
   await page.addScriptTag({
     type: 'module',
-    content: `${built[0]?.output[0].code}\nwindow.materials = { AmbientLight, Group, BoxGeometry, BufferAttribute, DataTexture, leafMaterial, lookThrough, Matrix4, many, newSight, openView, outlineOf, uniform, Vector3, woodMaterial };`,
+    content: `${built[0]?.output[0].code}\nwindow.materials = { AmbientLight, Group, BoxGeometry, BufferAttribute, DataTexture, leafMaterial, lookThrough, Matrix4, many, newSight, openView, outlineOf, undergrowthMaterials, uniform, Vector3, woodMaterial };`,
   });
   await page.waitForFunction(() => window.materials, undefined, { timeout: 10_000 });
   await page.evaluate(async ({ kind, block = 10, creature, faded }) => {
@@ -61,10 +61,16 @@ async function block(page: Page, look: Look) {
         }),
       faded === undefined ? [] : [{ x: faded, z: -block, kept: 0.3 }],
     );
-    const material =
-      kind === 'trunk'
-        ? m.woodMaterial(scene, white, true)
-        : m.leafMaterial(scene, 0xffffff, 0xffffff, 0, undefined, false, { low: kind === 'low' });
+    const made = () => {
+      if (kind === 'trunk') return m.woodMaterial(scene, white, true);
+      if (kind === 'leaves' || kind === 'low')
+        return m.leafMaterial(scene, 0xffffff, 0xffffff, 0, undefined, false, {
+          low: kind === 'low',
+        });
+      const { bigleaf, flowers, capshroom } = m.undergrowthMaterials(scene);
+      return { bigleaf, flowers: flowers[0], mushrooms: capshroom }[kind];
+    };
+    const material = made();
     const model = new m.BoxGeometry(20, 20, 0.2);
     const points = model.getAttribute('position').count;
     model.setAttribute('color', new m.BufferAttribute(new Float32Array(points * 3).fill(1), 3));
@@ -113,6 +119,17 @@ test('leaves behind or beside your creature stay whole', async ({ page }) => {
 
 test('what grows low is never cleared for your creature', async ({ page }) => {
   expect(await thinned(page, { kind: 'low', creature: [0, 20] })).toBeCloseTo(1, 1);
+});
+
+test('big leaves that cover your creature are thinned, and still there', async ({ page }) => {
+  const share = await thinned(page, { kind: 'bigleaf', creature: [0, 20] });
+  expect(share).toBeGreaterThan(0.2);
+  expect(share).toBeLessThan(0.55);
+});
+
+test('flowers and mushrooms in front of your creature stay whole', async ({ page }) => {
+  expect(await thinned(page, { kind: 'flowers', creature: [0, 20] })).toBeCloseTo(1, 1);
+  expect(await thinned(page, { kind: 'mushrooms', creature: [0, 20] })).toBeCloseTo(1, 1);
 });
 
 test('only the trunk that is in the way is see-through', async ({ page }) => {

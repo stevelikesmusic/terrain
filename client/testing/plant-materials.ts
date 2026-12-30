@@ -13,6 +13,7 @@ import { openView } from '../view/view.ts';
 import { lookThrough, newSight } from '../world/clearance.ts';
 import { outlineOf } from '../world/covering.ts';
 import { leafMaterial, many, woodMaterial } from '../world/plant-materials.ts';
+import { undergrowthMaterials } from '../world/undergrowth-materials.ts';
 
 export {
   AmbientLight,
@@ -27,6 +28,7 @@ export {
   newSight,
   openView,
   outlineOf,
+  undergrowthMaterials,
   uniform,
   Vector3,
   woodMaterial,
