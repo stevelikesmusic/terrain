@@ -2,7 +2,7 @@ import { paceOf } from '@terrain/shared/biology/pace.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
-import { tuning } from '@terrain/shared/testing/bodies.ts';
+import { change, partsOf, tuning } from '@terrain/shared/testing/bodies.ts';
 import { strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
 import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
@@ -64,6 +64,11 @@ function creature(design: Design, groundAt = flat) {
     },
   };
 }
+
+const withLegs = (length: number) =>
+  change(starter, (d) => {
+    for (const leg of partsOf(d, 'leg')) leg.length = length;
+  });
 
 const DOWN = 0.002;
 /** How many metres each foot slides over the ground from frame to frame, for every time that it is down in both. */
@@ -145,6 +150,20 @@ describe.each(legged)('on %s', (_, design) => {
     );
     expect(Math.max(...fastest)).toBeLessThan(pace.runMetresPerSecond * 3.5);
   });
+});
+
+test.each([
+  ['walking', false],
+  ['running', true],
+])('%s, long legs swing slowly and short ones quickly', (_, run) => {
+  const steps = (length: number) => {
+    const { go } = creature(withLegs(length));
+    go(1, 0, run);
+    return lifts(go(6, 0, run))[0] as number;
+  };
+  const [short, usual, long] = [steps(330), steps(500), steps(950)];
+  expect(long).toBeLessThan(usual * 0.85);
+  expect(short).toBeGreaterThan(usual * 1.1);
 });
 
 test('any body that stops has every foot down again within a second, and leaves it there', async () => {
