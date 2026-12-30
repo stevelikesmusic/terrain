@@ -33,6 +33,7 @@ import {
 } from 'three/webgpu';
 import { leavesShow, lowShows, type Sight, trunkShows } from './clearance.ts';
 import { shining } from './shine.ts';
+import type { Touch } from './touch/trodden.ts';
 
 export const linear = (hex: number) => {
   const { r, g, b } = new Color(hex);
@@ -56,6 +57,8 @@ export interface Scene {
   time: ReturnType<typeof uniform<'float', number>>;
   /** What must be seen past the plants. Without it, only what is right at the eye is cleared. */
   sight?: Sight;
+  /** Where creatures have just been. Without it, no grass is trodden. */
+  touch?: Touch;
 }
 
 /** Moves the tops of plants in the wind, by their vertex colour's first part. */

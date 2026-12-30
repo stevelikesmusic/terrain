@@ -42,6 +42,9 @@ import {
 import counts from './plant-counts.json' with { type: 'json' };
 import { leafMaterial, many, type Scene, woodMaterial } from './plant-materials.ts';
 import { SHADOWS_ONLY } from './shadow-place.ts';
+import type { Toucher } from './touch/presses.ts';
+import { Touching } from './touch/touching.ts';
+import { newTouch } from './touch/trodden.ts';
 import { TrunkFades } from './trunk-fades.ts';
 import { undergrowthView } from './undergrowth-view.ts';
 
@@ -356,12 +359,18 @@ async function grow(
 export function plantsView(
   valley: Valley,
   your: Object3D,
-  { calm = false, folder = 'plants/' } = {},
+  {
+    calm = false,
+    folder = 'plants/',
+    /** Every creature that is in the picture now, to tread on the grass. */
+    touchers = (): Iterable<Toucher> => [],
+  } = {},
 ): ScenePart {
   const object = new Group();
   const sight = newSight();
   const scene: Scene = { focus: uniform(new Vector3()), time: uniform(0), sight };
   let fades: TrunkFades | undefined;
+  let touching: Touching | undefined;
   let grown: Grown | undefined;
   let last: View | undefined;
   let drawnFrom: View | undefined;
@@ -370,6 +379,8 @@ export function plantsView(
   return {
     object,
     setup({ quality, renderer }) {
+      scene.touch = newTouch();
+      touching = new Touching(scene.touch.map);
       grow(object, valley, quality, scene, folder).then(
         (plants) => {
           grown = plants;
@@ -386,6 +397,11 @@ export function plantsView(
       if (your.visible) scene.focus.value.set(x, y + 0.9, z);
       else scene.focus.value.set(camera.position.x, -1000, camera.position.z);
       scene.time.value = calm ? 0 : serverSeconds % 3600;
+      if (scene.touch && touching) {
+        const { x: east, z: south } = scene.focus.value;
+        touching.pass(seconds, { x: east, z: south }, touchers());
+        scene.touch.show({ x: east, z: south });
+      }
       if (!grown || !fades) return;
       const shape = your.userData.shape as Shape | undefined;
       const creature =
