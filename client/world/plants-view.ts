@@ -41,6 +41,7 @@ import {
 } from 'three/webgpu';
 import type { Frame, ScenePart } from '../view/view.ts';
 import { theCover } from './cover-texture.ts';
+import { distanceView } from './distance-view.ts';
 import { cellsInSight } from './grass-cells.ts';
 import { grassGround } from './grass-ground.ts';
 import { fill, placed } from './instances.ts';
@@ -337,7 +338,14 @@ async function grow(
   const cover = thin ? theCover(valley) : undefined;
   const dirtAt = cover && ((place: Node<'vec2'>) => cover.sampled(place).x);
   const thick = 'thickGrass' in amounts ? amounts.thickGrass : undefined;
-  const low = rock && undergrowthView(valley, scene, model, rock, grownTrees);
+  const distant = quality === 'high' && distanceView(valley, grownTrees, counts.high.distance);
+  const low =
+    rock &&
+    undergrowthView(valley, scene, model, rock, grownTrees, {
+      wood,
+      leaves: leaves[0],
+      bush,
+    });
   const fields = [
     // Close round your creature, more of it again.
     ...(thick
@@ -432,6 +440,7 @@ async function grow(
     farShrubs,
     fronds,
     ...(low?.meshes ?? []),
+    ...(distant ? distant.meshes : []),
     ...fields.flatMap((field) => field.meshes),
   );
 

@@ -20,6 +20,8 @@ export interface Growth {
   count: number[];
   /** The smallest and the largest, beside its model. */
   size: number[];
+  /** Where this kind keeps further from where players start than the others. */
+  open?: number;
   /** The share of squares with a group, in each zone. */
   density: Record<Zone, number>;
 }
@@ -105,6 +107,9 @@ export function undergrowthOf<Kind extends string>(
   const clear = (x: number, z: number) =>
     Math.hypot(x, z) >= open && dirtAt(x, z).dirt === 0 && !inTrunk(x, z);
   return Object.fromEntries(
-    Object.entries<Growth>(kinds).map(([kind, growth]) => [kind, groups(valley, growth, clear)]),
+    Object.entries<Growth>(kinds).map(([kind, growth]) => [
+      kind,
+      groups(valley, growth, (x, z) => Math.hypot(x, z) >= (growth.open ?? open) && clear(x, z)),
+    ]),
   ) as Record<Kind, Sprig[]>;
 }

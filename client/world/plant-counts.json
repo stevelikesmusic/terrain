@@ -50,6 +50,28 @@
           "fade": 8,
           "density": { "forest floor": 0.4, "riverbank": 0.45, "ridge": 0.12, "deep water": 0 }
         },
+        "bushes": {
+          "salt": 6,
+          "cell": 8,
+          "radius": 2.5,
+          "count": [2, 4],
+          "size": [0.7, 1.8],
+          "open": 14,
+          "far": 140,
+          "fade": 30,
+          "density": { "forest floor": 0.7, "riverbank": 0.08, "ridge": 0.06, "deep water": 0 }
+        },
+        "saplings": {
+          "salt": 7,
+          "cell": 10,
+          "radius": 1.7,
+          "count": [2, 4],
+          "size": [0.22, 0.45],
+          "open": 14,
+          "far": 60,
+          "fade": 12,
+          "density": { "forest floor": 0.85, "riverbank": 0.06, "ridge": 0.06, "deep water": 0 }
+        },
         "rocks": {
           "salt": 5,
           "cell": 13,
@@ -62,6 +84,7 @@
         }
       }
     },
+    "distance": { "reach": 350, "cell": 11, "hills": [24, 14], "from": 90, "blend": 50 },
     "shadows": { "metres": 30, "pixels": 3072, "trees": 55, "softness": 2.5 },
     "light": {
       "sun": 1.35,
