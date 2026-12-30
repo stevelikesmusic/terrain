@@ -32,6 +32,9 @@ writes that format first and shares it early.
 
 **Changed on December 29, 2026:** a first version of A2 comes before the rest of A1, right after the stand-in creature.
 
+**Changed on December 30, 2026** (user): friends seeing each other's creatures is on hold. A first version of the animals in B4 comes
+now, before B3: peaceful grazers that wander, graze, rest and shy away. `builder` makes it.
+
 **The biggest risk goes first.** A1 decides how free the creature builder can be. If it fails its checks
 after two review rounds, stop and report. The fallback is limits on allowed shapes, and the user chooses.
 
@@ -228,7 +231,7 @@ How it is built (approved December 29, 2026):
    skin yet, and legs may bump.
 3. Save it on the server, which checks the growth budget and organ room, and walk into the valley as it, on the walk that is
    saved on the `a1-walk` branch. Its own pace comes from the biology rules.
-4. Friends see each other's creatures.
+4. Friends see each other's creatures. On hold since December 30, 2026; the first animals come before it.
 
 It works with mouse and touch from the start. Each number is about one pull request, and the user tries it after 1 and after 3.
 Then come natural movement and the skin, and the rest of this list.
@@ -303,6 +306,9 @@ Then come natural movement and the skin, and the rest of this list.
   and the tree trunks. Grass and small plants part and lie down under a body or a foot, and rise again after it. A legless body
   leaves a trail for a moment, and no grass shows through it. Leaves and bushes stir when a creature brushes past, and water ripples.
   It is only what the screen shows, for every creature in sight. Low gets a simpler version.
+- **Later: the far woods** (user, December 30, 2026: "The angular boulders look a little odd in that they disappear as we get
+  closer"). The simple crowns seen from far off give way to the real trees at 90 to 140 metres. In the look pass, give them a
+  shape closer to a tree's and make the change harder to see. The full forest and its saplings are fine as they are.
 - **Trees, shrubs, ferns and grass come right after the sky** (decided December 29, 2026), starting with the ones made
   for the look tests. They are scenery, dense in the forest and sparse on the ridge. How dense they are on High and on
   Low are easy numbers to change, and the Pixel 6 forest test settles Low. Plants to eat come in B3.
@@ -325,6 +331,11 @@ Then come natural movement and the skin, and the rest of this list.
   danger.
 
 ### B4 Animals and danger
+**First version, before B3 (builder):** three kinds of peaceful grazers, about 12 animals in all, each at home in its own part of the
+valley. They wander together, graze, rest, look up when a creature comes close, and move off when it comes too fast or too near. Nobody
+is hurt and nothing is eaten up yet. Predators wait until creatures have health (J2), and real feeding waits for B3.
+
+**The whole of it:**
 - 4 grazers, 2 predators, 2 fish and 3 insects, using the A1 body system where they have legs.
 - They feed, drink, rest, flee, warn, hunt and avoid. Some are active only at night.
 - Predators always signal before attacking and run when driven off. Babies are protected.
