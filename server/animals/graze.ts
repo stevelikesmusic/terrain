@@ -7,6 +7,7 @@ const BEYOND = 1;
 /** With the group's spot this many times as far away as they spread, it is left behind, and is done this much sooner. */
 const FAR_OFF = 1.5;
 const HURRIES = 3;
+const EATS = { eats: true };
 
 /** Eats, and takes a few steps on after every mouthful. Food doesn't run out yet. */
 export const graze: Activity = {
@@ -27,7 +28,7 @@ export const graze: Activity = {
           chews = about(temper.mouthfulSeconds, chance);
         }
         if (step && apart(animal.place, step.from) >= temper.stepMetres) step = undefined;
-        return step ? { to: step.to, share: temper.strollShare } : STANDS;
+        return { ...(step ? { to: step.to, share: temper.strollShare } : STANDS), mind: EATS };
       },
     };
   },

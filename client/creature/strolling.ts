@@ -8,6 +8,7 @@ import { Back, type Foot } from './back.ts';
 import { Feet, type Lie, type WalkingLeg } from './feet.ts';
 import { Going } from './going.ts';
 import { Head } from './head.ts';
+import { type Mind, turnTo } from './mind.ts';
 import { damp, mix, smooth, soft, wrap } from './numbers.ts';
 import { dot, minus, size, unit } from './point.ts';
 import {
@@ -21,6 +22,7 @@ import {
   type Turn,
   turned,
 } from './posing.ts';
+import { neckOf, noseOver, reachDown } from './reach-down.ts';
 import { type Bender, benderFor } from './round-trunks.ts';
 import { Slither } from './slither.ts';
 import { atLeastUp, type StandingBody, type StandingLeg } from './standing.ts';
@@ -128,6 +130,7 @@ export class Stroll {
   #legLength = 0;
   #last: Place | undefined;
   #life: Life | undefined;
+  #mind: Mind = {};
 
   constructor(
     body: StandingBody,
@@ -180,8 +183,9 @@ export class Stroll {
     this.#life = undefined;
   }
 
-  /** Lets time pass, in which it came here. */
-  go(seconds: number, place: Place, groundAt: GroundAt) {
+  /** Lets time pass, in which it came here with this in mind. */
+  go(seconds: number, place: Place, groundAt: GroundAt, mind: Mind = {}) {
+    this.#mind = mind;
     const last = this.#last;
     this.#last = place;
     const isPutThere = !last || Math.hypot(place.x - last.x, place.z - last.z) > FAR_METRES;
@@ -211,12 +215,13 @@ export class Stroll {
       .map(({ hip }) => hip.z);
     const winds = amounts.slither.value * (this.#calm ? CALM.slither : 1);
     const isCarried = hips.length > 0;
+    const back = isCarried
+      ? new Back(rest, this.#legLength, hips, lively * amounts.back.value, this.#roomToLean())
+      : undefined;
     return {
       going,
       feet: isCarried ? new Feet(this.#walking, going, this.#lieAlong(going, groundAt)) : undefined,
-      back: isCarried
-        ? new Back(rest, this.#legLength, hips, lively * amounts.back.value, this.#roomToLean())
-        : undefined,
+      back,
       slither: isCarried
         ? undefined
         : new Slither(
@@ -227,13 +232,28 @@ export class Stroll {
           ),
       round: benderFor(rest, isCarried),
       tail: new Tail(rest, going.yaw, lively * amounts.tail.value),
-      head: new Head(rest, this.#random, amounts.head.value * (this.#calm ? CALM.head : 1)),
+      head: new Head(
+        rest,
+        this.#random,
+        amounts.head.value * (this.#calm ? CALM.head : 1),
+        this.#down(back),
+      ),
       seconds: 0,
       breaths: 0,
       effort: 0,
       sunk: 0,
       thrown: { height: 0, speed: 0 },
     };
+  }
+
+  /** How it bends down to eat. */
+  #down(back: Back | undefined) {
+    const rest = this.#rest;
+    return reachDown(rest, ({ neck, head, bow }) => {
+      // A back that nothing has moved yet is at rest, but for its neck.
+      const end = back?.pose({ yaw: 0, pitch: neck }, bow).trunk.at(-1)?.y ?? neckOf(rest);
+      return noseOver(rest, end, head);
+    });
   }
 
   /**
@@ -278,10 +298,14 @@ export class Stroll {
       const speed = (height - life.thrown.height) / seconds;
       jolt = (speed - life.thrown.speed) / seconds;
       life.thrown = { height, speed };
-      tail.go(seconds, this.#tailRoot(life, back.pose(head.neck).turns), moving);
+      tail.go(seconds, this.#tailRoot(life, back.pose(head.neck, head.bow).turns), moving);
     }
     slither?.go(seconds, going);
-    head.go(seconds, going, moving, jolt);
+    const { eats, watches } = this.#mind;
+    head.go(seconds, going, moving, jolt, {
+      eats,
+      watches: watches && turnTo(watches, going, neckOf(this.#rest), groundAt),
+    });
   }
 
   /** How the end of its back is turned in the world, which its tail follows. */
@@ -307,7 +331,7 @@ export class Stroll {
     const { going, back, feet, slither, head, tail } = life;
     const under = this.#under(this.#lieAlong(going, groundAt), groundAt);
     const rest = this.#rest;
-    const { neck, looks } = head;
+    const { neck, looks, bow } = head;
     const ankles = feet?.placed.map(({ spot, lift }, i) =>
       this.#inOwnSpace(spot, at(this.#walking, i).ankle.y + lift, groundAt),
     );
@@ -319,7 +343,7 @@ export class Stroll {
       const yaw = ahead + soft(wrap(looks.yaw - ahead), 0.9);
       pose = { ...lying, head: { yaw, pitch: looks.pitch } };
     } else {
-      const upright = (back as Back).pose(neck);
+      const upright = (back as Back).pose(neck, bow);
       life.sunk = Math.max(
         damp(life.sunk, 0, COMES_UP, seconds),
         this.#sinks(life, upright, ankles ?? [], under),

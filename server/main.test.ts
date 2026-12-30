@@ -420,7 +420,9 @@ test('two devices see the same animals in the valley, with their bodies, and see
       .toBeGreaterThan(60);
     const welcome = one.messages[0] as WelcomeMessage;
     const last = two.messages.at(-10) as WorldMessage;
-    expect(last.animals).toHaveLength(file.grazers.groupSize.value);
+    const { grazers, plodders, peepers } = file;
+    const all = [grazers, plodders, peepers].map(({ groupSize }) => groupSize.value);
+    expect(last.animals).toHaveLength(all.reduce((sum, count) => sum + count, 0));
     expect(one.animalsAt(last.tick)).toEqual(last.animals);
     const known = welcome.animals?.flatMap(({ ids }) => ids);
     expect(last.animals?.map(({ id }) => id)).toEqual(known);

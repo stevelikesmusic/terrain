@@ -55,7 +55,7 @@ function following(seed: number, seconds: number) {
 test('a player who follows an animal to the edge of the valley and along it is always somewhere', () => {
   let atEdge = 0;
   // Each of these gets there within 120 seconds, also past saplings.
-  for (const seed of [14, 15, 28])
+  for (const seed of [23, 34, 40])
     for (const place of following(seed, 120)) {
       const furthest = Math.max(Math.abs(place?.x ?? Number.NaN), Math.abs(place?.z ?? Number.NaN));
       if (!(furthest <= edge)) throw new Error(`nowhere, or outside: ${JSON.stringify(place)}`);
