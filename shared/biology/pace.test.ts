@@ -4,6 +4,7 @@ import type { Design } from '../design/format.ts';
 import { starter } from '../design/starter.ts';
 import { stanceOf } from '../movement/stance.ts';
 import { change, partsOf, tuning, withoutParts } from '../testing/bodies.ts';
+import { strider } from '../testing/examples.ts';
 import { randomDesign } from '../testing/random-designs.ts';
 import { randomRuns } from '../testing/random-runs.ts';
 import { paceOf } from './pace.ts';
@@ -35,14 +36,19 @@ describe('a body goes at a pace of its own', () => {
   });
 
   test('legs that cannot carry a body do not make it faster: it slides on its belly', () => {
-    const onlyFront = change(withoutParts(starter, 'tail'), (d) => {
-      const [rear, front] = partsOf(d, 'leg').toSorted((a, b) => a.along - b.along);
-      d.parts = d.parts.filter((part) => part !== rear && part.on !== rear?.id);
-      Object.assign(front ?? {}, { along: 95 });
-    });
-    expect(stanceOf(onlyFront).carriedBy).toBe('belly');
     const lively = { ...settings, pace: { ...settings.pace, slowestShare: 0.1 } };
-    expect(run(onlyFront, lively) / run(withoutParts(legless, 'tail'), lively)).toBeCloseTo(1, 1);
+    // Heavy feet and claws, so that it would show if they still counted.
+    const stubby = change(strider, (d) => {
+      // Too short to reach the ground.
+      for (const leg of partsOf(d, 'leg')) Object.assign(leg, { length: 120, width: 40 });
+      for (const foot of partsOf(d, 'foot')) Object.assign(foot, { length: 300, width: 300 });
+      for (const claws of partsOf(d, 'claws')) Object.assign(claws, { length: 150, width: 50 });
+    });
+    expect(stanceOf(stubby).carriedBy).toBe('belly');
+    const without = withoutParts(stubby, 'leg', 'foot', 'claws');
+    expect(run(stubby, lively)).toBeCloseTo(run(without, lively), 10);
+    // It still drags the rest of its weight along.
+    expect(run(stubby, lively)).toBeLessThan(run(withoutParts(stubby, 'tail'), lively) * 0.99);
   });
 
   test('a creature that cannot breathe well on land is slower', () => {

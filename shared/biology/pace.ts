@@ -32,7 +32,7 @@ function asItGoes(design: Design): Design {
   if (stanceOf(design).carriedBy === 'legs') return design;
   const byId = new Map(design.parts.map((part) => [part.id, part]));
   // A claw is on a foot, and a foot is on a leg.
-  const isOnLeg = (part: Part | undefined): boolean =>
-    part?.type === 'leg' || (typeof part?.on === 'number' && isOnLeg(byId.get(part.on)));
+  const isOnLeg = ({ type, on }: Part): boolean =>
+    type === 'leg' || (on !== 'spine' && isOnLeg(byId.get(on) as Part));
   return { ...design, parts: design.parts.filter((part) => !isOnLeg(part)) };
 }
