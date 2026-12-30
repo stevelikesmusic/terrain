@@ -283,6 +283,9 @@ propose and the leader's to approve.
 - **Hosting is deferred by the user.** Early stages run on the user's Mac, and other devices join over
   the home Wi-Fi. Nothing in the design may depend on a particular host. Friends elsewhere cannot join
   until hosting is chosen and approved.
+- **The server stays Node with SQLite, and is deployed as a container** (user, 2026-12-30). One container runs the
+  world, sign-in and saves, and serves the pages. The saved game and its backups live on a disk that outlasts the
+  container. Only one may run at a time, since one server decides everything in a world. The host is not chosen yet.
 
 **Performance targets (call):** 60 fps on an M-series Mac, 30 fps or better on a mid-range Android
 phone and a four-year-old iPad, first playable download under 30 MB. Quality settings change looks,
