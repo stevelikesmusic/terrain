@@ -479,6 +479,17 @@ test.each(
   }
 });
 
+test('the skin of a body with a very short piece between long ones is whole', () => {
+  const uneven = nearestValid(
+    change(starter, (d) => {
+      d.spine.forEach((segment, i) => {
+        Object.assign(segment, { length: i === 4 ? 40 : 330, width: 350, bend: 0 });
+      });
+    }),
+  ).design;
+  expect(tornSkin(uneven, quickStanding(uneven).volumes)).toBeLessThan(5);
+});
+
 const SLOPES: [string, NonNullable<Life['groundAt']>][] = [
   ['level ground', flat],
   ['a slope up', (_x, z) => ({ height: z * 0.3 })],
