@@ -1,6 +1,7 @@
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import type { Step } from '@terrain/shared/protocol/messages.ts';
 import { type Plant, plantsOf } from '@terrain/shared/world/plants.ts';
+import { type Sapling, saplingsOf } from '@terrain/shared/world/saplings.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
 import map from '../shared/world/valley.json' with { type: 'json' };
@@ -218,6 +219,31 @@ describe('tree trunks', () => {
     const { you } = world.join({ x: tree.x + stops + 0.3, z: tree.z, heading: 0 }, body(0.25));
     world.joinAgain(you, body(1));
     expect(fromTrunk(world, you)).toBeGreaterThan(0.999);
+  });
+});
+
+describe('saplings', () => {
+  const sapling = saplingsOf(theValley()).find(
+    ({ x, z }) => Math.abs(x) < 100 && Math.abs(z) < 100,
+  ) as Sapling;
+  const body = (roomMetres: number) => ({ ...settings.pace, roomMetres, turnAsideMetres: 0.5 });
+  const fromStem = ({ x, z }: Place) => Math.hypot(x - sapling.x, z - sapling.z) - sapling.radius;
+  const start = { x: sapling.x, z: sapling.z - 2, heading: 0 };
+
+  test('stop a player who walks into one, whatever the device says', () => {
+    const world = new World(settings);
+    const { you } = world.join(start, body(0.4));
+    for (let number = 1; number <= 30; number++) {
+      world.receive(you, { type: 'steps', steps: forward(number, number) });
+      world.tick();
+      expect(fromStem(world.placeOf(you) as Place)).toBeGreaterThan(0.399);
+    }
+  });
+
+  test('are not stood in by a creature that wakes up inside one', () => {
+    const world = new World(settings);
+    const { you } = world.join({ x: sapling.x, z: sapling.z, heading: 0 }, body(0.4));
+    expect(fromStem(world.placeOf(you) as Place)).toBeGreaterThan(0.399);
   });
 });
 

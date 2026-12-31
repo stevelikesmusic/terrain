@@ -73,7 +73,7 @@ it('grows the same for everyone', () => {
   expect(grow()).toEqual(grown);
 });
 
-describe.each(['bushes', 'saplings'] as const)('the forest between the trunks: %s', (kind) => {
+describe.each(['bushes'] as const)('the forest between the trunks: %s', (kind) => {
   const perHectare = (zone: Zone) => {
     let [ground, plants] = [0, 0];
     for (let x = -248; x < 250; x += 4)
@@ -88,8 +88,8 @@ describe.each(['bushes', 'saplings'] as const)('the forest between the trunks: %
   });
 
   it('do not hang over the water', () => {
-    // A bush's model is this wide from its middle, and a sapling's, a tree in small.
-    const reach = kind === 'bushes' ? 1.6 : 4.5;
+    // A bush's model is this wide from its middle.
+    const reach = 1.6;
     const over = grown[kind].filter(({ x, z, size }) =>
       [
         [1, 0],

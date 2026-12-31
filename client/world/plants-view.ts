@@ -40,7 +40,8 @@ import {
   worthDrawing,
 } from './plant-choice.ts';
 import counts from './plant-counts.json' with { type: 'json' };
-import { leafMaterial, many, type Scene, woodMaterial } from './plant-materials.ts';
+import { leafMaterial, many, type Scene, stemMaterial, woodMaterial } from './plant-materials.ts';
+import { saplingView } from './sapling-view.ts';
 import { SHADOWS_ONLY } from './shadow-place.ts';
 import type { Toucher } from './touch/presses.ts';
 import { Touching } from './touch/touching.ts';
@@ -108,7 +109,6 @@ async function grow(
   const amounts = counts[quality];
 
   const wood = woodMaterial(scene, bark, true);
-  const twigs = woodMaterial(scene, bark);
   if (rock) {
     rock.wrapS = rock.wrapT = RepeatWrapping;
     rock.colorSpace = SRGBColorSpace;
@@ -191,13 +191,14 @@ async function grow(
   const dirtAt = cover && ((place: Node<'vec2'>) => cover.sampled(place).x);
   const thick = 'thickGrass' in amounts ? amounts.thickGrass : undefined;
   const distant = quality === 'high' && distanceView(valley, grownTrees, counts.high.distance);
-  const low =
-    rock &&
-    undergrowthView(valley, scene, model, rock, grownTrees, {
-      wood: twigs,
-      leaves: leaves[0],
-      bush,
-    });
+  const low = rock && undergrowthView(valley, scene, model, rock, grownTrees, bush);
+  const saplings = saplingView(
+    valley,
+    model,
+    { wood: stemMaterial(scene, bark), leaves: leaves[0] },
+    amounts.saplings,
+    thin ? counts.high.shadows.metres : undefined,
+  );
   const fields = [
     // Close round your creature, more of it again.
     ...(thick
@@ -292,6 +293,7 @@ async function grow(
     farShrubs,
     fronds,
     ...(low?.meshes ?? []),
+    ...saplings.meshes,
     ...(distant ? distant.meshes : []),
     ...fields.flatMap((field) => field.meshes),
   );
@@ -311,16 +313,18 @@ async function grow(
 
   return {
     trunks: grownTrees,
-    reaches: [...Object.values(reach), ...(low?.reaches ?? [])],
+    reaches: [...Object.values(reach), ...(low?.reaches ?? []), ...saplings.reaches],
     shade(around) {
       casters?.about(around);
       low?.shade(around);
+      saplings.shade(around);
     },
     grass(around, view) {
       for (const field of fields) field.look(around, view);
     },
     choose(view) {
       low?.choose(view);
+      saplings.choose(view);
       inSight = {
         trees: worthDrawing(trees, view, reach.trees.far),
         shrubs: worthDrawing(shrubs, view, reach.shrubs.far),
@@ -329,6 +333,7 @@ async function grow(
     },
     draw(eye) {
       low?.draw(eye);
+      saplings.draw(eye);
       const tree = modelled(trees, inSight.trees, eye, reach.trees);
       const shrub = modelled(shrubs, inSight.shrubs, eye, reach.shrubs);
       for (const { shape, near, far } of sets) {

@@ -3,6 +3,7 @@
     "trees": { "near": 32, "blend": 12, "far": 170, "fade": 30 },
     "shrubs": { "near": 24, "blend": 10, "far": 100, "fade": 25 },
     "ferns": { "metres": 40, "fade": 15, "share": 1 },
+    "saplings": { "far": 60, "fade": 12 },
     "grass": { "tufts": 24000, "tile": 24, "cells": 4 },
     "farGrass": { "tufts": 40000, "tile": 90, "cells": 6 },
     "thickGrass": { "tufts": 26000, "tile": 16, "cells": 4 },
@@ -62,18 +63,6 @@
           "fade": 30,
           "density": { "forest floor": 0.7, "riverbank": 0.08, "ridge": 0.06, "deep water": 0 }
         },
-        "saplings": {
-          "salt": 7,
-          "cell": 10,
-          "radius": 1.7,
-          "count": [2, 4],
-          "size": [0.22, 0.45],
-          "spread": 4.5,
-          "open": 14,
-          "far": 60,
-          "fade": 12,
-          "density": { "forest floor": 0.85, "riverbank": 0.06, "ridge": 0.06, "deep water": 0 }
-        },
         "rocks": {
           "salt": 5,
           "cell": 13,
@@ -115,6 +104,7 @@
     "trees": { "near": 12, "far": 80 },
     "shrubs": { "near": 0, "far": 35 },
     "ferns": { "metres": 10, "share": 0.25 },
+    "saplings": { "far": 35 },
     "grass": { "tufts": 350, "tile": 14, "cells": 1 },
     "farGrass": { "tufts": 350, "tile": 32, "cells": 1 },
     "grassEdge": { "scatter": 0, "over": 0.16, "inside": [0.34, 0.5] },
