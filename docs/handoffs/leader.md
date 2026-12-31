@@ -15,9 +15,9 @@ repository. GitHub has the current state of every pull request, and the
 ## Under way
 - **[104](https://github.com/stevelikesmusic/terrain/pull/104), eating on the screen**, holds all of [101](https://github.com/stevelikesmusic/terrain/pull/101)'s commits. **Merge 104 alone, never 101 by itself.** `builder-2` is changing the
   server's side in it, so that the fruit at the mouth is the one that goes. `leader` reads that change (two at one plant, a restart, nothing trusted from the device), `reviewer` the whole.
-- **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**: the user likes the first film. Light polish, six and eight legs, then a film in the valley's water for the user.
-- **[102](https://github.com/stevelikesmusic/terrain/pull/102), hopping, galloping and closer animals**: approved, green and merged on December 31. The user is asked in the hub to try it, and whether the
-  animals are easy enough to find on High, where grass and leaves hide them.
+- **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**, is merged. The user is asked in the hub about the surge and the tall dog paddle. `builder` is on the water that
+  answers, legs that show first, then six and eight legs on land.
+- [102](https://github.com/stevelikesmusic/terrain/pull/102), hopping and galloping: the user tried it and said "All good".
 - All sessions were cleared on December 31 and began afresh from `docs/next/`: `builder` on swimming, `builder-2` on eating on the screen, `reviewer` waiting for both.
 
 ## Next, in this order
