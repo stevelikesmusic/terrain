@@ -367,6 +367,25 @@
   background: var(--sun);
 }
 
+.ages .card {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+}
+
+.ages .card svg {
+  width: 2.5rem;
+  height: 2.5rem;
+  stroke-width: 1.7;
+}
+
+.ages .card[aria-pressed="true"] {
+  background: var(--sun);
+}
+
 .panel[hidden] {
   display: none;
 }
@@ -376,7 +395,7 @@
   outline-offset: 2px;
 }
 
-/* A phone held sideways has no room for seven large buttons in one column. */
+/* A phone held sideways has no room for eight large buttons in one column. */
 @media (max-height: 640px) {
   .tools {
     grid-template-columns: 1fr 1fr;
@@ -390,6 +409,13 @@
   }
   .top {
     right: calc(max(0.75rem, env(safe-area-inset-right)) + 12rem);
+  }
+  .ages .card {
+    height: 56px;
+  }
+  .ages .card svg {
+    width: 1.75rem;
+    height: 1.75rem;
   }
   .play.card {
     min-height: 48px;
@@ -451,6 +477,11 @@
   }
   .colors {
     grid-template-columns: repeat(6, 48px);
+  }
+  /* Above the buttons for zoom, which are of use while it is open. */
+  .ages {
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 14.75rem);
+    grid-template-columns: repeat(4, 72px);
   }
   .swatch {
     width: 48px;

@@ -26,6 +26,16 @@ export const SETTINGS = {
   swimming: ['metresPerSecond', 'underShare'],
   weather: ['mildDegrees'],
   drinking: ['reachMetres', 'seconds', 'stopsBeyondMetres', 'lastsLonger'],
+  eating: [
+    'reachMetres',
+    'seconds',
+    'stopsBeyondMetres',
+    'lastsLonger',
+    'fruit',
+    'regrowMinutes',
+    'fullFrom',
+  ],
+  foodWorth: ['lanternpod', 'rubyberry', 'skyplum'],
   trunks: ['leastRoomMetres', 'mostRoomMetres', 'turnAsideMetres'],
   pace: ['spread', 'slowestShare', 'fastestShare'],
   connection: [
@@ -105,6 +115,8 @@ export const SETTINGS = {
     'hatchSize',
     'elderPace',
   ],
+  babyLook: ['head', 'eyes', 'snout', 'neck', 'tail', 'legs', 'thickLegs', 'feet', 'buds'],
+  elderLook: ['legs', 'paleFace'],
   health: [
     'hardToughness',
     'skinToughness',

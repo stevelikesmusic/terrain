@@ -47,6 +47,70 @@
       "about": "How much of the thickness of its back is under water when a creature floats."
     }
   },
+  "eating": {
+    "reachMetres": {
+      "value": 0.5,
+      "min": 0,
+      "max": 2,
+      "about": "A plant this far beyond the front of a body can be eaten from. Its fruit hangs out from its middle."
+    },
+    "seconds": {
+      "value": 2.5,
+      "min": 0.1,
+      "max": 10,
+      "about": "Seconds it takes to eat one fruit."
+    },
+    "stopsBeyondMetres": {
+      "value": 0.3,
+      "min": 0.05,
+      "max": 2,
+      "about": "A creature that moves further than this stops eating."
+    },
+    "lastsLonger": {
+      "value": 6,
+      "min": 1,
+      "max": 20,
+      "about": "How many times longer a meal lasts in the game than in the biology rules, so that eating is not an errand every few minutes."
+    },
+    "fruit": {
+      "value": 3,
+      "min": 1,
+      "max": 3,
+      "about": "Fruit on a plant that nothing has been picked from."
+    },
+    "regrowMinutes": {
+      "value": 5,
+      "min": 0.1,
+      "max": 60,
+      "about": "Minutes until a picked fruit has grown again."
+    },
+    "fullFrom": {
+      "value": 0.9,
+      "min": 0.5,
+      "max": 1,
+      "about": "A creature with this share of a full stomach eats no more."
+    }
+  },
+  "foodWorth": {
+    "lanternpod": {
+      "value": 1,
+      "min": 0.1,
+      "max": 3,
+      "about": "What a fruit of the lanternpod feeds, compared with a stomach full of plants."
+    },
+    "rubyberry": {
+      "value": 1,
+      "min": 0.1,
+      "max": 3,
+      "about": "The same for a fruit of the rubyberry."
+    },
+    "skyplum": {
+      "value": 1,
+      "min": 0.1,
+      "max": 3,
+      "about": "The same for a fruit of the skyplum."
+    }
+  },
   "trunks": {
     "leastRoomMetres": {
       "value": 0.25,
@@ -507,6 +571,76 @@
       "min": 0.4,
       "max": 1,
       "about": "Share of its speed it keeps at the very end of its life."
+    }
+  },
+  "babyLook": {
+    "head": {
+      "value": 1.5,
+      "min": 1,
+      "max": 2,
+      "about": "How many times as big a newborn's head is for its size as an adult's."
+    },
+    "eyes": {
+      "value": 1.25,
+      "min": 1,
+      "max": 1.6,
+      "about": "How many times as big a newborn's eyes are for its head as an adult's."
+    },
+    "snout": {
+      "value": 0.6,
+      "min": 0.3,
+      "max": 1,
+      "about": "How long a newborn's snout is for its head, as a share of an adult's."
+    },
+    "neck": {
+      "value": 0.7,
+      "min": 0.4,
+      "max": 1,
+      "about": "How long a newborn's neck is for its size, as a share of an adult's."
+    },
+    "tail": {
+      "value": 0.65,
+      "min": 0.3,
+      "max": 1,
+      "about": "How long a newborn's tail is for its size, as a share of an adult's."
+    },
+    "legs": {
+      "value": 0.85,
+      "min": 0.5,
+      "max": 1,
+      "about": "How long a newborn's legs are for its size, as a share of an adult's."
+    },
+    "thickLegs": {
+      "value": 1.15,
+      "min": 1,
+      "max": 1.5,
+      "about": "How many times as thick a newborn's legs are for its size as an adult's."
+    },
+    "feet": {
+      "value": 1.3,
+      "min": 1,
+      "max": 1.7,
+      "about": "How many times as big a newborn's feet are for its size as an adult's."
+    },
+    "buds": {
+      "value": 0.15,
+      "min": 0.05,
+      "max": 1,
+      "about": "How long a newborn's horns are for its size, as a share of an adult's."
+    }
+  },
+  "elderLook": {
+    "legs": {
+      "value": 0.94,
+      "min": 0.8,
+      "max": 1,
+      "about": "How long an elder's legs seem at the very end of its life, as a share of an adult's. It stands lower with less."
+    },
+    "paleFace": {
+      "value": 0.25,
+      "min": 0,
+      "max": 1,
+      "about": "How pale an elder gets round its face by the very end of its life."
     }
   },
   "health": {

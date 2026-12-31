@@ -232,6 +232,40 @@ test('buttons and keys look closer and farther away, as far as is useful', async
   expect(await longOnScreen(page)).toBeGreaterThan(long * 0.5);
 });
 
+test('a player looks at their creature at each age, and shaping always changes the grown one', async ({
+  page,
+}) => {
+  await open(page);
+  const start = await kept(page);
+  const pull = dot(page, 'Stretch the front');
+  await press(page, 'Ages');
+  await expect(dot(page, 'Grown')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, 'Baby');
+  await expect(dot(page, 'Baby')).toHaveAttribute('aria-pressed', 'true');
+  await expect(pull).toBeHidden();
+  // By keys, from one age to the next. Turning and looking closer don't end it.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(dot(page, 'Young')).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(300, 200);
+  await page.mouse.down();
+  await page.mouse.move(360, 200, { steps: 3 });
+  await page.mouse.up();
+  await press(page, 'Closer');
+  await expect(dot(page, 'Young')).toHaveAttribute('aria-pressed', 'true');
+  expect(await kept(page)).toEqual(start);
+  await expect(dot(page, 'Undo')).toBeDisabled();
+
+  await press(page, 'Add legs');
+  await expect(pull).toBeVisible();
+  await expect(dot(page, 'Young')).toBeHidden();
+  const { spine, parts } = await kept(page);
+  expect(spine).toEqual(start.spine);
+  // A pair of legs with its feet, as large as for a grown one, and nothing else.
+  expect(parts.slice(0, start.parts.length)).toEqual(start.parts);
+  expect(legs({ ...start, parts })).toHaveLength(legs(start).length + 1);
+});
+
 test('the dots stay on the creature when the Tab key reaches one outside the picture', async ({
   page,
 }) => {

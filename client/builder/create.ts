@@ -16,6 +16,7 @@ import { openAgainButton, tell } from '../ui/message.ts';
 import { frameRatePanel } from '../view/frame-rate-panel.ts';
 import { type Quality, viewSettings } from '../view/settings.ts';
 import { openView } from '../view/view.ts';
+import { AGES, type AgeName, asItIsAt } from './ages.ts';
 import { dotAt, type Grip, gripAt, gripsOf, type Look, pull, type Spot } from './grips.ts';
 import { openedWith, pullWithin } from './growing.ts';
 import { growthBar } from './growth-bar.ts';
@@ -88,6 +89,7 @@ const says = find<HTMLElement>('.says');
 const tools = find<HTMLElement>('.tools');
 const colors = find<HTMLElement>('.colors');
 const heads = find<HTMLElement>('.heads');
+const ages = find<HTMLElement>('.ages');
 const growth = find<HTMLElement>('.growth');
 const play = find<HTMLButtonElement>('.play');
 const zoomTools = find<HTMLElement>('.zoom');
@@ -122,6 +124,8 @@ const kept = {
 const history = new History(openedWith(kept, allowance));
 /** What is shown: the latest change, or a pull that isn't finished yet. */
 let shown = history.now;
+/** The age at which it is looked at. Only the grown creature can be shaped. */
+let age: AgeName = 'grown';
 let chosen = legsFromRumpToHead(shown.parts).at(-1)?.id;
 let camera: PerspectiveCamera | undefined;
 
@@ -166,6 +170,7 @@ function show(design: Design, follow: number): boolean {
 
 /** Something was changed, undone or redone: shows it, keeps it on this device and lets the creature settle. */
 function finish(design: Design) {
+  if (age !== 'grown') closePanels();
   if (!show(design, SETTLES)) settle(design);
   remember('localStorage', DESIGN, saveDesign(design));
   remember('localStorage', BEGUN_FROM, begunFrom);
@@ -291,7 +296,7 @@ const dots = new Map<string, HTMLButtonElement>();
 let grips: Grip[] = [];
 
 function placeDots(look: Look) {
-  grips = gripsOf(body.volumes as Volume[], stage.seen);
+  grips = age === 'grown' ? gripsOf(body.volumes as Volume[], stage.seen) : [];
   const legs = legsFromRumpToHead(shown.parts).map(({ id }) => id);
   const wanted = new Set(grips.map(({ name }) => name));
   for (const [name, dot] of dots)
@@ -332,7 +337,9 @@ function lightUp(look: Look) {
 }
 
 const gripUnder = (spot: Spot, look: Look) =>
-  dotAt(spot, grips, look) ?? gripAt(spot, body.volumes as Volume[], look);
+  age === 'grown'
+    ? (dotAt(spot, grips, look) ?? gripAt(spot, body.volumes as Volume[], look))
+    : undefined;
 
 const gripOf = (target: EventTarget | null) => {
   const dot = (target as Element | null)?.closest<HTMLElement>('.dot');
@@ -351,7 +358,7 @@ stageElement.addEventListener('pointerdown', (event) => {
   const { pointerId: id, clientX: x, clientY: y } = event;
   fingers.set(id, { x, y });
   stageElement.setPointerCapture(id);
-  closePanels();
+  if (age === 'grown') closePanels();
   hovering = undefined;
   if (fingers.size > 1) {
     hasPinched = true;
@@ -437,7 +444,7 @@ const ZOOMS: Record<string, () => void> = {
   },
 };
 zoomTools.addEventListener('click', ({ target }) => {
-  closePanels();
+  if (age === 'grown') closePanels();
   ZOOMS[(target as Element).closest('button')?.dataset.zoom ?? '']?.();
 });
 
@@ -493,7 +500,7 @@ function stepBack(way: 'undo' | 'redo') {
 }
 
 /** What opens beside the buttons, by the button that opens it. */
-const PANELS: Record<string, HTMLElement> = { head: heads, color: colors };
+const PANELS: Record<string, HTMLElement> = { head: heads, color: colors, ages };
 
 const DOES: Record<string, () => void> = {
   add() {
@@ -511,6 +518,7 @@ const DOES: Record<string, () => void> = {
   },
   head: () => openPanel('head'),
   color: () => openPanel('color'),
+  ages: () => openPanel('ages'),
   undo: () => stepBack('undo'),
   redo: () => stepBack('redo'),
   restart: () => change(starter),
@@ -572,7 +580,37 @@ function closePanels() {
 function showPanel(name: string, isOpen: boolean) {
   (PANELS[name] as HTMLElement).hidden = !isOpen;
   tool(name).ariaExpanded = String(isOpen);
+  if (name !== 'ages') return;
+  if (!isOpen) lookAt('grown');
+  free = freePart();
 }
+
+/** Shows the creature as it is at another age. Its design stays the same, and so does what the player shaped. */
+function lookAt(next: AgeName) {
+  for (const button of ages.querySelectorAll('button'))
+    button.setAttribute('aria-pressed', String(button.value === next));
+  if (next === age) return;
+  stopPulling();
+  age = next;
+  stage.showWhole(!isCalm);
+  showZoom();
+  const design = history.now;
+  if (next === 'grown') {
+    stage.sizedAs = undefined;
+    body.choose(chosen);
+    if (!show(design, SETTLES)) settle(design);
+    return;
+  }
+  forget();
+  body.choose(undefined);
+  stage.sizedAs = poses.of(design).volumes;
+  const seen = asItIsAt(design, next);
+  body.show(seen.body, seen.volumes, pace(SETTLES));
+}
+ages.addEventListener('click', ({ target }) => {
+  const next = (target as Element).closest('button')?.value ?? '';
+  if (next in AGES) lookAt(next as AgeName);
+});
 
 heads.addEventListener('click', ({ target }) => {
   const style = (target as Element).closest('button')?.value;
@@ -595,9 +633,14 @@ function freePart(): Free {
   // The style sheet puts them there by the same rule.
   const isBeside = matchMedia('(orientation: landscape)').matches;
   const top = 56;
-  const bottom = play.getBoundingClientRect().top;
+  // The ages stay open while the player looks, so they hide nothing of the creature.
+  const panel = ages.hidden ? undefined : ages.getBoundingClientRect();
+  const bottom = Math.min(
+    play.getBoundingClientRect().top,
+    (!isBeside && panel?.top) || innerHeight,
+  );
   return isBeside
-    ? { left: 0, top: top / 2, width: buttons.left, height: bottom - top / 2 }
+    ? { left: 0, top: top / 2, width: panel?.left ?? buttons.left, height: bottom - top / 2 }
     : { left: 0, top, width: innerWidth, height: bottom - top };
 }
 let free = freePart();

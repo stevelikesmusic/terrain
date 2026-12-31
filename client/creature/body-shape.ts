@@ -1,6 +1,6 @@
-import type { Design } from '@terrain/shared/design/format.ts';
 import { clamp } from '@terrain/shared/movement/point.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
+import type { AgedBody } from './at-age.ts';
 import { backbone, type LitPart } from './backbone.ts';
 import { drawFace } from './face-shape.ts';
 import { type Detail, FINENESS } from './fineness.ts';
@@ -19,7 +19,7 @@ export type { Shape } from './surface.ts';
  * A body that is drawn again and again does so on a `surface` of its own, and then its last shape is drawn over.
  */
 export function bodyShape(
-  design: Design,
+  design: AgedBody,
   volumes: Volume[],
   detail: Detail,
   chosen?: number,
@@ -35,10 +35,17 @@ export function bodyShape(
   const shades = Array.from({ length: 33 }, (_, i) => blend(base, belly, i / 32));
   const bright = shades.map(litUp);
   const { rings, parts } = backbone(trunk, fine.trunk);
+  const headAt = parts.indexOf('head');
+  const faces = design.paleFace ? paleFaces(shades, design.paleFace) : undefined;
+  /** The skin of an old face, paler towards the nose. */
+  const faceAt = (ring: number) => {
+    const share = (ring - fine.cap - headAt) / (parts.length - 1 - headAt);
+    return faces?.[Math.round(clamp(share, 0, 1) * (faces.length - 1))] ?? shades;
+  };
   const partAt = (ring: number) => parts[clamp(ring - fine.cap, 0, parts.length - 1)];
   surface.tube(capped(rings, fine.cap), fine.trunk.around, {
     shade: (up) => Math.round(smoothly((-up - 0.15) / 0.6) * 32),
-    of: (ring) => (lit !== undefined && partAt(ring) === lit ? bright : shades),
+    of: (ring) => (lit !== undefined && partAt(ring) === lit ? bright : faceAt(ring)),
   });
 
   const limbs = new Set(volumes.flatMap(({ limb }) => limb ?? []));
@@ -56,5 +63,13 @@ export function bodyShape(
   drawFace(surface, design, trunk, base, fine);
   return surface.shape();
 }
+
+const PALE: Paint = [0.86, 0.83, 0.78];
+/** From the neck to the nose, in so many steps, each a little paler. */
+const FACE_STEPS = 8;
+const paleFaces = (shades: Paint[], pale: number) =>
+  Array.from({ length: FACE_STEPS }, (_, i) =>
+    shades.map((shade) => blend(shade, PALE, smoothly(i / (FACE_STEPS - 1)) * pale)),
+  );
 
 const litUp = (color: Paint) => blend(color, [1, 1, 0.8], 0.22);
