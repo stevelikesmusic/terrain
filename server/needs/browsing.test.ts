@@ -103,6 +103,16 @@ describe('grass', () => {
     expect(game.living.seen(1).food?.peckish).toBeUndefined();
   });
 
+  test('is not offered to a body that gets nothing from plants', () => {
+    const hunter = change(starter, ({ organs }) => {
+      organs.diet = 'carnivore';
+    });
+    const one = world();
+    one.join(1, hunter, MEADOW);
+    expect(one.begins(1)).toBeUndefined();
+    expect(one.living.seen(1).food?.peckish).toBeUndefined();
+  });
+
   test('is eaten by a creature without legs', () => {
     const game = world();
     game.join(1, ribbon, MEADOW);
