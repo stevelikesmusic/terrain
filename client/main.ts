@@ -16,6 +16,7 @@ import { startWalking } from './walk.ts';
 import { plantsView } from './world/plants-view.ts';
 import { skyView } from './world/sky-view.ts';
 import { valleyView } from './world/valley-view.ts';
+import { depthUnder } from './world/water-light.ts';
 
 const QUALITY = 'quality';
 const LOST = 'graphics lost';
@@ -64,12 +65,13 @@ async function openGame() {
     ticketBefore(),
     isLookTest ? LOOK_CAMERAS[body] : undefined,
     animals,
+    (x, z) => valley.waterAt(x, z)?.level,
   );
   const { drawnWith } = await openView(
     settings,
     [
-      skyView(settings.skyHeldAt, walking.sky),
-      valleyView(valley),
+      skyView(settings.skyHeldAt, walking.sky, (place) => depthUnder(valley, place)),
+      valleyView(valley, { calm }),
       plantsView(valley, creatures.yours, {
         calm,
         touchers: () => [...(creatures.inPicture?.() ?? []), ...(animals?.inPicture() ?? [])],

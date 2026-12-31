@@ -125,3 +125,45 @@ test('it follows a creature that floats above the ground', () => {
   expect((high?.at.y ?? 0) - (low?.at.y ?? 0)).toBeCloseTo(3);
   expect((high?.from.y ?? 0) - (low?.from.y ?? 0)).toBeCloseTo(3);
 });
+
+describe('by water whose surface is at 0', () => {
+  /** A bed this deep, under water everywhere. */
+  const bed = (depth: number) => () => ({ height: -depth });
+  const surface = () => 0;
+  const height = (camera: FollowCamera, depth: number) =>
+    camera.behind(nest, bed(depth), surface).from.y;
+  /** The camera's height over the creature's feet, on dry land. */
+  const usual = new FollowCamera().behind(nest, flat).from.y;
+
+  test('it is never so near the surface that the picture is half wet', () => {
+    const camera = new FollowCamera();
+    for (let depth = 0; depth < 5; depth += 0.01) {
+      expect(Math.abs(height(camera, depth))).toBeGreaterThanOrEqual(0.2 - 1e-9);
+    }
+  });
+
+  test('it goes under with a creature that goes deep, and comes up again with it', () => {
+    const camera = new FollowCamera();
+    expect(height(camera, 0)).toBeGreaterThan(0);
+    expect(height(camera, 5)).toBeCloseTo(usual - 5);
+    expect(height(camera, 0)).toBeCloseTo(usual);
+  });
+
+  test('it does not go in and out while the creature is near that depth', () => {
+    for (const from of [usual - 1, usual + 1]) {
+      const camera = new FollowCamera();
+      const side = Math.sign(height(camera, from));
+      for (let i = 0; i < 100; i++) {
+        const wobble = usual + (i % 2 ? 0.1 : -0.1);
+        expect(Math.sign(height(camera, wobble))).toBe(side);
+      }
+    }
+  });
+
+  test('in water too shallow to be under, it stays above', () => {
+    const low = { looksAtMetres: 0.1, awayMetres: 1 };
+    const small = new FollowCamera(low);
+    small.turn(0, { right: 0, up: 100 }, undefined);
+    expect(height(small, 0.3)).toBeGreaterThanOrEqual(0.2);
+  });
+});

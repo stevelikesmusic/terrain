@@ -119,6 +119,27 @@ describe('the water that is drawn', () => {
   test('is nothing where the ground is dry', () => {
     expect(waterMesh(valley, dry).index).toHaveLength(0);
   });
+
+  test('can be seen into in the shallows, and less the deeper it is', () => {
+    const seen = [patch, bank].flatMap((part) => {
+      const { positions, opacities } = waterMesh(valley, part);
+      expect(opacities).toHaveLength(positions.length / 3);
+      return Array.from(opacities, (opacity, i) => ({
+        depth:
+          valley.waterAt(positions[3 * i] as number, positions[3 * i + 2] as number)?.depth ?? 0,
+        opacity,
+      }));
+    });
+    seen.sort((a, b) => a.depth - b.depth);
+    for (let i = 1; i < seen.length; i++)
+      expect(seen[i]?.opacity).toBeGreaterThanOrEqual((seen[i - 1]?.opacity as number) - 1e-6);
+    // Enough to see a creature's feet through, and never so clear or so solid that it stops being water.
+    expect(seen[0]?.opacity).toBeGreaterThan(0.2);
+    expect(seen[0]?.opacity).toBeLessThan(0.45);
+    expect(seen.at(-1)?.depth).toBeGreaterThan(1.5);
+    expect(seen.at(-1)?.opacity).toBeGreaterThan(0.8);
+    expect(seen.at(-1)?.opacity).toBeLessThan(0.95);
+  });
 });
 describe('the colors of the ground', () => {
   const colorsOf = ({ positions, colors }: Mesh) =>

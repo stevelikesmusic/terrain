@@ -21,6 +21,8 @@ export function startWalking(
   cameraPlace?: CameraPlace,
   /** Draws the animals. Without it, nobody sees them. */
   animals?: LivingBodies,
+  /** The height of any water's surface, which the camera keeps clear of. */
+  waterAt?: (x: number, z: number) => number | undefined,
 ) {
   const surface = document.createElement('div');
   surface.className = 'surface';
@@ -62,6 +64,7 @@ export function startWalking(
     const { from, at } = follow.behind(
       you ? { ...you, y: creatures.yours.position.y } : START,
       groundAt,
+      waterAt,
     );
     camera.position.set(from.x, from.y, from.z);
     camera.lookAt(at.x, at.y, at.z);
