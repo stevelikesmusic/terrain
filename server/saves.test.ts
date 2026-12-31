@@ -142,6 +142,56 @@ describe('creatures', () => {
   });
 });
 
+describe('water', () => {
+  test('is still there after closing and opening again, and only for players', () => {
+    const { saves: before, one, two } = openWithPlayers();
+    before.saveWater(new Map([[one, { share: 0.4, thirst: 0.2 }]]));
+    before.saveWater(
+      new Map([
+        [one, { share: 0.3, thirst: 0.25 }],
+        ['gone', { share: 0.5, thirst: 0 }],
+      ]),
+    );
+    const saves = reopen();
+    expect(saves.waterOf(one)).toEqual({ share: 0.3, thirst: 0.25 });
+    expect(saves.waterOf(two)).toBeUndefined();
+    expect(saves.waterOf('gone')).toBeUndefined();
+  });
+
+  test('is removed with everything else when its player is erased', () => {
+    const { saves, one, two } = openWithPlayers();
+    saves.saveWater(
+      new Map([
+        [one, { share: 0.4, thirst: 0 }],
+        [two, { share: 0.6, thirst: 0 }],
+      ]),
+    );
+    saves.erase([one]);
+    expect(saves.waterOf(one)).toBeUndefined();
+    expect(saves.waterOf(two)).toEqual({ share: 0.6, thirst: 0 });
+  });
+
+  test('is full in a game that was saved before there was any, which opens with everything in it', () => {
+    // The format as it was then, written out so that it stays as it was.
+    open([
+      'CREATE TABLE places (player TEXT PRIMARY KEY, x REAL NOT NULL, z REAL NOT NULL, heading REAL NOT NULL) STRICT, WITHOUT ROWID',
+      'CREATE TABLE players (id TEXT PRIMARY KEY, nickname TEXT NOT NULL, name TEXT NOT NULL UNIQUE) STRICT, WITHOUT ROWID',
+      'CREATE TABLE creatures (player TEXT PRIMARY KEY, design TEXT NOT NULL) STRICT, WITHOUT ROWID',
+    ]);
+    opened.pop()?.close();
+    const old = new DatabaseSync(join(folder, 'terrain.db'));
+    old.exec(`INSERT INTO players VALUES ('a1', 'Fern', 'fern');
+      INSERT INTO places VALUES ('a1', 1.25, -7.1, 0.3)`);
+    old.close();
+    const saves = open();
+    expect(saves.placeOf('a1')).toEqual(place);
+    // No water saved is a full creature.
+    expect(saves.waterOf('a1')).toBeUndefined();
+    saves.saveWater(new Map([['a1', { share: 0.5, thirst: 0 }]]));
+    expect(saves.waterOf('a1')).toEqual({ share: 0.5, thirst: 0 });
+  });
+});
+
 describe('a saved game that cannot be used is refused and left alone', () => {
   test('because another server is using it', () => {
     open();
