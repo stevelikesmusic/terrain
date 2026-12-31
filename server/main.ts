@@ -13,6 +13,7 @@ import { finishDeletions } from './deletion.ts';
 import { dataFolder, inRepository, makePrivate } from './folders.ts';
 import { Gate } from './gate.ts';
 import { gettingAbout } from './getting-about.ts';
+import { GrowingUp } from './growing-up.ts';
 import { homeAddress } from './home.ts';
 import { Living } from './needs/living.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
@@ -80,6 +81,7 @@ const saveAll = openWorld(app, {
   paceOf: howItMoves,
   animals: new Animals(kinds, { tuning, paceOf: howItMoves, chance: Math.random }),
   sky: tuning.sky,
+  growing: new GrowingUp(tuning),
   living: new Living(tuning),
   saves,
   signIn,

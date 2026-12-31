@@ -1,5 +1,6 @@
 import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
 import { NO_SIZE } from '@terrain/shared/movement/body-size.ts';
+import { type Growth, GROWN, paceAtSize, sizeAt } from '@terrain/shared/movement/growing.ts';
 import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import { paceAt, type Slowing, UNSLOWED } from '@terrain/shared/movement/slowed.ts';
 import { inside, type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
@@ -31,7 +32,7 @@ export interface WorldSettings {
 
 interface Player {
   place: Place;
-  /** How fast their creature is. */
+  /** How fast their creature is once it is grown. */
   pace: Pace;
   /** Asked for but not yet taken, oldest first. */
   waiting: Step[];
@@ -43,12 +44,24 @@ interface Player {
   ticksWithSpare: number;
   /** Once hunger or thirst has changed how fast they go. */
   slowed?: Slowing;
+  /** Unless they were grown when they joined. */
+  growth?: Growth;
+  /** For how many ticks they have taken no step. */
+  ticksStill: number;
   /** Friends see the player this far from the real place, less and less over these ticks. */
   easing: { x: number; z: number; ticks: number };
 }
 
 const START: Place = { x: 0, z: 0, heading: 0 };
 const AT_EASE = { x: 0, z: 0, ticks: 0 };
+
+/** A size that holds from the first step on. */
+const atOnce = (size: number): Growth => ({ size, before: size, from: 0 });
+const sizeNow = ({ growth = GROWN, confirmed }: Player) => sizeAt(growth, confirmed);
+/** How the creature of this player gets about at its size when it takes this step. */
+const bodyAt = ({ pace, growth = GROWN }: Player, step: number) =>
+  paceAtSize(pace, sizeAt(growth, step));
+const bodyNow = (player: Player) => bodyAt(player, player.confirmed);
 
 /** Everyone in one terrain. It alone decides where they are; devices only ask to move. */
 export class World {
@@ -61,11 +74,14 @@ export class World {
     this.#settings = settings;
   }
 
-  /** Adds a player at the pace of their creature, where they were last time if that is known. */
-  join(place: Place = START, pace: Pace = this.#settings.pace): PlaceInWorld {
+  /**
+   * Adds a player where they were last time, if that is known. `pace` is that of their creature once it is grown, and
+   * `size` the share of its adult length that it has now.
+   */
+  join(place: Place = START, pace: Pace = this.#settings.pace, size = 1): PlaceInWorld {
     const you = ++this.#lastId;
     // A creature saved outside, perhaps when the valley had no edge, comes back.
-    const within = inside(this.#orElse(place, START), pace);
+    const within = inside(this.#orElse(place, START), paceAtSize(pace, size));
     this.#players.set(you, {
       place: within,
       pace,
@@ -73,6 +89,8 @@ export class World {
       confirmed: 0,
       allowance: 0,
       ticksWithSpare: 0,
+      ...(size < 1 && { growth: { size, before: size, from: 0 } }),
+      ticksStill: 0,
       easing: AT_EASE,
     });
     return this.#welcome(you, pace);
@@ -89,8 +107,9 @@ export class World {
     // Steps are counted anew, so what was announced holds at once.
     if (player.slowed)
       player.slowed = { share: player.slowed.share, before: player.slowed.share, from: 0 };
+    if (player.growth) player.growth = atOnce(player.growth.size);
     // A creature that was made wider may now reach into the trunk beside it.
-    player.place = inside(player.place, player.pace);
+    player.place = inside(player.place, bodyNow(player));
     return this.#welcome(id, player.pace);
   }
 
@@ -124,11 +143,32 @@ export class World {
     };
   }
 
+  /**
+   * From now on this creature has this share of its adult length. As with `slow`, that holds from a step that is still to
+   * come. Someone who stands still has no steps under way, so there it holds at once.
+   */
+  grow(id: number, size: number) {
+    const player = this.#players.get(id);
+    const growth = player?.growth ?? GROWN;
+    if (!player || size === growth.size) return;
+    const { ticksPerSecond } = this.#settings;
+    if (player.ticksStill >= ticksPerSecond) {
+      player.growth = atOnce(size);
+      // It may now reach into the trunk beside it.
+      player.place = inside(player.place, bodyNow(player));
+      return;
+    }
+    const arrived = player.waiting.at(-1)?.number ?? player.confirmed;
+    // One change at a time, or a creature that grows fast would always be about to.
+    if (arrived + 1 < growth.from) return;
+    player.growth = { size, before: growth.size, from: arrived + ticksPerSecond };
+  }
+
   /** The ground that all players take up now. */
   bodies(): Body[] {
-    return [...this.#players.values()].map(({ place, pace }) => ({
-      ...place,
-      ...(pace.size ?? NO_SIZE),
+    return [...this.#players.values()].map((player) => ({
+      ...player.place,
+      ...(bodyNow(player).size ?? NO_SIZE),
     }));
   }
 
@@ -164,6 +204,7 @@ export class World {
       player.allowance = Math.min(player.allowance + 1, mostTicksToCatchUp);
       const due = Math.max(1, player.waiting.length - stepsKeptWaiting);
       const { x, z } = player.place;
+      player.ticksStill = player.waiting.length > 0 ? 0 : player.ticksStill + 1;
       this.#take(player, Math.min(due, player.allowance));
       // What is left of the easing is at most one step. A tick in which the player goes nowhere has room for it, and
       // spread any longer it would show friends a creature that stands and yet slides.
@@ -175,7 +216,7 @@ export class World {
   #take(player: Player, steps: number) {
     for (const step of player.waiting.splice(0, steps)) {
       const bodies = this.#settings.bodiesAt?.(step.sees);
-      const pace = paceAt(player.pace, player.slowed ?? UNSLOWED, step.number);
+      const pace = paceAt(bodyAt(player, step.number), player.slowed ?? UNSLOWED, step.number);
       const next = walk(player.place, step, pace, this.#tickSeconds, bodies);
       player.place = this.#orElse(next, player.place);
       player.confirmed = step.number;
@@ -215,18 +256,19 @@ export class World {
       type: 'world',
       tick: this.#tick,
       confirmed: this.confirmedOf(id),
-      ...this.#slowedOf(id),
+      ...this.#changesOf(id),
       players: [...this.#players].map(([playerId, player]) => ({
         id: playerId,
         // Their own device compares the place with its own steps, so it has to be exact.
         ...(playerId === id ? player.place : this.#eased(player)),
+        ...(sizeNow(player) < 1 && { size: sizeNow(player) }),
       })),
     };
   }
 
-  #slowedOf(id: number) {
-    const slowed = this.#players.get(id)?.slowed;
-    return slowed && { slowed };
+  #changesOf(id: number) {
+    const { slowed, growth } = this.#players.get(id) ?? {};
+    return { ...(slowed && { slowed }), ...(growth && { growth }) };
   }
 
   #eased({ place, easing }: Player): Place {

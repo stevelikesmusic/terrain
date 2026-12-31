@@ -15,6 +15,7 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import type { Animals } from './animals/animals.ts';
 import { newComplaints } from './complaints.ts';
 import type { Gate } from './gate.ts';
+import type { GrowingUp } from './growing-up.ts';
 import type { Living, SavedWater } from './needs/living.ts';
 import { placesToSave } from './places-to-save.ts';
 import type { Saves } from './saves.ts';
@@ -36,6 +37,8 @@ export interface SocketOptions extends Omit<WorldSettings, 'pace' | 'onLost'> {
   gate: Gate;
   /** Those who live here. Time only passes for them while someone plays. */
   animals?: Animals;
+  /** How old players' creatures are. Without it, everyone is grown. */
+  growing?: GrowingUp;
   /** What players' creatures need. Without it, nobody gets thirsty. */
   living?: Living;
 }
@@ -53,6 +56,7 @@ interface Saved {
   design: Design;
   place: Place | undefined;
   water: SavedWater | undefined;
+  growth: number | undefined;
 }
 
 /** After a longer stop than this, such as a laptop asleep, the world carries on from where it was. */
@@ -74,7 +78,7 @@ const BROKE_THE_RULES = 1008;
  * Returns a function that saves everyone now.
  */
 export function openWorld(server: Server, options: SocketOptions): () => void {
-  const { saves, signIn, gate, paceOf, animals, living } = options;
+  const { saves, signIn, gate, paceOf, animals, growing, living } = options;
   const complainOfLost = newComplaints('Someone keeps their last good place. The game goes on:');
   // Never says who, or where.
   const onLost = () => complainOfLost('a step led to a place that is not a number');
@@ -93,13 +97,14 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
   const connections = new Map<WebSocket, Connection>();
   const send = (socket: WebSocket, message: ServerMessage) => socket.send(JSON.stringify(message));
 
-  const waterOf = (playing: Iterable<Connection>) => {
-    const water = new Map<string, SavedWater>();
+  /** What there is to save of these players, by who they are. */
+  const ofEach = <T>(playing: Iterable<Connection>, savedOf: (id: number) => T | undefined) => {
+    const all = new Map<string, T>();
     for (const { id, device } of playing) {
-      const saved = living?.saved(id);
-      if (saved) water.set(device.player, saved);
+      const saved = savedOf(id);
+      if (saved !== undefined) all.set(device.player, saved);
     }
-    return water;
+    return all;
   };
   let failing = false;
   const save = (playing: Iterable<Connection>) => {
@@ -111,7 +116,8 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     if (places.size === 0) return;
     try {
       saves.savePlaces(places);
-      saves.saveWater(waterOf(everyone));
+      saves.saveWater(ofEach(everyone, (id) => living?.saved(id)));
+      saves.saveGrowth(ofEach(everyone, (id) => growing?.saved(id)));
       failing = false;
     } catch (error) {
       // A full disk should not end everyone's game. The next save tries again.
@@ -128,13 +134,14 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     if (saving) save([connection]);
     world.leave(connection.id);
     living?.leave(connection.id);
+    growing?.leave(connection.id);
   };
   const sendAway = (socket: WebSocket, code: number, reason?: string) => {
     socket.close(code, reason);
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
-  const letIn = (socket: WebSocket, device: Device, { design, place, water }: Saved) => {
+  const letIn = (socket: WebSocket, device: Device, { design, place, water, growth }: Saved) => {
     const pace = paceOf(design);
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
@@ -144,10 +151,11 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       living?.join(connection.id, design);
       return world.joinAgain(connection.id, pace);
     }
-    const welcome = world.join(place, pace);
+    const welcome = world.join(place, pace, growing?.sizeAfter(growth));
     connections.set(socket, { id: welcome.you, device });
     living?.join(welcome.you, design, water);
-    return welcome;
+    growing?.join(welcome.you, growth);
+    return { ...welcome, ...(growing && growth === undefined && { hatches: true as const }) };
   };
   signIn.onRefused(() => {
     for (const [socket, { device }] of connections) {
@@ -163,13 +171,14 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     // Without this, one visitor hanging up at the wrong moment would stop the whole server.
     connection.on('error', () => connection.destroy());
     let device: Device | undefined;
-    const saved: Saved = { design: starter, place: undefined, water: undefined };
+    const saved: Saved = { design: starter, place: undefined, water: undefined, growth: undefined };
     try {
       if (gate.isFromOurPage(request)) device = gate.deviceOf(request);
       if (device) {
         saved.place = saves.placeOf(device.player);
         saved.design = saves.creatureOf(device.player) ?? starter;
         saved.water = saves.waterOf(device.player);
+        saved.growth = saves.growthOf(device.player);
       }
     } catch (error) {
       complain(error);
@@ -236,14 +245,17 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     if (connections.size === 0) return;
     animals?.tick(1 / options.ticksPerSecond, world.numberedBodies());
     animals?.remember(world.now);
+    growing?.tick(1 / options.ticksPerSecond);
     living?.tick(1 / options.ticksPerSecond, (id) => {
       const place = world.placeOf(id);
-      return place && { place, confirmed: world.confirmedOf(id) };
+      return place && { place, confirmed: world.confirmedOf(id), size: growing?.sizeOf(id) };
     });
     const seen = animals && { animals: animals.seen() };
     for (const [socket, { id }] of connections) {
       if (living) world.slow(id, living.paceShare(id));
-      send(socket, { ...world.seenBy(id), ...seen, ...living?.seen(id) });
+      if (growing) world.grow(id, growing.sizeOf(id));
+      const stage = growing && { stage: growing.stageOf(id) };
+      send(socket, { ...world.seenBy(id), ...seen, ...stage, ...living?.seen(id) });
     }
   });
   const listening = setInterval(() => {

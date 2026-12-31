@@ -7,6 +7,7 @@ import type { ServerMessage } from '@terrain/shared/protocol/messages.ts';
 import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
+import { everyoneIsGrown } from './testing/grown.ts';
 import { signInAt } from './testing/visit.ts';
 
 let folder: string;
@@ -16,6 +17,7 @@ const running = new Set<ChildProcess>();
 beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), 'terrain-'));
   cookie = undefined;
+  everyoneIsGrown(folder);
 });
 afterEach(async () => {
   await Promise.all([...running].map((server) => stop(server, 'SIGKILL')));

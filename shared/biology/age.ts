@@ -77,6 +77,9 @@ export const livedAfter = (
   tuning: AgeTuning,
 ): number => lived + seconds / 60 / lifeMinutes(design, body, condition, tuning);
 
+/** Share of its full speed that a creature of this size has. A leg's swing takes longer the longer it is. */
+export const paceOfSize = (size: number): number => Math.sqrt(size);
+
 /** `minutes` is how long it has been played, and `lived` the share of its life it has used. */
 export function ageAt(minutes: number, lived: number, { age }: AgeTuning): Age {
   const grownAt = age.babyMinutes + age.youngMinutes;
@@ -96,8 +99,7 @@ export function ageAt(minutes: number, lived: number, { age }: AgeTuning): Age {
     isProtected: stage === 'baby',
     isOver: lived >= 1,
     size,
-    // A leg's swing takes longer the longer it is, so speed goes with the square root of size.
-    pace: Math.sqrt(size) * (1 - (1 - age.elderPace) * old),
+    pace: paceOfSize(size) * (1 - (1 - age.elderPace) * old),
   };
 }
 

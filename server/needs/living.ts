@@ -8,6 +8,9 @@ import { FULL, type SavedWater, thirstOf } from './thirst.ts';
 export type { SavedWater } from './thirst.ts';
 
 interface Creature {
+  design: Design;
+  /** The size that its thirst was worked out for. */
+  size: number;
   thirst: ReturnType<typeof thirstOf>;
   water: SavedWater;
   drinking: Drinking;
@@ -35,6 +38,8 @@ export class Living {
     const { ahead, room } = sizeOf(design, this.#tuning.trunks);
     const reach = ahead + room + this.#tuning.drinking.reachMetres;
     this.#creatures.set(id, {
+      design,
+      size: 1,
       thirst: thirstOf(design, this.#tuning),
       water,
       drinking: new Drinking(reach, this.#tuning.drinking),
@@ -55,6 +60,9 @@ export class Living {
     for (const [id, creature] of this.#creatures) {
       const at = whereIs(id);
       if (!at) continue;
+      const { size = 1 } = at;
+      if (size !== creature.size)
+        Object.assign(creature, { size, thirst: thirstOf(creature.design, this.#tuning, size) });
       creature.water = creature.thirst.after(creature.water, seconds);
       if (creature.drinking.pass(seconds, at))
         creature.water = creature.thirst.afterDrink(creature.water);
@@ -72,7 +80,7 @@ export class Living {
     return this.#tuning.drinking.seconds;
   }
 
-  /** How far in front of the middle of this creature water may be for it to drink. */
+  /** How far in front of the middle of this creature water may be for it to drink, once it is grown. */
   reachOf(id: number): number {
     return this.#creatures.get(id)?.reach ?? 0;
   }

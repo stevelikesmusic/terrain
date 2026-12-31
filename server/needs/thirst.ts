@@ -22,14 +22,23 @@ export const FULL: SavedWater = { share: 1, thirst: 0 };
 
 const FIRM_AND_DRY = { altitude: 0, wetness: 0, roughness: 0 };
 
-/** The water that one body needs. Until climate comes, every place has the same mild weather. */
-export function thirstOf(design: Design, tuning: Tuning) {
+/**
+ * The water that one body needs at a share of its adult length: a small one weighs less, holds less and dries out sooner.
+ * Until climate comes, every place has the same mild weather.
+ */
+export function thirstOf(design: Design, tuning: Tuning, size = 1) {
   const weather: Weather = {
     temperature: tuning.weather.mildDegrees,
     sunshine: 0,
     wetness: 0,
   };
-  const byBiology = needsOf(design, bodyTraits(design, FIRM_AND_DRY, tuning), weather, tuning);
+  const grown = bodyTraits(design, FIRM_AND_DRY, tuning);
+  const byBiology = needsOf(
+    design,
+    { dryWeightKg: grown.dryWeightKg * size ** 3 },
+    weather,
+    tuning,
+  );
   // Only the loss of water is slowed. Weakening and getting better take as long as the biology says.
   const needs: Needs = {
     ...byBiology,

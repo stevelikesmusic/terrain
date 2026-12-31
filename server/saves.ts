@@ -41,6 +41,13 @@ const UPGRADES: readonly string[] = [
     share REAL NOT NULL,
     thirst REAL NOT NULL
   ) STRICT, WITHOUT ROWID`,
+  // How far a creature has grown up, from 0 to 1. Without a row, it has yet to hatch. Whoever already had a creature, or
+  // was in the valley as the first one, keeps it as it was: grown.
+  `CREATE TABLE growth (
+    player TEXT PRIMARY KEY,
+    share REAL NOT NULL
+  ) STRICT, WITHOUT ROWID;
+  INSERT INTO growth SELECT player, 1 FROM (SELECT player FROM places UNION SELECT player FROM creatures)`,
 ];
 
 const MOST_NICKNAME_LETTERS = 20;
@@ -65,6 +72,10 @@ export interface Saves {
   waterOf(player: string): SavedWater | undefined;
   /** As `savePlaces` does. */
   saveWater(water: ReadonlyMap<string, SavedWater>): void;
+  /** How far this player's creature has grown up, from 0 to 1, or undefined when it has yet to hatch. */
+  growthOf(player: string): number | undefined;
+  /** As `savePlaces` does. */
+  saveGrowth(growth: ReadonlyMap<string, number>): void;
   /**
    * Removes every trace of these players from the saved game and its backups. Returns the names of the backups that
    * could not be cleaned, and why.
@@ -167,6 +178,19 @@ export function openSaves(
       );
       allOrNothing(database, () => {
         for (const [player, { share, thirst }] of water) save.run(share, thirst, player);
+      });
+    },
+    growthOf(player) {
+      const row = database.prepare('SELECT share FROM growth WHERE player = ?').get(player);
+      return row && Number(row.share);
+    },
+    saveGrowth(growth) {
+      const save = database.prepare(
+        `INSERT INTO growth SELECT id, ? FROM players WHERE id = ? ON CONFLICT DO UPDATE
+         SET share = excluded.share WHERE share <> excluded.share`,
+      );
+      allOrNothing(database, () => {
+        for (const [player, share] of growth) save.run(share, player);
       });
     },
     erase(players) {

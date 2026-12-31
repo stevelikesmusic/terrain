@@ -1,6 +1,8 @@
+import type { Stage } from '../biology/age.ts';
 import type { AllowanceTuning } from '../biology/allowance.ts';
 import type { Design } from '../design/format.ts';
 import type { BodySize } from '../movement/body-size.ts';
+import type { Growth } from '../movement/growing.ts';
 import type { Slowing } from '../movement/slowed.ts';
 import type { Pace, Place, Push } from '../movement/walk.ts';
 import type { SkyLengths } from '../world/sky.ts';
@@ -46,7 +48,9 @@ export interface WelcomeMessage extends PlaceInWorld {
   sky: SkyLengths;
   /** The body this player is in the world as. */
   creature: Design;
-  /** Metres from the middle of its creature within which water can be drunk. */
+  /** Its creature is new, and comes out of its egg now. */
+  hatches?: true;
+  /** Metres from the middle of its creature within which water can be drunk, once it is grown. A small one reaches less far. */
   drinkReach?: number;
   /** How long a drink takes, to fill the drop by. */
   drinkSeconds?: number;
@@ -78,6 +82,7 @@ export interface PlaceInWorld {
   type: 'welcome';
   you: number;
   tickSeconds: number;
+  /** Of its creature once it is grown. */
   pace: Pace;
 }
 
@@ -87,15 +92,24 @@ export interface WorldMessage {
   tick: number;
   /** The last of this player's steps that the server has dealt with. */
   confirmed: number;
-  players: Seen[];
+  players: SeenPlayer[];
   animals?: SeenAnimal[];
   /** Once anything has changed the pace of this player's creature. */
   slowed?: Slowing;
+  /** Of a creature that wasn't grown when its player joined. */
+  growth?: Growth;
+  stage?: Stage;
   water?: Water;
 }
 
 /** A creature's number in the world, and where it is. */
 export type Seen = { id: number } & Place;
+
+/** A player's creature. */
+export interface SeenPlayer extends Seen {
+  /** Share of its adult length, until it is grown. */
+  size?: number;
+}
 
 /** An animal, and what it does with its head. */
 export interface SeenAnimal extends Seen {

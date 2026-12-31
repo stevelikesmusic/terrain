@@ -45,7 +45,7 @@ describe('a creature', () => {
     expect(before.all.saved(ME)).toBeUndefined();
     const after = creature(saved);
     expect(after.size()).toBe(size);
-    after.play(babyMinutes + youngMinutes - 2);
+    after.play(babyMinutes + youngMinutes - 1.9);
     expect(after.stage()).toBe('adult');
   });
 

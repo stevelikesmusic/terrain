@@ -6,11 +6,14 @@ import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
 export interface Whereabouts {
   place: Place;
   confirmed: number;
+  /** Share of its adult length. Without it, the creature is grown. */
+  size?: number | undefined;
 }
 
 /** One creature's drinking: asked for, then going on for a moment, and stopped by moving away. */
 export class Drinking {
   readonly #tuning: Tuning['drinking'];
+  /** Once it is grown. A small one reaches as much less far. */
   readonly #reach: number;
   /** Asked for after this step. On a slow link the word can come before the steps have been taken. */
   #after: number | undefined;
@@ -30,10 +33,10 @@ export class Drinking {
   }
 
   /** Lets time pass. Returns true when a drink has just been finished. */
-  pass(seconds: number, { place, confirmed }: Whereabouts): boolean {
+  pass(seconds: number, { place, confirmed, size = 1 }: Whereabouts): boolean {
     if (this.#after !== undefined && confirmed >= this.#after) {
       this.#after = undefined;
-      if (waterInReach(place, this.#reach))
+      if (waterInReach(place, this.#reach * size))
         this.#now = { from: place, secondsLeft: this.#tuning.seconds };
     }
     if (!this.#now) return false;

@@ -63,13 +63,12 @@ export class Company {
     this.#own = { water: message.water, isWorn: (message.slowed?.share ?? 1) < 1 };
     const own = message.players.find(({ id }) => id === you);
     if (own) {
-      const { id, ...place } = own;
+      const { id, size, ...place } = own;
+      const known = this.#you;
+      if (!known && isRealPlace(place)) this.#you = new Walker({ start: place, pace, tickSeconds });
       if (message.slowed) this.#you?.slow(message.slowed);
-      if (this.#you) this.#you.correct(place, message.confirmed);
-      else if (isRealPlace(place)) {
-        this.#you = new Walker({ start: place, pace, tickSeconds });
-        if (message.slowed) this.#you.slow(message.slowed);
-      }
+      if (message.growth) this.#you?.grow(message.growth);
+      known?.correct(place, message.confirmed);
     }
     const others = message.players.filter((player) => player !== own);
     this.#others = followed(this.#others, others, seconds);
@@ -96,7 +95,8 @@ export class Company {
   /** What your own creature needs, once the server has said, and how far it reaches for water. */
   needs() {
     if (!this.#own) return undefined;
-    const { drinkReach: reach, drinkSeconds } = this.#welcome as WelcomeMessage;
+    const { drinkReach, drinkSeconds } = this.#welcome as WelcomeMessage;
+    const reach = drinkReach && drinkReach * (this.#you?.size ?? 1);
     return { ...this.#own, reach, drinkSeconds, lastStep: this.#you?.lastStep ?? 0 };
   }
 

@@ -1,3 +1,4 @@
+import { GROWN, type Growth, paceAtSize, sizeAt } from '@terrain/shared/movement/growing.ts';
 import type { Moment } from '@terrain/shared/movement/past.ts';
 import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import { paceAt, type Slowing, UNSLOWED } from '@terrain/shared/movement/slowed.ts';
@@ -7,6 +8,7 @@ import { between } from './between.ts';
 
 interface WalkerOptions {
   start: Place;
+  /** Of the creature once it is grown. */
   pace: Pace;
   tickSeconds: number;
 }
@@ -32,6 +34,7 @@ export class Walker {
   #lastStep = 0;
   #sinceTick = 0;
   #slowed = UNSLOWED;
+  #growth = GROWN;
   /** How far the drawn creature still is from the predicted one, shrinking to nothing. */
   #off = { x: 0, z: 0 };
 
@@ -68,6 +71,16 @@ export class Walker {
   /** Takes the server's word for how fast the creature goes from a step on. */
   slow(slowed: Slowing) {
     this.#slowed = slowed;
+  }
+
+  /** Takes the server's word for how big the creature is from a step on. */
+  grow(growth: Growth) {
+    this.#growth = growth;
+  }
+
+  /** Share of its adult length that the creature has now. */
+  get size() {
+    return sizeAt(this.#growth, this.#lastStep);
   }
 
   /**
@@ -116,7 +129,8 @@ export class Walker {
   #take({ step, around }: Taken) {
     const { pace, tickSeconds } = this.#options;
     this.#before = this.#now;
-    const slowed = paceAt(pace, this.#slowed, step.number);
+    const body = paceAtSize(pace, sizeAt(this.#growth, step.number));
+    const slowed = paceAt(body, this.#slowed, step.number);
     const next = walk(this.#now, step, slowed, tickSeconds, around?.bodies);
     // The server decides anyway, and from nowhere there is no way back.
     if (isRealPlace(next)) this.#now = next;

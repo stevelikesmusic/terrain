@@ -2,13 +2,17 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { everyoneIsGrown } from './server/testing/grown.ts';
 import tuning from './shared/tuning/tuning.json' with { type: 'json' };
 
 // A random port, so two sessions on one computer can test at once. Playwright's workers inherit it.
 process.env.SMOKE_PORT ??= String(20_000 + Math.floor(Math.random() * 20_000));
 const port = process.env.SMOKE_PORT;
 // The real saved game and history are in `data/`, and a test must never touch them.
-process.env.SMOKE_DATA ??= mkdtempSync(join(tmpdir(), 'terrain-smoke-'));
+if (!process.env.SMOKE_DATA) {
+  process.env.SMOKE_DATA = mkdtempSync(join(tmpdir(), 'terrain-smoke-'));
+  everyoneIsGrown(process.env.SMOKE_DATA);
+}
 const data = process.env.SMOKE_DATA;
 // The longest day allowed, so that the sun is still rising however long the tests before take.
 const longDay = join(data, 'tuning.json');

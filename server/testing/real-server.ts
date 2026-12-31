@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { everyoneIsGrown } from './grown.ts';
 import file from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 
 const main = fileURLToPath(new URL('../main.ts', import.meta.url));
@@ -11,6 +12,8 @@ const main = fileURLToPath(new URL('../main.ts', import.meta.url));
 export async function realServer({
   mostPlayers = file.connection.mostPlayers.value,
   homeMetres = file.grazers.homeMetres.value,
+  /** Whether new players hatch and grow up. Otherwise they are grown, so that nobody has to wait for that. */
+  growsUp = false,
 } = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'terrain-'));
   const tuning = join(folder, 'tuning.json');
@@ -23,6 +26,7 @@ export async function realServer({
       grazers: { ...grazers, homeMetres: { ...grazers.homeMetres, value: homeMetres } },
     }),
   );
+  if (!growsUp) everyoneIsGrown(join(folder, 'data'));
   let running: ChildProcess | undefined;
   let address = '';
 
