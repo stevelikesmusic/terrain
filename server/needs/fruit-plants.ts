@@ -37,6 +37,10 @@ export class FruitPlants implements Foods {
     return { is: 'plants', energy: this.#worth[plant.kind] };
   }
 
+  seen({ at, part }: Helping) {
+    return { eating: at, fruit: part };
+  }
+
   /** Every plant that something is gone from, with the fruit that it still has. */
   picked() {
     return this.#larder.picked();

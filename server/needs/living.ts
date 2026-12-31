@@ -4,7 +4,7 @@ import type { Place } from '@terrain/shared/movement/walk.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
 import type { Food, Water, WorldMessage } from '@terrain/shared/protocol/messages.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
-import type { Helping } from './foods.ts';
+import { type Choice, choose, type Foods } from './foods.ts';
 import { FruitPlants } from './fruit-plants.ts';
 import { FED, hungerOf, type SavedFood } from './hunger.ts';
 import type { PickedFruit } from './larder.ts';
@@ -22,7 +22,7 @@ interface Creature {
   drinkReach: number;
   hunger: ReturnType<typeof hungerOf>;
   food: SavedFood;
-  eating: Taking<Helping>;
+  eating: Taking<Choice>;
   eatReach: number;
   /** Where it was a moment ago, to tell whether it moves. */
   was?: Place;
@@ -36,12 +36,15 @@ const thousandth = (share: number) => Math.round(share * 1000) / 1000;
  */
 export class Living {
   readonly #tuning: Tuning;
-  readonly #foods: FruitPlants;
+  readonly #fruit: FruitPlants;
+  /** Everything there is to eat, the best first. */
+  readonly #sources: readonly Foods[];
   readonly #creatures = new Map<number, Creature>();
 
   constructor(tuning: Tuning, now: () => number = Date.now) {
     this.#tuning = tuning;
-    this.#foods = new FruitPlants(tuning, now);
+    this.#fruit = new FruitPlants(tuning, now);
+    this.#sources = [this.#fruit];
   }
 
   /**
@@ -69,27 +72,25 @@ export class Living {
         find: (place) =>
           creature.hunger.isFull(creature.food)
             ? undefined
-            : this.#foods.find(place, eatReach, (helping) => this.#isHeld(helping)),
+            : choose(this.#sources, place, eatReach, this.#held()),
       }),
       eatReach,
     };
     this.#creatures.set(id, creature);
   }
 
-  /** Whether someone has their mouth on it. Once they stop, or leave, it is free again. */
-  #isHeld({ at, part }: Helping): boolean {
-    return [...this.#creatures.values()].some(
-      ({ eating }) => eating.target?.at === at && eating.target.part === part,
-    );
+  /** What everyone has their mouth on. Once they stop, or leave, it is free again. */
+  #held(): Choice[] {
+    return [...this.#creatures.values()].flatMap(({ eating }) => eating.target ?? []);
   }
 
   /** The fruit that is picked, to be saved. */
   pickedFruit(): PickedFruit[] {
-    return this.#foods.gone();
+    return this.#fruit.gone();
   }
 
   restore(saved: readonly PickedFruit[]) {
-    this.#foods.restore(saved);
+    this.#fruit.restore(saved);
   }
 
   leave(id: number) {
@@ -121,7 +122,7 @@ export class Living {
       creature.food = hunger.after(creature.food, seconds, isMoving);
       if (creature.drinking.pass(seconds, at)) creature.water = thirst.afterDrink(creature.water);
       const from = creature.eating.pass(seconds, at);
-      const bite = from === undefined ? undefined : this.#foods.take(from);
+      const bite = from?.from.take(from.helping);
       if (bite) creature.food = hunger.afterMeal(creature.food, bite);
     }
   }
@@ -167,7 +168,7 @@ export class Living {
     const creature = this.#creatures.get(id);
     if (!creature) return {};
     const { thirst, water, drinking } = creature;
-    const picked = this.#foods.picked();
+    const picked = this.#fruit.picked();
     return {
       water: {
         left: thousandth(water.share),
@@ -184,7 +185,7 @@ export class Living {
       left: thousandth(hunger.left(food)),
       low: hunger.isLow(food),
       full: hunger.isFull(food),
-      ...(eating.target && { eating: eating.target.at, fruit: eating.target.part }),
+      ...eating.target?.from.seen(eating.target.helping),
     };
   }
 }
