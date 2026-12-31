@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { type InWater, Ripples } from './ripples.ts';
 
 const FRAME = 1 / 60;
-const body = { x: 0, z: 0, level: 0, speed: 0, width: 0.35, pushes: 0 };
+const body = { x: 0, z: 0, level: 0, speed: 0, width: 0.35, pushes: 0, feet: [] };
 
 /** Swims along z at this speed, with this many pushes a second, and gives the rings that are left. */
 function swum(ripples: Ripples, seconds: number, speed: number, often = 0, width = body.width) {
@@ -40,6 +40,25 @@ describe('a swimmer', () => {
     expect(ripples.rings[0]?.going.z).toBeCloseTo(1);
     expect(ripples.rings.at(-1)?.going.x).toBeCloseTo(1);
   });
+
+  test.each([
+    ['stops', { speed: 0, x: 0, z: 0 }],
+    ['turns round', { speed: 2.5, x: 0, z: -2.5 }],
+  ])(
+    'leaves no pale patches behind when it %s: its old wake is soon gone',
+    (_, { speed, x, z }) => {
+      const ripples = new Ripples(60);
+      let { now } = swum(ripples, 3, 2.5);
+      const old = new Set(ripples.rings);
+      now = { ...now, speed };
+      for (let i = 0; i < 1.2 / FRAME; i++) {
+        now = { ...now, x: now.x + x * FRAME, z: now.z + z * FRAME };
+        ripples.pass(FRAME, [now]);
+      }
+      const left = ripples.rings.filter((ring) => old.has(ring));
+      for (const { strength } of left) expect(strength).toBeLessThan(0.02);
+    },
+  );
 
   test('makes a stronger ring at each push', () => {
     const strongest = (often: number) => {
