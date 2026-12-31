@@ -8,7 +8,8 @@ You make the creatures of Terrain. How a creature looks at each age is done in
 [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). **This step goes from the egg to the grown creature.** Growing old, the gentle
 goodbye, the nest and the next generation come after it.
 
-Work in your worktree `~/dev/terrain-own-walk`, on a new branch from `origin/main` for each pull request.
+Work in your worktree `~/dev/terrain-own-walk`, on a new branch from `origin/main` for each pull request. Films or pictures that `leader` or the user
+needs go on a branch, since the worktree is deleted once its work is merged.
 
 ## First: what the user found (December 31, 2026)
 Two steps before hatching, since the user is playing with these now. **Start with step 1**, and stop for a handoff when both of its pull requests are approved.

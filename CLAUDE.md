@@ -28,6 +28,9 @@ A 3D creature-building survival game for children aged 7 to 13. Design:
 
 - One worktree and branch per piece, from the latest `main`. Changes reach `main` by pull request, only when CI
   passes. `leader` merges. Only `leader` pushes documents directly.
+- **Delete your worktree once its pull request is merged** (rule set by the user: they fill the disk). First push everything, look for files that aren't
+  on GitHub, and stop the programs you started from it. Use `git worktree remove`, and make a fresh worktree for the next piece. If
+  the next piece builds on the same branch, keep it until that is merged too. Never remove another session's worktree.
 - **Before a new task: handoff, then clear** (rule set by the user). When a task is finished and approved, push
   everything and write a handoff: what is done, what is unfinished, what was tried and failed, and how to run it. Put it
   in a comment on the pull request that starts with "Handoff", or in `HANDOFF.md` on a branch that has none. Send
