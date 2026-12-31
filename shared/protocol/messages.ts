@@ -53,6 +53,8 @@ export interface Food {
   full: boolean;
   /** The number of the plant that it is eating from, while it does. */
   eating?: number;
+  /** The number of the fruit on that plant which it is eating. It is there whenever `eating` is. */
+  fruit?: number;
 }
 
 /** To a page when it joins. */
@@ -116,8 +118,8 @@ export interface WorldMessage {
   slowed?: Slowing;
   water?: Water;
   food?: Food;
-  /** The plants that some fruit is gone from, by their numbers, with how much each still has. */
-  picked?: [plant: number, fruit: number][];
+  /** The plants that some fruit is gone from, by their numbers, with the numbers of the fruit that each still has. */
+  picked?: [plant: number, left: number[]][];
 }
 
 /** A creature's number in the world, and where it is. */

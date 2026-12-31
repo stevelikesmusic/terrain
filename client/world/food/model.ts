@@ -7,6 +7,6 @@ export interface FoodModel {
   plant: BufferGeometry;
   /** One helping, about its own middle. */
   fruit: BufferGeometry;
-  /** Where each helping grows, in the order they are picked. */
+  /** Where each helping grows, each known by its number here. */
   fruitAt: readonly Point[];
 }

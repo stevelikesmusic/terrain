@@ -1,15 +1,13 @@
 /* On the meadow and the ridge: blue eggs that stand upright in a star of stiff pale leaves. */
+import { FRUIT_PLACES } from '@terrain/shared/world/fruit-places.ts';
 import type { FoodModel } from './model.ts';
-import { blade, joined, type Point, stem, turned } from './shapes.ts';
+import { blade, joined, stem, turned } from './shapes.ts';
 
 const STALK = 0x7d9a62;
-const PLUMS: Point[] = [
-  [0.27, 0.86, 0.05],
-  [-0.18, 1.05, 0.18],
-  [-0.08, 0.76, -0.27],
-];
 /** How far below the middle of a plum its cup sits. */
 const CUP = 0.17;
+
+const PLUMS = FRUIT_PLACES.skyplum;
 
 export function skyplum(): FoodModel {
   const plant = joined([

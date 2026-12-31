@@ -59,7 +59,7 @@ function world(design: Design = starter, saved?: { water?: SavedWater; food?: Sa
     creatures.set(FRIEND, { place: { x: 0, z: 0, heading: 0 }, confirmed: 0 });
   };
   const fruitOn = (number: number) =>
-    living.seen(ME).picked?.find(([plant]) => plant === number)?.[1] ?? tuning.eating.fruit;
+    living.seen(ME).picked?.find(([plant]) => plant === number)?.[1].length ?? tuning.eating.fruit;
   /** Time passes in the valley while nobody is there. */
   const away = (minutes: number) => {
     now += minutes * 60_000;
@@ -225,11 +225,6 @@ describe('what was eaten', () => {
     expect(one.food().eating).toBe(0);
   });
 
-  test('has all grown back after a restart, so none of it is saved', () => {
-    pickClean();
-    expect(world().fruitOn(0)).toBe(tuning.eating.fruit);
-  });
-
   test('cannot be had by two at once when it is the last of it', () => {
     const one = world(starter, hungry);
     one.walkUpTo(0);
@@ -243,7 +238,9 @@ describe('what was eaten', () => {
     one.walkUpTo(0, FRIEND);
     one.living.eat(ME, 0);
     one.eat(FRIEND);
-    expect(one.food(FRIEND).eating).toBe(0);
+    // The one who asked first has it, and the other is not let at it.
+    expect(one.food(ME).eating).toBe(0);
+    expect(one.food(FRIEND).eating).toBeUndefined();
     one.pass(tuning.eating.seconds);
     const got = [ME, FRIEND].filter((id) => one.food(id).left > 0.5);
     expect(got).toHaveLength(1);

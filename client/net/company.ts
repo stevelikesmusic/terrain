@@ -30,8 +30,8 @@ export class Company {
   #you: Walker | undefined;
   /** How your own creature is, by the last word. */
   #own: { water: Water | undefined; food: Food | undefined; isWorn: boolean } | undefined;
-  /** How much fruit is left on the plants that some is gone from. */
-  #picked = new Map<number, number>();
+  /** Which fruit is left on the plants that some is gone from. */
+  #picked = new Map<number, readonly number[]>();
   #others: Followers = new Map();
   #animals: Followers = new Map();
   /** What each animal does with its head, by the last word. */
@@ -99,9 +99,9 @@ export class Company {
     return this.#past.at(Math.round(this.#drawnSeconds(now) / this.#welcome.tickSeconds));
   }
 
-  /** How much fruit is on this plant: without end as far as anything is told, when nothing is picked from it. */
-  fruitOn(plant: number): number {
-    return this.#picked.get(plant) ?? Number.POSITIVE_INFINITY;
+  /** The numbers of the fruit that is left on this plant, or undefined when nothing is picked from it. */
+  fruitLeft(plant: number): readonly number[] | undefined {
+    return this.#picked.get(plant);
   }
 
   /** What your own creature needs, once the server has said, and how far it reaches for water and food. */

@@ -2,22 +2,22 @@ import { describe, expect, test } from 'vitest';
 import { fallenFruit } from './fallen.ts';
 
 const spot = { x: 3, z: 4 };
-const meal = { plant: 7, spot };
+const meal = { plant: 7, fruit: 1, spot };
 
-/** A fruit that drops from a plant with so much on it. `after` lets time pass, a frame at a time. */
-function dropping(has = 3) {
+/** A fruit that drops. `after` lets time pass, a frame at a time. `eaten` says that it is gone from then on. */
+function dropping() {
   const step = fallenFruit();
-  let count = has;
-  const after = (seconds: number, down: typeof meal | undefined = meal, left = count) => {
-    count = left;
-    let now = step(0, down, () => count);
-    for (let i = 0; i < seconds * 60; i++) now = step(1 / 60, down, () => count);
+  let gone = false;
+  const isThere = () => !gone;
+  const after = (seconds: number) => {
+    let now = step(0, meal, isThere);
+    for (let i = 0; i < seconds * 60; i++) now = step(1 / 60, meal, isThere);
     return now;
   };
-  const over = (seconds: number, left = count) => {
-    count = left;
-    let now = step(1 / 60, undefined, () => count);
-    for (let i = 1; i < seconds * 60; i++) now = step(1 / 60, undefined, () => count);
+  const over = (seconds: number, eaten = false) => {
+    gone = eaten;
+    let now = step(1 / 60, undefined, isThere);
+    for (let i = 1; i < seconds * 60; i++) now = step(1 / 60, undefined, isThere);
     return now;
   };
   return { after, over };
@@ -36,7 +36,7 @@ describe('a fruit that drops', () => {
   test('is gone once it is eaten', () => {
     const { after, over } = dropping();
     after(3);
-    expect(over(0.1, 2)).toBeUndefined();
+    expect(over(0.1, true)).toBeUndefined();
   });
 
   test('left half eaten, shrinks away on the ground and grows back on its plant', () => {
@@ -50,11 +50,5 @@ describe('a fruit that drops', () => {
     expect(growing?.size).toBeGreaterThan(0);
     expect(growing?.size).toBeLessThan(1);
     expect(over(1.5)).toBeUndefined();
-  });
-
-  test('that someone else has the last of is gone', () => {
-    const { after, over } = dropping(1);
-    after(1);
-    expect(over(0.1, 0)).toBeUndefined();
   });
 });

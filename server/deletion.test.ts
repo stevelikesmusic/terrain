@@ -183,7 +183,8 @@ describe('deleting a player', () => {
 });
 
 /** Tables of the saved game that hold nothing about any player. Think twice before adding one here. */
-const ABOUT_NOBODY: string[] = [];
+// `picked` is the fruit that is gone in the valley, by plant and fruit: it doesn't say who picked it.
+const ABOUT_NOBODY: string[] = ['picked'];
 
 test('deleting reaches every table: each one names its player in a column called `player`', () => {
   close();

@@ -56,12 +56,12 @@ export function startWalking(
     const own = company.needs();
     if (own) connection.send({ type, after: own.lastStep });
   });
-  const fruitOn = (plant: number) => company.fruitOn(plant);
+  const fruitLeft = (plant: number) => company.fruitLeft(plant);
   /** The plant and the place on the ground, while your creature eats a fruit that has dropped. */
   const fallen = () => {
-    const plant = company.needs()?.food?.eating;
+    const { eating: plant, fruit } = company.needs()?.food ?? {};
     const spot = creatures.drops?.();
-    return plant !== undefined && spot ? { plant, spot } : undefined;
+    return plant !== undefined && fruit !== undefined && spot ? { plant, fruit, spot } : undefined;
   };
 
   /** Returns the time on the server. */
@@ -81,11 +81,13 @@ export function startWalking(
     const isNearFood =
       !!you &&
       own?.eatReach !== undefined &&
-      foodInReach(you, own.eatReach, (plant) => fruitOn(plant) > 0) !== undefined;
+      foodInReach(you, own.eatReach, (plant) => fruitLeft(plant)?.length !== 0) !== undefined;
     needs.show({ water: own?.water, food: own?.food, isNearWater, isNearFood }, own?.drinkSeconds);
     const eating = own?.food?.eating;
     const eats = own?.water?.drinking || eating !== undefined;
-    const food = eating === undefined ? undefined : fruitPlace(eating, fruitOn(eating));
+    const fruit = own?.food?.fruit;
+    const food =
+      eating === undefined || fruit === undefined ? undefined : fruitPlace(eating, fruit);
     const mind = { eats, food, droops: own?.isWorn };
     creatures.show(you, company.others(now), mind);
     animals?.show(company.animals(now));
@@ -98,7 +100,7 @@ export function startWalking(
     camera.lookAt(at.x, at.y, at.z);
     return company.serverSeconds(now);
   };
-  return { beforeFrame, ticket: connection.ticket, sky: () => company.sky(), fruitOn, fallen };
+  return { beforeFrame, ticket: connection.ticket, sky: () => company.sky(), fruitLeft, fallen };
 }
 
 /** Tells the player about the connection when there is something to know. */

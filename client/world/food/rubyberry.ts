@@ -1,13 +1,9 @@
 /* In the forest: clusters of big red berries at the ends of arching canes. */
+import { FRUIT_PLACES } from '@terrain/shared/world/fruit-places.ts';
 import type { FoodModel } from './model.ts';
 import { ball, blade, joined, type Point, stem } from './shapes.ts';
 
 const CANE = 0x6a3550;
-const CLUSTERS: Point[] = [
-  [0.48, 0.86, 0.12],
-  [-0.36, 0.98, 0.3],
-  [-0.1, 0.78, -0.48],
-];
 const BERRIES: Point[] = [
   [0, 0.05, 0],
   [0.11, -0.02, 0.02],
@@ -17,6 +13,8 @@ const BERRIES: Point[] = [
   [0.06, -0.12, -0.02],
   [-0.06, -0.11, -0.02],
 ];
+
+const CLUSTERS = FRUIT_PLACES.rubyberry;
 
 export function rubyberry(): FoodModel {
   const plant = joined([

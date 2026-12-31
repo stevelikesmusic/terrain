@@ -1,13 +1,11 @@
 /* By the water: golden drops that hang from a tall forked stalk, over long teal blades. */
+import { FRUIT_PLACES } from '@terrain/shared/world/fruit-places.ts';
 import type { FoodModel } from './model.ts';
 import { blade, joined, type Point, stem, turned } from './shapes.ts';
 
 const STALK = 0x2f7a63;
-const PODS: Point[] = [
-  [0.42, 1.0, 0.08],
-  [-0.36, 1.12, 0.22],
-  [-0.08, 0.92, -0.4],
-];
+
+const PODS = FRUIT_PLACES.lanternpod;
 
 export function lanternpod(): FoodModel {
   const top: Point = [0, 1.25, 0];

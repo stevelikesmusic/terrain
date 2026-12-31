@@ -12,8 +12,6 @@ export interface TakingRules<Target> {
   stopsBeyondMetres: number;
   /** What there is to take from here, if anything. */
   find(place: Place): Target | undefined;
-  /** Whether it is still there. Without it, what is found stays. */
-  stays?(target: Target): boolean;
 }
 
 /**
@@ -54,7 +52,7 @@ export class Taking<Target> {
     if (!this.#now) return undefined;
     const { target, from } = this.#now;
     const away = Math.hypot(place.x - from.x, place.z - from.z);
-    if (away > this.#rules.stopsBeyondMetres || this.#rules.stays?.(target) === false) {
+    if (away > this.#rules.stopsBeyondMetres) {
       this.#now = undefined;
       return undefined;
     }

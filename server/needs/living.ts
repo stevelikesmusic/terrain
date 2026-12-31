@@ -4,12 +4,15 @@ import type { Place } from '@terrain/shared/movement/walk.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
 import type { Food, Water, WorldMessage } from '@terrain/shared/protocol/messages.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
+import type { Helping } from './foods.ts';
 import { FruitPlants } from './fruit-plants.ts';
 import { FED, hungerOf, type SavedFood } from './hunger.ts';
+import type { PickedFruit } from './larder.ts';
 import { Taking, type Whereabouts } from './taking.ts';
 import { FULL, type SavedWater, thirstOf } from './thirst.ts';
 
 export type { SavedFood } from './hunger.ts';
+export type { PickedFruit } from './larder.ts';
 export type { SavedWater } from './thirst.ts';
 
 interface Creature {
@@ -19,7 +22,7 @@ interface Creature {
   drinkReach: number;
   hunger: ReturnType<typeof hungerOf>;
   food: SavedFood;
-  eating: Taking<number>;
+  eating: Taking<Helping>;
   eatReach: number;
   /** Where it was a moment ago, to tell whether it moves. */
   was?: Place;
@@ -64,13 +67,29 @@ export class Living {
       eating: new Taking({
         ...eating,
         find: (place) =>
-          creature.hunger.isFull(creature.food) ? undefined : this.#foods.find(place, eatReach),
-        // Someone else may have had the last of it.
-        stays: (at) => this.#foods.isThere(at),
+          creature.hunger.isFull(creature.food)
+            ? undefined
+            : this.#foods.find(place, eatReach, (helping) => this.#isHeld(helping)),
       }),
       eatReach,
     };
     this.#creatures.set(id, creature);
+  }
+
+  /** Whether someone has their mouth on it. Once they stop, or leave, it is free again. */
+  #isHeld({ at, part }: Helping): boolean {
+    return [...this.#creatures.values()].some(
+      ({ eating }) => eating.target?.at === at && eating.target.part === part,
+    );
+  }
+
+  /** The fruit that is picked, to be saved. */
+  pickedFruit(): PickedFruit[] {
+    return this.#foods.gone();
+  }
+
+  restore(saved: readonly PickedFruit[]) {
+    this.#foods.restore(saved);
   }
 
   leave(id: number) {
@@ -165,7 +184,7 @@ export class Living {
       left: thousandth(hunger.left(food)),
       low: hunger.isLow(food),
       full: hunger.isFull(food),
-      ...(eating.target !== undefined && { eating: eating.target }),
+      ...(eating.target && { eating: eating.target.at, fruit: eating.target.part }),
     };
   }
 }

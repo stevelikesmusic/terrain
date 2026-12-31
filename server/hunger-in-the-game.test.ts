@@ -116,13 +116,37 @@ test('a device eats from a plant, its friend sees the fruit gone, and it finds i
   one.socket.send(JSON.stringify({ type: 'eat', after: 0 }));
   await one.until(() => (one.food()?.left ?? 0) > 0.5);
   await friend.until(() => friend.latest()?.picked);
-  expect(friend.latest()?.picked).toEqual([[NUMBER, quick.eating.fruit - 1]]);
+  const [[number, left] = []] = friend.latest()?.picked ?? [];
+  expect(number).toBe(NUMBER);
+  expect(left).toHaveLength(quick.eating.fruit - 1);
 
   one.socket.close();
   await once(one.socket, 'close');
   await new Promise((later) => setTimeout(later, 100));
+  expect(saves.picked()).toMatchObject([{ plant: NUMBER }]);
   const kept = saves.foodOf(player);
   expect((kept?.share ?? 0) + (kept?.digesting ?? 0)).toBeGreaterThan(0.5);
   const again = await join();
   expect(again.food()?.left).toBeCloseTo((kept?.share ?? 0) + (kept?.digesting ?? 0), 1);
+});
+
+test('a world that starts again takes back the fruit that was picked', () => {
+  const picked = [{ plant: NUMBER, fruit: 1, due: Date.now() + 60_000 }];
+  saves.savePicked(picked);
+  const living = new Living(quick);
+  openWorld(createServer(), {
+    ...tuning.connection,
+    saveEverySeconds: 60,
+    sky: tuning.sky,
+    paceOf: (design) => paceOf(design, tuning),
+    living,
+    saves,
+    signIn,
+    gate: new Gate(signIn, {
+      overHttps: false,
+      now: Date.now,
+      connections: new Connections(NO_LIMITS),
+    }),
+  });
+  expect(living.pickedFruit()).toEqual(picked);
 });

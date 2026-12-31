@@ -33,8 +33,8 @@ function material(shows: number) {
 
 export function foodView(
   valley: ReturnType<typeof theValley>,
-  /** How many helpings are on the plant with this number. Without it, every plant is full. */
-  fruitOn: (plant: number) => number = () => Number.POSITIVE_INFINITY,
+  /** The numbers of the fruit that is left on the plant with this number, or undefined when it is full. */
+  fruitLeft: (plant: number) => readonly number[] | undefined = () => undefined,
   /** The meal whose fruit has dropped to the ground, while there is one. */
   fallen: () => Meal | undefined = () => undefined,
 ): ScenePart {
@@ -81,7 +81,7 @@ export function foodView(
       const plant = one && mine.find(({ number }) => number === one.plant);
       loose.visible = !!plant;
       if (!plant) continue;
-      const grows = plant.fruit[Math.min(fruitOn(one.plant), plant.fruit.length) - 1];
+      const grows = plant.fruit[one.fruit];
       if (!grows) {
         loose.visible = false;
         continue;
@@ -102,12 +102,18 @@ export function foodView(
       far = FAR[quality];
     },
     update({ camera, seconds }) {
-      const one = fall(seconds, fallen(), fruitOn);
+      const one = fall(
+        seconds,
+        fallen(),
+        (plant, fruit) => fruitLeft(plant)?.includes(fruit) !== false,
+      );
       drawLoose(one);
-      /** How much hangs on a plant: one less while that one is off it. */
-      const hanging = ({ number, fruit }: { number: number; fruit: unknown[] }) => {
-        const has = Math.min(fruitOn(number), fruit.length);
-        return Math.max(0, one?.plant === number ? has - 1 : has);
+      /** Which fruit hangs on a plant: all that is left, but for that one while it is off it. */
+      const hanging = ({ number, fruit }: { number: number; fruit: Matrix4[] }) => {
+        const left = fruitLeft(number);
+        return fruit.filter(
+          (_, i) => left?.includes(i) !== false && !(one?.plant === number && one.fruit === i),
+        );
       };
       const { x, z } = camera.position;
       const moved = !from || Math.hypot(x - from.x, z - from.z) > AGAIN_METRES;
@@ -117,7 +123,11 @@ export function foodView(
         near: kind.mine.filter((one) => Math.hypot(one.x - x, one.z - z) < far),
       }));
       const now = near
-        .flatMap((kind) => kind.near.map((plant) => `${plant.number}:${hanging(plant)}`))
+        .flatMap((kind) =>
+          kind.near.map(
+            (plant) => `${plant.number}:${hanging(plant).map((at) => plant.fruit.indexOf(at))}`,
+          ),
+        )
         .join();
       if (!moved && now === shown) return;
       shown = now;
@@ -125,8 +135,7 @@ export function foodView(
         let picked = 0;
         for (const [i, one] of those.entries()) {
           bodies.setMatrixAt(i, one.at);
-          for (const matrix of one.fruit.slice(0, hanging(one)))
-            fruit.setMatrixAt(picked++, matrix);
+          for (const matrix of hanging(one)) fruit.setMatrixAt(picked++, matrix);
         }
         bodies.count = those.length;
         fruit.count = picked;
