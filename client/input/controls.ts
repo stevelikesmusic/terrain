@@ -1,4 +1,5 @@
 import { TouchStick } from './touch-stick.ts';
+import { onWheelOrTrackpad, pinchOf, ZOOM_STEP, zoomKey } from './zoom-input.ts';
 
 /** Where the player wants to go, as they see it. Together, right and forward are no longer than 1. */
 export interface Move {
@@ -33,15 +34,26 @@ const LOOK_RADIANS_PER_PIXEL = 0.005;
 /** Touches that start in this part of the screen, from the left, hold the stick. The rest look around. */
 const STICK_SIDE = 0.5;
 
+/** A finger that looks around, and where it was last. Only fingers on the side for looking can pinch. */
+interface Looking {
+  id: number;
+  x: number;
+  y: number;
+  canPinch: boolean;
+}
+
 /** Listens to keys, and to the mouse and fingers on this surface, for as long as the page is open. */
 export class Controls {
   readonly #surface: HTMLElement;
   readonly #stick: TouchStick;
   readonly #held = new Set<string>();
   #look = { right: 0, up: 0 };
-  /** The pointer that holds the stick, and the one that looks around with where it was last. */
+  /** How many times closer to look since last asked. */
+  #closer = 1;
+  /** The pointer that holds the stick, the one that looks around, and another beside that one, which pinches. */
   #moving: number | undefined;
-  #looking: { id: number; x: number; y: number } | undefined;
+  #looking: Looking | undefined;
+  #pinching: Looking | undefined;
 
   constructor(surface: HTMLElement) {
     this.#surface = surface;
@@ -56,6 +68,12 @@ export class Controls {
     surface.addEventListener('pointerup', (event) => this.#release(event));
     surface.addEventListener('pointercancel', (event) => this.#release(event));
 
+    onWheelOrTrackpad(
+      (times) => {
+        this.#closer *= times;
+      },
+      () => this.#moving !== undefined || this.#looking !== undefined,
+    );
     window.addEventListener('keydown', (event) => this.#keyDown(event));
     window.addEventListener('keyup', ({ code }) => this.#held.delete(code));
     // Nobody is told when keys and fingers are lifted while something else has the screen.
@@ -88,22 +106,35 @@ export class Controls {
     };
   }
 
+  /** How many times closer the player asks to look. It is handed over once, too. */
+  closer(): number {
+    const closer = this.#closer;
+    this.#closer = 1;
+    return closer;
+  }
+
   #keyDown(event: KeyboardEvent) {
     // A Mac never says that a key was let go while Command is down.
     if (event.metaKey) this.#held.clear();
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (!KEYS.has(event.code) || isForTyping(event.target)) return;
+    if (isForTyping(event.target)) return;
+    const zoom = zoomKey(event);
+    if (zoom) this.#closer *= zoom === 'in' ? ZOOM_STEP : 1 / ZOOM_STEP;
+    if (!KEYS.has(event.code)) return;
     event.preventDefault();
     this.#held.add(event.code);
   }
 
   #press({ pointerId, pointerType, clientX, clientY }: PointerEvent) {
     const { left, width } = this.#surface.getBoundingClientRect();
-    const onStickSide = pointerType !== 'mouse' && clientX < left + width * STICK_SIDE;
+    const isFinger = pointerType !== 'mouse';
+    const onStickSide = isFinger && clientX < left + width * STICK_SIDE;
+    const finger = { id: pointerId, x: clientX, y: clientY, canPinch: isFinger && !onStickSide };
     if (onStickSide && this.#moving === undefined) {
       this.#moving = pointerId;
       this.#stick.hold(clientX, clientY);
-    } else if (!this.#looking) this.#looking = { id: pointerId, x: clientX, y: clientY };
+    } else if (!this.#looking) this.#looking = finger;
+    else if (!this.#pinching && this.#looking.canPinch && finger.canPinch) this.#pinching = finger;
     else return;
     // The drag goes on when it leaves the surface or the window.
     this.#surface.setPointerCapture(pointerId);
@@ -111,14 +142,27 @@ export class Controls {
 
   #drag({ pointerId, clientX, clientY }: PointerEvent) {
     if (pointerId === this.#moving) this.#stick.drag(clientX, clientY);
-    if (pointerId !== this.#looking?.id) return;
-    this.#look.right += (clientX - this.#looking.x) * LOOK_RADIANS_PER_PIXEL;
-    this.#look.up -= (clientY - this.#looking.y) * LOOK_RADIANS_PER_PIXEL;
-    this.#looking = { id: pointerId, x: clientX, y: clientY };
+    const [looking, pinching] = [this.#looking, this.#pinching];
+    const finger = [looking, pinching].find((one) => one?.id === pointerId);
+    if (!looking || !finger) return;
+    const before = pinching && pinchOf(looking, pinching);
+    const [right, down] = [clientX - finger.x, clientY - finger.y];
+    finger.x = clientX;
+    finger.y = clientY;
+    if (before) this.#closer *= pinchOf(looking, pinching).apart / before.apart;
+    else {
+      this.#look.right += right * LOOK_RADIANS_PER_PIXEL;
+      this.#look.up -= down * LOOK_RADIANS_PER_PIXEL;
+    }
   }
 
   #release({ pointerId }: PointerEvent) {
-    if (pointerId === this.#looking?.id) this.#looking = undefined;
+    if (pointerId === this.#pinching?.id) this.#pinching = undefined;
+    if (pointerId === this.#looking?.id) {
+      // The other finger of a pinch looks around from where it is.
+      this.#looking = this.#pinching;
+      this.#pinching = undefined;
+    }
     if (pointerId !== this.#moving) return;
     this.#moving = undefined;
     this.#stick.letGo();
@@ -126,6 +170,7 @@ export class Controls {
 
   #letGoOfSurface() {
     this.#looking = undefined;
+    this.#pinching = undefined;
     this.#moving = undefined;
     this.#stick.letGo();
   }

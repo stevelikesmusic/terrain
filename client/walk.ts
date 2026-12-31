@@ -58,6 +58,7 @@ export function startWalking(
 
     const you = company.you();
     const walks = push.x !== 0 || push.z !== 0;
+    follow.closer(controls.closer());
     follow.turn(passed, asked.look, walks ? you?.heading : undefined);
     creatures.show(you, company.others(now));
     animals?.show(company.animals(now));
