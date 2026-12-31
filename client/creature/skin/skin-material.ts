@@ -27,8 +27,7 @@ import {
   type MeshStandardNodeMaterial,
   type Node,
   RepeatWrapping,
-  type Texture,
-  TextureLoader,
+  Texture,
 } from 'three/webgpu';
 import type { Quality } from '../../view/settings.ts';
 import { GONE, PAINTED_FROM, patternPicture } from './pattern-picture.ts';
@@ -63,7 +62,7 @@ let coming: Promise<void> | undefined;
 
 /** Fetches the grain of the skin, once for all bodies. Without it, skins are only smoother, so nobody has to wait. */
 export function loadGrain(quality: Quality): Promise<void> {
-  coming ??= new TextureLoader().loadAsync(GRAINS[quality]).then(
+  coming ??= fetchPicture(GRAINS[quality]).then(
     (picture) => {
       grain.value = repeated(picture);
       grain.value.anisotropy = quality === 'high' ? 8 : 2;
@@ -71,6 +70,20 @@ export function loadGrain(quality: Quality): Promise<void> {
     (error) => console.error(error),
   );
   return coming;
+}
+
+/** Not with three's TextureLoader: the page would not count as loaded until its picture has come. */
+async function fetchPicture(address: string): Promise<Texture> {
+  const answer = await fetch(address);
+  if (!answer.ok) throw new Error(`The grain of the skin was answered with ${answer.status}`);
+  const picture = await createImageBitmap(await answer.blob(), {
+    imageOrientation: 'flipY',
+    premultiplyAlpha: 'none',
+    colorSpaceConversion: 'none',
+  });
+  const loaded = new Texture(picture);
+  loaded.flipY = false;
+  return loaded;
 }
 
 /** Paints this material with whatever skin the body wears that is drawn with it. */
