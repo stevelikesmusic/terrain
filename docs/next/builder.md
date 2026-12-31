@@ -45,6 +45,9 @@ plane it walks in, left and right in turn. The body rides level, and the water d
 and bubbles at the feet under water. They grow with speed and size, and animals make them too. On Low a simpler kind. Ask `builder-2` before you change how the
 water is drawn.
 
+**First goal of that pull request: the legs can be seen.** In the valley they are hardly visible through the water from the player's camera, as the films of
+[103](https://github.com/stevelikesmusic/terrain/pull/103) show. Try water that is a little clearer in its top metre near the camera, on High and on Low, and still deep further down.
+
 *It is judged from where players look*: from behind and above, and then from under water. **Show `leader` a short film of each way to swim, from both places, before you
 polish**, beside the same body walking. If someone could take one for the other, it isn't done. Test what tells them apart: the push takes less time than the way
 back, feet go out to the side, a folded leg is much shorter than a stretched one, and legs with a long tail stay still.
@@ -53,6 +56,9 @@ back, feet go out to the side, a folded leg is much shorter than a stretched one
 [frogs](https://cob.silverchair.com/jeb/article-pdf/217/20/3637/1885698/3637.pdf), [turtles](https://pmc.ncbi.nlm.nih.gov/articles/PMC3561774),
 [water dragons](https://dinosaurs.group.uq.edu.au/files/2245/Ringma_Salisbury_2014%20%281%29.pdf). The order of the feet, the angles and most times in the table are our
 own choice, not from them.
+
+**Then: six and eight legs on land.** Their feet go up to 16 cm into each other as they walk, found while making 103. Give them room as you did for swimming: each body
+finds once how far its legs can swing. Walking, running, turning and all ages, with pairs added as the creature builder adds them. A pull request of its own, before the eyes.
 
 **2. Eyes that are alive**
 - "The eyes need to be as expressive as they were in the demo." The demo is `client/look-creature/` (`motion.ts`, `skin.ts`, `body.ts`): lids that blink,
