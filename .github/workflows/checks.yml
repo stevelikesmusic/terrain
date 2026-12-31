@@ -15,8 +15,8 @@ concurrency:
 # GitHub bills each job as at least a full minute, so quick checks share one job.
 # Each is still its own step, and one failure does not hide the others.
 jobs:
-  code:
-    name: Code
+  quick:
+    name: Quick checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -31,9 +31,6 @@ jobs:
       - name: Types
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm run types
-      - name: Unit tests
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: pnpm run test
       - name: Build
         id: build
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
@@ -41,6 +38,36 @@ jobs:
       - name: Download size
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm run size
+
+  # The unit tests take long, so they run in parts at the same time. Vitest shares the files out among them.
+  unit-part:
+    name: Unit test part
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false # One failure does not hide the others.
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Unit tests
+        run: pnpm run test --shard=${{ matrix.part }}/${{ strategy.job-total }}
+
+  # The one check for all of these that merging looks for. It runs even when one of them fails or is cancelled, since
+  # a skipped check counts as passed.
+  code:
+    name: Code
+    needs: [quick, unit-part]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: The quick checks and every part passed
+        env:
+          QUICK: ${{ needs.quick.result }}
+          PARTS: ${{ needs.unit-part.result }}
+        run: test "$QUICK" = success && test "$PARTS" = success
 
   # The browser tests take long, so they run in parts at the same time. Playwright shares every test out among them.
   browser-part:
