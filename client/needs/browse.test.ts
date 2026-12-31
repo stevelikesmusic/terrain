@@ -20,11 +20,12 @@ describe('grass and leaves on your device', () => {
     expect(leavesAt({ of: 'grass', at: grassSquare(you.x, you.z) }, you, mouth)).toBeUndefined();
   });
 
-  test('and lifts it for leaves, no higher than it surely reaches, so that nothing drops', () => {
-    const at = plantsOf(theValley(), 'tree').findIndex(({ shape }) => shape === 1);
-    const point = leavesAt({ of: 'tree', at }, you, { metres: 2, top: 2.2 }) ?? { up: 0, z: 0 };
-    expect(point.up).toBeGreaterThan(1);
-    expect(point.up).toBeLessThan(2.2 * 0.8);
-    expect(point.z).toBeGreaterThan(you.z);
+  test('and lifts it into the leaves, which never drop', () => {
+    const trees = plantsOf(theValley(), 'tree');
+    const at = trees.findIndex(({ shape }) => shape === 1);
+    const point = leavesAt({ of: 'tree', at }, you, { metres: 2, top: 2.2 });
+    expect(point?.up).toBeGreaterThan(2.1 * (trees[at]?.size ?? 0));
+    expect(point?.stays).toBe(true);
+    expect(point?.z).toBeGreaterThan(you.z);
   });
 });
