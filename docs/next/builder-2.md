@@ -14,7 +14,7 @@ sapling. The neck of "Strider" even bends backwards over its back. The numbers a
   `client/creature/mouth-reach.ts`, `strolling.ts`). The creature doesn't get moved to the plant.
 - The share of trees reached stays about as in 110, and the button must stay easy to get: a child who walks up to a plant finds it without searching. Drinking, fruit and grass stay as they are.
 - Friends see the same. Check the first creature, the tall one, "Strider", two legs, eight legs and a legless one, as baby and grown, from the side, on High and Low.
-- `builder` works on skins in `client/creature/`. The two files named above are yours for this pull request. Ask before you change others there.
+- `builder` works on skins in `client/creature/`. `mouth-reach.ts`, `strolling.ts` and `doing.ts` there are yours for this pull request. Ask before you change others there.
 - Show `leader` pictures from the side early: a tall creature at a branch and at a sapling, before and after.
 
 ## Pull request 2: no huge crystals past the edge
@@ -26,7 +26,7 @@ Stand at x -241.65, z -219.85 with heading 0 on High, and look ahead to the righ
 ## Checks
 - Tests first, for **real use cases** (rule 7 in CLAUDE.md). One browser test at most. A test may take 30 seconds on GitHub, and mutation testing 20 minutes.
 - No speed tests until `leader` says the Mac is quiet. Put `caffeinate -is` in front of long runs.
-- `builder` works on skins and on the saved format of designs: stay out of `client/creature/` (but for the two files named above), `client/builder/` and `shared/design/`, or ask first.
+- `builder` works on skins and on the saved format of designs: stay out of `client/creature/` (but for the three files named above), `client/builder/` and `shared/design/`, or ask first.
 
 ## How
 Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Read a description whole before you change it, and look at it
