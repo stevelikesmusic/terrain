@@ -18,7 +18,7 @@ test.beforeAll(async () => {
   });
   const answers = () =>
     fetch(`http://localhost:${port}`).then(
-      ({ ok }) => ok,
+      () => true, // A stranger gets the page that says how to get in.
       () => false,
     );
   await expect.poll(answers, { timeout: 20_000 }).toBe(true);
