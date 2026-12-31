@@ -76,7 +76,8 @@ describe('the plants to eat', () => {
   });
 
   test('are worked out once, since each step of the rules asks for them', () => {
-    expect(plants()).toBe(plants());
+    const first = plants();
+    expect(foodPlantsOf(valley)).toBe(first);
   });
 
   test('stand where they are at home: by the water, in the forest, or on the meadow and ridge', () => {
