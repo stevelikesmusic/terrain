@@ -32,6 +32,7 @@ import {
   type Vector3,
 } from 'three/webgpu';
 import { leavesShow, lowShows, type Sight, stemShows, trunkShows } from './clearance.ts';
+import type { Grazed } from './grazed.ts';
 import { shining } from './shine.ts';
 import type { Touch } from './touch/trodden.ts';
 
@@ -59,6 +60,8 @@ export interface Scene {
   sight?: Sight;
   /** Where creatures have just been. Without it, no grass is trodden. */
   touch?: Touch;
+  /** Where grass is eaten. */
+  grazed?: Grazed;
 }
 
 /** Moves the tops of plants in the wind, by their vertex colour's first part. */

@@ -122,3 +122,13 @@ test('a heavy creature without legs, whose neck lies low, has a fruit above it d
   expect(down.gap).toBeLessThan(0.15);
   expect(drops()).toBeDefined();
 });
+
+describe('leaves too high for the mouth', () => {
+  test('stay on their tree, and the head goes up to them as far as it can', () => {
+    const { after, drops } = creature(starter);
+    const level = after({}).nose;
+    const up = after({ eats: true, food: { x: 0, z: 1, up: 2, stays: true } });
+    expect(drops()).toBeUndefined();
+    expect(up.nose).toBeGreaterThan(level + 0.05);
+  });
+});

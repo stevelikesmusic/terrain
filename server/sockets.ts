@@ -7,6 +7,7 @@ import { starter } from '@terrain/shared/design/starter.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import {
   CLOSED_BECAUSE,
+  type Friend,
   MOST_MESSAGE_BYTES,
   readDeviceMessage,
   type ServerMessage,
@@ -91,6 +92,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
   const turns = new Turns(Date.now);
   // What was picked before a restart has not grown back for that.
   living?.restore(saves.picked());
+  living?.restoreBrowsed(saves.browsed());
   const sockets = new WebSocketServer({
     noServer: true,
     maxPayload: MOST_MESSAGE_BYTES,
@@ -120,7 +122,10 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       saves.savePlaces(places);
       saves.saveWater(byPlayer<SavedWater>(everyone, (id) => living?.saved(id)));
       saves.saveFood(byPlayer<SavedFood>(everyone, (id) => living?.savedFood(id)));
-      if (living) saves.savePicked(living.pickedFruit());
+      if (living) {
+        saves.savePicked(living.pickedFruit());
+        saves.saveBrowsed(living.browsed());
+      }
       failing = false;
     } catch (error) {
       // A full disk should not end everyone's game. The next save tries again.
@@ -144,9 +149,15 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
   };
   /** Everyone else who is playing. */
   const othersThan = (id: number) => [...connections].filter(([, other]) => other.id !== id);
+  /** What the others are told of a player when they first hear of them. */
+  const asFriend = ({ id, creature }: Connection): Friend => ({
+    ...{ id, creature },
+    ...(living && { eatReach: living.eatReachOf(id) }),
+  });
   /** Shows everyone else what this player's creature looks like, before they hear where it is. */
-  const introduce = (id: number, creature: Design) => {
-    for (const [socket] of othersThan(id)) send(socket, { type: 'friend', id, creature });
+  const introduce = (connection: Connection) => {
+    const friend = asFriend(connection);
+    for (const [socket] of othersThan(connection.id)) send(socket, { type: 'friend', ...friend });
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
   const letIn = (socket: WebSocket, device: Device, { design, place, water, food }: Saved) => {
@@ -154,16 +165,18 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
       connections.delete(old);
-      connections.set(socket, { id: connection.id, device, creature: design });
+      const here = { id: connection.id, device, creature: design };
+      connections.set(socket, here);
       sendAway(old, PLAYING_ELSEWHERE);
       living?.join(connection.id, design);
-      if (saveDesign(connection.creature) !== saveDesign(design)) introduce(connection.id, design);
+      if (saveDesign(connection.creature) !== saveDesign(design)) introduce(here);
       return world.joinAgain(connection.id, pace);
     }
     const welcome = world.join(place, pace);
-    connections.set(socket, { id: welcome.you, device, creature: design });
-    introduce(welcome.you, design);
+    const here = { id: welcome.you, device, creature: design };
+    connections.set(socket, here);
     living?.join(welcome.you, design, water, food);
+    introduce(here);
     return welcome;
   };
   signIn.onRefused(() => {
@@ -228,9 +241,10 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
           drinkSeconds: living.drinkSeconds,
           eatReach: living.eatReachOf(welcome.you),
           eatSeconds: living.eatSeconds,
+          mouthTop: living.mouthTopOf(welcome.you),
         }),
         ...(animals && { animals: animals.looks }),
-        friends: othersThan(welcome.you).map(([, { id, creature }]) => ({ id, creature })),
+        friends: othersThan(welcome.you).map(([, other]) => asFriend(other)),
       });
       socket.on('message', (data) => {
         const playing = connections.get(socket);

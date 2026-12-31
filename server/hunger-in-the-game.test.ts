@@ -8,6 +8,7 @@ import { paceOf } from '@terrain/shared/biology/pace.ts';
 import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messages.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { foodPlantsOf } from '@terrain/shared/world/food-plants.ts';
+import { plantsOf } from '@terrain/shared/world/plants.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
@@ -145,6 +146,27 @@ test('a friend sees a player eat and at which fruit, and droop when worn out, bu
   });
   await moss.until(() => !seen()?.eats);
   expect(seen()).not.toHaveProperty('fruit');
+});
+
+test('a friend sees a player eat leaves, and which', async () => {
+  const fern = hungryPlayer('Fern');
+  const shrub = plantsOf(theValley(), 'shrub')[0];
+  if (!shrub) throw new Error('No shrub grows here');
+  const at = { x: shrub.x - 1, z: shrub.z, heading: Math.PI / 2 };
+  saves.savePlaces(new Map([[fern.player, at]]));
+  const { socket, welcome, food, until } = await fern.join();
+  const moss = await hungryPlayer('Moss').join();
+  const you = welcome.type === 'welcome' ? welcome.you : 0;
+  const seen = () => moss.latest()?.players.find(({ id }) => id === you);
+  // How far its mouth reaches says where its head goes.
+  expect(moss.welcome).toMatchObject({
+    friends: [{ id: you, eatReach: welcome.type === 'welcome' && welcome.eatReach }],
+  });
+  socket.send(JSON.stringify({ type: 'eat', after: 0 }));
+  const eats = await until(() => food()?.browsing);
+  await moss.until(() => seen()?.eats);
+  expect(seen()).toMatchObject({ eats: true, browsing: eats });
+  expect(seen()).not.toHaveProperty('peckish');
 });
 
 test('a world that starts again takes back the fruit that was picked', () => {

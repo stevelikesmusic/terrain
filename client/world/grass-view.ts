@@ -23,11 +23,12 @@ import {
   type Texture,
 } from 'three/webgpu';
 import { cellsInSight } from './grass-cells.ts';
+import { keptHeight } from './grazed.ts';
 import type { View } from './plant-choice.ts';
 import { linear, type Scene, swayed } from './plant-materials.ts';
 import { shining } from './shine.ts';
-import { trodden } from './touch/trodden.ts';
 import { chance } from './sky-light.ts';
+import { trodden } from './touch/trodden.ts';
 
 /* The grass: tufts that stay where they are in the world. */
 
@@ -126,7 +127,8 @@ export function grass(
   // None grows on a path.
   const share = dirtAt ? here.g.mul(dirtAt(at).mul(2).oneMinus().max(0)) : here.g;
   const grows = smoothstep(0, 0.2, share.sub(tuft.w.mul(0.9)));
-  const size = grows.mul(edge).mul(tuft.w.mul(0.5).add(0.8)).mul(tall);
+  const full = grows.mul(edge).mul(tuft.w.mul(0.5).add(0.8)).mul(tall);
+  const size = scene.grazed ? full.mul(keptHeight(scene.grazed, at)) : full;
   const turn = tuft.z.mul(6.283);
   const [cos, sine] = [turn.cos(), turn.sin()];
   const p = positionGeometry;

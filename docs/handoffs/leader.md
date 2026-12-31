@@ -19,10 +19,11 @@ repository. GitHub has the current state of every pull request, and the
   cleared, and starts on other players' creatures.
 - **[106](https://github.com/stevelikesmusic/terrain/pull/106), the development page joins the game again**, is merged. Steps for the user: `pnpm build`, then `pnpm needy` or `pnpm dev`, and the link exactly as `pnpm invite`
   prints it, on port 3000. Without the build, 3000 shows an old version.
-- **[107](https://github.com/stevelikesmusic/terrain/pull/107), eating grass and leaves**, is with `reviewer`. `leader` has read the server and saved-games part at de5dca8. Asked of `builder-2`: the Mutation check, a leaf or
-  grass on the button, and the head up to the leaves if that is a small change.
-  Next for `builder-2`, on its own: hardly any body reaches a tree (none of the reviewer's 22). Some trees get lower branches, in the model and the rule together. Goal: the first creature reaches none, a clearly tall
-  one about a third, the tallest allowed more than half.
+- **[107](https://github.com/stevelikesmusic/terrain/pull/107), eating grass and leaves**, is merged. `reviewer`: tall ones stretch toward the leaves of a tree, but the mouth stays visibly below them. `builder-2` is to be
+  cleared once its handoff is there, and then makes [lower branches, and an edge without crystals](../next/builder-2.md).
+- **[108](https://github.com/stevelikesmusic/terrain/pull/108), players see each other's creatures**, is with `reviewer`. `leader` has read what is told about players at 5cb6bd2. It has to take in 107 and show a friend's grazing.
+  Then players become solid. The rule, decided by `leader`: whoever keeps pushing for 1.5 seconds walks slowly through other players, nobody is moved by someone else, and joining puts you on free ground. The user has
+  been told, and sees a film.
 - **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**, is merged. The user is asked in the hub about the surge and the tall dog paddle. `builder` is on the water that
   answers, legs that show first, then six and eight legs on land.
 - [102](https://github.com/stevelikesmusic/terrain/pull/102), hopping and galloping: the user tried it and said "All good".

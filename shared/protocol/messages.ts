@@ -3,6 +3,7 @@ import type { Design } from '../design/format.ts';
 import type { BodySize } from '../movement/body-size.ts';
 import type { Slowing } from '../movement/slowed.ts';
 import type { Pace, Place, Push } from '../movement/walk.ts';
+import type { BrowseSource } from '../world/browse.ts';
 import type { SkyLengths } from '../world/sky.ts';
 
 /** One tick of a player's movement. Steps are numbered from 1 so repeats can be ignored. */
@@ -51,6 +52,10 @@ export interface Food {
   low: boolean;
   /** It eats no more for now. */
   full: boolean;
+  /** Hungry enough to eat grass and leaves. */
+  peckish?: boolean;
+  /** The grass or leaves that it is eating, while it does. */
+  browsing?: { of: BrowseSource; at: number };
   /** The number of the plant that it is eating from, while it does. */
   eating?: number;
   /** The number of the fruit on that plant which it is eating. It is there whenever `eating` is. */
@@ -73,6 +78,8 @@ export interface WelcomeMessage extends PlaceInWorld {
   drinkSeconds?: number;
   /** Metres from the middle of its creature within which a plant can be eaten from. */
   eatReach?: number;
+  /** How high it gets its mouth, for leaves. */
+  mouthTop?: number;
   /** How long it takes to eat one fruit. */
   eatSeconds?: number;
   /** What the animals here look like. */
@@ -86,6 +93,8 @@ export interface Friend {
   /** Their number in the world. */
   id: number;
   creature: Design;
+  /** Metres from its middle that its mouth reaches, to draw it eating leaves. */
+  eatReach?: number;
 }
 
 /** To everyone else, when a player joins or comes back with another creature. It comes before any word of where that is. */
@@ -134,6 +143,8 @@ export interface WorldMessage {
   food?: Food;
   /** The plants that some fruit is gone from, by their numbers, with the numbers of the fruit that each still has. */
   picked?: [plant: number, left: number[]][];
+  /** Grass and leaves that are eaten near this creature: the source, the number there, and the bites left. */
+  browsed?: [of: BrowseSource, at: number, left: number][];
 }
 
 /** A creature's number in the world, and where it is. */
@@ -145,6 +156,8 @@ export interface Doing {
   eats?: boolean;
   /** The plant that it eats from, and which fruit there, by their numbers. */
   fruit?: { plant: number; fruit: number };
+  /** The grass or leaves that it eats. */
+  browsing?: { of: BrowseSource; at: number };
   /** It is worn out, and lets its head hang. */
   droops?: boolean;
 }

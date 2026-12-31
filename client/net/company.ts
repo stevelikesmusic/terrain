@@ -38,9 +38,11 @@ export class Company {
   #own: { water: Water | undefined; food: Food | undefined; isWorn: boolean } | undefined;
   /** Which fruit is left on the plants that some is gone from. */
   #picked = new Map<number, readonly number[]>();
+  /** The bites left of grass and leaves where some are gone, by source and number. */
+  #bites: ReadonlyMap<string, number> = new Map();
   #others: Followers = new Map();
   /** What the others made, and what each of them does, by the last word. */
-  #made = new Map<number, Design>();
+  #made = new Map<number, Omit<Friend, 'id'>>();
   #doing = new Map<number, Doing>();
   #animals: Followers = new Map();
   /** What each animal does with its head, by the last word. */
@@ -69,7 +71,7 @@ export class Company {
       this.#isNew = false;
       this.#you = undefined;
       this.#others = new Map();
-      this.#made = new Map(this.#welcome.friends?.map(({ id, creature }) => [id, creature]));
+      this.#made = new Map(this.#welcome.friends?.map((friend) => [friend.id, friend]));
       this.#animals = new Map();
       this.#looks = looksIn(this.#welcome);
       this.#past = new Past(MOST_REMEMBERED);
@@ -81,6 +83,7 @@ export class Company {
     const { water, food } = message;
     this.#own = { water, food, isWorn: (message.slowed?.share ?? 1) < 1 };
     this.#picked = new Map(message.picked);
+    this.#bites = new Map(message.browsed?.map(([of, at, left]) => [`${of} ${at}`, left]));
     const own = message.players.find(({ id }) => id === you);
     if (own) {
       const { id, ...place } = own;
@@ -103,9 +106,9 @@ export class Company {
   }
 
   /** Until the first word about the world, everyone in the picture still has their number from before. */
-  #meet(welcome: WelcomeMessage, { id, creature }: Friend) {
-    if (this.#isNew) welcome.friends = [...(welcome.friends ?? []), { id, creature }];
-    else this.#made.set(id, creature);
+  #meet(welcome: WelcomeMessage, friend: Friend) {
+    if (this.#isNew) welcome.friends = [...(welcome.friends ?? []), friend];
+    else this.#made.set(friend.id, friend);
   }
 
   /**
@@ -127,11 +130,23 @@ export class Company {
     return this.#picked.get(plant);
   }
 
+  /** The bites left of grass and leaves where some are gone. */
+  bites(): ReadonlyMap<string, number> {
+    return this.#bites;
+  }
+
   /** What your own creature needs, once the server has said, and how far it reaches for water and food. */
   needs() {
     if (!this.#own) return undefined;
-    const { drinkReach: reach, drinkSeconds, eatReach } = this.#welcome as WelcomeMessage;
-    return { ...this.#own, reach, drinkSeconds, eatReach, lastStep: this.#you?.lastStep ?? 0 };
+    const { drinkReach: reach, drinkSeconds, eatReach, mouthTop } = this.#welcome as WelcomeMessage;
+    return {
+      ...this.#own,
+      reach,
+      drinkSeconds,
+      eatReach,
+      mouthTop,
+      lastStep: this.#you?.lastStep ?? 0,
+    };
   }
 
   /** Where the player's own creature is, once the server has said so. */
@@ -148,14 +163,14 @@ export class Company {
   friends(now: number): Map<number, LivingFriend> {
     const all = new Map<number, LivingFriend>();
     for (const [id, place] of this.others(now)) {
-      const creature = this.#made.get(id);
+      const { creature, eatReach } = this.#made.get(id) ?? {};
       const doing = this.#doing.get(id) ?? {};
       if (creature)
         all.set(id, {
           place,
           creature,
           isPlayer: true,
-          mind: mindOf(doing),
+          mind: mindOf(doing, place, eatReach),
           ...(doing.fruit && { fruit: doing.fruit }),
         });
     }

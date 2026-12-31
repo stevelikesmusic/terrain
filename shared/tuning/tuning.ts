@@ -36,7 +36,16 @@ export const SETTINGS = {
     'regrowMinutes',
     'fullFrom',
   ],
-  foodWorth: ['lanternpod', 'rubyberry', 'skyplum'],
+  browsing: [
+    'peckishBelow',
+    'mostBites',
+    'seconds',
+    'regrowMinutes',
+    'grassBites',
+    'leafyBites',
+    'treeBites',
+  ],
+  foodWorth: ['lanternpod', 'rubyberry', 'skyplum', 'tree', 'sapling', 'shrub', 'fern', 'grass'],
   trunks: ['leastRoomMetres', 'mostRoomMetres', 'turnAsideMetres'],
   pace: ['spread', 'slowestShare', 'fastestShare'],
   connection: [

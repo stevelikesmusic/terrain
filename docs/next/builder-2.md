@@ -1,49 +1,38 @@
-# Next task for `builder-2`: eating grass, leafy plants and the leaves of trees
+# Next task for `builder-2`: trees that tall creatures can eat from, and an edge that looks wooded
 
-You build the world of Terrain. Hunger, three plants with fruit, and eating on the screen are in the game since
-[104](https://github.com/stevelikesmusic/terrain/pull/104). Your handoff is
-[in its comments](https://github.com/stevelikesmusic/terrain/pull/104#issuecomment-8247663620): read it first.
+You build the world of Terrain. Eating grass, leafy plants and leaves is [107](https://github.com/stevelikesmusic/terrain/pull/107). Your handoff is in its comments: read it first. If 107 isn't merged yet, ask
+`leader` before you start.
 
-**Why:** this belongs to B3, "Food, water and climate", in the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). The user: "In addition to these
-fruits, we should also allow eating the leafy plants, grass, and tree leaves as well. Remember, we'll need diverse foods to get different elements eventually."
+**Why:** leaves are what being tall is good for, and today almost nobody reaches them. None of the 22 test bodies of `reviewer` gets its mouth to a single tree: the tall one gets to 1.40 m, and the lowest leaves of
+any tree are at 1.68 m. Saplings work well.
 
-The repository is at `~/dev/terrain` (never work or switch branches there). Make a fresh worktree `~/dev/terrain-leaves` from `origin/main`.
+The repository is at `~/dev/terrain` (never work or switch branches there). Make a fresh worktree from `origin/main` for each pull request, and remove it once that is merged.
 
-## What a child gets
-- **Grass** underfoot, **leafy plants** (ferns and shrubs that are there already) and **the leaves of trees and saplings** can be eaten, with the same button and key.
-- **They give little for each bite**, so fruit stays worth looking for. A creature that finds no fruit can still get by on grass, slowly. Numbers in the tuning file.
-- **Leaves are for those who reach them.** What a mouth reaches comes from the creature's own body at its age: a tall one eats from a tree, a small one from a sapling or not at all.
-  Leaves don't drop to the ground as high fruit does: reaching them is what being tall is good for.
-- **What was eaten is seen**, if it's cheap: shorter grass, or fewer leaves, that grow back. No plant moves or tips over, since the user turned that down.
+## Pull request 1: some trees have branches that hang lower
+- **Goal:** the first creature reaches no tree. A clearly tall one (long legs or a long neck, well short of the limits) reaches about a third of them. The tallest that may be made reaches more than half. Measure it
+  with `reviewer`'s bodies and those. Check with `reviewer` how tall the tallest is that the server accepts: the height given for it earlier may be wrong.
+- **What you see is what can be eaten.** Change the model and the rule together (`LOWEST_LEAVES` in `shared/world/browse.ts`). Never count a longer reach than the picture shows. If the head has room to go higher in a
+  natural pose, use that first.
+- Trunks, the room to walk and the view under the trees stay about as they are. The camera must not sit in leaves more than now.
+- Show `leader` pictures of the forest before and after, from the same place, on High and on Low, and of a tall creature with its mouth in the leaves. Say how many triangles it adds.
+- If the numbers can't be met without spoiling the look of the forest, stop and tell `leader` what you found.
 
-## The button stays calm
-Grass is everywhere, so the button must not show all day. Start from this, and tell `leader` what you chose: fruit is offered as now. Grass and leaves are offered only to a
-creature that is getting hungry, before the first warning but well below full. Fruit in reach always goes before them, and drinking against eating is decided as now. While a creature
-grazes, one press may go on for a few bites, until it moves or has had enough, so that a child doesn't press ten times.
-
-## How to build it
-- Each is one more `Foods` (`server/needs/foods.ts`), in a file of its own beside `FruitPlants`. Eating itself doesn't change. `Living` holds one source today: give it a list
-  and one rule for choosing, in a first commit that changes no behavior.
-- What is sent and saved says today "this fruit of that plant". Think that through for all kinds before you build: grass has no numbered plants. What is saved must open in the
-  games that exist now, with a test. Tell `leader` the plan for this in a few lines first, since it touches saved games.
-- The server decides from its own place for the creature what is in reach, height included, and never takes a device's word.
-- Each food says what it is and what it gives, so elements can stand beside energy later. Don't build elements yet.
-- `builder` has [105](https://github.com/stevelikesmusic/terrain/pull/105) open, which changes the water and `client/creature/`. Ask `builder` before you change how heads and necks move.
+## Pull request 2: no huge crystals past the edge
+Stand at x -241.65, z -219.85 with heading 0 on High, and look ahead to the right: a huge, dark, flat-sided shape. A tree past the edge is always a crown of a few triangles, made to be seen from far away
+(`past` in `client/world/distance-view.ts` and `distance.ts`), however near you are.
+- Leave those crowns out near the edge, or give the nearest places a real tree, so that the edge still looks wooded and no gap shows.
+- Check all four sides and the corners, with a test for how near such a crown may be to where a player can stand. Pictures before and after.
 
 ## Checks
-- Tests first, for **real use cases** (rule 7 in CLAUDE.md): a hungry creature far from fruit grazes and gets by; a tall and a small one at the same tree; fruit and grass both in
-  reach; two grazing side by side; a legless one in the grass; a restart; an old saved game; a phone.
-- One browser test at most. A test may take 30 seconds on GitHub, and mutation testing 20 minutes.
+- Tests first, for **real use cases** (rule 7 in CLAUDE.md). One browser test at most. A test may take 30 seconds on GitHub, and mutation testing 20 minutes.
 - No speed tests until `leader` says the Mac is quiet. Put `caffeinate -is` in front of long runs.
+- `builder` works on players who see each other and are solid for each other ([108](https://github.com/stevelikesmusic/terrain/pull/108)): stay out of `client/creature/`, `client/net/` and `server/world.ts`, or ask first.
 
 ## How
-Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Read a
-description whole before you change it, and look at it after. **Show `leader` pictures early**: grazing, a tall one at a tree, and the ground after. Ask `reviewer` for the review, and
-message `leader` when it is approved and green, or when you're blocked. Then remove the worktree once it's merged, write the handoff, and stop.
+Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Read a description whole before you change it, and look at it
+after. Ask `reviewer` for each review, and message `leader` when it is approved and green, or when you're blocked. Then write a handoff and stop.
 
 ## After this
-1. **Trees that tall creatures reach**, a small pull request of its own. None of `reviewer`'s 22 test bodies reaches a tree. Give some trees branches that hang lower, in the model and in the rule together. The first
-   creature reaches none, a clearly tall one about a third, the tallest allowed more than half.
-2. **A creature builder in stages.** The user: "the builder will likely need to have different stages so that we can focus on different areas and not get confused or cluttered." It makes room for skins, colors and
+1. **A creature builder in stages.** The user: "the builder will likely need to have different stages so that we can focus on different areas and not get confused or cluttered." It makes room for skins, colors and
    eyes, which `builder` makes at about the same time. `leader` writes the brief, and the user sees a sketch before anything is built.
-3. A first dive for creatures that breathe air, then a gentle river current.
+2. A first dive for creatures that breathe air, then a gentle river current.
