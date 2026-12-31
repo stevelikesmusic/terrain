@@ -167,3 +167,25 @@ test('a creature lives on as it is after the numbers changed, and only its next 
   expect((await save(painted)).status).toBe(422);
   expect((await look()).saved).toEqual(starter);
 });
+
+test('a stranger who sends without end is cut off early', async () => {
+  const { port } = game.server.address() as AddressInfo;
+  const socket = connect(port, '127.0.0.1');
+  socket.on('error', () => {});
+  const closed = once(socket, 'close');
+  socket.write(
+    `POST /sign-in HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nOrigin: ${ourPage()}\r\nContent-Length: 1000000000000\r\n\r\n`,
+  );
+  const megabyte = Buffer.alloc(1_000_000, ' ');
+  let megabytes = 0;
+  // Far more than the server and the connection hold between them.
+  while (!socket.destroyed && megabytes < 100) {
+    if (!socket.write(megabyte))
+      await Promise.race([once(socket, 'drain').catch(() => {}), closed]);
+    megabytes += 1;
+  }
+  const wasCutOff = socket.destroyed;
+  socket.destroy();
+  await closed;
+  expect(wasCutOff).toBe(true);
+});
