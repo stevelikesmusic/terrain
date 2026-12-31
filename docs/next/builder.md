@@ -1,10 +1,9 @@
-# Next task for `builder`: skins as rich as in the demo, then eyes and mouths that are alive, then fur
+# Next task for `builder`: the saved format for all choices, then eyes and mouths that are alive, then fur
 
-You make the creatures of Terrain. Players see each other's creatures ([108](https://github.com/stevelikesmusic/terrain/pull/108)) and are solid for each other
-([109](https://github.com/stevelikesmusic/terrain/pull/109)). Your handoff is in the comments of 109: read it first. If 109 isn't merged yet, ask `leader` before you start.
+You make the creatures of Terrain. Skins are done: [111](https://github.com/stevelikesmusic/terrain/pull/111). Your handoff is in its comments: read it first. **Start with pull request 2.**
 
 **Why:** the user, on December 31, 2026: "Lets also start building out the default skin(s). In the demo we had really great textured colorful scaly skins and expressive eyes. We want these features in the real
-game. We should be able to customize all this in the builder." Today every creature is one smooth color, with eyes that are white balls with a black spot.
+game. We should be able to customize all this in the builder."
 
 The repository is at `~/dev/terrain` (never work or switch branches there). Make a fresh worktree from `origin/main` for each pull request, and remove it once that is merged.
 
@@ -13,26 +12,9 @@ The repository is at `~/dev/terrain` (never work or switch branches there). Make
 tail, etc." So there are no ready-made skins to pick. The order is now: skins, the saved format for all these choices, eyes, mouths, fur.
 
 ## What is there now
-- **The demo** is `client/look-creature/`. `skin.ts` paints one creature: scales from one small picture laid on from three sides, a dark saddle, warm flanks, a pale belly, spots with rings, a glowing heart, light
-  through thin parts, and an eye with an iris behind clear glass. See it with `?body=` as in `client/view/settings.ts` and `client/main.ts`. It is made for one fixed model.
-- **The game's bodies** (`client/creature/body-shape.ts`, `body-view.ts`, `surface.ts`) are one mesh each, made anew in every frame, with one color for each corner and one plain material for all. The mesh has nothing yet
-  that says which spot of the skin a corner is, so a pattern would swim over the body as it moves. That comes first.
-- **The design format has it already** (`shared/design/format.ts`): `color` with base, belly, accent, `pattern` (plain, spots, stripes, bands) and `patternSize`, and `covering` (skin, fur, scales). Only the base and
-  belly colors are used much. The covering counts in the biology rules (weight, warmth, water), colors and patterns don't.
-
-## Pull request 1: skins
-- **Every creature and animal has a skin with depth**: fine scales that catch the light, color that runs from the back over the flanks to the belly, and a pattern that stays in its place on the skin while the
-  body bends, breathes, grows and is reshaped. No seams along legs, tail and neck, on any body a child can make.
-- **All that the format offers shows**: the four patterns in every size, with the accent color, and `scales` clearly different from `skin`, with larger scales. Fur looks like skin until its own pull request, below.
-- **Colorful by default.** The first creature gets "Sunset". No ready-made skins are offered in the game.
-- **Nobody loses what they have**: a saved creature keeps its colors. It gets the scales' texture and the soft change of color, and no pattern that its player didn't choose. No change to the saved format unless you
-  must. If you must, tell `leader` first.
-- **One material for all**, so that a new creature never stops the picture. On Low it stays cheap: the user's phone is a Pixel 6, runs well on Low, and at 8 to 16 frames a second on High. Up to 12 players and 8
-  animals can be in view. Far bodies may be simpler, but keep their colors and pattern, without a visible change when they come nearer.
-- The colors in the creature builder keep working as they do. Choosing everything else comes with the creature builder in stages (`builder-2`).
-- **Show `leader` pictures early**, before you polish: the demo beside three game bodies (the first creature, a long legless one, one on eight legs) with different skins, on High and Low.
-
-The glowing heart, light through thin parts, wounds and fur are not in this pull request.
+- **The demo** is `client/look-creature/`. See it with `?body=` as in `client/view/settings.ts` and `client/main.ts`. It is made for one fixed model.
+- **The game's skins** are in `client/creature/skin/`, with all four patterns and larger `scales`. Fur still looks like skin. All bodies share one material.
+- **What players see is what counts.** Their camera is behind and above the creature. A body looks like the color its player chose from there, with its pattern easy to see. Judge every look from that camera first.
 
 ## Pull request 2: the saved format for everything a player can choose
 - **A color for each part**: body, head, legs, belly, tail, and the others as they get drawn. **Each part may have a pattern of its own too**, such as a
@@ -41,6 +23,8 @@ The glowing heart, light through thin parts, wounds and fur are not in this pull
 - **The color of the eyes**, for the pull request after this one.
 - Change the format once for all of these. Every saved creature must open and look as it did. Send `leader` the proposed fields before you build them.
 - The screens for choosing are not in this pull request.
+- `reviewer` found on 111: when a player saves a red or brown creature, the first color of its spots is lost, because the darker or paler one that stands out is stored in its place. **`accent` holds the
+  color that was chosen, always.** Work out the one that stands out when it is drawn. That needs no field of its own (decided by `leader`).
 
 **Agreed with `leader` on December 31, 2026** (you proposed it), and **decided by the user: each part may be skin, scales or fur of its own**, such as a furry body with scaly legs. You can build it.
 ```
