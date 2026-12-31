@@ -12,6 +12,7 @@ import { Animals } from '../../server/animals/animals.ts';
 import { type Kind, kinds } from '../../server/animals/kinds.ts';
 import { gettingAbout } from '../../server/getting-about.ts';
 import map from '../../shared/world/valley.json' with { type: 'json' };
+import { eightLegs } from '../testing/moving/different.ts';
 import { type Child, FRAME, type Link, playing, type Shown } from '../testing/moving/playing.ts';
 import { Company } from './company.ts';
 
@@ -71,6 +72,7 @@ const shapes: [string, Design][] = [
   ['the first creature', starter],
   ['a tall one', strider],
   ['a long one without legs', ribbon],
+  ['one with eight legs', eightLegs],
 ];
 
 describe.each(links)('two friends over a %s link', (name, link) => {
