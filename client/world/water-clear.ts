@@ -32,6 +32,11 @@ export function clearWaterView(
     roughness: 0.62,
     transparent: true,
     depthWrite: false,
+    // It lies exactly on the creature itself, and would flicker without a hair's breadth between them. With more, what is
+    // hidden just inside a joint shows as a dark line.
+    polygonOffset: true,
+    polygonOffsetFactor: 0,
+    polygonOffsetUnits: -4,
   });
   material.opacityNode = smoothstep(0, goneAtMetres, deep)
     .oneMinus()
