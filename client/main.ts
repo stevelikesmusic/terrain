@@ -84,7 +84,7 @@ async function openGame() {
         ...(creatures.inPicture?.() ?? []),
         ...(animals?.inPicture() ?? []),
       ]),
-      ripplesView(() => creatures.swimmers?.() ?? []),
+      ripplesView(() => creatures.swimmers?.() ?? [], { calm }),
     ],
     {
       beforeFrame: walking.beforeFrame,

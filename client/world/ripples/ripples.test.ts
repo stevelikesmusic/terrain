@@ -26,6 +26,21 @@ describe('a swimmer', () => {
     for (const { z, radius } of rings) expect(z + radius).toBeLessThan(now.z + 0.5);
   });
 
+  test('turns its wake with it', () => {
+    const ripples = new Ripples(60);
+    const passed = (from: InWater, x: number, z: number) => {
+      let now = from;
+      for (let i = 0; i < 60; i++) {
+        now = { ...now, x: now.x + x * FRAME, z: now.z + z * FRAME };
+        ripples.pass(FRAME, [now]);
+      }
+      return now;
+    };
+    passed(passed({ ...body, speed: 2 }, 0, 2), 2, 0);
+    expect(ripples.rings[0]?.going.z).toBeCloseTo(1);
+    expect(ripples.rings.at(-1)?.going.x).toBeCloseTo(1);
+  });
+
   test('makes a stronger ring at each push', () => {
     const strongest = (often: number) => {
       const ripples = new Ripples(60);
