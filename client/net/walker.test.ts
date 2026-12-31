@@ -2,6 +2,8 @@ import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import type { ServerMessage, StepsMessage } from '@terrain/shared/protocol/messages.ts';
 import { describe, expect, test } from 'vitest';
 import { World } from '../../server/world.ts';
+import { saplingsOf } from '../../shared/world/saplings.ts';
+import { theValley } from '../../shared/world/valley.ts';
 import map from '../../shared/world/valley.json' with { type: 'json' };
 import { Walker } from './walker.ts';
 
@@ -237,6 +239,26 @@ test('pushing against the edge over a slow, lossy link never pulls the creature 
   }
   expect(furthest).toBeCloseTo(3, 9);
   expect(link.walker.shown().x).toBeCloseTo(3, 9);
+});
+
+test('a device foresees the same way round saplings as the server takes, so none pulls it back', () => {
+  const pace = { ...settings.pace, roomMetres: 0.4, turnAsideMetres: 0.5 };
+  // South of where players start is forest, and a run that way meets stems.
+  const sapling = saplingsOf(theValley()).find(({ x, z }) => Math.abs(x) < 8 && z > 0 && z < 40);
+  if (!sapling) throw new Error('no sapling ahead');
+  const link = game({ delay: 0.1, loses: () => false, pace });
+  link.play(1, still);
+  const way = Math.hypot(sapling.x, sapling.z);
+  const at = { x: sapling.x / way, z: sapling.z / way, run: true };
+  let nearest = Number.POSITIVE_INFINITY;
+  let jump = 0;
+  for (let i = 0; i < 60 * (way / 6 + 0.5); i++) {
+    jump = Math.max(jump, link.play(FRAME, at).biggestJump);
+    nearest = Math.min(nearest, apart(link.walker.shown(), { ...sapling, heading: 0 }));
+  }
+  expect(nearest).toBeLessThan(sapling.radius + pace.roomMetres + 0.3);
+  expect(nearest).toBeGreaterThan(sapling.radius + pace.roomMetres - 0.05);
+  expect(jump).toBeLessThan(6 * FRAME * 1.6);
 });
 
 describe('a creature that is told it is nowhere, or works that out itself', () => {
