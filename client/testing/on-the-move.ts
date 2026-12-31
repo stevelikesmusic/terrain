@@ -8,6 +8,7 @@ import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { Vector3 } from 'three/webgpu';
 import { atAge } from '../creature/at-age.ts';
 import { floorOf, type WaterAt } from '../creature/floor.ts';
+import { minus } from '../creature/point.ts';
 import { quickStanding } from '../creature/standing.ts';
 import { standingAtAge } from '../creature/standing-at-age.ts';
 import { type GroundAt, Stroll } from '../creature/strolling.ts';
@@ -22,8 +23,19 @@ export interface SeenFoot {
   side: 'left' | 'right';
 }
 
+/** A leg as its own body sees it: from its hip, in metres out to its own side, up, and ahead. */
+export interface SeenLeg {
+  out: number;
+  up: number;
+  ahead: number;
+  end: SeenFoot['end'];
+  side: SeenFoot['side'];
+}
+
 export interface SeenBody {
   feet: SeenFoot[];
+  /** In the same order as the feet. */
+  legs: SeenLeg[];
   /** From the rump to the neck. */
   back: Vector3[];
   /** From the root to the tip. */
@@ -87,6 +99,12 @@ export function onTheMove(
         const leg = standing.legs[i] as (typeof standing.legs)[number];
         const { x, z } = inWorld(from);
         return { x, z, up: above(from, fromRadius * tall), end: endOf(leg.hip.z), side: leg.side };
+      }),
+      legs: all('thigh').map(({ from }, i) => {
+        const leg = standing.legs[i] as (typeof standing.legs)[number];
+        const { x, y, z } = minus((all('shin')[i] as Volume).to, from);
+        const out = leg.side === 'left' ? x : -x;
+        return { out, up: y, ahead: z, end: endOf(leg.hip.z), side: leg.side };
       }),
       back: joints('trunk'),
       tail: joints('tail'),
