@@ -1,3 +1,4 @@
+import { boughOf } from '../world/boughs.ts';
 import { type BrowseSource, type BrowseSpot, browseNear, browseSpot } from '../world/browse.ts';
 import { GRASS_METRES, grassSquare } from '../world/grass-squares.ts';
 import { isAhead } from './ahead.ts';
@@ -13,6 +14,11 @@ export interface Mouth {
 const UNDERFOOT = 0.75;
 /** No leaves come further from the middle of their plant than this. */
 const FURTHEST_OUT = 3;
+
+/** A tree's low branch is a second place to eat from it, under the same number. */
+function withBoughs(trees: BrowseSpot[]): BrowseSpot[] {
+  return trees.flatMap((tree) => [tree, boughOf(tree.at) ?? []].flat());
+}
 
 function squaresNear({ x, z }: Place, metres: number): BrowseSpot[] {
   // Stryker disable next-line ArrayDeclaration: what is not a spot is never near enough
@@ -38,8 +44,9 @@ export function browseInReach(
   isLeft: (at: number) => boolean,
 ): number | undefined {
   const { x, z, heading } = place;
-  const spots =
+  const found =
     of === 'grass' ? squaresNear(place, metres) : browseNear(of, x, z, metres + FURTHEST_OUT);
+  const spots = of === 'tree' ? withBoughs(found) : found;
   let nearest: number | undefined;
   let least = Number.POSITIVE_INFINITY;
   for (const spot of spots) {
