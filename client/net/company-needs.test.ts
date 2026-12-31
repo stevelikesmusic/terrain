@@ -58,3 +58,16 @@ test('after joining again, nothing from before is told', () => {
   company.hear(welcome, 1);
   expect(company.needs()).toBeUndefined();
 });
+
+test('a device knows how much food its creature has, how far it reaches, and which fruit is picked', () => {
+  const { company, welcome, hear } = joined();
+  const food = { left: 0.4, low: false, full: false, eating: 2 };
+  company.hear({ ...welcome, eatReach: 2, eatSeconds: 2.5 } as ServerMessage, 0);
+  hear({ food, picked: [[2, 1]] });
+  expect(company.needs()).toMatchObject({ food, eatReach: 2 });
+  expect(company.fruitOn(2)).toBe(1);
+  expect(company.fruitOn(3)).toBe(Number.POSITIVE_INFINITY);
+  // All grown back: the server says nothing of it any more.
+  hear({ food });
+  expect(company.fruitOn(2)).toBe(Number.POSITIVE_INFINITY);
+});
