@@ -1,5 +1,5 @@
-import net from 'node:net';
 import { syncBuiltinESMExports } from 'node:module';
+import net from 'node:net';
 import os from 'node:os';
 
 // Loaded before the real server, this gives the computer a home network that it does not have. The server says where

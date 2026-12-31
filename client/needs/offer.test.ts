@@ -29,6 +29,22 @@ describe('the one button', () => {
     expect(offer({ water: water(0.5), food: food(0.95), ...by(true, true) })).toBe('drink');
   });
 
+  test('offers grass and leaves only to a creature that is getting hungry', () => {
+    const browse = { ...by(false, false), isNearBrowse: true };
+    const peckish = food(0.5, { peckish: true });
+    expect(offer({ water: water(0.99), food: peckish, ...browse })).toBe('eat');
+    expect(
+      offer({ water: water(0.99), food: food(0.7, { peckish: false }), ...browse }),
+    ).toBeUndefined();
+    expect(offer({ water: water(0.2), food: peckish, ...browse, isNearWater: true })).toBe('drink');
+  });
+
+  test('is away while the creature grazes', () => {
+    const grazing = food(0.5, { peckish: true, browsing: { of: 'grass', at: 1 } });
+    const now = { water: water(0.5), food: grazing, ...by(true, true), isNearBrowse: true };
+    expect(offer(now)).toBeUndefined();
+  });
+
   test('is away while the creature eats or drinks', () => {
     const near = by(true, true);
     expect(offer({ water: water(0.2, true), food: food(0.1), ...near })).toBeUndefined();

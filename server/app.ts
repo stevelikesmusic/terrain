@@ -6,12 +6,12 @@ import { extname, join, resolve, sep } from 'node:path';
 import { type AllowanceTuning, isAllowed } from '@terrain/shared/biology/allowance.ts';
 import { MOST_SAVED_CHARACTERS } from '@terrain/shared/design/limits.ts';
 import { parseDesign, saveDesign } from '@terrain/shared/design/save.ts';
+import type { CreatureAnswer } from '@terrain/shared/protocol/messages.ts';
 import { type SkyLengths, skyAt } from '@terrain/shared/world/sky.ts';
 import { newComplaints } from './complaints.ts';
 import type { Connections } from './connections.ts';
 import type { Gate } from './gate.ts';
 import { NOBODY_ELSES, readJson, readPage, setUsualHeaders } from './pages.ts';
-import type { CreatureAnswer } from '@terrain/shared/protocol/messages.ts';
 import type { Saves } from './saves.ts';
 import { WrongLinks } from './wrong-links.ts';
 

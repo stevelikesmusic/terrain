@@ -1,5 +1,5 @@
-import type { NetworkInterfaceInfo } from 'node:os';
 import type { AddressInfo } from 'node:net';
+import type { NetworkInterfaceInfo } from 'node:os';
 import { describe, expect, test } from 'vitest';
 import { homeAddress } from './home.ts';
 import { ask, startGame } from './testing/game-server.ts';

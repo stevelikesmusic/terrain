@@ -7,10 +7,10 @@ import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { createApp, listen } from './app.ts';
 import { Connections } from './connections.ts';
-import { NO_LIMITS } from './testing/no-limits.ts';
 import { Gate } from './gate.ts';
 import { openSaves, type Saves } from './saves.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
+import { NO_LIMITS } from './testing/no-limits.ts';
 
 let outside: string;
 let app: ReturnType<typeof createApp>;
