@@ -44,6 +44,9 @@ message `leader` when it is approved and green, or when you're blocked. Then rem
 ## After this
 1. **Trees that tall creatures reach**, a small pull request of its own. None of `reviewer`'s 22 test bodies reaches a tree. Give some trees branches that hang lower, in the model and in the rule together. The first
    creature reaches none, a clearly tall one about a third, the tallest allowed more than half.
+   In the same pull request or right after it: **the woods past the edge look like huge dark crystals from close by.** Stand at x -241.65, z -219.85 with heading 0 on High and look ahead to the right. A tree
+   past the edge is always the crown of a few triangles from `client/world/distance-view.ts` (`past`), however near you are. Leave those out near the edge, or give the nearest ones a real tree, so that the edge
+   still looks wooded. Check all four sides, with a test for how near such a crown may be to where a player can stand.
 2. **A creature builder in stages.** The user: "the builder will likely need to have different stages so that we can focus on different areas and not get confused or cluttered." It makes room for skins, colors and
    eyes, which `builder` makes at about the same time. `leader` writes the brief, and the user sees a sketch before anything is built.
 3. A first dive for creatures that breathe air, then a gentle river current.
