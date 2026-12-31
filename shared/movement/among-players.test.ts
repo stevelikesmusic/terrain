@@ -142,7 +142,7 @@ describe('friends all round a player', () => {
   test('are solid again at once for one who stands still clear of them', () => {
     const was = { pushed: 0, through: 1, clear: 0.1 };
     const { passing } = last(go(TICK, { push: STILL, players: ring(), was }));
-    expect(passing.through).toBeUndefined();
+    expect(passing).toEqual({ pushed: 1.5, looked: 0, still: TICK, clear: 0 });
     // Though one who only taps gets through again as soon as they push.
     expect(throughFrom(go(0.1, { players: ring(12, 0.8), was: passing }))).toBeGreaterThanOrEqual(
       0,
@@ -303,4 +303,95 @@ test('a player is clear of a friend whom they only touch, and not of one they ar
   expect(isClearOf({ ...start, x: 0.8 }, [round(0, 0)], pace)).toBe(true);
   expect(isClearOf({ ...start, x: 0.79 }, [round(0, 0)], pace)).toBe(false);
   expect(isClearOf(start, [], pace)).toBe(true);
+});
+
+describe('one who is held up', () => {
+  const beside = [round(0, 1.2), round(0, -1.2)];
+  const origin = { x: 0, z: 0 };
+  const east: Push = { x: 1, z: 0, run: false };
+
+  test('has begun to push, whichever way that is', () => {
+    for (const push of [east, north]) {
+      const players = [round(push.x * 0.85, push.z * 0.85)];
+      const { passing, place } = last(go(TICK, { push, players }));
+      expect(passing).toMatchObject({ pushed: TICK, at: origin, clear: 0 });
+      expect(passing.alone).toMatchObject({ x: push.x * 0.1, z: push.z * 0.1 });
+      expect(Object.keys(passing.at ?? {})).toEqual(['x', 'z']);
+      expect(place.x * push.x + place.z * push.z).toBeLessThan(0.099);
+    }
+  });
+
+  test('has got away once they are far enough from there, and not before', () => {
+    const was = { pushed: 1, at: origin, alone: { x: 0, z: 4, heading: 0 }, clear: 0 };
+    const went = go(1, { was, players: [round(0, -20)] });
+    const away = went.findIndex(({ passing }) => passing === AT_REST);
+    expect(went[away]?.place.z).toBeGreaterThan(2);
+    expect(went[away - 1]?.place.z).toBeLessThan(2);
+    expect(went[away - 1]?.passing.pushed).toBeGreaterThan(1.5);
+  });
+
+  test('has got away when the others have gone', () => {
+    const was = { pushed: 1, at: origin, alone: { x: 0, z: 1, heading: 0 }, clear: 0 };
+    expect(go(TICK, { was })[0]?.passing).toBe(AT_REST);
+  });
+
+  describe('and goes to and fro for long', () => {
+    const patient = (alone: number, players: Body[], pushed = 3.45) => {
+      const at = { x: 0, z: 0.1 };
+      const was = { pushed, looked: pushed, at, alone: { x: alone, z: 0, heading: 0 }, clear: 0 };
+      return throughFrom(go(0.4, { push: east, players, was }));
+    };
+
+    test('is let out from between two friends', () => {
+      expect(patient(3.2, beside)).toBe(1);
+      expect(patient(3.2, beside, 3)).toBe(-1);
+    });
+
+    test('is not let through one friend, nor when they would hardly be away without them', () => {
+      expect(patient(3.2, beside.slice(0, 1))).toBe(-1);
+      expect(patient(1.7, beside)).toBe(-1);
+    });
+  });
+
+  test('is only looked at now and then, once they have pushed for long enough', () => {
+    const players = ring(12, 0.8);
+    const at = origin;
+    const alone = { x: 0, z: 1, heading: 0 };
+    const looked = go(1, { players, was: { pushed: 1.6, looked: 1.6, at, alone, clear: 0 } });
+    expect(throughFrom(looked) * TICK).toBeCloseTo(0.5, 1);
+    const first = go(1, { players, was: { pushed: 1, at, alone, clear: 0 } });
+    expect(throughFrom(first) * TICK).toBeCloseTo(0.5, 1);
+    expect(last(first.slice(0, throughFrom(first) + 1)).passing).toMatchObject({
+      ...{ pushed: 0, looked: 0, through: 0, at, clear: 0 },
+    });
+    // Animals hold this one, and it is noted when that was looked at.
+    const held = last(
+      go(0.4, {
+        bodies: players,
+        players: [round(0, 9)],
+        was: { pushed: 1.4, at, alone, clear: 0 },
+      }),
+    );
+    expect(held.passing.looked).toBeCloseTo(1.5, 1);
+  });
+
+  test('finds others open for longer while they are still among them', () => {
+    const slowly = { ...north, z: 0.2 };
+    const was = { pushed: 0, through: 0, at: origin, clear: 0 };
+    const solidAfter = (from: Place) => {
+      const went = go(3, { push: slowly, was, from, players: [round(0, -20)] });
+      return went.findIndex(({ passing }) => passing === AT_REST) * TICK;
+    };
+    expect(solidAfter(start)).toBeCloseTo(2, 1);
+    expect(solidAfter({ ...start, z: 2.1 })).toBeCloseTo(0.5, 1);
+  });
+
+  test('is let through friends on the way they want, and not through those beside it', () => {
+    const cup = ring(24, 1.4).filter(({ z }) => z > 0.6);
+    const was = { pushed: 1.6, at: { x: 1.2, z: -1.5 }, clear: 0 };
+    const through = (x: number, z: number, push: Push) =>
+      throughFrom(go(TICK, { was: { ...was, alone: { x, z, heading: 0 } }, players: cup, push }));
+    expect(through(1.2, 1, north)).toBe(0);
+    expect(through(4, -1.5, east)).toBe(-1);
+  });
 });
