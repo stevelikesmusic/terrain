@@ -103,6 +103,8 @@ export const SETTINGS = {
     'hatchSize',
     'elderPace',
   ],
+  babyLook: ['head', 'eyes', 'snout', 'neck', 'tail', 'legs', 'thickLegs', 'feet', 'buds'],
+  elderLook: ['legs'],
   health: [
     'hardToughness',
     'skinToughness',

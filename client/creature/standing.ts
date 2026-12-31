@@ -60,15 +60,17 @@ export function standing(design: Design): StandingBody {
  * `standing` can take a quarter of a second. It stands on the same legs, which may bump into each other.
  */
 export function quickStanding(design: Design): StandingBody {
-  const limbs = limbsOf(design);
-  return { ...quicklyHeld(design, limbs), stiff: stiffnessOf(design) };
+  const stance = stanceOf(design);
+  return standingIn(design, stance.carriedBy === 'legs' ? stance.poses[0] : undefined);
 }
 
-function quicklyHeld(design: Design, limbs: Limb[]): Held {
-  const stance = stanceOf(design);
-  if (stance.carriedBy === 'belly') return onBelly(design, limbs, STEADY).body;
-  const { tilt, height } = stance.poses[0] as Pose;
-  return arrange(trunkAt(design, tilt, height), limbs, 'legs', STEADY).body;
+/** Stands in this pose on the legs that reach the ground, or lies down without one. As quick as `quickStanding`. */
+export function standingIn(design: Design, pose: Pose | undefined): StandingBody {
+  const limbs = limbsOf(design);
+  const { body } = pose
+    ? arrange(trunkAt(design, pose.tilt, pose.height), limbs, 'legs', STEADY)
+    : onBelly(design, limbs, STEADY);
+  return { ...body, stiff: stiffnessOf(design) };
 }
 
 /** How hard its back is, where long pieces count for more. */
