@@ -30,6 +30,8 @@ const TURNS = 0.3;
 /** How long it takes to put a foot back in its place, and how short a step can be, in seconds. */
 const HOME_SECONDS = 0.2;
 const SHORTEST_SECONDS = 0.13;
+/** Legs shorter than this, in metres, step quicker than that, as they swing quicker too. */
+const QUICK_LEGS = 0.3;
 /** Standing, a foot this many metres out of its place is put right. */
 const OUT_OF_PLACE = 0.004;
 /** A foot on the ground is lifted early when its leg would have to be longer than this, as a share of its length. */
@@ -97,6 +99,8 @@ export class Feet {
   readonly #legLength: number;
   /** The speed at which legs of that length swing by themselves, in metres a second. */
   readonly #natural: number;
+  /** How short a step can be, in seconds. */
+  readonly #shortest: number;
   /** Metres that a body can go on over a foot on the ground without lifting it. */
   readonly #mostUnder: number;
   readonly #feet: Placed[];
@@ -115,6 +119,7 @@ export class Feet {
     this.#rhythm = new Rhythm(legs, run);
     this.#legLength = Math.min(...legs.map(({ long }) => long));
     this.#natural = Math.sqrt(9.81 * this.#legLength);
+    this.#shortest = SHORTEST_SECONDS * Math.min(1, Math.sqrt(this.#legLength / QUICK_LEGS));
     this.#mostUnder = Math.max(2 * Math.min(...legs.map(roomOf)), LEAST_UNDER * this.#legLength);
     this.#feet = legs.map((leg) => ({
       spot: placeOf(leg.ankle, going, going.yaw, lie),
@@ -193,7 +198,7 @@ export class Feet {
       if (swing) {
         const inRhythm = isMoving && swing.inRhythm;
         const left = foot.round === round ? (1 - now) / this.#rhythm.oftenOf(i) : 0;
-        const least = (inRhythm ? SHORTEST_SECONDS : HOME_SECONDS) * (1 - swing.done);
+        const least = (inRhythm ? this.#shortest : HOME_SECONDS) * (1 - swing.done);
         this.#swing(foot, i, seconds, {
           ...{ going, lie, isMoving, hip },
           landsIn: Math.max(inRhythm ? left : 0, least),
