@@ -34,6 +34,8 @@ export interface SeenLeg {
 
 export interface SeenBody {
   feet: SeenFoot[];
+  /** All its pieces, in its own space. */
+  volumes: readonly Volume[];
   /** In the same order as the feet. */
   legs: SeenLeg[];
   /** From the rump to the neck. */
@@ -100,6 +102,7 @@ export function onTheMove(
         const { x, z } = inWorld(from);
         return { x, z, up: above(from, fromRadius * tall), end: endOf(leg.hip.z), side: leg.side };
       }),
+      volumes: stroll.volumes,
       legs: all('thigh').map(({ from }, i) => {
         const leg = standing.legs[i] as (typeof standing.legs)[number];
         const { x, y, z } = minus((all('shin')[i] as Volume).to, from);

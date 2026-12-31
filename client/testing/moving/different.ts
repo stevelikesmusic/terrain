@@ -3,6 +3,7 @@ import { nearestValid } from '@terrain/shared/design/nearest.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { change, partsOf, withoutParts } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
+import { addLegs } from '../../builder/shaping.ts';
 
 const painted = (design: Design, base: string) =>
   nearestValid(change(design, (d) => void Object.assign(d.color, { base }))).design;
@@ -47,6 +48,9 @@ const longRear = change(starter, (d) => {
   });
 });
 
+const withPairs = (more: number, design: Design) =>
+  Array.from({ length: more }).reduce<Design>((body) => addLegs(body)?.design ?? body, design);
+
 /** The first creature with a head and a tail of other sizes. */
 const withEnds = (head: object, tail: object) =>
   change(starter, (d) => {
@@ -56,7 +60,8 @@ const withEnds = (head: object, tail: object) =>
 
 /**
  * Bodies as different as the builder can make them. Three have no legs, and two a very large rear end. Then come the
- * longest tail, the biggest head, and a long, thin head, then those on two, six and eight legs, and last two that kick like frogs.
+ * longest tail, the biggest head, and a long, thin head, then those on two, six and eight legs, then two that kick
+ * like frogs, and last some with more legs, close together.
  */
 export const different = [
   starter,
@@ -76,4 +81,11 @@ export const different = [
   // On two legs with a short tail, and on four of which the rear ones are twice as long.
   painted(onTwoLegs, '#4fb286'),
   painted(longRear, '#c9a227'),
+  // As a child adds legs in the builder: one more pair, and two.
+  painted(withPairs(1, starter), '#e2703a'),
+  painted(withPairs(2, starter), '#d65a9a'),
+  painted(withPairs(1, round), '#8e5bd0'),
+  painted(withPairs(2, round), '#8e5bd0'),
+  painted(withPairs(2, long), '#5fae4b'),
+  painted(withPairs(1, longRear), '#c9a227'),
 ];

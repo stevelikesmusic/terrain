@@ -5,9 +5,10 @@
  * `?water` is in deep water, and `&height=-0.4` looks at it from below. `?ahead` keeps the camera behind them as they go
  * straight on. With `?film`, time stands still until `window.film(seconds)` is called.
  */
-import { starter } from '@terrain/shared/design/starter.ts';
+
 import { paceOf } from '@terrain/shared/biology/pace.ts';
 import { swimmingOf } from '@terrain/shared/biology/swimming.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import {

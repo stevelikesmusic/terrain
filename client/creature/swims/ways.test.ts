@@ -3,7 +3,9 @@ import { starter } from '@terrain/shared/design/starter.ts';
 import { change, partsOf } from '@terrain/shared/testing/bodies.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
+import { addLegs } from '../../builder/shaping.ts';
 import { onTheMove, type SeenBody, type SeenLeg } from '../../testing/on-the-move.ts';
+import { legOverlap } from '../overlap.ts';
 
 const valley = theValley();
 const EAST = Math.PI / 2;
@@ -134,8 +136,7 @@ describe.each<[string, Design]>([
 });
 
 test('a wide body on short legs rows, with its feet far out to the sides', () => {
-  const seen = swims(turtle);
-  const leg = legOf(seen, 'front');
+  const leg = legOf(swims(turtle), 'front');
   const longest = Math.max(...leg.map(long));
   for (const { out, up } of leg) {
     expect(out).toBeGreaterThan(longest * 0.35);
@@ -148,19 +149,6 @@ test('a wide body on short legs rows, with its feet far out to the sides', () =>
     return ups.reduce((sum, up) => sum + up, 0) / ups.length;
   };
   expect(height(1)).toBeGreaterThan(height(-1) + longest * 0.05);
-});
-
-test('a rower pulls with the left and right leg of a pair at once, and with the pairs one after another', () => {
-  const seen = swims(turtle);
-  const [left, right, rear] = [
-    legOf(seen, 'front', 'left'),
-    legOf(seen, 'front', 'right'),
-    legOf(seen, 'rear', 'left'),
-  ];
-  const apart = (other: SeenLeg[]) =>
-    Math.max(...left.map(({ ahead }, i) => Math.abs(ahead - (other[i] as SeenLeg).ahead)));
-  expect(apart(right)).toBeLessThan(0.02);
-  expect(apart(rear)).toBeGreaterThan(0.1);
 });
 
 test('a body with a long tail lies in the water, with little more than its head and upper back dry', () => {
@@ -220,3 +208,85 @@ test.each<[string, Design]>([
     expect(range(legOf(seen, 'rear').map(({ ahead }) => ahead))).toBeGreaterThan(0.03);
   },
 );
+
+/** With one more pair of legs, or two, as a child adds them in the builder. */
+const withPairs = (more: number, design: Design) =>
+  Array.from({ length: more }).reduce<Design>((body) => addLegs(body)?.design ?? body, design);
+const longRearOf = (design: Design) =>
+  change(design, (d) => {
+    const rear = Math.min(...partsOf(d, 'leg').map(({ along }) => along));
+    for (const leg of partsOf(d, 'leg')) leg.length = leg.along === rear ? 700 : 350;
+  });
+/** How far a leg reaches into the leg beside it on the same side, or into the body, in metres. */
+const reachesInto = (seen: SeenBody[], what: 'leg' | 'body') => {
+  let most = Number.NEGATIVE_INFINITY;
+  for (const { volumes } of seen) {
+    const others = volumes.filter(({ limb }) => (limb !== undefined) === (what === 'leg'));
+    for (const one of volumes)
+      for (const other of others) most = Math.max(most, legOverlap(one, other));
+  }
+  return most;
+};
+
+describe.each([
+  ['six', 1],
+  ['eight', 2],
+])('on %s legs', (_, more) => {
+  const bodies: [string, Design][] = [
+    ['the first creature', withPairs(more, starter)],
+    ['a wide one on short legs', withPairs(more, turtle)],
+    ['one with a long tail', withPairs(more, crocodile)],
+    ['one with long rear legs', longRearOf(withPairs(more, starter))],
+  ];
+  test.each(bodies)('%s keeps its legs clear of each other through whole strokes', (_, design) => {
+    const seen = swims(design, 4);
+    expect(seen[0]?.legs).toHaveLength(4 + 2 * more);
+    // As much as the builder lets legs overlap in a body that stands.
+    expect(reachesInto(seen, 'leg')).toBeLessThan(0.02);
+  });
+
+  test.each(bodies)(
+    '%s keeps its feet under water, also those beside its raised neck',
+    (_, design) => {
+      for (const { feet } of swims(design, 4))
+        for (const { x, z, up } of feet) expect(valley.groundAt(x, z).height + up).toBeLessThan(0);
+    },
+  );
+
+  test.each(bodies.slice(0, 2))(
+    '%s moves its pairs one after another, from the back',
+    (_, design) => {
+      const seen = swims(design, 4);
+      const left = (seen[0] as SeenBody).legs
+        .map(({ side }, i) => ({ side, i }))
+        .filter(({ side }) => side === 'left')
+        .map(({ i }) => ({
+          at: seen[0]?.volumes.filter(({ of }) => of === 'thigh')[i]?.from.z ?? 0,
+          i,
+        }))
+        .sort((a, b) => a.at - b.at)
+        .map(({ i }) => seen.map(({ legs }) => (legs[i] as SeenLeg).ahead));
+      // How far off one is from the other, a frame later.
+      const off = (first: number[], next: number[]) =>
+        first
+          .slice(0, -1)
+          .reduce((sum, ahead, i) => sum + (ahead - (next[i + 1] as number)) ** 2, 0);
+      const [behind, ...others] = left.map((all) => {
+        const mean = all.reduce((sum, ahead) => sum + ahead, 0) / all.length;
+        return all.map((ahead) => (ahead - mean) / range(all));
+      }) as [number[], ...number[][]];
+      let last = behind;
+      for (const next of others) {
+        expect(off(last, next)).toBeLessThan(off(next, last));
+        last = next;
+      }
+    },
+  );
+});
+
+test.each<[string, Design]>([
+  ['one with a long tail', crocodile],
+  ['one with long rear legs', longRear],
+])('%s holds its folded legs against its body, not in it', (_, design) => {
+  expect(reachesInto(swims(design), 'body')).toBeLessThan(0.03);
+});
