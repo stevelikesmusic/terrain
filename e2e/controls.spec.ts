@@ -364,7 +364,7 @@ test('a wheel, two keys and two fingers beside each other zoom, and walking whil
   expect(pinched).toEqual({ ...still, look: { right: 0, up: 0 } });
   expect(await closer()).toBeCloseTo(2);
   // The finger that stays looks around from where it is.
-  await touch('touchEnd', otherThumb(700, 200));
+  await touch('touchEnd', thumb(500, 200));
   await touch('touchMove', otherThumb(720, 200));
   expect((await asked(page)).look.right).toBeCloseTo(0.1);
   expect(await closer()).toBe(1);

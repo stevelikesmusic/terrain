@@ -97,20 +97,32 @@ test.each([1 / 60, 1 / 15])(
   },
 );
 
-test('all the way out, no slope of the valley hides the creature', () => {
+test('farther away, it looks down on the creature more, over what grows in between', () => {
+  const steepness = (times: number) => {
+    const { from, at } = zoomed(starter, times).camera.behind(here, flat);
+    return Math.atan2(from.y - at.y, Math.hypot(from.x - at.x, from.z - at.z));
+  };
+  expect(steepness(0.01)).toBeGreaterThan(steepness(1) + 0.1);
+  expect(steepness(0.8)).toBeGreaterThan(steepness(1));
+  expect(steepness(100)).toBeCloseTo(steepness(1));
+});
+
+test.each([
+  ['the first creature', starter],
+  ['a legless one', ribbon],
+])('all the way out, no slope of the valley hides the middle of %s', (_, design) => {
   const valley = theValley();
-  const { camera } = zoomed(starter, 0.01);
+  const { camera, volumes } = zoomed(design, 0.01);
+  const middle = boundsOf(volumes).top / 2;
   for (let x = -230; x <= 230; x += 11)
     for (let z = -230; z <= 230; z += 11)
       for (let side = 0; side < 8; side++) {
         camera.turn(0, { right: Math.PI / 4, up: 0 }, undefined);
-        const { from, at } = camera.behind({ x, z, heading: 0 }, valley.groundAt);
+        const { from } = camera.behind({ x, z, heading: 0 }, valley.groundAt);
+        const y = valley.groundAt(x, z).height + middle;
         for (let share = 0; share <= 1; share += 0.02) {
-          const ground = valley.groundAt(
-            at.x + (from.x - at.x) * share,
-            at.z + (from.z - at.z) * share,
-          ).height;
-          expect(at.y + (from.y - at.y) * share).toBeGreaterThan(ground - 0.02);
+          const ground = valley.groundAt(x + (from.x - x) * share, z + (from.z - z) * share).height;
+          expect(y + (from.y - y) * share).toBeGreaterThan(ground - 0.02);
         }
       }
 });
