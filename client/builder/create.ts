@@ -1,5 +1,5 @@
 import { isAllowed, toAllowed } from '@terrain/shared/biology/allowance.ts';
-import type { Design } from '@terrain/shared/design/format.ts';
+import type { Color, Design } from '@terrain/shared/design/format.ts';
 import { PARTS } from '@terrain/shared/design/limits.ts';
 import { legsFromRumpToHead } from '@terrain/shared/design/rules.ts';
 import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
@@ -34,6 +34,8 @@ import {
   standsOn,
   withHead,
 } from './shaping.ts';
+import { skinPicture } from './skin-picture.ts';
+import { SKINS, wear, withoutPattern } from './skins.ts';
 import { Stage } from './stage.ts';
 import { CLOSEST, FARTHEST, type Free } from './zoom.ts';
 
@@ -183,7 +185,7 @@ function finish(design: Design) {
   tool('undo').disabled = !history.canUndo;
   tool('redo').disabled = !history.canRedo;
   for (const swatch of colors.querySelectorAll('button'))
-    swatch.setAttribute('aria-pressed', String(swatch.value === design.color.base));
+    swatch.setAttribute('aria-pressed', String(isWorn(swatch, design)));
   const head = design.parts.find(({ type }) => type === 'head');
   for (const button of heads.querySelectorAll('button'))
     button.setAttribute('aria-pressed', String(button.value === head?.style));
@@ -618,15 +620,30 @@ heads.addEventListener('click', ({ target }) => {
   const style = (target as Element).closest('button')?.value;
   if (style) change(withHead(history.now, style as HeadStyle));
 });
-for (const [name, value] of Object.entries(COLORS)) {
+/** One button in the panel of colors. */
+function addSwatch(name: string, value: string, does: () => void) {
   const swatch = document.createElement('button');
   swatch.type = 'button';
   swatch.className = 'swatch';
   swatch.value = value;
   swatch.ariaLabel = name;
-  swatch.style.background = value;
-  swatch.addEventListener('click', () => change(paint(history.now, value)));
+  swatch.addEventListener('click', does);
   colors.append(swatch);
+  return swatch;
+}
+for (const [name, skin] of Object.entries(SKINS))
+  addSwatch(name, name, () => change(wear(history.now, skin))).append(skinPicture(skin));
+const plain = addSwatch('No pattern', 'plain', () => change(withoutPattern(history.now)));
+plain.classList.add('plain');
+plain.textContent = 'No pattern';
+for (const [name, value] of Object.entries(COLORS))
+  addSwatch(name, value, () => change(paint(history.now, value))).style.background = value;
+/** Whether the creature has what this button would give it. */
+function isWorn({ value }: HTMLButtonElement, { color }: Design) {
+  if (value === 'plain') return color.pattern === 'plain';
+  const skin: Color | undefined = value in SKINS ? SKINS[value as keyof typeof SKINS] : undefined;
+  if (!skin) return value === color.base;
+  return Object.entries(skin).every(([part, one]) => color[part as keyof Color] === one);
 }
 
 /** Where the creature can be seen, beside the buttons or above them. */

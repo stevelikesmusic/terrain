@@ -7,6 +7,16 @@
 /** So many spots, or stripes, lie side by side in the picture. There are half as many bands. */
 export const PATTERN_REPEATS = 4;
 
+/** From how far inside a spot, a stripe or a band on it is painted, where the pattern shows in full. */
+export const PAINTED_FROM = { plain: 1, spots: 0.36, stripes: 0.56, bands: 0.56 };
+/** Nothing is this far inside, so there the pattern is gone. */
+export const GONE = 1.08;
+
+/** How large a spot is, as a share of the way from the back to the belly, for the smallest pattern and the largest. */
+const SPOT = { least: 0.13, most: 0.62 };
+export const spotSize = (patternSize: number) =>
+  SPOT.least + (SPOT.most - SPOT.least) * (patternSize / 100) ** 1.3;
+
 const TURN = 2 * Math.PI;
 const wrapped = (n: number) => ((n % PATTERN_REPEATS) + PATTERN_REPEATS) % PATTERN_REPEATS;
 

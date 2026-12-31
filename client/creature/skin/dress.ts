@@ -5,7 +5,7 @@ import type { LitPart } from '../backbone.ts';
 import { bodyShape } from '../body-shape.ts';
 import type { Detail } from '../fineness.ts';
 import { linear } from '../paint.ts';
-import { PATTERN_REPEATS } from './pattern-picture.ts';
+import { PATTERN_REPEATS, spotSize } from './pattern-picture.ts';
 import { restPose } from './rest-pose.ts';
 
 /**
@@ -28,8 +28,6 @@ export const NUMBERS: Record<keyof Dress, number> = {
   ...{ color: 3, accent: 4, chart: 4, marks: 4, place: 3, facing: 3 },
 };
 
-/** How large a spot is, as a share of the way from the back to the belly, for the smallest pattern and the largest. */
-const SPOT = { least: 0.13, most: 0.62 };
 /** How often the picture of the grain is repeated in each metre, and how far it stands out. */
 const GRAIN = {
   skin: { perMetre: 3.6, stands: 1 },
@@ -55,7 +53,7 @@ export function dressOf(
   const { charts, marks } = laidOut.skin;
   const corners = shape.positions.length / 3;
   const { accent, pattern, patternSize } = design.color;
-  const spot = SPOT.least + (SPOT.most - SPOT.least) * (patternSize / 100) ** 1.3;
+  const spot = spotSize(patternSize);
   const { perMetre, stands } = GRAIN[design.covering.type];
   const size = (design.spine[0]?.width ?? 1) / (grown.spine[0]?.width ?? 1);
   const each = <T>(value: (corner: number) => T[]) =>

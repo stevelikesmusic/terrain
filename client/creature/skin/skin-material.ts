@@ -31,18 +31,14 @@ import {
   TextureLoader,
 } from 'three/webgpu';
 import type { Quality } from '../../view/settings.ts';
-import { patternPicture } from './pattern-picture.ts';
+import { GONE, PAINTED_FROM, patternPicture } from './pattern-picture.ts';
 
 // How a skin is painted, for each point of the screen, from what each corner of a body wears (`dress.ts`). All bodies
 // share it, so a creature with another skin never makes the picture wait.
 
 const PATTERN_POINTS = 256;
-/** From how far inside a spot, a stripe or a band on it is painted, where the pattern shows in full. */
-const FROM = { spots: 0.36, stripes: 0.56, bands: 0.56 };
 /** Scales stand out no further than this, as a slope. */
 const STEEPEST = 1.2;
-/** Nothing is this far inside, so there the pattern is gone. */
-const GONE = 1.08;
 
 const repeated = <T extends Texture>(picture: T): T => {
   picture.wrapS = picture.wrapT = RepeatWrapping;
@@ -114,8 +110,8 @@ export function wearSkin(material: MeshStandardNodeMaterial): void {
   const deep = select(isSpots, inside.x, select(isStripes, inside.y, inside.z)).toVar();
   const from = select(
     isSpots,
-    float(FROM.spots),
-    select(isStripes, float(FROM.stripes), float(FROM.bands)),
+    float(PAINTED_FROM.spots),
+    select(isStripes, float(PAINTED_FROM.stripes), float(PAINTED_FROM.bands)),
   );
   const edge = mix(float(GONE), from, shows).toVar();
   const soft = fwidth(deep).mul(0.75).add(0.025).min(0.3).toVar();

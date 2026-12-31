@@ -260,12 +260,26 @@ function likelyLength(design: Design, id: number): number {
   return Math.round((Math.hypot(foot.x - hip.x, foot.y - hip.y) / COMFORTABLE) * 1000);
 }
 
-/** The creature's own color, and a paler one for its belly. */
+const partsOfColor = (color: string) =>
+  [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
+const colorOf = (parts: number[]) =>
+  `#${parts.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
+
+/** Colors nearer to each other than this can't be told apart well enough for a pattern. */
+const TOO_ALIKE = 90;
+
+/** The creature's own color, and a paler one for its belly. Its pattern stays, in a color that shows on the new one. */
 export function paint(design: Design, base: string): Design {
-  const belly = `#${[1, 3, 5]
-    .map((at) => Number.parseInt(base.slice(at, at + 2), 16))
-    .map((value) => Math.round(value + (255 - value) * 0.65))
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('')}`;
-  return valid({ ...design, color: { ...design.color, base, belly, accent: base } });
+  const parts = partsOfColor(base);
+  const belly = colorOf(parts.map((value) => value + (255 - value) * 0.65));
+  const { pattern, accent: before } = design.color;
+  const apart = Math.hypot(...partsOfColor(before).map((value, i) => value - (parts[i] as number)));
+  // On a dark color a paler pattern shows, and on any other a darker one.
+  const isDark = Math.max(...parts) < 150;
+  const other = colorOf(
+    parts.map((value) => (isDark ? value + (255 - value) * 0.6 : value * 0.45)),
+  );
+  const shown = apart < TOO_ALIKE ? other : before;
+  const accent = pattern === 'plain' ? base : shown;
+  return valid({ ...design, color: { ...design.color, base, belly, accent } });
 }
