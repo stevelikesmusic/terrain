@@ -68,6 +68,26 @@ describe('a creature gets thirsty', () => {
     expect(one.share()).toBe(tuning.reserves.weakPace);
   });
 
+  test('has a drink that lasts longer in the game than by the biology, and weakens no slower', () => {
+    const times = (lastsLonger: number) => {
+      const living = new Living({ ...tuning, drinking: { ...tuning.drinking, lastsLonger } });
+      living.join(ME, starter);
+      const at = { place: { x: -168, z: 32, heading: 0 }, confirmed: 0 };
+      const secondsUntil = (isSo: () => boolean) => {
+        let seconds = 0;
+        for (; !isSo() && seconds < 3600; seconds++) living.tick(1, () => at);
+        return seconds;
+      };
+      return {
+        toEmpty: secondsUntil(() => living.seen(ME).water?.left === 0),
+        thenToSlow: secondsUntil(() => living.paceShare(ME) < 1),
+      };
+    };
+    const [once, thrice] = [times(1), times(3)];
+    expect(thrice.toEmpty / once.toEmpty).toBeCloseTo(3, 1);
+    expect(thrice.thenToSlow).toBeCloseTo(once.thenToSlow, -1);
+  });
+
   test.each(banks)('and drinks %s, and recovers as time passes', (_, place) => {
     const one = creature();
     one.pass(600);
@@ -95,7 +115,7 @@ describe('a creature gets thirsty', () => {
 
   test('cannot drink on dry land', () => {
     const one = creature();
-    one.pass(60);
+    one.pass(60 * tuning.drinking.lastsLonger);
     expect(waterInReach(one.at.place, one.living.reachOf(ME))).toBe(false);
     one.drink();
     expect(one.water().drinking).toBe(false);
@@ -105,7 +125,7 @@ describe('a creature gets thirsty', () => {
 
   test('stops drinking when it moves away, and has got nothing from it', () => {
     const one = creature();
-    one.pass(60);
+    one.pass(60 * tuning.drinking.lastsLonger);
     one.at.place = banks[0][1];
     one.drink();
     one.at.place = { ...one.at.place, x: one.at.place.x - 0.5 };

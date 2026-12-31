@@ -25,7 +25,7 @@ export const SETTINGS = {
   movement: ['walkMetresPerSecond', 'runMetresPerSecond', 'stopShortOfEdgeMetres'],
   swimming: ['metresPerSecond', 'underShare'],
   weather: ['mildDegrees'],
-  drinking: ['reachMetres', 'seconds', 'stopsBeyondMetres'],
+  drinking: ['reachMetres', 'seconds', 'stopsBeyondMetres', 'lastsLonger'],
   trunks: ['leastRoomMetres', 'mostRoomMetres', 'turnAsideMetres'],
   pace: ['spread', 'slowestShare', 'fastestShare'],
   connection: [

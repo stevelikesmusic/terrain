@@ -29,7 +29,12 @@ export function thirstOf(design: Design, tuning: Tuning) {
     sunshine: 0,
     wetness: 0,
   };
-  const needs: Needs = needsOf(design, bodyTraits(design, FIRM_AND_DRY, tuning), weather, tuning);
+  const byBiology = needsOf(design, bodyTraits(design, FIRM_AND_DRY, tuning), weather, tuning);
+  // Only the loss of water is slowed. Weakening and getting better take as long as the biology says.
+  const needs: Needs = {
+    ...byBiology,
+    waterPerMinute: byBiology.waterPerMinute / tuning.drinking.lastsLonger,
+  };
   // Food has yet to come, so the stomach counts as full.
   const reservesOf = ({ share, thirst }: SavedWater): Reserves => ({
     ...fullReserves(needs),

@@ -1007,6 +1007,12 @@
       "min": 0.05,
       "max": 2,
       "about": "A creature that moves further than this stops drinking."
+    },
+    "lastsLonger": {
+      "value": 3,
+      "min": 1,
+      "max": 20,
+      "about": "How many times longer a drink lasts in the game than in the biology rules, until food and climate are balanced."
     }
   },
   "reserves": {
