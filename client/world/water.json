@@ -1,0 +1,10 @@
+{
+  "color": [0.18, 0.56, 0.6],
+  "darkensPerMetre": 0.2,
+  "lampTint": [0.55, 0.95, 1],
+  "lampKeeps": 0.65,
+  "murkPerMetre": 0.1,
+  "seesMetres": 18,
+  "opacity": { "shallow": 0.3, "deep": 0.88, "deepAtMetres": 1.8 },
+  "underside": { "brighter": 2.4, "ripples": 0.22, "straightUp": 0.35, "grazing": 0.92 }
+}

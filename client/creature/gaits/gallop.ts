@@ -26,6 +26,8 @@ export const gallop: Gait = {
     sags: 0,
     curls: 0.36,
     lifts: 0.3,
+    leaps: 0,
+    often: 1,
   },
   curl: (now) => Math.cos((now - CURLED) * 2 * Math.PI),
 };

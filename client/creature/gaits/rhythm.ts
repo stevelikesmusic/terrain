@@ -80,6 +80,24 @@ export class Rhythm {
     this.#moves = mixed(walk.moves, this.#run.moves, this.#share);
   }
 
+  /**
+   * How high the body is in its leap now, as a share of its legs. A leap goes up and comes down as anything does that is
+   * thrown, from when the last foot leaves the ground, after this share of its step, until the first one lands.
+   */
+  leap(onGround: number) {
+    const { leaps } = this.#moves;
+    if (leaps === 0) return 0;
+    let [since, until] = [1, 1];
+    this.#begins.forEach((_, leg) => {
+      const { now } = this.turnOf(leg);
+      since = Math.min(since, now - onGround);
+      until = Math.min(until, 1 - now);
+    });
+    if (since <= 0) return 0;
+    const over = since / (since + until);
+    return leaps * 4 * over * (1 - over) * Math.min(1, (since + until) / WHOLE_LEAP);
+  }
+
   /** The step that a leg is in, and how much of it is over. */
   turnOf(leg: number) {
     const begins = at(this.#begins, leg) + at(this.#earlier, leg) * this.#share;
@@ -95,6 +113,9 @@ export class Rhythm {
 }
 
 const at = (list: readonly number[], i: number) => list[i] as number;
+
+/** A leap for a shorter share of the rhythm than this is lower too. */
+const WHOLE_LEAP = 0.25;
 
 /** How finely it looks for the best way from one rhythm to another. */
 const TRIES = 100;
