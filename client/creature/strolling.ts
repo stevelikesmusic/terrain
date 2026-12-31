@@ -45,6 +45,8 @@ const LONGEST_TICK = 1 / 120;
 const COMES_UP = 6;
 /** What is eaten is another when its height differs by this much, in metres. */
 const ANOTHER = 0.02;
+/** And how quickly it sinks for a foot in the air, which can wait. For one on the ground, it sinks at once. */
+const GOES_DOWN = 20;
 /** How far above the ground it stays when it sinks, in metres. */
 const CLEAR = 0.02;
 /** How far a standing body leans to each side when its legs let it, as a share of their length. */
@@ -402,18 +404,19 @@ export class Stroll {
       const dips = (leap * STEADIES_LEAP) / this.#space.half.long;
       const held = (back as Back).pose({ ...neck, pitch: neck.pitch - dips }, bow);
       const upright = { ...held, trunk: held.trunk.map((one) => ({ ...one, y: one.y + leap })) };
-      life.sunk = Math.max(
-        // In a leap there was more room to sink than there is once it lands.
-        Math.min(damp(life.sunk, 0, COMES_UP, seconds), this.#roomBelow(upright.trunk)),
-        this.#sinks(life, upright, ankles ?? [], under),
-      );
+      const deep = this.#sinks(life, upright, ankles ?? [], under);
+      const most = Math.max(0, ...deep);
+      const eased = damp(life.sunk, most, most > life.sunk ? GOES_DOWN : COMES_UP, seconds);
+      const standing = deep.filter((_, i) => at(feet?.placed ?? [], i).lift === 0);
+      // In a leap there was more room to sink than there is once it lands.
+      life.sunk = Math.max(Math.min(eased, this.#roomBelow(upright.trunk)), 0, ...standing);
       const trunk = upright.trunk.map((joint) => ({ ...joint, y: joint.y - life.sunk }));
-      const standing = { ...upright, trunk };
-      const root = this.#tailRoot(life, standing.turns);
+      const lowered = { ...upright, trunk };
+      const root = this.#tailRoot(life, lowered.turns);
       pose = {
-        ...standing,
+        ...lowered,
         head: looks,
-        tail: tail.joints(at(standing.trunk, 0), root, going.yaw),
+        tail: tail.joints(at(lowered.trunk, 0), root, going.yaw),
       };
     }
     const water = this.#waterAt(going, groundAt);
@@ -459,15 +462,14 @@ export class Stroll {
    */
   #sinks({ back }: Life, pose: Omit<Pose, 'head' | 'tail'>, ankles: Point[], under: Under) {
     const still = { ...pose, head: { yaw: 0, pitch: 0 }, tail: [] };
-    const wished = this.#walking.map((leg, i) => {
+    const room = Math.min(...this.#walking.map(({ sinks }) => sinks), this.#roomBelow(pose.trunk));
+    return this.#walking.map((leg, i) => {
       const ankle = at(ankles, i);
       const hip = this.#hip(leg, back as Back, still, under);
       const across = Math.hypot(ankle.x - hip.x, ankle.z - hip.z);
       const down = Math.sqrt(Math.max(0, (leg.long * STRAIGHT) ** 2 - across ** 2));
-      return hip.y - ankle.y - down;
+      return Math.min(hip.y - ankle.y - down, room);
     });
-    const most = Math.min(...this.#walking.map(({ sinks }) => sinks));
-    return Math.max(0, Math.min(Math.max(...wished), most, this.#roomBelow(pose.trunk)));
   }
 
   /** How far a back that is held like this can go down before it is on the ground. */

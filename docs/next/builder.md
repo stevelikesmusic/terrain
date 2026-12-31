@@ -1,31 +1,20 @@
-# Next task for `builder`: running, swimming and eyes, then hatching and growing up in the valley
+# Next task for `builder`: swimming and eyes, then hatching and growing up in the valley
 
 You make the creatures of Terrain. How a creature looks at each age is done in
-[100](https://github.com/stevelikesmusic/terrain/pull/100). Your handoff is in its comments: read it first.
+[100](https://github.com/stevelikesmusic/terrain/pull/100), and hopping, galloping and closer animals in
+[102](https://github.com/stevelikesmusic/terrain/pull/102). Your handoff is in the comments of 102: read it first.
 
 **Why:** a child should see their own creature hatch from an egg, be small in a big valley, and watch it grow. This begins "First life" (J2) in the
 [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). **This step goes from the egg to the grown creature.** Growing old, the gentle
 goodbye, the nest and the next generation come after it.
 
-Work in your worktree `~/dev/terrain-own-walk`, on a new branch from `origin/main` for each pull request.
+Work in your worktree `~/dev/terrain-own-walk`, on a new branch from `origin/main` for each pull request. Films or pictures that `leader` or the user
+needs go on a branch, since the worktree is deleted once its work is merged.
 
 ## First: what the user found (December 31, 2026)
-Three steps before hatching, since the user is playing with these now.
+Two steps before hatching, since the user is playing with these now. **Start with step 1**, and stop for a handoff when both of its pull requests are approved.
 
-**1. Running, and animals nobody finds (small)**
-- **Hopping**: "The hopping never happens even with a giant tail." The cause: `hop` asks for a thigh thicker than 0.2 of the leg, and the builder keeps
-  legs at most 140 mm wide. Two legs made 300 mm longer than the first creature's have 0.19, so they never hop, whatever the tail. What counts must be what
-  a child sees: two legs and a long tail hop, with every length and thickness of leg that the builder makes. Look at `LONG_TAIL` as well: 1.7 times
-  the legs is a lot when they are long.
-- **Galloping**: "On four legs, we should have a gallop with more leg lengths. The legs have to be quite long to get the gallop motion." The first
-  creature trots, and it now takes legs about twice as long. It should gallop from legs about a quarter longer, or a back a little longer. The first creature
-  itself and shorter ones keep the trot.
-- **Animals**: "The grazers looks good. I can't find the other animals at all." The plodders live 166 m from the start, and the peepers hide in the
-  forest. Move the homes of both so that a new player meets every kind within a minute's walk and sees the plodders from the meadow, without changing how many
-  there are. They still need fitting ground, and room for `builder-2`'s food plants.
-- Test with bodies made by the builder's own functions (`client/builder/shaping.ts`), as a child would make them.
-
-**2. Swimming that looks like swimming**
+**1. Swimming that looks like swimming**
 The user: "Paddling for swimming shouldn't look like walking. We want a different animation that communicates swimming. You'll need to research how to animate
 animals with different legs to get the swimming motion right. Right now, it just looks like walking slowly in the water." Legless creatures and the bob are
 good: keep both.
@@ -63,7 +52,7 @@ back, feet go out to the side, a folded leg is much shorter than a stretched one
 [water dragons](https://dinosaurs.group.uq.edu.au/files/2245/Ringma_Salisbury_2014%20%281%29.pdf). The order of the feet, the angles and most times in the table are our
 own choice, not from them.
 
-**3. Eyes that are alive**
+**2. Eyes that are alive**
 - "The eyes need to be as expressive as they were in the demo." The demo is `client/look-creature/` (`motion.ts`, `skin.ts`, `body.ts`): lids that blink,
   a look that wanders and rests on things, wide and narrow eyes, a shine. Bring that to every creature and animal in the valley and in the creature
   builder, for every style and size of eye, at a cost that Low can carry.
@@ -75,7 +64,7 @@ own choice, not from them.
 - The babies' looks and sizes are approved: `hatchSize` stays at 0.35.
 - **Show `leader` a short film or pictures early**, with the demo beside it: baby, adult and elder, and two or three feelings.
 
-Then go on with hatching:
+Then go on with hatching. It was begun on the branch `creature-ages`, with a `HANDOFF.md` there:
 
 ## What to make
 - **The server keeps how long each creature has been played**, saved with the game. Time stands still while the player is away. `ageAt` in
@@ -92,7 +81,7 @@ Then go on with hatching:
 - **Others see it too**: a friend's device is told how old the creature is, as far as it needs that to draw it.
 - When a creature becomes young, and when it is grown, a small sign shows it, without words: gentle, and only once.
 
-Tell `builder-2` what you change in `server/needs/`: it is adding hunger there. A baby's needs follow from its size in the biology rules. A baby is protected:
+`builder-2` adds hunger in `server/needs/` with [101](https://github.com/stevelikesmusic/terrain/pull/101): build on that. A baby's needs follow from its size in the biology rules. A baby is protected:
 thirst makes it slower, and no more.
 
 ## Pull requests

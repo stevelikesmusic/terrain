@@ -5,6 +5,7 @@ import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { describe, expect, test } from 'vitest';
 import { grazer } from '../../server/animals/designs/grazer.ts';
 import { plodder } from '../../server/animals/designs/plodder.ts';
+import { lengthenLegs, removeLegs, resize, stretch } from '../builder/shaping.ts';
 import {
   DOWN,
   landings,
@@ -33,7 +34,22 @@ const onTwo = (tail: number) =>
     for (const one of partsOf(d, 'tail')) one.length = tail;
   });
 
+/** As a child does it in the builder: pulls every pair of legs longer by so many millimetres. */
+const longerLegs = (design: Design, by: number) =>
+  partsOf(design, 'leg').reduce((so, { id }) => lengthenLegs(so, id, by).design, design);
+/** The same for the first creature with only its rear legs, which then gets a longer tail. */
+const twoLegged = ({ legs, tail }: { legs: number; tail: number }) => {
+  const [, front] = partsOf(starter, 'leg');
+  const onTwo = longerLegs(removeLegs(starter, front?.id ?? 0), legs);
+  return resize(onTwo, ['tail', 'length'], tail).design;
+};
+const shortTailed = change(strider, (d) => {
+  for (const tail of partsOf(d, 'tail')) tail.length = 400;
+});
+
 const gallopers: [string, Design][] = [
+  ['the first creature with legs a quarter longer', longerLegs(starter, 105)],
+  ['the first creature with a back a little longer', stretch(starter, 100).design],
   ['the first creature with a long back', longBacked],
   ['the first creature with long legs', legged(800)],
   ['a grazer', grazer],
@@ -45,10 +61,14 @@ const trotters: [string, Design][] = [
   ['a plodder', plodder],
 ];
 const runners: [string, Design][] = [
-  ['a long-necked one on two legs', strider],
+  ['a long-necked one on two legs with a short tail', shortTailed],
   ['the first creature without its front legs', onTwo(300)],
 ];
 const hoppers: [string, Design][] = [
+  ['a long-necked one on two legs with a long tail', strider],
+  ['one made with long legs and a long tail', twoLegged({ legs: 300, tail: 500 })],
+  ['one made with the thinnest legs for their length', twoLegged({ legs: 800, tail: 500 })],
+  ['one made with short legs and a long tail', twoLegged({ legs: -120, tail: 500 })],
   ['the first creature on two legs with a long tail', onTwo(900)],
   ['one with a tail as long as it gets', onTwo(2500)],
 ];

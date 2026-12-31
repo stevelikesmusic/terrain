@@ -370,10 +370,10 @@ describe('the little peepers', () => {
   });
 });
 
-test('about 12 animals live in the valley, and each kind in a zone of its own', () => {
+test('about 12 animals live in the valley: big ones in the open, and the little ones by the forest', () => {
   const world = valleyFor(1);
   const all = kinds.map((_, at) => world.of({ at }));
   expect(all.flat()).toHaveLength(12);
   const zones = kinds.map(({ home }) => valley.zoneAt(home.x, home.z));
-  expect(new Set(zones).size).toBe(3);
+  expect(zones).toEqual(['riverbank', 'riverbank', 'forest floor']);
 });

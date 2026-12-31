@@ -67,7 +67,8 @@ test('a creature that stands still is just as it stands, with its weight where t
 
 describe.each(legged)('on %s', (_, design) => {
   test.each([1, 3, 8])('feet that are down stay where they are, at %d m/s', (speed) => {
-    const frames = walk(design, speed).slice(60);
+    // One that hops is in the air for most of the time.
+    const frames = walk(design, speed, { seconds: 4 }).slice(60);
     let down = 0;
     frames.slice(1).forEach((frame, i) => {
       feet(frame).forEach((foot, n) => {

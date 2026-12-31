@@ -13,11 +13,11 @@ repository. GitHub has the current state of every pull request, and the
 - The plan is in `docs/superpowers/plans/2026-12-28-stage-1a-plan.md`, with an identical copy in `hub/stage-1a-plan.md`. If it changes, update the hub's copy too.
 
 ## Under way
-- **[101](https://github.com/stevelikesmusic/terrain/pull/101), hunger and eating, the server's side** (`builder-2`). `leader` read it at f3efd06 and approved it. Since then it gets
-  a floor of about 5 minutes for the first warning of small bodies, and tests that Mutation asked for: read those two. **It merges only together with the screen's pull
-  request.**
-- **[102](https://github.com/stevelikesmusic/terrain/pull/102), hopping, galloping and animals that are closer** (`builder`). The server's part (homes of the animals) is for `leader` to
-  read. After it merges, take step 1 out of [builder's brief](../next/builder.md).
+- **[101](https://github.com/stevelikesmusic/terrain/pull/101), hunger and eating, the server's side**: approved by `leader` and `reviewer` at 8795e66, all checks green. **It merges only together
+  with the screen's pull request**, which `builder-2` is making on `b2-hunger-screen`. It was cleared and began on that on December 31 at 10:22.
+- **[102](https://github.com/stevelikesmusic/terrain/pull/102), hopping, galloping and closer animals**: approved, green and merged on December 31. The user is asked in the hub to try it, and whether the
+  animals are easy enough to find on High, where grass and leaves hide them.
+- All sessions were cleared on December 31 and began afresh from `docs/next/`: `builder` on swimming, `builder-2` on eating on the screen, `reviewer` waiting for both.
 
 ## Next, in this order
 - `builder`: [ways to swim that look like swimming](../next/builder.md), then the water that answers, then expressive eyes that also show age, then hatching and growing up. The user
@@ -30,6 +30,10 @@ repository. GitHub has the current state of every pull request, and the
 - **Speed tests**, when the user says that the Mac is free (about 15 minutes, game closed, on power, all sessions quiet): 75 at fixed places, slow frames on High, a herd at
   speed; 76, 78, 82 on Low, and 87; swimming; zoomed out on Low (99); drinking; the builder's drawing while shaping (100).
 - A second round on collisions, which the user wants to hear about before it starts: tails that go through trunks and saplings, and legless creatures that sink into animals on a slow link.
+- On a very poor link (over half a second there and back) a plodder or peeper that stands still can walk through a player for about a second: `server/animals/step-aside.ts` chooses its way
+  out from where the player was. Its own fix, with a test, fits that round.
+- Before players can choose a diet: a creature that doesn't digest plants picks fruit and gets nothing from it.
+- A creature with legs just long enough to gallop trots as a baby and when old. `leader` leaves that so: it fits their ages.
 - How plants other than grass respond to creatures: they stay still until there is a design. The user turned tipping down.
 - Friends don't see a head go down to drink. A page in a hidden tab gets thirsty. A dark creature in deep water at night is hard to see. On the smallest phone, sideways, the open Ages
   cover part of the growth bar and the play button.

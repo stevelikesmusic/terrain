@@ -17,4 +17,16 @@ server's and shared rules: say when a change does.
 - The description has steps with which the user can try it. What needs the user's eyes goes in a "For the user to judge" list.
 - No speed tests until `leader` says the Mac is quiet. Put `caffeinate -is` in front of long runs.
 
+## How you check, from your last handoff
+- One detached worktree per pull request, installed and built. Run the same measuring test there and in one of main, and compare. Remove it once the pull request is merged: they
+  fill the disk.
+- For movement: steps per second, share of time in the air, how far a foot slides, the largest jerk of the head, how near the belly gets to the ground. At a walk and a run, as
+  baby, grown and old. Film old and new side by side in `client/moving.html?film&body=N`, stepped with `window.film(seconds)`. N counts from 1, and the list in
+  `client/testing/moving/different.ts` from 0. The server refuses the body at index 6.
+- Make children's bodies with `client/builder/shaping.ts`, not by hand. Then play the built game by script as a new player, on High and Low, and look at the pictures.
+- For needs: simulate half an hour of play, and count the meals and the time they take.
+- Run scripts that import `.ts` with `pnpm exec node`. The vite test pages answer on localhost, not 127.0.0.1. Two games at once need ports at least 20 apart. `?sky=300` is day, and
+  `?sky=600` night.
+- Test guard wants full test names under "## Changed tests", and refuses a test that compares a thing with itself. Take your own test files out before types, lint and commits.
+
 Message `leader` once per pull request, when it is approved, or if you're blocked. If your context gets long, post a handoff and tell `leader`.

@@ -98,6 +98,9 @@ const endsToward = (joints: Vector3[]) => {
 };
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
+const shortTailed = change(strider, (d) => {
+  for (const tail of partsOf(d, 'tail')) tail.length = 400;
+});
 const legged: [string, Design][] = [
   ['two legs', strider],
   ['four legs', starter],
@@ -109,7 +112,9 @@ describe.each(legged)('a body on %s', (_, design) => {
     ['walks', false],
     ['runs', true],
   ])('carries its weight as it %s: its back rises, sinks and sways', (_, run) => {
-    const seen = creature(design).go(4, { heading: 0, run }).slice(120);
+    // With a long tail, two legs hop at a run, and then it has no reason to sway: see `running.test.ts`.
+    const body = run && design === strider ? shortTailed : design;
+    const seen = creature(body).go(4, { heading: 0, run }).slice(120);
     const hips = seen.map(({ back }) => back[0] as Vector3);
     expect(spread(hips.map(({ y }) => y))).toBeGreaterThan(0.012);
     expect(spread(hips.map(({ x }) => x))).toBeGreaterThan(0.012);

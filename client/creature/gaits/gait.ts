@@ -29,9 +29,8 @@ export interface Build {
   high: number;
   /** From 0 for the softest back to 1 for the hardest. */
   stiff: number;
-  /** How long its tail is, and how thick its thinnest thigh, as shares of its shortest legs. */
+  /** How long its tail is, as a share of its back with its neck. */
   tail: number;
-  thigh: number;
 }
 
 /** A leg that a body goes on. */
