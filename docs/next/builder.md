@@ -1,66 +1,38 @@
-# Next task for `builder`: players see each other's creatures, and can't walk through each other
+# Next task for `builder`: skins as rich as in the demo, then eyes that are alive
 
-You make the creatures of Terrain. Your handoff is [in the comments of 105](https://github.com/stevelikesmusic/terrain/pull/105#issuecomment-8247892395): read it first.
+You make the creatures of Terrain. Players see each other's creatures ([108](https://github.com/stevelikesmusic/terrain/pull/108)) and are solid for each other
+([109](https://github.com/stevelikesmusic/terrain/pull/109)). Your handoff is in the comments of 109: read it first. If 109 isn't merged yet, ask `leader` before you start.
 
-**Why:** the user played with others on December 31, 2026: "we were playing and the other players look like purple pills. We should see the creature they've created and have the same
-collision detection as npcs." And: "Lets pivot to fully rendering the other players in the game with all the effects of a regular player." This comes before everything else.
-It was on hold since December 30, and is step 4 of A2 in the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md).
+**Why:** the user, on December 31, 2026: "Lets also start building out the default skin(s). In the demo we had really great textured colorful scaly skins and expressive eyes. We want these features in the real
+game. We should be able to customize all this in the builder." Today every creature is one smooth color, with eyes that are white balls with a black spot.
 
 The repository is at `~/dev/terrain` (never work or switch branches there). Make a fresh worktree from `origin/main` for each pull request, and remove it once that is merged.
-First remove your old one, `~/dev/terrain-water`: 105 is merged. Look at what is in it before you do.
 
 ## What is there now
-- `client/view/capsules.ts` draws the purple shapes. `ownCreature` passes everyone else on to it. The server tells a device only its own design (`creature` in `WelcomeMessage`).
-- Animals have it all: `looks` in the welcome, `livingBodies` (`client/creature/bodies.ts`) with detail by distance (`crowd.ts`), and being solid through `bodiesAt` and `Past`:
-  the player goes round them where they were at the tick that was seen (`sees` in a step).
-- `World.bodies()` knows the ground that each player takes up, but only animals use it.
+- **The demo** is `client/look-creature/`. `skin.ts` paints one creature: scales from one small picture laid on from three sides, a dark saddle, warm flanks, a pale belly, spots with rings, a glowing heart, light
+  through thin parts, and an eye with an iris behind clear glass. See it with `?body=` as in `client/view/settings.ts` and `client/main.ts`. It is made for one fixed model.
+- **The game's bodies** (`client/creature/body-shape.ts`, `body-view.ts`, `surface.ts`) are one mesh each, made anew in every frame, with one color for each corner and one plain material for all. The mesh has nothing yet
+  that says which spot of the skin a corner is, so a pattern would swim over the body as it moves. That comes first.
+- **The design format has it already** (`shared/design/format.ts`): `color` with base, belly, accent, `pattern` (plain, spots, stripes, bands) and `patternSize`, and `covering` (skin, fur, scales). Only the base and
+  belly colors are used much. The covering counts in the biology rules (weight, warmth, water), colors and patterns don't.
 
-## Pull request 1: everyone is seen as the creature they made
-- **The server sends each player's saved creature to the others**: to someone who joins, and to those who are there when someone joins or comes back with another creature. Only when
-  it changes, not in every tick. It never passes on what a device says that it looks like, and sends **nothing else about a player**: no name, no id from the saved game.
-- **A friend's creature does all that your own does**: stands, walks, runs, gallops, hops, slithers, wades and swims, with legs you can see through the water, wake, drops and rings. It parts the
-  grass, and its tail goes round trunks. Its head goes down to drink and to eat, high fruit drops for it, and it droops when it's worn out. For that the server says what it is doing, as for
-  animals (`eats`), not how hungry or thirsty it is.
-- It has to look right on an uneven network. A friend who stops stands still, without feet that slide.
-- While a friend's body is being made, the picture doesn't stutter. Until it is ready nobody is seen there, or something simple and calm. No purple shapes in the game any more.
-- A creature that can't be read or drawn never stops the game for the others.
-- **Phones:** the user's Pixel 6 runs well on Low, and at 8 to 16 frames a second on High. Players and animals share one limit for how many bodies are drawn finely, with players first.
-  As many as may play at once (`mostPlayers` in the tuning file), all different, with the animals in view: say how many triangles and draw calls that adds. Frame times wait for a quiet Mac.
+## Pull request 1: skins
+- **Every creature and animal has a skin with depth**: fine scales that catch the light, color that runs from the back over the flanks to the belly, and a pattern that stays in its place on the skin while the
+  body bends, breathes, grows and is reshaped. No seams along legs, tail and neck, on any body a child can make.
+- **All that the format offers shows**: the four patterns in every size, with the accent color, and `scales` clearly different from `skin`, with larger scales. Fur can wait: it looks like skin until its own task.
+- **Colorful by default.** The first creature gets a fine skin of its own, still warm and friendly. Make **four to six ready-made skins** that go well together, as sets of colors, pattern and size.
+- **Nobody loses what they have**: a saved creature keeps its colors. It gets the scales' texture and the soft change of color, and no pattern that its player didn't choose. No change to the saved format unless you
+  must. If you must, tell `leader` first.
+- **One material for all**, so that a new creature never stops the picture. On Low it stays cheap: the user's phone is a Pixel 6, runs well on Low, and at 8 to 16 frames a second on High. Up to 12 players and 8
+  animals can be in view. Far bodies may be simpler, but keep their colors and pattern, without a visible change when they come nearer.
+- Choosing: the colors in the creature builder keep working, and the ready-made skins can be picked there by picture, with one press. Keep that small. The creature builder gets stages in a task of its own
+  (`builder-2`), and that gives skins their place.
+- **Show `leader` pictures early**, before you polish: the demo beside three game bodies (the first creature, a long legless one, one on eight legs) with different skins, on High and Low. The user has a say
+  in the ready-made skins.
 
-`leader` reads this one: it changes what is told about players.
+The glowing heart, light through thin parts, wounds and fur are not in this task.
 
-## Pull request 2: players are solid for each other
-- **The same as with animals**: you go round another player or stop, as wide and long as the body is, on land and in water. Build it on `bodiesAt`, `Past` and `seen-bodies.ts`, so that the server and
-  the device agree about where the other one was, and nobody is pulled back on a slow link.
-- **The hard part: an animal steps aside, and a player may not.** Both also see each other a little late, so two who walk into each other can end up overlapping. They come apart gently, without a jump.
-- **Nobody can be shut in or pushed about by another player.** Children will try it: standing in a gap between trunks, two against one, not letting someone leave the water or reach food. Whoever keeps
-  pushing for a moment gets through slowly. Standing still, you aren't moved by others. Tell `leader` the rule that you choose in a few lines before you build it.
-- **Everyone starts at the same place**, and comes back where they left. So joining puts you on free ground nearby, and someone who comes back with a wider creature isn't stuck in a friend.
-- An animal between two players still gets out, and nobody is held between a player and an animal.
-
-`leader` reads this one too: it changes the server's rules.
-
-## Checks
-- Tests first, for **real use cases** (rule 7 in CLAUDE.md): two players meet, walk side by side, run at each other, and follow one another; one shapes the creature again while the other watches; one closes
-  the page; one plays on a second device; both start at the same time; one on a slow link; both drink at the same bank and eat at the same plant; both swim; the server starts again.
-- Bodies children would make: the first creature, a very long one, a tall one, a legless one, one on eight legs.
-- One browser test for each pull request at most: two players, each sees the other's creature. Browser tests find the plain shapes by their colors today (`client/testing/see.ts`). Change those with care,
-  and list them under "Changed tests".
-- **Play it as the user does**, with two browser windows and two invites: `pnpm build`, `pnpm dev`, and the links as they are printed. Then look at it on port 5173 too.
-- **Show `leader` a short film early**: two different creatures walking, swimming, drinking and bumping into each other.
-- No speed tests until `leader` says the Mac is quiet. Put `caffeinate -is` in front of long runs.
-
-## Not in this task
-Names over creatures, greetings, sounds, fighting, and new parts or skins.
-
-## How
-Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Ask `reviewer` for each review, and message
-`leader` when a pull request is approved and green, or when you're blocked. Hand the first one in as soon as it is good by itself: the user is waiting for it.
-
-## After this: eyes and skins, then [legs on land and hatching](later-legs-and-hatching.md)
-Stop for a handoff first. `leader` writes the full brief then. What is known:
-
-**Eyes**
+## Pull request 2: eyes
 - "The eyes need to be as expressive as they were in the demo." The demo is `client/look-creature/` (`motion.ts`, `skin.ts`, `body.ts`): lids that blink,
   a look that wanders and rests on things, wide and narrow eyes, a shine. Bring that to every creature and animal in the valley and in the creature
   builder, for every style and size of eye, at a cost that Low can carry.
@@ -71,6 +43,19 @@ Stop for a handoff first. `leader` writes the full brief then. What is known:
   every body, such as a paler brow or a slower, lower bearing. Never sick or sad.
 - The babies' looks and sizes are approved: `hatchSize` stays at 0.35.
 - **Show `leader` a short film or pictures early**, with the demo beside it: baby, adult and elder, and two or three feelings.
+- What an eye may look like that a child can choose (color of the iris, the two styles that are there, size) goes with the skins in the creature builder. If the format needs a new field for the color, tell `leader` first:
+  saved creatures must still open.
+- Friends see it too: what is sent about a player stays what anyone can see it do (`Doing` in `shared/protocol/messages.ts`). Never how hungry or thirsty it is.
 
-**Skins.** The user: "Lets also start building out the default skin(s). In the demo we had really great textured colorful scaly skins and expressive eyes. We want these features in the real game. We should be
-able to customize all this in the builder." The demo's skin is `client/look-creature/skin.ts`. The design format has coverings, colors and patterns already.
+## Checks
+- Tests first, for **real use cases** (rule 7 in CLAUDE.md): an old saved creature opens and looks right; one changes color, pattern and shape in the creature builder; one goes from baby to elder; twelve different ones in
+  view. How it looks needs eyes: look at every picture and film yourself, in motion, from close by and far away, at noon, sunset and night, on land and under water.
+- Say how many triangles, and how much work in each frame, it adds. No speed tests until `leader` says the Mac is quiet. Put `caffeinate -is` in front of long runs.
+- One browser test for each pull request at most. Browser tests find bodies by their colors (`client/testing/see.ts`): change those with care, and list them under "Changed tests".
+- Look at it as the user does: `pnpm build`, `pnpm dev`, a link as it is printed, and port 5173 too.
+
+## How
+Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Ask `reviewer` for each review, and message `leader` when a pull
+request is approved and green, or when you're blocked. If your context fills up after the first one, write a handoff and tell `leader`.
+
+After this: [six and eight legs on land, then hatching](later-legs-and-hatching.md).

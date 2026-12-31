@@ -22,16 +22,16 @@ repository. GitHub has the current state of every pull request, and the
 - **[107](https://github.com/stevelikesmusic/terrain/pull/107), eating grass and leaves**, is merged. `reviewer`: tall ones stretch toward the leaves of a tree, but the mouth stays visibly below them. `builder-2` is to be
   cleared once its handoff is there, and then makes [lower branches, and an edge without crystals](../next/builder-2.md).
 - **[108](https://github.com/stevelikesmusic/terrain/pull/108), players see each other's creatures**, is merged. The user is asked in the hub to play together, and how Low runs on the phone with others around.
-- **Solid players** are built on the branch `solid-friends`, not yet a pull request. The rule, decided by `leader`: whoever keeps pushing for 1.5 seconds walks slowly through other players, nobody is moved by someone
-  else, and joining puts you on free ground. The user has been told. `leader` reads the server's and the shared rule. Tails are not solid, for players or animals: ask the user with the second round on collisions.
+- **[109](https://github.com/stevelikesmusic/terrain/pull/109), players are solid for each other**, is with `reviewer`. `leader` has read it at 943463d. The rule: whoever keeps pushing for 1.5 seconds walks slowly through
+  other players, nobody is moved by someone else, and joining puts you on free ground. After it, `builder` hands off, is cleared and starts on [skins and eyes](../next/builder.md).
+- Asked of the user: should the thick part of a tail be solid, for players and animals? What it takes is in 109 under "Tails". It belongs to the second round on collisions.
 - **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**, is merged. The user is asked in the hub about the surge and the tall dog paddle. `builder` is on the water that
   answers, legs that show first, then six and eight legs on land.
 - [102](https://github.com/stevelikesmusic/terrain/pull/102), hopping and galloping: the user tried it and said "All good".
 - All sessions were cleared on December 31 and began afresh from `docs/next/`: `builder` on swimming, `builder-2` on eating on the screen, `reviewer` waiting for both.
 
 ## Next, in this order
-- `builder`: **[players see each other's creatures, and can't walk through each other](../next/builder.md)**, the user's first wish since December 31. Then expressive eyes that also show age, and default skins as
-  colorful and scaly as in the demo. Then [six and eight legs on land, hatching and growing up](../next/later-legs-and-hatching.md). The user sees an early film of each. Then the rest of J2: growing old, a gentle
+- `builder`: **[default skins as colorful and scaly as in the demo, then expressive eyes that also show age](../next/builder.md)**. Then [six and eight legs on land, hatching and growing up](../next/later-legs-and-hatching.md). The user sees an early film of each. Then the rest of J2: growing old, a gentle
   goodbye, nests and the next generation.
 - `builder-2`: [grass, leafy plants and tree leaves](../next/builder-2.md), then trees that tall creatures reach, then **a creature builder in stages**, so that shape, skin, colors and eyes don't clutter each other
   (the user sees a sketch first). Then a first dive (for creatures that breathe air, with the lungs and heart from the biology rules), a gentle river current, and the rest of B3.

@@ -1,6 +1,6 @@
 # Later for `builder`: six and eight legs on land, then hatching and growing up in the valley
 
-This waits: since December 31, 2026 [other players' creatures](builder.md) come first, then eyes and skins.
+This waits: since December 31, 2026 other players come first, then [skins and eyes](builder.md).
 
 You make the creatures of Terrain. Swimming is done: [four ways to swim](https://github.com/stevelikesmusic/terrain/pull/103) and
 [water that answers](https://github.com/stevelikesmusic/terrain/pull/105). Your handoff is

@@ -1,8 +1,8 @@
 # Next task for `reviewer`
 
 You review and test Terrain, and `builder` or `builder-2` message you with a commit when something is ready. These come next:
-- **`builder`: players see each other's creatures, and can't walk through each other**, from [its brief](builder.md): two pull requests, the user's first wish. Play them with two players, also on a slow link,
-  and try to shut someone in. Nothing about a player but the creature and what it is doing may be sent to others.
+- **`builder`: players are solid for each other**, [109](https://github.com/stevelikesmusic/terrain/pull/109), the user's wish: try to shut someone in, on a good and a slow link. Then skins and eyes, from
+  [its brief](builder.md): look for patterns that swim over the skin, seams, and saved creatures that look different from before.
 - **`builder-2`: trees that tall creatures can eat from, and an edge that looks wooded**, from [its brief](builder-2.md): two pull requests.
 
 **Your approval is enough to merge ordinary changes** once the checks are green. `leader` also reads what touches child safety, sign-in, saved games or the
