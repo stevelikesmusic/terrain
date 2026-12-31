@@ -4,6 +4,7 @@ import { change } from '@terrain/shared/testing/bodies.ts';
 import { strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { describe, expect, test } from 'vitest';
 import { atAge } from './at-age.ts';
+import { heavyWithoutLegs } from '../testing/moving/different.ts';
 import type { Mind } from './mind.ts';
 import { quickStanding } from './standing.ts';
 import { Stroll } from './strolling.ts';
@@ -112,4 +113,12 @@ test('a low fruit is eaten where it grows', () => {
   const { after, drops } = creature(starter);
   after({ eats: true, food: { x: 0, z: 1, up: 0.5 } });
   expect(drops()).toBeUndefined();
+});
+
+test('a heavy creature without legs, whose neck lies low, has a fruit above it drop', () => {
+  const { after, drops } = creature(heavyWithoutLegs);
+  after({});
+  const down = after({ eats: true, food: { x: 0, z: 1, up: 0.8 } });
+  expect(down.gap).toBeLessThan(0.15);
+  expect(drops()).toBeDefined();
 });
