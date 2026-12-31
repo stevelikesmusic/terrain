@@ -1,0 +1,221 @@
+import { describe, expect, test } from 'vitest';
+import { trunksNear } from '../world/trunks.ts';
+import { AT_REST, isClearOf, type Passing, stepAmong, wayOutOf } from './among-players.ts';
+import type { Body } from './bodies-apart.ts';
+import type { Pace, Place, Push } from './walk.ts';
+
+const TICK = 1 / 30;
+const passing = {
+  pushSeconds: 1.5,
+  pushShare: 0.33,
+  slowShare: 0.5,
+  fullPaceSeconds: 2,
+  clearSeconds: 0.5,
+};
+const pace: Pace = {
+  walkMetresPerSecond: 3,
+  runMetresPerSecond: 8,
+  turnAsideMetres: 0.5,
+  roomMetres: 0.4,
+  passing,
+};
+const north: Push = { x: 0, z: 1, run: false };
+const STILL: Push = { x: 0, z: 0, run: false };
+const start: Place = { x: 0, z: 0, heading: 0 };
+
+const round = (x: number, z: number): Body => ({
+  x,
+  z,
+  heading: 0,
+  behind: 0,
+  ahead: 0,
+  room: 0.4,
+});
+/** So many bodies shoulder to shoulder round the start. */
+const ring = (many = 8, far = 1): Body[] =>
+  Array.from({ length: many }, (_, i) => {
+    const turn = (2 * Math.PI * i) / many;
+    return round(Math.sin(turn) * far, Math.cos(turn) * far);
+  });
+
+interface Going {
+  push?: Push & { out?: boolean };
+  players?: Body[];
+  bodies?: Body[];
+  from?: Place;
+  was?: Passing;
+  how?: Pace;
+}
+
+/** Goes on for so many seconds. Says where it was and how it passed after each tick. */
+function go(seconds: number, { push = north, players = [], bodies = [], ...rest }: Going) {
+  let now = { place: rest.from ?? start, passing: rest.was ?? AT_REST };
+  return Array.from({ length: Math.round(seconds / TICK) }, () => {
+    now = stepAmong(now.place, push, rest.how ?? pace, TICK, { bodies, players }, now.passing);
+    return now;
+  });
+}
+type Went = ReturnType<typeof go>;
+const last = (went: Went) => went.at(-1) as Went[number];
+const speeds = (went: Went) =>
+  went.slice(1).map(({ place }, i) => {
+    const before = (went[i] as Went[number]).place;
+    return Math.hypot(place.x - before.x, place.z - before.z) / TICK;
+  });
+const throughFrom = (went: Went) =>
+  went.findIndex(({ passing: { through } }) => through !== undefined);
+
+describe('friends all round a player', () => {
+  test('hold them at first, and let them through after they have pushed on for a while', () => {
+    const went = go(5, { players: ring() });
+    expect(
+      Math.hypot(last(went.slice(0, 40)).place.x, last(went.slice(0, 40)).place.z),
+    ).toBeLessThan(0.3);
+    const seconds = throughFrom(went) * TICK;
+    // It gets as far as the first of them before anyone is in its way.
+    expect(seconds).toBeGreaterThan(1.3);
+    expect(seconds).toBeLessThan(1.8);
+    expect(last(went).place.z).toBeGreaterThan(2);
+  });
+
+  test('are passed slowly at first, and at the full pace after two seconds', () => {
+    const wall = Array.from({ length: 60 }, (_, i) => ring(8, 1 + i * 0.5)).flat();
+    const went = go(6, { players: wall });
+    const from = throughFrom(went);
+    const through = speeds(went.slice(from));
+    expect(through[0]).toBeCloseTo(1.5, 1);
+    expect(through[30]).toBeCloseTo(2.25, 1);
+    expect(through[70]).toBeCloseTo(3, 5);
+  });
+
+  test('are passed as slowly at first by one who runs, and by one who swims', () => {
+    const run = { ...north, run: true };
+    const was = { pushed: 0, clear: 0, through: 0 };
+    const [first] = go(TICK, { push: run, players: ring(), was });
+    expect((first?.place.z ?? 0) / TICK).toBeCloseTo(1.5, 5);
+    const half = go(TICK, { push: run, players: ring(), was: { ...was, through: 1 } })[0];
+    expect((half?.place.z ?? 0) / TICK).toBeCloseTo((1.5 + 8) / 2, 5);
+  });
+
+  test('are solid again once the player has been clear of them for a moment', () => {
+    const went = go(5, { players: ring() });
+    const clear = went.findIndex(
+      ({ place }, i) => i > throughFrom(went) && isClearOf(place, ring(), pace),
+    );
+    const solid = went.findIndex(({ passing }, i) => i > clear && passing.through === undefined);
+    expect((solid - clear) * TICK).toBeCloseTo(0.5, 1);
+    expect(last(went).passing).toEqual(AT_REST);
+  });
+
+  test('are solid again at once for one who stands still clear of them', () => {
+    const was = { pushed: 0, through: 1, clear: 0.1 };
+    expect(last(go(TICK, { push: STILL, players: ring(), was })).passing).toEqual(AT_REST);
+  });
+
+  test('let one who stood still among them go on through when they push again', () => {
+    const was = { pushed: 0, through: 1, clear: 0 };
+    const from = { x: 0, z: 0.9, heading: 0 };
+    const stood = last(go(1, { push: STILL, players: ring(), was, from }));
+    expect(stood.place).toEqual(from);
+    expect(stood.passing).toEqual(was);
+  });
+
+  test('hold one who only pushes now and then', () => {
+    let was = AT_REST;
+    let from = start;
+    for (let i = 0; i < 6; i++) {
+      const pushed = last(go(1, { players: ring(), was, from }));
+      expect(pushed.passing.through).toBeUndefined();
+      const stood = last(
+        go(TICK, { push: STILL, players: ring(), was: pushed.passing, from: pushed.place }),
+      );
+      [was, from] = [stood.passing, stood.place];
+    }
+  });
+
+  test('stay solid without the numbers for getting through', () => {
+    const { passing: _, ...how } = pace;
+    expect(throughFrom(go(5, { players: ring(), how }))).toBe(-1);
+  });
+});
+
+test('nobody is let through a friend whom they can go round', () => {
+  for (const x of [0, 0.1, -0.3]) {
+    const long: Body = { ...round(x, 2), heading: Math.PI / 2, behind: 0.7, ahead: 0.7 };
+    const went = go(4, { players: [long] });
+    expect(throughFrom(went)).toBe(-1);
+    expect(last(went).place.z).toBeGreaterThan(5);
+  }
+});
+
+test('animals never let anyone through, not even one who is getting through friends', () => {
+  expect(throughFrom(go(5, { bodies: ring() }))).toBe(-1);
+  const went = go(4, { bodies: ring(8, 2), players: ring() });
+  expect(throughFrom(went)).toBeGreaterThan(0);
+  for (const { place } of went) expect(isClearOf(place, ring(8, 2), pace)).toBe(true);
+});
+
+test('a friend in front of nobody makes no difference', () => {
+  const alone = go(1, {});
+  expect(go(1, { players: [round(0, -20)] })).toEqual(alone);
+  expect(last(alone).passing).toEqual(AT_REST);
+});
+
+describe('one who lets go inside a friend', () => {
+  const friend: Body = { ...round(0, 0), behind: 1, ahead: 1 };
+  const inside = { x: 0.2, z: 0.1, heading: 0 };
+  const leave = (players: Body[], bodies: Body[] = [], from: Place = inside) => {
+    const way = wayOutOf(from, pace, TICK, { players, bodies });
+    if (!way) return undefined;
+    const push = { ...way, run: false, out: true };
+    return go(2, { push, players, bodies, from, was: { pushed: 0, through: 1, clear: 0 } });
+  };
+
+  test('comes out to the nearest side', () => {
+    const went = leave([friend]) ?? [];
+    const out = went.findIndex(({ place }) => isClearOf(place, [friend], pace));
+    expect(went[out]?.place.x).toBeGreaterThan(0.7);
+    expect(went[out]?.place.x).toBeLessThan(0.9);
+    expect(went[out]?.passing).toEqual(AT_REST);
+    // Gently, at less than a walk.
+    expect(Math.max(...speeds(went))).toBeLessThan(1.6);
+  });
+
+  test('takes another way when an animal or a third player is in that one', () => {
+    const beside = [round(0.95, -0.4), round(0.95, 0.4), round(0.95, 1.2)];
+    for (const [players, bodies] of [
+      [[friend], beside],
+      [[friend, ...beside], []],
+    ] as const) {
+      const went = leave([...players], [...bodies], { ...inside, x: 0.1 }) ?? [];
+      const clear = went.find(({ place }) => isClearOf(place, [...players, ...bodies], pace));
+      expect(clear?.place.x).toBeLessThan(-0.7);
+      for (const { place } of went)
+        expect(isClearOf(place, beside, pace)).toBe(isClearOf({ ...inside, x: 0.1 }, beside, pace));
+    }
+  });
+
+  test('never ends in a trunk', () => {
+    const trunk = trunksNear(0, 0, 60)[0];
+    if (!trunk) throw new Error('No tree stands there');
+    // The friend stands against it, and the player is between the two.
+    const near = { ...friend, x: trunk.x + trunk.keep + 0.7, z: trunk.z };
+    const from = { x: trunk.x + trunk.keep + 0.41, z: trunk.z, heading: 0 };
+    const went = leave([near], [], from) ?? [];
+    expect(went.some(({ place }) => isClearOf(place, [near], pace))).toBe(true);
+    for (const { place } of went)
+      expect(Math.hypot(place.x - trunk.x, place.z - trunk.z)).toBeGreaterThan(trunk.keep + 0.399);
+  });
+
+  test('stays where there is no free way', () => {
+    expect(
+      wayOutOf(start, pace, TICK, { players: [round(0, 0)], bodies: ring(12, 0.85) }),
+    ).toBeUndefined();
+  });
+});
+
+test('a player is clear of a friend whom they only touch, and not of one they are in', () => {
+  expect(isClearOf({ ...start, x: 0.8 }, [round(0, 0)], pace)).toBe(true);
+  expect(isClearOf({ ...start, x: 0.79 }, [round(0, 0)], pace)).toBe(false);
+  expect(isClearOf(start, [], pace)).toBe(true);
+});

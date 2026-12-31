@@ -2,6 +2,7 @@ import { nearestTrunk } from '../world/trunks.ts';
 import map from '../world/valley.json' with { type: 'json' };
 import { besideBodies, bodiesNear, entersBody, roundBodies, wayOut } from './around-bodies.ts';
 import { outOfTrunk } from './around-trunks.ts';
+import type { PassingRules } from './among-players.ts';
 import type { Body } from './bodies-apart.ts';
 import type { BodySize } from './body-size.ts';
 import { inWater } from './in-water.ts';
@@ -40,6 +41,8 @@ export interface Pace {
   size?: BodySize;
   /** Without it, a body goes through water as if there were none. */
   swimming?: Swimming;
+  /** For players: how one who keeps pushing gets through others. Without it, nobody does. */
+  passing?: PassingRules;
 }
 
 /** A tick is walked in pieces no longer than this, so that no speed carries a creature through a trunk. */
