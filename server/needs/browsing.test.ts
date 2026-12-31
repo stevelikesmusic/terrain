@@ -115,7 +115,11 @@ describe('grass', () => {
 
   test('is eaten by a creature without legs', () => {
     const game = world();
-    game.join(1, ribbon, MEADOW);
+    // The long legless one lives on fish as it is.
+    const grazer = change(ribbon, ({ organs }) => {
+      organs.diet = 'herbivore';
+    });
+    game.join(1, grazer, MEADOW);
     expect(game.begins(1)).toBe('grass');
   });
 
