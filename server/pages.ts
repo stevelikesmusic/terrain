@@ -25,7 +25,11 @@ export function readPage(name: string): { html: string; rules: string } {
   };
 }
 
-/** The JSON object in a request, or undefined when it holds anything else or is longer than this. */
+/**
+ * The JSON object in a request, or undefined when it holds anything else or is longer than this. One that is too long is
+ * still heard out, and not kept: to stop in the middle would cut off the connection, and with it whatever is asked next.
+ * How long it may take is limited for every request.
+ */
 export async function readJson(
   request: IncomingMessage,
   mostBytes: number,
@@ -35,9 +39,9 @@ export async function readJson(
   try {
     for await (const chunk of request) {
       bytes += chunk.length;
-      if (bytes > mostBytes) return undefined;
-      chunks.push(chunk);
+      if (bytes <= mostBytes) chunks.push(chunk);
     }
+    if (bytes > mostBytes) return undefined;
     const content = JSON.parse(Buffer.concat(chunks).toString());
     return typeof content === 'object' && content !== null ? content : undefined;
   } catch {
