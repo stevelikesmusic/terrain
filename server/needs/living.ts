@@ -1,8 +1,9 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { sizeOf } from '@terrain/shared/movement/body-size.ts';
+import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
 import type { Water } from '@terrain/shared/protocol/messages.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
-import { Drinking, type Whereabouts } from './drinking.ts';
+import { Taking, type Whereabouts } from './taking.ts';
 import { FULL, type SavedWater, thirstOf } from './thirst.ts';
 
 export type { SavedWater } from './thirst.ts';
@@ -10,7 +11,7 @@ export type { SavedWater } from './thirst.ts';
 interface Creature {
   thirst: ReturnType<typeof thirstOf>;
   water: SavedWater;
-  drinking: Drinking;
+  drinking: Taking<true>;
   reach: number;
 }
 
@@ -37,7 +38,10 @@ export class Living {
     this.#creatures.set(id, {
       thirst: thirstOf(design, this.#tuning),
       water,
-      drinking: new Drinking(reach, this.#tuning.drinking),
+      drinking: new Taking({
+        ...this.#tuning.drinking,
+        find: (place) => waterInReach(place, reach) || undefined,
+      }),
       reach,
     });
   }
@@ -90,7 +94,7 @@ export class Living {
       water: {
         left: Math.round(water.share * 1000) / 1000,
         low: thirst.isLow(water),
-        drinking: drinking.isDrinking,
+        drinking: drinking.target === true,
       },
     };
   }
