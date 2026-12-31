@@ -18,6 +18,13 @@ const PICTURES: Record<Offer, { label: string; picture: string }> = {
       <path class="stalk" d="M16 10V4"/>
       <path class="leaf" d="M17 6c1-4 5-5 8-3-1 4-5 5-8 3Z"/>`,
   },
+  graze: {
+    label: 'Eat',
+    picture: `
+      <path class="leaf" d="M9 28C8 20 6 15 2 12c7 1 11 8 11 16Z M23 28c1-8 3-13 7-16-7 1-11 8-11 16Z"/>
+      <path class="leaf" d="M16 28C8 22 8 11 16 3c8 8 8 19 0 25Z"/>
+      <path class="stalk" d="M16 29V12"/>`,
+  },
 };
 
 export function actButton(onAct: (what: Offer) => void) {

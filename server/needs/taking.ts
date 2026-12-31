@@ -7,7 +7,7 @@ export interface Whereabouts {
 }
 
 export interface TakingRules<Target> {
-  seconds: number;
+  seconds: number | ((target: Target) => number);
   /** A creature that moves further than this from where it began stops. */
   stopsBeyondMetres: number;
   /** What there is to take from here, if anything. */
@@ -23,6 +23,8 @@ export class Taking<Target> {
   /** Asked for after this step. On a slow link the word can come before the steps have been taken. */
   #after: number | undefined;
   #now: { target: Target; from: Place; secondsLeft: number } | undefined;
+  /** Where the last one began, so that going on still counts moving from there. */
+  #began: Place | undefined;
 
   constructor(rules: TakingRules<Target>) {
     this.#rules = rules;
@@ -37,6 +39,18 @@ export class Taking<Target> {
     if (!this.#now) this.#after = after;
   }
 
+  /** Takes another straight after the last, without being asked. */
+  goOn(target: Target) {
+    if (this.#began) this.#start(target, this.#began);
+  }
+
+  #start(target: Target, from: Place) {
+    const { seconds } = this.#rules;
+    const secondsLeft = typeof seconds === 'number' ? seconds : seconds(target);
+    this.#began = from;
+    this.#now = { target, from, secondsLeft };
+  }
+
   stop() {
     this.#after = this.#now = undefined;
   }
@@ -46,8 +60,7 @@ export class Taking<Target> {
     if (this.#after !== undefined && confirmed >= this.#after) {
       this.#after = undefined;
       const target = this.#rules.find(place);
-      if (target !== undefined)
-        this.#now = { target, from: place, secondsLeft: this.#rules.seconds };
+      if (target !== undefined) this.#start(target, place);
     }
     if (!this.#now) return undefined;
     const { target, from } = this.#now;

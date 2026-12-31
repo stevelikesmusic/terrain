@@ -29,6 +29,7 @@ import { outlineOf } from './covering.ts';
 import { distanceView } from './distance-view.ts';
 import { grassGround } from './grass-ground.ts';
 import { grass } from './grass-view.ts';
+import { newGrazed } from './grazed.ts';
 import { fill, placed } from './instances.ts';
 import {
   AGAIN_METRES,
@@ -369,6 +370,8 @@ export function plantsView(
     folder = 'plants/',
     /** Every creature that is in the picture now, to tread on the grass. */
     touchers = (): Iterable<Toucher> => [],
+    /** The bites left of grass and leaves where some are gone. */
+    bites = (): ReadonlyMap<string, number> => new Map(),
   } = {},
 ): ScenePart {
   const object = new Group();
@@ -385,6 +388,7 @@ export function plantsView(
     object,
     setup({ quality, renderer }) {
       scene.touch = newTouch();
+      scene.grazed = newGrazed();
       touching = new Touching(scene.touch.map);
       grow(object, valley, quality, scene, folder).then(
         (plants) => {
@@ -402,6 +406,7 @@ export function plantsView(
       if (your.visible) scene.focus.value.set(x, y + 0.9, z);
       else scene.focus.value.set(camera.position.x, -1000, camera.position.z);
       scene.time.value = calm ? 0 : serverSeconds % 3600;
+      scene.grazed?.show(bites());
       if (scene.touch && touching) {
         const { x: east, z: south } = scene.focus.value;
         touching.pass(seconds, { x: east, z: south }, touchers());

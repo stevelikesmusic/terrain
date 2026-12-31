@@ -3,8 +3,8 @@ import { type Moment, Past } from '@terrain/shared/movement/past.ts';
 import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import type { Place, Push } from '@terrain/shared/movement/walk.ts';
 import type {
-  Seen,
   Food,
+  Seen,
   SeenAnimal,
   ServerMessage,
   StepsMessage,
@@ -32,6 +32,8 @@ export class Company {
   #own: { water: Water | undefined; food: Food | undefined; isWorn: boolean } | undefined;
   /** Which fruit is left on the plants that some is gone from. */
   #picked = new Map<number, readonly number[]>();
+  /** The bites left of grass and leaves where some are gone, by source and number. */
+  #bites: ReadonlyMap<string, number> = new Map();
   #others: Followers = new Map();
   #animals: Followers = new Map();
   /** What each animal does with its head, by the last word. */
@@ -67,6 +69,7 @@ export class Company {
     const { water, food } = message;
     this.#own = { water, food, isWorn: (message.slowed?.share ?? 1) < 1 };
     this.#picked = new Map(message.picked);
+    this.#bites = new Map(message.browsed?.map(([of, at, left]) => [`${of} ${at}`, left]));
     const own = message.players.find(({ id }) => id === you);
     if (own) {
       const { id, ...place } = own;
@@ -104,11 +107,23 @@ export class Company {
     return this.#picked.get(plant);
   }
 
+  /** The bites left of grass and leaves where some are gone. */
+  bites(): ReadonlyMap<string, number> {
+    return this.#bites;
+  }
+
   /** What your own creature needs, once the server has said, and how far it reaches for water and food. */
   needs() {
     if (!this.#own) return undefined;
-    const { drinkReach: reach, drinkSeconds, eatReach } = this.#welcome as WelcomeMessage;
-    return { ...this.#own, reach, drinkSeconds, eatReach, lastStep: this.#you?.lastStep ?? 0 };
+    const { drinkReach: reach, drinkSeconds, eatReach, mouthTop } = this.#welcome as WelcomeMessage;
+    return {
+      ...this.#own,
+      reach,
+      drinkSeconds,
+      eatReach,
+      mouthTop,
+      lastStep: this.#you?.lastStep ?? 0,
+    };
   }
 
   /** Where the player's own creature is, once the server has said so. */
