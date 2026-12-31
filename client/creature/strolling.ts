@@ -3,7 +3,7 @@ import { add, type Point } from '@terrain/shared/movement/point.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
-import type { Quaternion, Vector3 } from 'three/webgpu';
+import { type Quaternion, Vector3 } from 'three/webgpu';
 import { Back, type Foot } from './back.ts';
 import { Feet } from './feet.ts';
 import { buildOf } from './gaits/build.ts';
@@ -132,7 +132,7 @@ export class Stroll {
   #last: Place | undefined;
   #life: Life | undefined;
   #mind: Mind = {};
-  #inWater: InWater | undefined;
+  #inWater: Omit<InWater, 'feet'> | undefined;
 
   constructor(
     body: StandingBody,
@@ -148,7 +148,13 @@ export class Stroll {
 
   /** How it is in the water, if that carries it. */
   get inWater(): InWater | undefined {
-    return this.#inWater;
+    if (!this.#inWater) return undefined;
+    const feet = this.volumes
+      .filter(({ of }) => of === 'foot')
+      .map(({ from }) =>
+        new Vector3(from.x, from.y, from.z).applyQuaternion(this.turn).add(this.at),
+      );
+    return { ...this.#inWater, feet };
   }
 
   /** Goes on from here with another body, or in another pose. */

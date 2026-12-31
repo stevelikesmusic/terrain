@@ -10,6 +10,8 @@ export interface InWater {
   width: number;
   /** How often it has pushed since it was made. It only grows. */
   pushes: number;
+  /** Where its feet are. */
+  feet: readonly { x: number; y: number; z: number }[];
 }
 
 /** A ring that spreads on the surface. */
@@ -45,7 +47,12 @@ const CURL = { ahead: -1, around: 0.75 };
 /** How much of a ring makes the arms of the V. */
 const ARMS = 0.5;
 /** One who is faster than this leaves a wake, a ring for every so many metres. */
-const GOES = 0.4;
+export const GOES = 0.4;
+/**
+ * Rings of a swimmer that turned away from them or stopped fade this many times faster. They no longer line up in a V, and
+ * would lie there as pale patches.
+ */
+const HURRIES = { turned: 3, stopped: 3 };
 const APART = 0.3;
 /** One who stays in place makes a ring every so many seconds. */
 const STILL_EVERY = 1.3;
@@ -55,6 +62,10 @@ const FULL = { speed: 2.5, width: 0.7 };
 interface Spreading extends Ring {
   kind: keyof typeof KINDS;
   age: number;
+  /** How much of its time is over, from 0 to 1. */
+  over: number;
+  /** Who made it, by their place in the list. */
+  by: number;
   /** How clear it is at first. */
   clear: number;
   from: number;
@@ -92,16 +103,27 @@ export class Ripples {
   pass(seconds: number, swimmers: readonly InWater[]) {
     for (const ring of this.#rings) {
       ring.age += seconds;
-      const over = ring.age / KINDS[ring.kind].seconds;
+      ring.over += (seconds * this.#hurry(ring, swimmers)) / KINDS[ring.kind].seconds;
+      const { over } = ring;
       ring.radius = ring.from + SPREADS * ring.age;
       ring.strength = ring.clear * Math.max(0, 1 - over) ** 1.5;
       ring.soft = SOFT.first + (SOFT.last - SOFT.first) * Math.min(1, over);
     }
-    this.#rings = this.#rings.filter(({ kind, age }) => age < KINDS[kind].seconds);
+    this.#rings = this.#rings.filter(({ over }) => over < 1);
     this.#known.length = Math.min(this.#known.length, swimmers.length);
     for (const [i, swimmer] of swimmers.entries()) this.#follow(i, swimmer, seconds);
     // The oldest are the faintest.
     if (this.#rings.length > this.#most) this.#rings.splice(0, this.#rings.length - this.#most);
+  }
+
+  /** How many times faster than usual a ring fades. */
+  #hurry({ kind, by, going }: Spreading, swimmers: readonly InWater[]) {
+    const now = this.#known[by]?.going;
+    const speed = swimmers[by]?.speed ?? 0;
+    if (kind === 'still') return 1;
+    if (!now || speed < GOES) return HURRIES.stopped;
+    const same = Math.max(0, now.x * going.x + now.z * going.z);
+    return 1 + (HURRIES.turned - 1) * (1 - same);
   }
 
   #follow(i: number, swimmer: InWater, seconds: number) {
@@ -117,16 +139,21 @@ export class Ripples {
     if (far > 1e-4) known.going = { x: east / far, z: south / far };
     known.was = { x, z };
     if (Math.floor(pushes) > Math.floor(known.pushes) && speed > GOES)
-      this.#begin('push', swimmer, known.going);
+      this.#begin('push', i, swimmer, known.going);
     known.pushes = pushes;
     const isDue =
       speed > GOES ? Math.hypot(x - known.x, z - known.z) > APART : known.since > STILL_EVERY;
     if (!isDue) return;
-    this.#begin(speed > GOES ? 'wake' : 'still', swimmer, known.going);
+    this.#begin(speed > GOES ? 'wake' : 'still', i, swimmer, known.going);
     Object.assign(known, { x, z, since: 0 });
   }
 
-  #begin(kind: Spreading['kind'], { x, z, level, speed, width }: InWater, going: Ring['going']) {
+  #begin(
+    kind: Spreading['kind'],
+    by: number,
+    { x, z, level, speed, width }: InWater,
+    going: Ring['going'],
+  ) {
     const big = Math.min(1, 0.4 + (0.6 * width) / FULL.width);
     const fast = kind === 'still' ? 1 : Math.min(1, speed / FULL.speed);
     const clear = KINDS[kind].strength * big * fast;
@@ -139,7 +166,7 @@ export class Ripples {
     }[kind];
     this.#rings.push({
       ...{ kind, x, z, level, from, going, clear, ...seen },
-      ...{ radius: from, strength: clear, soft: SOFT.first, age: 0 },
+      ...{ radius: from, strength: clear, soft: SOFT.first, age: 0, over: 0, by },
     });
   }
 }

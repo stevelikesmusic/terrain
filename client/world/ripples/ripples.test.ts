@@ -30,7 +30,7 @@ describe('a swimmer', () => {
     const ripples = new Ripples(60);
     const passed = (from: InWater, x: number, z: number) => {
       let now = from;
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 0.5 / FRAME; i++) {
         now = { ...now, x: now.x + x * FRAME, z: now.z + z * FRAME };
         ripples.pass(FRAME, [now]);
       }
@@ -56,7 +56,7 @@ describe('a swimmer', () => {
         ripples.pass(FRAME, [now]);
       }
       const left = ripples.rings.filter((ring) => old.has(ring));
-      for (const { strength } of left) expect(strength).toBeLessThan(0.02);
+      expect(Math.max(0, ...left.map(({ strength }) => strength))).toBeLessThan(0.02);
     },
   );
 
