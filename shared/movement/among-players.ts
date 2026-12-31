@@ -81,8 +81,12 @@ export function stepAmong(
     const passing = { pushed: 0, through: before.through + seconds, clear };
     return { place, passing: isOver ? AT_REST : passing };
   }
+  if (step.out) {
+    const place = stepOut(from, step, pace, seconds, { bodies, players });
+    return { place, passing: isClearOf(place, players, pace) ? AT_REST : before };
+  }
   const place = walk(from, step, pace, seconds, [...bodies, ...players]);
-  if (!rules || !isGoing || step.out) {
+  if (!rules || !isGoing) {
     const isOver = before.through === undefined || isClearOf(place, players, pace);
     return { place, passing: isOver ? AT_REST : before };
   }
@@ -124,14 +128,19 @@ function passingPace(pace: Pace, { slowShare, fullPaceSeconds }: PassingRules, s
   };
 }
 
+/** A step out of the players that a creature is in. Only those give way, and nobody else does. */
+const stepOut = (from: Place, way: Way, pace: Pace, seconds: number, others: Others) => {
+  const solid = others.players.filter((player) => isClearOf(from, [player], pace));
+  return walk(from, { ...way, run: false }, pace, seconds, [...others.bodies, ...solid]);
+};
+
 /** The push that leads out of these players soonest without getting into anything else. Undefined when none does. */
 export function wayOutOf(
   from: Place,
   pace: Pace,
   seconds: number,
-  { bodies, players }: Others,
+  others: Others,
 ): Way | undefined {
-  const all = [...bodies, ...players];
   const ways = Array.from({ length: WAYS_OUT }, (_, i) => {
     const turn = (2 * Math.PI * i) / WAYS_OUT;
     return { x: Math.sin(turn) * GENTLY, z: Math.cos(turn) * GENTLY };
@@ -140,9 +149,9 @@ export function wayOutOf(
   for (let tick = 0; tick < MOST_SECONDS_OUT / seconds; tick++) {
     places = places.map(({ way, place }) => ({
       way,
-      place: walk(place, { ...way, run: false }, pace, seconds, all),
+      place: stepOut(place, way, pace, seconds, others),
     }));
-    const out = places.find(({ place }) => isClearOf(place, players, pace));
+    const out = places.find(({ place }) => isClearOf(place, others.players, pace));
     if (out) return out.way;
   }
   return undefined;
