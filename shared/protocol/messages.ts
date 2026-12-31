@@ -25,7 +25,14 @@ export interface DrinkMessage {
   steps?: never;
 }
 
-export type DeviceMessage = StepsMessage | DrinkMessage;
+/** From a device: its player wants to eat, once the server has taken its steps up to `after`. */
+export interface EatMessage {
+  type: 'eat';
+  after: number;
+  steps?: never;
+}
+
+export type DeviceMessage = StepsMessage | DrinkMessage | EatMessage;
 
 /** How a creature is for water, for its own player. */
 export interface Water {
@@ -34,6 +41,18 @@ export interface Water {
   /** Time to go and drink. */
   low: boolean;
   drinking: boolean;
+}
+
+/** How a creature is for food, for its own player. */
+export interface Food {
+  /** From 0, empty, to 1, a full stomach. What is eaten counts at once. */
+  left: number;
+  /** Time to go and eat. */
+  low: boolean;
+  /** It eats no more for now. */
+  full: boolean;
+  /** The number of the plant that it is eating from, while it does. */
+  eating?: number;
 }
 
 /** To a page when it joins. */
@@ -50,6 +69,10 @@ export interface WelcomeMessage extends PlaceInWorld {
   drinkReach?: number;
   /** How long a drink takes, to fill the drop by. */
   drinkSeconds?: number;
+  /** Metres from the middle of its creature within which a plant can be eaten from. */
+  eatReach?: number;
+  /** How long it takes to eat one fruit. */
+  eatSeconds?: number;
   /** What the animals here look like. */
   animals?: Look[];
 }
@@ -92,6 +115,9 @@ export interface WorldMessage {
   /** Once anything has changed the pace of this player's creature. */
   slowed?: Slowing;
   water?: Water;
+  food?: Food;
+  /** The plants that some fruit is gone from, by their numbers, with how much each still has. */
+  picked?: [plant: number, fruit: number][];
 }
 
 /** A creature's number in the world, and where it is. */
@@ -131,16 +157,17 @@ export function readDeviceMessage(text: string): DeviceMessage | undefined {
     // It stays undefined, and is refused with everything else that is no message.
   }
   if (!isObject(message)) return undefined;
-  if (message.type === 'drink') return readDrink(message.after);
+  if (message.type === 'drink' || message.type === 'eat')
+    return readWish(message.type, message.after);
   if (message.type !== 'steps' || !Array.isArray(message.steps)) return undefined;
   if (message.steps.length > MOST_STEPS) return undefined;
   const steps = message.steps.map(readStep);
   return steps.every((step) => step !== undefined) ? { type: 'steps', steps } : undefined;
 }
 
-function readDrink(after: unknown): DrinkMessage | undefined {
+function readWish(type: 'drink' | 'eat', after: unknown): DrinkMessage | EatMessage | undefined {
   if (!Number.isSafeInteger(after) || Number(after) < 0) return undefined;
-  return { type: 'drink', after: Number(after) };
+  return { type, after: Number(after) };
 }
 
 function readStep(value: unknown): Step | undefined {

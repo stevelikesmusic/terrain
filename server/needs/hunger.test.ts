@@ -14,11 +14,13 @@ const ME = 1;
 const FRIEND = 2;
 const plants = foodPlantsOf(theValley());
 const first = (kind: string) => plants.findIndex((plant) => plant.kind === kind);
+/** Thirst has its own tests. Here water lasts practically for ever, so that only hunger slows anyone. */
+const watered = { ...tuning, drinking: { ...tuning.drinking, lastsLonger: 1e6 } };
 
 /** A world with one creature, or two, that the test puts where it wants, and lets time pass for. */
 function world(design: Design = starter, saved?: { water?: SavedWater; food?: SavedFood }) {
   let now = 0;
-  const living = new Living(tuning, () => now);
+  const living = new Living(watered, () => now);
   living.join(ME, design, saved?.water, saved?.food);
   const creatures = new Map<number, { place: Place; confirmed: number }>([
     [ME, { place: { x: 0, z: 0, heading: 0 }, confirmed: 0 }],
