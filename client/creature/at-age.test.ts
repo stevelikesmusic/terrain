@@ -6,6 +6,7 @@ import { change, partsOf, tuning } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { describe, expect, test } from 'vitest';
 import { atAge } from './at-age.ts';
+import { bodyShape } from './body-shape.ts';
 import { boundsOf } from './bounds.ts';
 import { quickStanding, type StandingBody } from './standing.ts';
 import { standingAtAge } from './standing-at-age.ts';
@@ -128,5 +129,38 @@ describe.each(BODIES)('%s', (_, design) => {
           expect(Math.abs(now[side] - last[side]), `${side} at ${share}`).toBeLessThan(0.05);
       last = now;
     }
+  });
+});
+
+describe('the face of an elder', () => {
+  /** How bright the skin is at its nose, and in the middle of its back, from 0 to 1. */
+  const brightness = (now: Age) => {
+    const { volumes } = standingAtAge(starter, now);
+    const { positions, colors } = bodyShape(atAge(starter, now), volumes, 'low');
+    const { front, back } = boundsOf(volumes);
+    const near = (from: number, to: number) => {
+      const seen = Array.from({ length: positions.length / 3 }, (_, i) => i * 3)
+        .filter((i) => (positions[i + 2] ?? 0) >= from && (positions[i + 2] ?? 0) <= to)
+        .map((i) => ((colors[i] ?? 0) + (colors[i + 1] ?? 0) + (colors[i + 2] ?? 0)) / 3);
+      return seen.reduce((sum, one) => sum + one, 0) / seen.length;
+    };
+    const middle = (front + back) / 2;
+    return { nose: near(front - 0.05, front), back: near(middle - 0.05, middle + 0.05) };
+  };
+
+  test('is paler at the very end of its life, and its back is not', () => {
+    const [grown, old] = [brightness(adult), brightness(age(grownAt * 5, 1))];
+    expect(old.nose).toBeGreaterThan(grown.nose * 1.15);
+    expect(old.back).toBeCloseTo(grown.back, 1);
+  });
+
+  test('gets pale little by little', () => {
+    const [grown, older, old] = [0.5, (1 + elderFrom) / 2, 1].map(
+      (lived) => brightness(age(grownAt * 5, lived)).nose,
+    ) as [number, number, number];
+    expect(older).toBeGreaterThan(grown);
+    expect(older).toBeLessThan(old);
+    // On its first day as an elder it still looks as it did.
+    expect(brightness(age(grownAt * 5, elderFrom)).nose).toBeCloseTo(grown, 3);
   });
 });
