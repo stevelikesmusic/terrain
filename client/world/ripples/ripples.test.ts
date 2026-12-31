@@ -1,0 +1,68 @@
+import { describe, expect, test } from 'vitest';
+import { type InWater, Ripples } from './ripples.ts';
+
+const FRAME = 1 / 60;
+const body = { x: 0, z: 0, level: 0, speed: 0, width: 0.35, pushes: 0 };
+
+/** Swims along z at this speed, with this many pushes a second, and gives the rings that are left. */
+function swum(ripples: Ripples, seconds: number, speed: number, often = 0, width = body.width) {
+  let now: InWater = { ...body, speed, width };
+  for (let i = 0; i < seconds / FRAME; i++) {
+    now = { ...now, z: now.z + speed * FRAME, pushes: now.pushes + often * FRAME };
+    ripples.pass(FRAME, [now]);
+  }
+  return { now, rings: ripples.rings };
+}
+
+describe('a swimmer', () => {
+  test('leaves a wake behind it that opens in a V', () => {
+    const { now, rings } = swum(new Ripples(60), 4, 2.5);
+    expect(rings.length).toBeGreaterThan(8);
+    const behind = (from: number, to: number) =>
+      rings.filter(({ z }) => now.z - z >= from && now.z - z < to).map(({ radius }) => radius);
+    const mean = (all: number[]) => all.reduce((sum, one) => sum + one, 0) / all.length;
+    expect(mean(behind(2.5, 4))).toBeGreaterThan(mean(behind(0, 1.5)) * 1.5);
+    // No ring runs ahead of the one who makes it.
+    for (const { z, radius } of rings) expect(z + radius).toBeLessThan(now.z + 0.5);
+  });
+
+  test('makes a stronger ring at each push', () => {
+    const strongest = (often: number) =>
+      Math.max(...swum(new Ripples(60), 3, 1.5, often).rings.map(({ strength }) => strength));
+    expect(strongest(1)).toBeGreaterThan(strongest(0) * 1.5);
+  });
+
+  test('that stays in one place has slow rings around it', () => {
+    const { rings } = swum(new Ripples(60), 5, 0);
+    expect(rings.length).toBeGreaterThan(1);
+    expect(rings.length).toBeLessThan(5);
+    for (const { x, z } of rings) expect(Math.hypot(x, z)).toBeLessThan(0.01);
+  });
+
+  test('that is bigger or faster makes a stronger wake', () => {
+    const all = (speed: number, width: number) =>
+      swum(new Ripples(60), 4, speed, 0, width).rings.reduce(
+        (sum, { strength }) => sum + strength,
+        0,
+      );
+    expect(all(2.5, 0.7)).toBeGreaterThan(all(2.5, 0.35));
+    expect(all(2.5, 0.35)).toBeGreaterThan(all(1, 0.35));
+  });
+});
+
+test('the water is smooth again a few seconds after everyone has left it', () => {
+  const ripples = new Ripples(60);
+  swum(ripples, 4, 2.5, 2);
+  for (let i = 0; i < 5 / FRAME; i++) ripples.pass(FRAME, []);
+  expect(ripples.rings).toHaveLength(0);
+});
+
+test('with many swimmers, there are never more rings than the device can draw', () => {
+  const ripples = new Ripples(20);
+  for (let i = 0; i < 300; i++)
+    ripples.pass(
+      FRAME,
+      Array.from({ length: 8 }, (_, n) => ({ ...body, x: n * 3, z: i * 0.04, speed: 2.4 })),
+    );
+  expect(ripples.rings.length).toBeLessThanOrEqual(20);
+});
