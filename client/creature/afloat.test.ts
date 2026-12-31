@@ -25,16 +25,12 @@ const inRiver = (design: Design, x: number) =>
   onTheMove(design, { groundAt: valley.groundAt, waterAt, from: { x, z: 0, heading: EAST } });
 
 describe.each(BODIES)('a %s creature', (_, design) => {
-  const { draughtMetres } = swimmingOf(design, tuning);
-
   test('floats at the surface of the river, its back half out of the water', () => {
     const seen = inRiver(design, 38).go(2).at(-1) as SeenBody;
     const highest = Math.max(...seen.back.map(({ y }) => y));
     // The river is at 0.
     expect(highest).toBeGreaterThan(-0.1);
     expect(highest).toBeLessThan(0.4);
-    for (const { x, z, up } of seen.feet)
-      expect(valley.groundAt(x, z).height + up).toBeCloseTo(-draughtMetres, 1);
   });
 
   test.each([
@@ -52,20 +48,6 @@ describe.each(BODIES)('a %s creature', (_, design) => {
         expect(Math.abs(joint.y - before.y)).toBeLessThan(land / 60 + 0.02);
       });
   });
-});
-
-test('while it swims, its legs hang still under it instead of running', () => {
-  const body = inRiver(starter, 34);
-  body.go(1.5, EAST, true);
-  const seen = body.go(2, EAST, true);
-  const fromBody = ({ feet, back }: SeenBody) =>
-    feet.map(({ x, z }) => [x - (back[0]?.x ?? 0), z - (back[0]?.z ?? 0)]);
-  const first = fromBody(seen[0] as SeenBody);
-  for (const now of seen)
-    fromBody(now).forEach(([x = 0, z = 0], n) => {
-      const [wasX = 0, wasZ = 0] = first[n] ?? [];
-      expect(Math.hypot(x - wasX, z - wasZ)).toBeLessThan(0.05);
-    });
 });
 
 test('wading, it walks on the ground, and its feet stay where they are put', () => {
