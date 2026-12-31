@@ -48,6 +48,8 @@ export interface WelcomeMessage extends PlaceInWorld {
   creature: Design;
   /** Metres from the middle of its creature within which water can be drunk. */
   drinkReach?: number;
+  /** How long a drink takes, to fill the drop by. */
+  drinkSeconds?: number;
   /** What the animals here look like. */
   animals?: Look[];
 }

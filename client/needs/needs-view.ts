@@ -1,4 +1,5 @@
 import type { Water } from '@terrain/shared/protocol/messages.ts';
+import { filling } from './filling.ts';
 
 /** A drop, 24 wide and 32 high, with its point at the top. */
 const DROP = 'M12 1C12 1 2 14 2 21a10 10 0 0 0 20 0C22 14 12 1 12 1Z';
@@ -40,16 +41,19 @@ export function needsView(onDrink: () => void) {
     onDrink();
   });
 
+  let fill: ReturnType<typeof filling> | undefined;
   return {
     /** Shows how things are now. `isNearWater` is whether the creature could drink where it is. */
-    show(now: Water | undefined, isNearWater: boolean) {
+    show(now: Water | undefined, isNearWater: boolean, drinkSeconds = 0) {
       drop.toggleAttribute('hidden', !now);
       button.hidden = !now || !isNearWater || now.drinking || now.left > FULL_ENOUGH;
       if (!now) return;
-      drop.setAttribute('aria-valuenow', String(Math.round(now.left * 100)));
+      fill ??= filling(drinkSeconds);
+      const full = fill(now, performance.now() / 1000);
+      drop.setAttribute('aria-valuenow', String(Math.round(full * 100)));
       drop.classList.toggle('low', now.low);
       // The drop is narrow at the top, so the surface never quite leaves it before it is empty.
-      water.setAttribute('y', String(32 * (1 - now.left)));
+      water.setAttribute('y', String(32 * (1 - full)));
     },
   };
 }

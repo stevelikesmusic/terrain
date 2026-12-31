@@ -1,24 +1,21 @@
 import { theValley } from '../world/valley.ts';
-import { add, type Point } from './point.ts';
+import type { Place } from './walk.ts';
 
-const WAYS = 16;
-/** Ways round to look for water. Sines are fine here: the server's answer is the one that counts. */
-const ROUND: Point[] = Array.from({ length: WAYS }, (_, way) => {
-  const turn = (way / WAYS) * 2 * Math.PI;
-  return { x: Math.sin(turn), y: 0, z: Math.cos(turn) };
-});
+/** Water counts this far round the way a creature faces, in radians: a third of a turn, half to each side. */
+const AHEAD = (2 * Math.PI) / 3;
+/** That is looked through in so many even steps. Sines are fine here: the server's answer is the one that counts. */
+const STEPS = 4;
 
 /**
- * Whether there is water this near on any side. The server asks before a creature drinks, and the device to say that
- * it can.
+ * Whether a creature here can drink: it stands or swims in water, or there is some in front of it, this near. The server
+ * asks before it drinks, and the device to say that it can.
  */
-export function waterInReach({ x, z }: { x: number; z: number }, metres: number): boolean {
+export function waterInReach({ x, z, heading }: Place, metres: number): boolean {
   const { waterAt } = theValley();
-  const here = { x, y: 0, z };
+  if (waterAt(x, z)) return true;
+  const from = heading - AHEAD / 2;
+  const ways = Array.from({ length: STEPS + 1 }, (_, step) => from + (step / STEPS) * AHEAD);
   return [metres / 2, metres].some((out) =>
-    ROUND.some((way) => {
-      const there = add(here, way, out);
-      return waterAt(there.x, there.z);
-    }),
+    ways.some((way) => waterAt(x + Math.sin(way) * out, z + Math.cos(way) * out)),
   );
 }

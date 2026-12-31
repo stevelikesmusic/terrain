@@ -991,10 +991,10 @@
   },
   "drinking": {
     "reachMetres": {
-      "value": 1,
-      "min": 0.2,
-      "max": 4,
-      "about": "How far in front of its body a creature can reach for water."
+      "value": 0.2,
+      "min": 0,
+      "max": 2,
+      "about": "Water this far beyond the front of a body can be drunk. A lowered mouth ends a little short of the front."
     },
     "seconds": {
       "value": 2.5,

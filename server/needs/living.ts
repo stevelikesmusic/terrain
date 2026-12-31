@@ -67,7 +67,12 @@ export class Living {
     return creature ? creature.thirst.paceShare(creature.water) : 1;
   }
 
-  /** How far from the middle of this creature water may be for it to drink. */
+  /** How long a drink takes. */
+  get drinkSeconds(): number {
+    return this.#tuning.drinking.seconds;
+  }
+
+  /** How far in front of the middle of this creature water may be for it to drink. */
   reachOf(id: number): number {
     return this.#creatures.get(id)?.reach ?? 0;
   }

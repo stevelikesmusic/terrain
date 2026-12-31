@@ -205,7 +205,10 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       const welcome = letIn(socket, device, saved);
       send(socket, {
         ...{ ...welcome, turn, friendsBehindSeconds, sky, creature: saved.design },
-        ...(living && { drinkReach: living.reachOf(welcome.you) }),
+        ...(living && {
+          drinkReach: living.reachOf(welcome.you),
+          drinkSeconds: living.drinkSeconds,
+        }),
         ...(animals && { animals: animals.looks }),
       });
       socket.on('message', (data) => {

@@ -68,7 +68,7 @@ export function startWalking(
     follow.turn(passed, asked.look, walks ? you?.heading : undefined);
     const own = company.needs();
     const isNearWater = !!you && own?.reach !== undefined && waterInReach(you, own.reach);
-    needs.show(own?.water, isNearWater);
+    needs.show(own?.water, isNearWater, own?.drinkSeconds);
     const mind = { eats: own?.water?.drinking, droops: own?.isWorn };
     creatures.show(you, company.others(now), mind);
     animals?.show(company.animals(now));

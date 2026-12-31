@@ -8,7 +8,7 @@ const REACH = 2;
 
 /** Goes east or west from dry land until there is water this far ahead. Returns how far it is from here. */
 function bank(from: { x: number; z: number }, towards: 1 | -1) {
-  for (let metres = 0; metres < 60; metres += 0.25) {
+  for (let metres = 0; metres < 60; metres += 0.02) {
     const x = from.x + metres * towards;
     if (waterAt(x, from.z)) return { x, z: from.z };
   }
@@ -40,10 +40,24 @@ describe('water is within reach', () => {
     },
   );
 
-  test.each(banks)('not from the edge of %s with its back or its side to it', (_, from) => {
+  test.each(banks)('not from the edge of %s with its back to it', (_, from) => {
     const edge = bank(from, 1);
-    for (const heading of [-EAST, 0, Math.PI])
-      expect(waterInReach(facing(edge.x - 1.5, edge.z, heading), REACH)).toBe(false);
+    expect(waterInReach(facing(edge.x - 1.8, edge.z, -EAST), REACH)).toBe(false);
+    // From there it can, once it turns to the water.
+    expect(waterInReach(facing(edge.x - 1.8, edge.z), REACH)).toBe(true);
+  });
+
+  // A pond is round, so its bank is straight ahead of one who faces its middle.
+  test('not from the edge of a pond with its side to it', () => {
+    const edge = bank({ x: pond.x - pond.radius - 15, z: pond.z }, 1);
+    for (const heading of [0, Math.PI])
+      expect(waterInReach(facing(edge.x - 1.85, edge.z, heading), REACH)).toBe(false);
+  });
+
+  test('nearly at the edge of the third of a turn, on each side', () => {
+    const edge = bank({ x: pond.x - pond.radius - 15, z: pond.z }, 1);
+    for (const aside of [-1, 1])
+      expect(waterInReach(facing(edge.x - 1.85, edge.z, EAST + aside), REACH)).toBe(true);
   });
 
   test('a little to either side of straight ahead, and on every side of a pond', () => {

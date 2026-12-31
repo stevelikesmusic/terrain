@@ -96,8 +96,8 @@ export class Company {
   /** What your own creature needs, once the server has said, and how far it reaches for water. */
   needs() {
     if (!this.#own) return undefined;
-    const { drinkReach: reach } = this.#welcome as WelcomeMessage;
-    return { ...this.#own, reach, lastStep: this.#you?.lastStep ?? 0 };
+    const { drinkReach: reach, drinkSeconds } = this.#welcome as WelcomeMessage;
+    return { ...this.#own, reach, drinkSeconds, lastStep: this.#you?.lastStep ?? 0 };
   }
 
   /** Where the player's own creature is, once the server has said so. */
