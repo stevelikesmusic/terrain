@@ -26,6 +26,8 @@ let host: string;
 let folder: string;
 let saves: Saves;
 let signIn: SignIn;
+/** When the world began to count its ticks, or a moment before. */
+let openedAt: number;
 /** What the server complained about. Any test that expects a complaint must take it out. */
 let complaints: unknown[];
 const devices: WebSocket[] = [];
@@ -41,6 +43,7 @@ beforeEach(async () => {
   });
   signIn = openSignIn(folder, saves);
   server = createServer();
+  openedAt = performance.now();
   openWorld(server, {
     mostPlayers: 12,
     friendsBehindSeconds: 0.1,
@@ -404,14 +407,13 @@ test('when saving fails, the game goes on and says so once each time it starts f
 
 test('the world keeps real time even when the computer is briefly busy', async () => {
   const device = await join();
-  const from = device.latest()?.tick ?? 0;
   const startedAt = performance.now();
-  while (performance.now() - startedAt < 200); // Nothing else can run meanwhile.
-  await new Promise((later) => setTimeout(later, 200));
-  const seconds = (performance.now() - startedAt) / 1000;
-  const ticks = (device.latest()?.tick ?? 0) - from;
-  expect(ticks / seconds).toBeGreaterThan(85);
-  expect(ticks / seconds).toBeLessThan(115);
+  while (performance.now() - startedAt < 200); // Nothing else can run meanwhile, and 20 ticks are due.
+  /** How many ticks the newest one that arrived is behind the clock. Lost ticks would leave it behind for good. */
+  const behind = () => (performance.now() - openedAt) / 10 - (device.latest()?.tick ?? 0);
+  // However long the messages take to arrive, one that shows it caught up comes in the end.
+  await device.until(() => behind() < 10);
+  expect(behind()).toBeGreaterThanOrEqual(0);
 });
 
 test.each([
