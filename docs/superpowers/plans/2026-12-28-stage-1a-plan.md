@@ -38,6 +38,14 @@ now, before B3: peaceful grazers that wander, graze, rest and shy away. `builder
 **Also changed on December 30, 2026** (user): basic swimming moves from J3 into J1, in one piece with water and the view under it.
 Galloping is added to J1 after it. Both come after the work already lined up, and before B3.
 
+**Changed on December 31, 2026** (user):
+- **Swimming movements that look like swimming.** Legs that swing under the body look like a slow walk. Bodies get ways to swim of their own, as they
+  have ways to run.
+- **Expressive eyes**, as in the demo, which also show a creature's age. Then hatching and growing up.
+- **A first dive comes from J3 to right after eating.** Only for creatures that breathe air, with no gills for now. How long they can stay under comes from
+  the biology rules that are there (lungs, heart, size). Running out of air brings them gently up. A gentle river current comes after it: it carries
+  weak swimmers downstream and never traps anyone.
+
 **The biggest risk goes first.** A1 decides how free the creature builder can be. If it fails its checks
 after two review rounds, stop and report. The fallback is limits on allowed shapes, and the user chooses.
 
@@ -338,6 +346,8 @@ Then come natural movement and the skin, and the rest of this list.
 ### B3 Food, water and climate
 - 12 invented plants, leaf litter, fungi and drinking places. Food for all six diets. Wrong food makes
   a creature queasy.
+- **Grass, leafy plants and the leaves of trees can be eaten too** (user, December 31, 2026), right after the first three plants with fruit. They give
+  little for each bite. Different foods give different elements later (1B), so each food says what it is and what it gives.
 - Temperature by zone, time and weather. Cold-blooded creatures slow down at night and bask at sunrise.
 - Regions track plants, animals and soil in simple form. Overeating thins plants, and rest restores them.
 - **Known balance problem to settle here:** in the B1 simulator, cold blood beats warm blood and the omnivore beats
@@ -367,6 +377,11 @@ is hurt and nothing is eaten up yet. Predators wait until creatures have health 
   - **Galloping, the next piece:** the body decides the style. Long, bendy four-legged creatures gallop, short-legged ones trot, and
     some two-legged ones may hop. Feet don't slide while one rhythm turns into another. This replaces "later, if at all" in
     [How bodies move](https://github.com/stevelikesmusic/terrain/blob/main/docs/superpowers/specs/2026-12-29-body-movement.md).
+- **Later: seeing how your creature is doing, and what things are** (user, December 31, 2026). A display of its needs and energy, and a plant or an animal
+  that the player taps or clicks shows what it is and which elements it gives. Plan it with the user, once there is more than hunger and
+  thirst to show. Readable at 7, with few words, on a phone too.
+- **Later: arms for two-legged creatures** (user, December 31, 2026). Plan it with the user as a task of its own: how arms are made in the creature
+  builder, what they cost, what they can do (reach, pick, hold, climb, dig) and how they move as it walks, runs, swims and eats.
 - **Playtest question for J2:** do meals and drinks feel like constant errands? If so, make each last longer.
 - **J2 First life.** builder: nest, egg, redesign, family tree. builder-2: needs, health, aging, danger and
   the balance of a 45-minute life. Skills, parts, designs and discoveries all survive death.
