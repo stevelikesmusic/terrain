@@ -1,6 +1,7 @@
 import { starter } from '@terrain/shared/design/starter.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
+import type { Water } from '@terrain/shared/protocol/messages.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { strider } from '@terrain/shared/testing/examples.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
@@ -19,7 +20,7 @@ function creature(design = starter, saved?: SavedWater) {
   const pass = (seconds: number) => {
     for (let done = 0; done < seconds - 1e-9; done += 0.1) living.tick(0.1, () => at);
   };
-  const water = () => living.seen(ME).water;
+  const water = () => living.seen(ME).water as Water;
   /** Passes time until this is so, and returns how long that took. */
   const passUntil = (isSo: () => boolean) => {
     let seconds = 0;

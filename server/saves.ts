@@ -8,6 +8,7 @@ import type { Place } from '@terrain/shared/movement/walk.ts';
 import { type BackupSettings, Backups, type Uncleaned } from './backups.ts';
 import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
 import { erase } from './erase.ts';
+import type { SavedWater } from './needs/living.ts';
 
 export { SavesProblem } from './database.ts';
 
@@ -34,6 +35,12 @@ const UPGRADES: readonly string[] = [
     player TEXT PRIMARY KEY,
     design TEXT NOT NULL
   ) STRICT, WITHOUT ROWID`,
+  // What a creature has of water, as `SavedWater`. Without a row, it is full.
+  `CREATE TABLE water (
+    player TEXT PRIMARY KEY,
+    share REAL NOT NULL,
+    thirst REAL NOT NULL
+  ) STRICT, WITHOUT ROWID`,
 ];
 
 const MOST_NICKNAME_LETTERS = 20;
@@ -54,6 +61,10 @@ export interface Saves {
   creatureOf(player: string): Design | undefined;
   /** Saves it at once, in place of the one before. Returns false when there is no such player. */
   saveCreature(player: string, design: Design): boolean;
+  /** What this player's creature had of water, or undefined when it has never been saved. */
+  waterOf(player: string): SavedWater | undefined;
+  /** As `savePlaces` does. */
+  saveWater(water: ReadonlyMap<string, SavedWater>): void;
   /**
    * Removes every trace of these players from the saved game and its backups. Returns the names of the backups that
    * could not be cleaned, and why.
@@ -143,6 +154,20 @@ export function openSaves(
         )
         .run(saveDesign(design), player);
       return changes > 0;
+    },
+    waterOf(player) {
+      const row = database.prepare('SELECT share, thirst FROM water WHERE player = ?').get(player);
+      return row && { share: Number(row.share), thirst: Number(row.thirst) };
+    },
+    saveWater(water) {
+      const save = database.prepare(
+        `INSERT INTO water SELECT id, ?, ? FROM players WHERE id = ? ON CONFLICT DO UPDATE
+         SET share = excluded.share, thirst = excluded.thirst
+         WHERE share <> excluded.share OR thirst <> excluded.thirst`,
+      );
+      allOrNothing(database, () => {
+        for (const [player, { share, thirst }] of water) save.run(share, thirst, player);
+      });
     },
     erase(players) {
       erase(database, players);

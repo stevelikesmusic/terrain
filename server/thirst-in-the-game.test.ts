@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -22,6 +23,7 @@ import { NO_LIMITS } from './testing/no-limits.ts';
 const quick = {
   ...tuning,
   needs: { ...tuning.needs, waterLoss: 1 },
+  reserves: { ...tuning.reserves, parchMinutes: 0.05 },
   drinking: { ...tuning.drinking, seconds: 0.1 },
 };
 const pond = map.ponds[0] as (typeof map.ponds)[number];
@@ -114,9 +116,11 @@ test('a device sees its water go down and its creature slow, drinks, and finds i
 
   one.socket.send(JSON.stringify({ type: 'drink', after: 0 }));
   await one.until(() => (one.water()?.left ?? 0) > 0.5);
+  // Some of it gone again, so that what is kept is neither none nor full.
+  await one.until(() => (one.water()?.left ?? 1) < 0.9);
 
   one.socket.close();
-  await one.until(() => one.socket.readyState === WebSocket.CLOSED);
+  await once(one.socket, 'close');
   await new Promise((later) => setTimeout(later, 100));
   const kept = saves.waterOf(player);
   expect(kept?.share).toBeGreaterThan(0);

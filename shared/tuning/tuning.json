@@ -981,6 +981,34 @@
       "about": "Share of its full speed a detritivore reaches."
     }
   },
+  "weather": {
+    "mildDegrees": {
+      "value": 18,
+      "min": 0,
+      "max": 30,
+      "about": "Degrees in the shade everywhere, until climate comes."
+    }
+  },
+  "drinking": {
+    "reachMetres": {
+      "value": 1,
+      "min": 0.2,
+      "max": 4,
+      "about": "How far in front of its body a creature can reach for water."
+    },
+    "seconds": {
+      "value": 2.5,
+      "min": 0.1,
+      "max": 10,
+      "about": "Seconds a drink takes."
+    },
+    "stopsBeyondMetres": {
+      "value": 0.3,
+      "min": 0.05,
+      "max": 2,
+      "about": "A creature that moves further than this stops drinking."
+    }
+  },
   "reserves": {
     "warnBelow": {
       "value": 0.25,

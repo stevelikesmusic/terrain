@@ -401,3 +401,12 @@ describe('a step that leads nowhere', () => {
     expect(world.placeOf(you)).toEqual({ x: 0, z: 0, heading: 0 });
   });
 });
+
+test('a slowed creature is still slow when it comes back on a new connection, from its first step', () => {
+  const { world, you, send, moved } = joined();
+  world.slow(you, 0.5);
+  world.joinAgain(you);
+  send(forward(1, 1));
+  world.tick();
+  expect(moved()).toBeCloseTo(0.1);
+});

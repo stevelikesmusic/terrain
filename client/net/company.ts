@@ -59,8 +59,12 @@ export class Company {
     const own = message.players.find(({ id }) => id === you);
     if (own) {
       const { id, ...place } = own;
+      if (message.slowed) this.#you?.slow(message.slowed);
       if (this.#you) this.#you.correct(place, message.confirmed);
-      else if (isRealPlace(place)) this.#you = new Walker({ start: place, pace, tickSeconds });
+      else if (isRealPlace(place)) {
+        this.#you = new Walker({ start: place, pace, tickSeconds });
+        if (message.slowed) this.#you.slow(message.slowed);
+      }
     }
     const others = message.players.filter((player) => player !== own);
     this.#others = followed(this.#others, others, seconds);
