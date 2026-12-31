@@ -72,3 +72,30 @@ describe.each(['plants.glb', 'plants_low.glb'])('the trunks in %s', (file) => {
     }
   });
 });
+
+describe.each(['plants.glb', 'plants_low.glb'])('the low branch in %s', (file) => {
+  const all = models(file);
+  const corners = (name: string) => (all.get(name) ?? []).flat();
+  const { out, wide } = map.plants.tree.bough;
+
+  it('hangs its leaves no higher than the rules say, and hardly lower', () => {
+    const lowest = Math.min(...corners('boughLeaves').map(([, y]) => y));
+    // The rules count from 0. A little of the bunch hangs below that, so what is seen is never out of reach.
+    expect(lowest).toBeLessThan(-0.05);
+    expect(lowest).toBeGreaterThan(-0.2);
+  });
+
+  it('spreads its leaves as far as they are picked', () => {
+    for (const way of [-1, 1])
+      for (const axis of [0, 2])
+        expect(
+          Math.max(...corners('boughLeaves').map((c) => way * (c[axis] as number))),
+        ).toBeGreaterThan(wide);
+  });
+
+  it('grows out of its trunk', () => {
+    const nearest = Math.min(...corners('boughWood').map(([x]) => x));
+    expect(nearest).toBeLessThan(-out + 0.1);
+    expect(nearest).toBeGreaterThan(-out - 0.3);
+  });
+});

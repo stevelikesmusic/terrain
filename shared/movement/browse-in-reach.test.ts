@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { browseSpot } from '../world/browse.ts';
+import { type Bough, boughs } from '../world/boughs.ts';
 import { grassSquare } from '../world/grass-squares.ts';
 import { plantsOf } from '../world/plants.ts';
 import { theValley } from '../world/valley.ts';
@@ -104,5 +105,29 @@ describe('leaves are within reach', () => {
     expect(browseInReach('tree', between(0.4), wide, of)).toBe(a);
     expect(browseInReach('tree', between(0.6), wide, of)).toBe(b);
     expect(browseInReach('tree', between(0.4), wide, (at) => at === b)).toBe(b);
+  });
+});
+
+describe('the leaves of a low branch are within reach', () => {
+  // A mouth too low for any crown.
+  const tall = { metres: 1, top: 1.6 };
+  const bough = boughs().find((bough) => bough.low <= tall.top) as Bough;
+  /** This far out from the end of the branch, facing back at its trunk. */
+  const outFrom = (metres: number): Place => ({
+    x: bough.x + bough.way.x * metres,
+    z: bough.z + bough.way.z * metres,
+    heading: Math.atan2(-bough.way.x, -bough.way.z),
+  });
+  const only = (at: number) => at === bough.at;
+
+  test('where the branch hangs, as far as the mouth goes', () => {
+    expect(browseInReach('tree', outFrom(1.5), tall, only)).toBe(bough.at);
+    expect(browseInReach('tree', outFrom(1.7), tall, only)).toBeUndefined();
+  });
+
+  test('not from the other side of the trunk, nor by a mouth that stays below them', () => {
+    expect(browseInReach('tree', outFrom(-3), tall, only)).toBeUndefined();
+    const short = { ...tall, top: bough.low - 0.01 };
+    expect(browseInReach('tree', outFrom(1), short, only)).toBeUndefined();
   });
 });
