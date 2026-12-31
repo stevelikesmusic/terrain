@@ -13,17 +13,18 @@ repository. GitHub has the current state of every pull request, and the
 - The plan is in `docs/superpowers/plans/2026-12-28-stage-1a-plan.md`, with an identical copy in `hub/stage-1a-plan.md`. If it changes, update the hub's copy too.
 
 ## Under way
-- **[104](https://github.com/stevelikesmusic/terrain/pull/104), eating on the screen**, holds all of [101](https://github.com/stevelikesmusic/terrain/pull/101)'s commits. **Merge 104 alone, never 101 by itself.** `builder-2` is changing the
-  server's side in it, so that the fruit at the mouth is the one that goes. `leader` reads that change (two at one plant, a restart, nothing trusted from the device), `reviewer` the whole.
+- **[104](https://github.com/stevelikesmusic/terrain/pull/104), hunger and eating**, is merged, with [101](https://github.com/stevelikesmusic/terrain/pull/101) in it. The user is asked in the hub to try it.
+  `builder-2` is ready to be cleared, and starts on grass and leaves from `docs/next/builder-2.md`. It tells `leader` its plan for what is saved first.
+- **[105](https://github.com/stevelikesmusic/terrain/pull/105), the water that answers**: with `reviewer`. `builder` takes main into it because of 104. After it: handoff, clear, then six and eight legs on land.
 - **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**, is merged. The user is asked in the hub about the surge and the tall dog paddle. `builder` is on the water that
   answers, legs that show first, then six and eight legs on land.
 - [102](https://github.com/stevelikesmusic/terrain/pull/102), hopping and galloping: the user tried it and said "All good".
 - All sessions were cleared on December 31 and began afresh from `docs/next/`: `builder` on swimming, `builder-2` on eating on the screen, `reviewer` waiting for both.
 
 ## Next, in this order
-- `builder`: [ways to swim that look like swimming](../next/builder.md), then the water that answers, then expressive eyes that also show age, then hatching and growing up. The user
+- `builder`: the water that answers, then [six and eight legs on land](../next/builder.md), then expressive eyes that also show age, then hatching and growing up. The user
   sees an early film of each. Then the rest of J2: growing old, a gentle goodbye, nests and the next generation.
-- `builder-2`: [eating on the screen](../next/builder-2.md), then grass, leafy plants and tree leaves, then **a first dive** (for creatures that breathe air, with the lungs and heart from
+- `builder-2`: [grass, leafy plants and tree leaves](../next/builder-2.md), then **a first dive** (for creatures that breathe air, with the lungs and heart from
   the biology rules), then a gentle river current. Then the rest of B3.
 - To plan with the user, each as a task of its own: arms for two-legged creatures; a display of how the creature is doing, and tapping a plant or an animal to see what it is.
 
@@ -39,6 +40,7 @@ repository. GitHub has the current state of every pull request, and the
 - Before players can choose a diet: a creature that doesn't digest plants picks fruit and gets nothing from it.
 - A creature with legs just long enough to gallop trots as a baby and when old. `leader` leaves that so: it fits their ages.
 - How plants other than grass respond to creatures: they stay still until there is a design. The user turned tipping down.
+- A head doesn't turn sideways to a fruit up to 30 degrees off to one side: the user judges it.
 - Friends don't see a head go down to eat or drink, nor high fruit that drops: one piece, later. A page in a hidden tab gets thirsty. A dark creature in deep water at night is hard to see. On the smallest phone, sideways, the open Ages
   cover part of the growth bar and the play button.
 - Before other children play (J4): https, a takeover fault by an old page, bumping legs, phones, iPads and other browsers, better clouds, and hosting in a container. Friends' creatures are on hold.

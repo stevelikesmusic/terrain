@@ -1,42 +1,44 @@
-# Next task for `builder-2`: eating on the screen, then grass and leaves
+# Next task for `builder-2`: eating grass, leafy plants and the leaves of trees
 
-You build the world of Terrain. The server's side of hunger and eating is
-[101](https://github.com/stevelikesmusic/terrain/pull/101). Your handoff is in its comments: read it first. It says what the server sends and where the models
-of the three plants are.
+You build the world of Terrain. Hunger, three plants with fruit, and eating on the screen are in the game since
+[104](https://github.com/stevelikesmusic/terrain/pull/104). Your handoff is
+[in its comments](https://github.com/stevelikesmusic/terrain/pull/104#issuecomment-8247663620): read it first.
 
-**Why:** this is step two of B3, "Food, water and climate", in the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). A child should spot
-something good to eat in the valley, walk up to it, eat it, and find it again later.
+**Why:** this belongs to B3, "Food, water and climate", in the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). The user: "In addition to these
+fruits, we should also allow eating the leafy plants, grass, and tree leaves as well. Remember, we'll need diverse foods to get different elements eventually."
 
-Work in `~/dev/terrain-needs`. If 101 isn't merged yet, build on its branch: the two go in together, since creatures would get hungry with no way to eat.
+The repository is at `~/dev/terrain` (never work or switch branches there). Make a fresh worktree `~/dev/terrain-leaves` from `origin/main`.
 
-## 1. The screen for 101
-- **The three plants in the valley**: rubyberry in the forest, lanternpod by the water, skyplum on the meadow and the ridge. The user loves
-  [their looks, names and sizes](https://github.com/stevelikesmusic/terrain/blob/b2-food-pictures/docs/pictures/food/high.png): keep them. They are known as food
-  at first sight, on High and on Low, and drawn as cheaply as the plants that are there.
-- **What was eaten is gone**: the fruit, not the plant. It is seen to go, and to grow back, for everyone.
-- **One button, one key** for eating and drinking, with a picture of what it does. Where both are in reach, it offers what the creature needs more.
-- **The creature eats**: the head goes down, or up to the food, and moving away stops it.
-- **A picture for hunger beside the drop**, without words or numbers, readable at 7. Color is never the only sign. It shows at once that something was eaten.
-- **Very tall creatures bend down lower**, until the mouth meets the water or the food. The user asked for this. It's in `client/creature/`, so ask `builder` first.
-- `pnpm needy` makes both needs fast, for the user's test.
+## What a child gets
+- **Grass** underfoot, **leafy plants** (ferns and shrubs that are there already) and **the leaves of trees and saplings** can be eaten, with the same button and key.
+- **They give little for each bite**, so fruit stays worth looking for. A creature that finds no fruit can still get by on grass, slowly. Numbers in the tuning file.
+- **Leaves are for those who reach them.** What a mouth reaches comes from the creature's own body at its age: a tall one eats from a tree, a small one from a sapling or not at all.
+  Leaves don't drop to the ground as high fruit does: reaching them is what being tall is good for.
+- **What was eaten is seen**, if it's cheap: shorter grass, or fewer leaves, that grow back. No plant moves or tips over, since the user turned that down.
 
-## 2. Grass, leafy plants and the leaves of trees
-In a pull request of its own, after the first. The user: "In addition to these fruits, we should also allow eating the leafy plants, grass, and tree leaves as well.
-Remember, we'll need diverse foods to get different elements eventually."
-- They stand beside `FruitPlants` as other `Foods` (`server/needs/foods.ts`). Eating itself doesn't change.
-- They give little for each bite, so fruit stays worth looking for. Leaves on trees are for those tall enough to reach them.
-- The button mustn't show all day long because there is grass everywhere: find a calm way, and tell `leader` what you chose.
-- What a bite takes should be seen, if it's cheap. No plant moves or tips over: the user turned that down.
-- Each food says what it is and what it gives. Don't build elements yet.
+## The button stays calm
+Grass is everywhere, so the button must not show all day. Start from this, and tell `leader` what you chose: fruit is offered as now. Grass and leaves are offered only to a
+creature that is getting hungry, before the first warning but well below full. Fruit in reach always goes before them, and drinking against eating is decided as now. While a creature
+grazes, one press may go on for a few bites, until it moves or has had enough, so that a child doesn't press ten times.
+
+## How to build it
+- Each is one more `Foods` (`server/needs/foods.ts`), in a file of its own beside `FruitPlants`. Eating itself doesn't change. `Living` holds one source today: give it a list
+  and one rule for choosing, in a first commit that changes no behavior.
+- What is sent and saved says today "this fruit of that plant". Think that through for all kinds before you build: grass has no numbered plants. What is saved must open in the
+  games that exist now, with a test. Tell `leader` the plan for this in a few lines first, since it touches saved games.
+- The server decides from its own place for the creature what is in reach, height included, and never takes a device's word.
+- Each food says what it is and what it gives, so elements can stand beside energy later. Don't build elements yet.
+- `builder` has [105](https://github.com/stevelikesmusic/terrain/pull/105) open, which changes the water and `client/creature/`. Ask `builder` before you change how heads and necks move.
 
 ## Checks
-- Tests first, for **real use cases** (rule 7 in CLAUDE.md): a player walks until warned, finds food in each of the three places and eats; comes back before and
-  after it has grown again; two at the same plant; one by the water next to a plant; one on a phone; one on a slow link.
-- One browser test at most for each pull request. A test may take 30 seconds on GitHub, and mutation testing 20 minutes.
-- No speed tests until `leader` says the Mac is quiet.
-- Put `caffeinate -is` in front of long runs.
+- Tests first, for **real use cases** (rule 7 in CLAUDE.md): a hungry creature far from fruit grazes and gets by; a tall and a small one at the same tree; fruit and grass both in
+  reach; two grazing side by side; a legless one in the grass; a restart; an old saved game; a phone.
+- One browser test at most. A test may take 30 seconds on GitHub, and mutation testing 20 minutes.
+- No speed tests until `leader` says the Mac is quiet. Put `caffeinate -is` in front of long runs.
 
 ## How
 Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Read a
-description whole before you change it, and look at it after. Show `leader` pictures of eating early. Ask `reviewer` for each review, and message `leader` when a pull
-request is approved and green, or when you're blocked. After step 1: handoff, and stop.
+description whole before you change it, and look at it after. **Show `leader` pictures early**: grazing, a tall one at a tree, and the ground after. Ask `reviewer` for the review, and
+message `leader` when it is approved and green, or when you're blocked. Then remove the worktree once it's merged, write the handoff, and stop.
+
+After this: a first dive for creatures that breathe air, then a gentle river current.
