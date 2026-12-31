@@ -130,6 +130,12 @@ export class Walker {
     this.#take(taken);
   }
 
+  /** From now on a player who stands stays there, though it be in someone, such as to eat. */
+  stay() {
+    this.#still = Number.POSITIVE_INFINITY;
+    this.#out = undefined;
+  }
+
   /**
    * What a player who stands still does all the same. Someone who let go in another player steps out of them. And one who
    * was getting through others, or pushing at them, tells the server that they stand.

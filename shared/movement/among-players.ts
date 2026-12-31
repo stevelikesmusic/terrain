@@ -56,6 +56,7 @@ const GENTLY = 0.5;
 export const isClearOf = (place: Place, others: readonly Body[], { roomMetres = 0 }: Pace) =>
   others.every((body) => {
     const { x, z } = nearestSpot(place, body);
+    // Stryker disable next-line EqualityOperator: nobody is exactly so far away
     return Math.hypot(place.x - x, place.z - z) > body.room + roomMetres - HARDLY;
   });
 
@@ -77,6 +78,7 @@ export function stepAmong(
     const slowly = passingPace(pace, rules, before.through);
     const place = walk(from, step, slowly, seconds, bodies);
     const clear = isClearOf(place, players, pace) ? before.clear + seconds : 0;
+    // Stryker disable next-line EqualityOperator: a tick more or less makes no difference
     const isOver = clear >= rules.clearSeconds;
     const passing = { pushed: 0, through: before.through + seconds, clear };
     return { place, passing: isOver ? AT_REST : passing };
@@ -90,9 +92,11 @@ export function stepAmong(
     const isOver = before.through === undefined || isClearOf(place, players, pace);
     return { place, passing: isOver ? AT_REST : before };
   }
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: this only saves work
   const free = players.length > 0 ? walk(from, step, pace, seconds, bodies) : place;
   const pushed = pushedFor(before.pushed, along(from, place, step), along(from, free, step));
   if (pushed === 0) return { place, passing: AT_REST };
+  // Stryker disable next-line EqualityOperator: a tick more or less makes no difference
   return { place, passing: pushed < rules.pushSeconds ? { pushed, clear: 0 } : THROUGH };
 
   /**
@@ -100,6 +104,7 @@ export function stepAmong(
    * share adds to the time, and each with more takes from it.
    */
   function pushedFor(sofar: number, got: number, wanted: number) {
+    // Stryker disable next-line EqualityOperator: no step goes exactly so far
     const share = wanted > HARDLY ? got / wanted : 1;
     return Math.max(0, sofar + seconds * (1 - share / (rules as PassingRules).pushShare));
   }
@@ -107,9 +112,8 @@ export function stepAmong(
 
 const THROUGH: Passing = { pushed: 0, through: 0, clear: 0 };
 
-/** How far a step went the way that was asked for. */
-const along = (from: Place, to: Place, { x, z }: Way) =>
-  ((to.x - from.x) * x + (to.z - from.z) * z) / Math.hypot(x, z);
+/** How much of a step went the way that was asked for, only to be compared with another for the same push. */
+const along = (from: Place, to: Place, { x, z }: Way) => (to.x - from.x) * x + (to.z - from.z) * z;
 
 /** How fast someone gets through who has been at it for so long. */
 function passingPace(pace: Pace, { slowShare, fullPaceSeconds }: PassingRules, since: number) {
@@ -147,6 +151,7 @@ export function wayOutOf(
     return { x: Math.sin(turn) * GENTLY, z: Math.cos(turn) * GENTLY };
   });
   let places = ways.map((way) => ({ way, place: from }));
+  // Stryker disable next-line EqualityOperator: a tick more or less makes no difference
   for (let tick = 0; tick < MOST_SECONDS_OUT / seconds; tick++) {
     places = places.map(({ way, place }) => ({
       way,

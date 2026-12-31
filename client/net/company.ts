@@ -123,6 +123,11 @@ export class Company {
     return this.#isNew ? undefined : this.#you?.pass(seconds, push, this.#seenOthers(now));
   }
 
+  /** The player wants to eat or drink here, so they don't step out of a friend they are in. */
+  stay() {
+    this.#you?.stay();
+  }
+
   /** The tick that is nearest to what is drawn now. */
   #seenOthers(now: number | undefined): Moment | undefined {
     if (now === undefined || !this.#welcome) return this.#past.at();

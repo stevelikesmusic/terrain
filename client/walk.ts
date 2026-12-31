@@ -59,7 +59,9 @@ export function startWalking(
   const needs = needsView((what) => {
     const own = company.needs();
     const type = what === 'graze' ? 'eat' : what;
-    if (own) connection.send({ type, after: own.lastStep });
+    if (!own) return;
+    company.stay();
+    connection.send({ type, after: own.lastStep });
   });
   const fruitLeft = (plant: number) => company.fruitLeft(plant);
   /** The fruit that your own creature eats. */

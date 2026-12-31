@@ -3,12 +3,17 @@ import { starter } from '@terrain/shared/design/starter.ts';
 import { type Body, gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
 import { NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import type { Place, Push } from '@terrain/shared/movement/walk.ts';
+import type { ServerMessage } from '@terrain/shared/protocol/messages.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider } from '@terrain/shared/testing/examples.ts';
 import { nearestTrunk, trunksNear } from '@terrain/shared/world/trunks.ts';
 import { describe, expect, test } from 'vitest';
+import { Animals } from '../../server/animals/animals.ts';
+import { type Kind, kinds } from '../../server/animals/kinds.ts';
 import { gettingAbout } from '../../server/getting-about.ts';
+import map from '../../shared/world/valley.json' with { type: 'json' };
 import { type Child, FRAME, type Link, playing, type Shown } from '../testing/moving/playing.ts';
+import { Company } from './company.ts';
 
 const paceOf = gettingAbout(tuning);
 const STILL: Push = { x: 0, z: 0, run: false };
@@ -157,6 +162,87 @@ function narrows() {
     }
   throw new Error('No two trunks stand like that');
 }
+
+test('one who starts to eat inside a friend stays there, and does not step out', () => {
+  const friend = child(at(2, 24, Math.PI / 2), stand);
+  const company = new Company();
+  const one = child(at(2.3, 24.1), stand);
+  const heading = 0;
+  const welcome: ServerMessage = {
+    ...{ type: 'welcome', you: 1, tickSeconds: 1 / 30, pace: one.pace, turn: 1, sky: tuning.sky },
+    ...{ creature: starter, friendsBehindSeconds: 0.1 },
+    friends: [{ id: 2, creature: starter, size: friend.pace.size ?? NO_SIZE }],
+  };
+  const hear = (tick: number) =>
+    company.hear(
+      {
+        type: 'world',
+        tick,
+        confirmed: 0,
+        players: [
+          { id: 1, x: 2.3, z: 24.1, heading },
+          { id: 2, ...friend.from },
+        ],
+      },
+      100 + tick / 30,
+    );
+  company.hear(welcome, 100);
+  hear(1);
+  company.pass(1 / 30, { x: 0, z: 0.01, run: false }, 100.1);
+  const lets = company.pass(1 / 30, STILL, 100.13);
+  expect(lets?.steps.at(-1)).toMatchObject({ out: true });
+  company.stay();
+  const before = company.you();
+  company.pass(1 / 30, STILL, 100.16);
+  company.pass(1 / 30, STILL, 100.2);
+  expect(far(company.you() as Place, before as Place)).toBeLessThan(0.06);
+  expect(company.pass(1 / 30, STILL, 100.23)?.steps.length).toBe(lets?.steps.length);
+});
+
+test('two who swim at each other go past in the water too', () => {
+  const pond = map.ponds[0] as (typeof map.ponds)[number];
+  const [one, two] = [
+    child(at(pond.x, pond.z - 3), go(0, 1)),
+    child(at(pond.x + 0.1, pond.z + 3, Math.PI), go(0, -1)),
+  ];
+  const [a = [], b = []] = playing([one, two], slow, 7);
+  expect(last(a).real.z).toBeGreaterThan(pond.z + 1);
+  expect(last(b).real.z).toBeLessThan(pond.z - 1);
+  expect(nearest(a, one, two)).toBeGreaterThan(-0.4);
+});
+
+test('an animal between two players gets out, and neither of them is held by it', () => {
+  const kind = kinds[0] as Kind;
+  const animals = new Animals([kind], { tuning, paceOf, chance: () => 0.5 });
+  const [animal] = animals.seen();
+  if (!animal) throw new Error('No animal lives here');
+  const near = () => animals.seen()[0] as Place;
+  const [one, two] = [
+    child(at(animal.x - 5, animal.z), (seconds, you) =>
+      seconds > 5 ? go(0, 1)(seconds, you) : towards(near)(seconds, you),
+    ),
+    child(at(animal.x + 5, animal.z), (seconds, you) =>
+      seconds > 5 ? go(0, 1)(seconds, you) : towards(near)(seconds, you),
+    ),
+  ];
+  const [a = [], b = []] = playing([one, two], good, 9, animals);
+  for (const [frames, who] of [
+    [a, one],
+    [b, two],
+  ] as const) {
+    const pushed = frames.filter((_, i) => i * FRAME > 5);
+    expect(last(frames).real.z - (pushed[0] as Shown).real.z).toBeGreaterThan(4);
+    expectEven(frames, who, false);
+  }
+  const others = [last(a).real, last(b).real];
+  for (const other of others)
+    expect(
+      gapBetween(
+        { ...near(), ...animals.looks[0]?.size } as Body,
+        { ...other, ...one.pace.size } as Body,
+      ),
+    ).toBeGreaterThan(-0.05);
+});
 
 describe('nobody can be shut in', () => {
   test.each(links)('by two friends in a gap between two trunks, over a %s link', (_, link) => {

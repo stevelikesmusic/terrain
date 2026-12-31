@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { trunksNear } from '../world/trunks.ts';
+import map from '../world/valley.json' with { type: 'json' };
 import { AT_REST, isClearOf, type Passing, stepAmong, wayOutOf } from './among-players.ts';
 import type { Body } from './bodies-apart.ts';
 import type { Pace, Place, Push } from './walk.ts';
@@ -78,6 +79,22 @@ describe('friends all round a player', () => {
     expect(last(went).place.z).toBeGreaterThan(2);
   });
 
+  test('let them through whichever way they push', () => {
+    for (const [x, z] of [
+      [1, 0],
+      [-1, 0],
+      [0, -1],
+      [0.6, 0.8],
+      [0.3, 0],
+    ] as const) {
+      const went = go(6, { players: ring(), push: { x, z, run: false } });
+      expect(throughFrom(went) * TICK).toBeGreaterThan(1.3);
+      expect(throughFrom(went) * TICK).toBeLessThan(2.7);
+      const { place } = last(went);
+      expect(place.x * x + place.z * z).toBeGreaterThan(0.3);
+    }
+  });
+
   test('are passed slowly at first, and at the full pace after two seconds', () => {
     const wall = Array.from({ length: 60 }, (_, i) => ring(8, 1 + i * 0.5)).flat();
     const went = go(6, { players: wall });
@@ -95,6 +112,18 @@ describe('friends all round a player', () => {
     expect((first?.place.z ?? 0) / TICK).toBeCloseTo(1.5, 5);
     const half = go(TICK, { push: run, players: ring(), was: { ...was, through: 1 } })[0];
     expect((half?.place.z ?? 0) / TICK).toBeCloseTo((1.5 + 8) / 2, 5);
+  });
+
+  test('are swum through at half the pace of a swim at first', () => {
+    const pond = map.ponds[0] as (typeof map.ponds)[number];
+    const from = { x: pond.x, z: pond.z, heading: 0 };
+    const how = { ...pace, swimming: { metresPerSecond: 1.2, draughtMetres: 0.3 } };
+    const speedAfter = (through: number) => {
+      const [went] = go(TICK, { from, how, was: { pushed: 0, clear: 0, through } });
+      return ((went?.place.z ?? 0) - from.z) / TICK;
+    };
+    expect(speedAfter(0)).toBeCloseTo(0.6, 5);
+    expect(speedAfter(5)).toBeCloseTo(1.2, 5);
   });
 
   test('are solid again once the player has been clear of them for a moment', () => {
@@ -118,6 +147,11 @@ describe('friends all round a player', () => {
     const stood = last(go(1, { push: STILL, players: ring(), was, from }));
     expect(stood.place).toEqual(from);
     expect(stood.passing).toEqual(was);
+  });
+
+  test('forget that one pushed who stands still, though someone has walked into them', () => {
+    const was = { pushed: 1, clear: 0 };
+    expect(last(go(TICK, { push: STILL, players: [round(0, 0.5)], was })).passing).toBe(AT_REST);
   });
 
   test('hold one who only pushes now and then', () => {
@@ -150,6 +184,10 @@ test('nobody is let through a friend whom they can go round', () => {
 
 test('animals never let anyone through, not even one who is getting through friends', () => {
   expect(throughFrom(go(5, { bodies: ring() }))).toBe(-1);
+  // Nor when a friend is near who isn't what holds them.
+  const held = go(5, { bodies: ring(12, 0.8), players: [round(0, 1.6)] });
+  expect(throughFrom(held)).toBe(-1);
+  expect(last(held).passing.pushed).toBeLessThan(1);
   const went = go(4, { bodies: ring(8, 2), players: ring() });
   expect(throughFrom(went)).toBeGreaterThan(0);
   for (const { place } of went) expect(isClearOf(place, ring(8, 2), pace)).toBe(true);
@@ -158,7 +196,8 @@ test('animals never let anyone through, not even one who is getting through frie
 test('a friend in front of nobody makes no difference', () => {
   const alone = go(1, {});
   expect(go(1, { players: [round(0, -20)] })).toEqual(alone);
-  expect(last(alone).passing).toEqual(AT_REST);
+  // The server says nothing about this to anyone who is at rest.
+  expect(last(alone).passing).toBe(AT_REST);
 });
 
 describe('one who lets go inside a friend', () => {
@@ -205,6 +244,16 @@ describe('one who lets go inside a friend', () => {
     expect(went.some(({ place }) => isClearOf(place, [near], pace))).toBe(true);
     for (const { place } of went)
       expect(Math.hypot(place.x - trunk.x, place.z - trunk.z)).toBeGreaterThan(trunk.keep + 0.399);
+  });
+
+  test('does not go through a third player, though that is the only way', () => {
+    // Two long animals leave a lane, with one more at its end.
+    const wall = { ...round(0.85, 0), behind: 5, ahead: 5 };
+    const bodies = [wall, { ...wall, x: -0.85 }, round(0, -0.85)];
+    const friend = round(0, 0);
+    expect(wayOutOf(start, pace, TICK, { players: [friend], bodies })).toBeDefined();
+    const players = [friend, round(0, 0.85)];
+    expect(wayOutOf(start, pace, TICK, { players, bodies })).toBeUndefined();
   });
 
   test('stays where there is no free way', () => {
