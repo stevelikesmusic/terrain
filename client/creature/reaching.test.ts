@@ -3,6 +3,7 @@ import { starter } from '@terrain/shared/design/starter.ts';
 import { change } from '@terrain/shared/testing/bodies.ts';
 import { strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { describe, expect, test } from 'vitest';
+import { atAge } from './at-age.ts';
 import type { Mind } from './mind.ts';
 import { quickStanding } from './standing.ts';
 import { Stroll } from './strolling.ts';
@@ -27,7 +28,7 @@ function creature(design: Design) {
     const lowest = Math.min(...stroll.volumes.map(({ to, toRadius }) => to.y - toRadius));
     return { nose: head.to.y, gap: head.to.y - head.toRadius, lowest };
   };
-  return { after };
+  return { after, drops: () => stroll.drops };
 }
 
 describe.each([
@@ -65,4 +66,50 @@ describe.each([
     const level = after({}).nose;
     expect(after(fruit(level + 0.5)).nose).toBeGreaterThan(level + 0.05);
   });
+});
+
+const tiny = atAge(starter, {
+  stage: 'baby',
+  isProtected: true,
+  size: 0.2,
+  pace: 1,
+  isOver: false,
+});
+
+/** A fruit as high as the highest in the valley. */
+const HIGH = { eats: true, food: { x: 0, z: 1, up: 1.3 } };
+
+describe('a fruit too high for the mouth', () => {
+  test.each([
+    ['the first creature', starter],
+    ['a tiny one', tiny],
+  ])('drops in front of %s, which eats it there with its head down', (_, design) => {
+    const { after, drops } = creature(design);
+    after({});
+    const down = after(HIGH);
+    expect(down.gap).toBeLessThan(0.15);
+    const spot = drops();
+    expect(spot?.x).toBeCloseTo(0, 1);
+    expect(spot?.z).toBeGreaterThan(0);
+  });
+
+  test('stays on its plant for one that is tall enough', () => {
+    const { after, drops } = creature(strider);
+    const level = after({}).nose;
+    expect(after(HIGH).nose).toBeGreaterThan(Math.min(level, 1.2));
+    expect(drops()).toBeUndefined();
+  });
+
+  test('is forgotten once the meal is over', () => {
+    const { after, drops } = creature(starter);
+    after(HIGH);
+    after({}, 0.1);
+    expect(drops()).toBeUndefined();
+  });
+});
+
+test('a low fruit is eaten where it grows', () => {
+  const { after, drops } = creature(starter);
+  after({ eats: true, food: { x: 0, z: 1, up: 0.5 } });
+  expect(drops()).toBeUndefined();
 });
