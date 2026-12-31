@@ -70,7 +70,9 @@ describe('a creature gets thirsty', () => {
 
   test('has a drink that lasts longer in the game than by the biology, and weakens no slower', () => {
     const times = (lastsLonger: number) => {
-      const living = new Living({ ...tuning, drinking: { ...tuning.drinking, lastsLonger } });
+      // Without the floor that keeps a fast drinker from drying too soon, which would hide the difference.
+      const drinking = { ...tuning.drinking, lastsLonger, leastMinutes: 0 };
+      const living = new Living({ ...tuning, drinking });
       living.join(ME, starter);
       const at = { place: { x: -168, z: 32, heading: 0 }, confirmed: 0 };
       const secondsUntil = (isSo: () => boolean) => {
