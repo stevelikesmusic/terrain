@@ -24,7 +24,7 @@ export interface Mouth {
 /** Nearer than this to its middle a creature stands over grass, and needn't face it. */
 const UNDERFOOT = 0.75;
 /** No leaves of a plant of size 1 come further from its middle than this, and no plant is larger than this. */
-const FURTHEST_OUT = 5 * 1.5;
+const FURTHEST_OUT = 7.5;
 
 /** A tree's low branch is a second place to eat from it, under the same number. */
 function withBoughs(trees: LeafyPlant[]): LeafyPlant[] {

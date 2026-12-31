@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { type LeafyPlant, leafyPlant } from '../world/browse.ts';
+import { browseNear, type LeafyPlant, leafyPlant } from '../world/browse.ts';
 import { type Bough, boughOf, boughs } from '../world/boughs.ts';
 import { grassSquare } from '../world/grass-squares.ts';
 import { plantsOf } from '../world/plants.ts';
 import { theValley } from '../world/valley.ts';
 import { leafPlaces } from '../world/leaf-places.ts';
 import { browseInReach, type Mouth } from './browse-in-reach.ts';
+import { leafFor } from './leaf-in-reach.ts';
 import type { Place } from './walk.ts';
 
 const EAST = Math.PI / 2;
@@ -102,6 +103,53 @@ describe('leaves are within reach', () => {
   test('not once the plant is eaten bare', () => {
     const place = firstOffered(high) as Place;
     expect(browseInReach('tree', place, high, () => false)).toBeUndefined();
+  });
+});
+
+describe('a plant that has nothing left', () => {
+  test('is not offered, however its leaves are in reach', () => {
+    for (const from of [0, 1, 2, 3, 4, 5]) {
+      for (const far of [0.5, 1, 1.5, 2, 2.5]) {
+        const place = {
+          x: tree.x + Math.sin(from) * far,
+          z: tree.z + Math.cos(from) * far,
+          heading: from + Math.PI,
+        };
+        expect(browseInReach('tree', place, high, () => false)).toBeUndefined();
+      }
+    }
+  });
+});
+
+describe('of two plants in reach', () => {
+  test('the one with the leaf that is better to get to is taken', () => {
+    let [first, second] = [0, 0];
+    for (const of of ['sapling', 'shrub', 'fern'] as const) {
+      for (let at = 0; at < 300; at++) {
+        const one = leafyPlant(of, at);
+        if (!one) break;
+        for (const other of browseNear(of, one.x, one.z, 4)) {
+          if (other.at <= one.at || Math.hypot(other.x - one.x, other.z - one.z) > 4) continue;
+          const towards = Math.atan2(other.x - one.x, other.z - one.z);
+          for (const share of [0.3, 0.5, 0.7])
+            for (const heading of [towards, towards + Math.PI, towards + 1.5, towards - 1.5]) {
+              const place = {
+                x: one.x + (other.x - one.x) * share,
+                z: one.z + (other.z - one.z) * share,
+                heading,
+              };
+              const [a, b] = [one, other].map((plant) => leafFor(plant, place, high));
+              if (!a?.inReach || !b?.inReach) continue;
+              if (a.off <= b.off) first++;
+              else second++;
+              const taken = browseInReach(of, place, high, (n) => n === one.at || n === other.at);
+              expect(taken).toBe(a.off <= b.off ? one.at : other.at);
+            }
+        }
+      }
+    }
+    expect(first).toBeGreaterThan(0);
+    expect(second).toBeGreaterThan(0);
   });
 });
 

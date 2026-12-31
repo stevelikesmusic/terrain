@@ -28,6 +28,7 @@ export function leafSpread(leafy: Leafy): number {
   // Stryker disable next-line ConditionalExpression: working it out again gives the same
   if (spread === undefined) {
     spread = Math.max(0, ...leafPlaces(leafy).map(([x, , z]) => Math.hypot(x, z)));
+    // Stryker disable next-line CallExpression: working it out again gives the same
     spreads.set(leafy, spread);
   }
   return spread;
@@ -39,11 +40,12 @@ export function leafPlaces(leafy: Leafy): readonly LeafPlace[] {
   let known = places.get(leafy);
   // Stryker disable next-line ConditionalExpression: working it out again gives the same
   if (!known) {
-    const hundredths = (kept as Record<string, number[]>)[leafy] ?? [];
+    const hundredths = (kept as Record<Leafy, number[]>)[leafy];
     known = Array.from({ length: hundredths.length / 3 }, (_, i) => {
       const [x, y, z] = hundredths.slice(i * 3, i * 3 + 3) as [number, number, number];
       return [x / 100, y / 100, z / 100] as const;
     });
+    // Stryker disable next-line CallExpression: working it out again gives the same
     places.set(leafy, known);
   }
   return known;

@@ -1,5 +1,6 @@
 import type { LeafyPlant } from '../world/browse.ts';
 import { theValley } from '../world/valley.ts';
+import { leaningAt } from './lean.ts';
 import { leafPlaces, leafSpread } from '../world/leaf-places.ts';
 import type { Place } from './walk.ts';
 
@@ -39,48 +40,38 @@ export interface Gets {
  */
 export function leafFor(
   { kind, x, z, size, turn, lift }: LeafyPlant,
-  { x: fromX, z: fromZ, heading }: Place,
+  place: Place,
   { ahead, top }: Gets,
 ): Leaf | undefined {
-  if (Math.hypot(x - fromX, z - fromZ) > leafSpread(kind) * size + ahead + FURTHER)
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,ArithmeticOperator: only saves looking
+  if (Math.hypot(x - place.x, z - place.z) > leafSpread(kind) * size + ahead + FURTHER)
     return undefined;
   const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
-  const [faceX, faceZ] = [Math.sin(heading), Math.cos(heading)];
   const { groundAt } = theValley();
   const root = groundAt(x, z).height;
   // How much higher the plant stands than the creature does.
-  const uphill = root - groundAt(fromX, fromZ).height;
-  // A creature leans with the ground, which takes a raised mouth back down the slope.
-  const rise = (east: number, south: number) =>
-    groundAt(fromX + east * ahead, fromZ + south * ahead).height -
-    groundAt(fromX - east * ahead, fromZ - south * ahead).height;
-  const onward = Math.atan(rise(faceX, faceZ) / (2 * ahead));
-  const sideways = Math.atan(rise(faceZ, -faceX) / (2 * ahead));
-  let best: Leaf | undefined;
+  const uphill = root - groundAt(place.x, place.z).height;
+  const seen = leaningAt(groundAt, place, ahead);
+  let best: (Leaf & { above: number }) | undefined;
   for (const [u, v, w] of leafPlaces(kind)) {
-    const high = lift + v * size + uphill;
+    const above = lift + v * size;
     const leafX = x + (u * cos + w * sin) * size;
     const leafZ = z + (w * cos - u * sin) * size;
-    const [dx, dz] = [leafX - fromX, leafZ - fromZ];
-    const east = dx * faceX + dz * faceZ;
-    const south = dx * faceZ - dz * faceX;
     // Where the leaf is for the creature, which is tipped.
-    const forward = east * Math.cos(onward) + high * Math.sin(onward);
-    const aside = south * Math.cos(sideways) + high * Math.sin(sideways);
-    const up =
-      high * Math.cos(onward) * Math.cos(sideways) -
-      east * Math.sin(onward) -
-      south * Math.sin(sideways);
-    if (up > Math.max(top, ANY) + ABOVE) continue;
-    const more = Math.hypot(forward, aside) - ahead;
-    const turns = Math.abs(Math.atan2(aside, forward));
+    const at = seen([leafX - place.x, above + uphill, leafZ - place.z]);
+    // Stryker disable next-line EqualityOperator: no leaf is exactly so high
+    if (at.up > Math.max(top, ANY) + ABOVE) continue;
+    const more = Math.hypot(at.ahead, at.left) - ahead;
+    const turns = Math.abs(Math.atan2(at.left, at.ahead));
     // A leaf near the highest that the mouth gets is harder to get to.
-    const off = Math.abs(more + SHORTER) + TURNING * turns + Math.max(0, up - top + SHORTER);
+    const off = Math.abs(more + SHORTER) + TURNING * turns + Math.max(0, at.up - top + SHORTER);
+    // Stryker disable next-line EqualityOperator: no leaf is exactly on an edge of what a mouth gets to
     const inReach = more >= -NEARER && more <= FURTHER && turns <= TURNS;
-    if (best && (best.inReach !== inReach ? best.inReach : best.off <= off)) continue;
-    best = { x: leafX, z: leafZ, up: high, off, inReach };
+    // Stryker disable next-line EqualityOperator: which of two equally good is taken makes no difference
+    if (best && (best.inReach === inReach ? best.off <= off : best.inReach)) continue;
+    best = { x: leafX, z: leafZ, up: 0, above, off, inReach };
   }
   if (!best) return undefined;
-  // Counted so far from the creature's ground.
-  return { ...best, up: best.up - uphill + root - groundAt(best.x, best.z).height };
+  const { above, ...leaf } = best;
+  return { ...leaf, up: root + above - groundAt(leaf.x, leaf.z).height };
 }
