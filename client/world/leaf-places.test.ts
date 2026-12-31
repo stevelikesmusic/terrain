@@ -1,6 +1,6 @@
 import { LEAFY, leafPlaces } from '@terrain/shared/world/leaf-places.ts';
 import { describe, expect, it } from 'vitest';
-import { drawnLeaves } from '../testing/drawn-leaves.ts';
+import { drawnLeaves } from '../../scripts/leaves/drawn-leaves.ts';
 
 /** How far a place may be from the middle of a bit of leaf, for a plant of size 1. */
 const CLOSE = 0.4;

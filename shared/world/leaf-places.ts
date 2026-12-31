@@ -1,6 +1,6 @@
 /*
  * Where a mouth finds leaves on each kind of leafy plant: spots that are drawn on every setting. They are read from the
- * models by `scripts/leaf-places.ts`, which is to be run again when a model changes.
+ * models by `scripts/leaves/leaf-places.ts`, which is to be run again when a model changes.
  */
 import kept from './leaf-places.json' with { type: 'json' };
 

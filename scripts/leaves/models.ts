@@ -4,7 +4,7 @@ export type Point = [number, number, number];
 
 /** The triangles of each plant model in a `glb` file, by its name. */
 export function models(file: string): Map<string, Point[][]> {
-  const bytes = readFileSync(new URL(`../public/plants/${file}`, import.meta.url));
+  const bytes = readFileSync(new URL(`../../client/public/plants/${file}`, import.meta.url));
   const length = bytes.readUInt32LE(12);
   const scene = JSON.parse(bytes.toString('utf8', 20, 20 + length));
   const data = bytes.subarray(28 + length);

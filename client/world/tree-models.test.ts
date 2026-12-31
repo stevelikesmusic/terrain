@@ -1,6 +1,6 @@
 import map from '@terrain/shared/world/valley.json' with { type: 'json' };
 import { describe, expect, it } from 'vitest';
-import { models, type Point } from '../testing/models.ts';
+import { models, type Point } from '../../scripts/leaves/models.ts';
 
 /** How far from the plant's own spot a model's skin is, all round, at this height. */
 function around(triangles: Point[][], height: number): number[] {

@@ -1,11 +1,11 @@
 /*
  * Writes `shared/world/leaf-places.json` from the plant models: for each kind of leafy plant, spots spread over its
- * leaves that are drawn both on High and on Low. Run it again when a model changes: `node scripts/leaf-places.ts`.
+ * leaves that are drawn both on High and on Low. Run it again when a model changes: `node scripts/leaves/leaf-places.ts`.
  */
 import { writeFileSync } from 'node:fs';
-import { drawnLeaves } from '../client/testing/drawn-leaves.ts';
-import type { Point } from '../client/testing/models.ts';
-import { LEAFY, type Leafy } from '../shared/world/leaf-places.ts';
+import { drawnLeaves } from './drawn-leaves.ts';
+import type { Point } from './models.ts';
+import { LEAFY, type Leafy } from '../../shared/world/leaf-places.ts';
 
 /** A spot for each cube of this side that has leaves, for a plant of size 1. */
 const SPACING: Partial<Record<Leafy, number>> = { shrub: 0.45, fern: 0.2, bough: 0.25 };
@@ -58,6 +58,6 @@ function spots(leafy: Leafy): number[] {
 
 const lines = LEAFY.map((leafy) => `  "${leafy}": ${JSON.stringify(spots(leafy))}`);
 writeFileSync(
-  new URL('../shared/world/leaf-places.json', import.meta.url),
+  new URL('../../shared/world/leaf-places.json', import.meta.url),
   `{\n${lines.join(',\n')}\n}\n`,
 );

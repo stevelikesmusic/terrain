@@ -1,4 +1,4 @@
-import type { Leafy } from '@terrain/shared/world/leaf-places.ts';
+import type { Leafy } from '../../shared/world/leaf-places.ts';
 import { models, type Point } from './models.ts';
 
 /** The model that draws each kind of leaves up close, on each setting. */
