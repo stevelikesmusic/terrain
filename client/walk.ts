@@ -1,9 +1,11 @@
+import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
 import type { Camera } from 'three/webgpu';
 import type { LivingBodies } from './creature/bodies.ts';
 import { Controls } from './input/controls.ts';
 import { pushFrom } from './input/push.ts';
 import { Company } from './net/company.ts';
 import { type ConnectionState, joinWorld, type Ticket } from './net/connection.ts';
+import { needsView } from './needs/needs-view.ts';
 import { openAgainButton, tell } from './ui/message.ts';
 import type { Capsules } from './view/capsules.ts';
 import { type CameraPlace, FollowCamera } from './view/follow-camera.ts';
@@ -48,6 +50,11 @@ export function startWalking(
     before,
   );
 
+  const needs = needsView(() => {
+    const own = company.needs();
+    if (own) connection.send({ type: 'drink', after: own.lastStep });
+  });
+
   /** Returns the time on the server. */
   const beforeFrame = (passed: number, camera: Camera): number => {
     const now = seconds();
@@ -59,7 +66,11 @@ export function startWalking(
     const you = company.you();
     const walks = push.x !== 0 || push.z !== 0;
     follow.turn(passed, asked.look, walks ? you?.heading : undefined);
-    creatures.show(you, company.others(now));
+    const own = company.needs();
+    const isNearWater = !!you && own?.reach !== undefined && waterInReach(you, own.reach);
+    needs.show(own?.water, isNearWater);
+    const mind = { eats: own?.water?.drinking, droops: own?.isWorn };
+    creatures.show(you, company.others(now), mind);
     animals?.show(company.animals(now));
     const { from, at } = follow.behind(
       you ? { ...you, y: creatures.yours.position.y } : START,

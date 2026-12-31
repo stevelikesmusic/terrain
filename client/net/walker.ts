@@ -60,6 +60,11 @@ export class Walker {
       : undefined;
   }
 
+  /** The number of the last step taken, or 0 before any. */
+  get lastStep() {
+    return this.#lastStep;
+  }
+
   /** Takes the server's word for how fast the creature goes from a step on. */
   slow(slowed: Slowing) {
     this.#slowed = slowed;
