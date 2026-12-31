@@ -42,7 +42,7 @@ export class Company {
   #bites: ReadonlyMap<string, number> = new Map();
   #others: Followers = new Map();
   /** What the others made, and what each of them does, by the last word. */
-  #made = new Map<number, Design>();
+  #made = new Map<number, Omit<Friend, 'id'>>();
   #doing = new Map<number, Doing>();
   #animals: Followers = new Map();
   /** What each animal does with its head, by the last word. */
@@ -71,7 +71,7 @@ export class Company {
       this.#isNew = false;
       this.#you = undefined;
       this.#others = new Map();
-      this.#made = new Map(this.#welcome.friends?.map(({ id, creature }) => [id, creature]));
+      this.#made = new Map(this.#welcome.friends?.map((friend) => [friend.id, friend]));
       this.#animals = new Map();
       this.#looks = looksIn(this.#welcome);
       this.#past = new Past(MOST_REMEMBERED);
@@ -106,9 +106,9 @@ export class Company {
   }
 
   /** Until the first word about the world, everyone in the picture still has their number from before. */
-  #meet(welcome: WelcomeMessage, { id, creature }: Friend) {
-    if (this.#isNew) welcome.friends = [...(welcome.friends ?? []), { id, creature }];
-    else this.#made.set(id, creature);
+  #meet(welcome: WelcomeMessage, friend: Friend) {
+    if (this.#isNew) welcome.friends = [...(welcome.friends ?? []), friend];
+    else this.#made.set(friend.id, friend);
   }
 
   /**
@@ -163,14 +163,14 @@ export class Company {
   friends(now: number): Map<number, LivingFriend> {
     const all = new Map<number, LivingFriend>();
     for (const [id, place] of this.others(now)) {
-      const creature = this.#made.get(id);
+      const { creature, eatReach } = this.#made.get(id) ?? {};
       const doing = this.#doing.get(id) ?? {};
       if (creature)
         all.set(id, {
           place,
           creature,
           isPlayer: true,
-          mind: mindOf(doing),
+          mind: mindOf(doing, place, eatReach),
           ...(doing.fruit && { fruit: doing.fruit }),
         });
     }

@@ -209,10 +209,11 @@ export class Living {
     if (!creature) return {};
     const { drinking, eating } = creature;
     const { target } = eating;
-    const { eating: plant, fruit } = target?.from.seen(target.helping) ?? {};
+    const { eating: plant, fruit, browsing } = target?.from.seen(target.helping) ?? {};
     return {
       ...((drinking.target || target) && { eats: true }),
       ...(plant !== undefined && fruit !== undefined && { fruit: { plant, fruit } }),
+      ...(browsing && { browsing }),
       ...(this.paceShare(id) < 1 && { droops: true }),
     };
   }
