@@ -13,7 +13,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import type { ScenePart } from '../../view/view.ts';
-import { fallenFruit, type Loose, type Meal } from './fallen.ts';
+import { fallenFruits, type Loose, type Meal } from './fallen.ts';
 import { FOOD_MODELS } from './models.ts';
 
 /** Metres from the eye that they are drawn to. */
@@ -35,8 +35,8 @@ export function foodView(
   valley: ReturnType<typeof theValley>,
   /** The numbers of the fruit that is left on the plant with this number, or undefined when it is full. */
   fruitLeft: (plant: number) => readonly number[] | undefined = () => undefined,
-  /** The meal whose fruit has dropped to the ground, while there is one. */
-  fallen: () => Meal | undefined = () => undefined,
+  /** The meals whose fruit has dropped to the ground, while there are any. */
+  fallen: () => readonly Meal[] = () => [],
 ): ScenePart {
   const object = new Group();
   const plants = foodPlantsOf(valley);
@@ -65,32 +65,36 @@ export function foodView(
     // What is near is chosen here, and the box round them all would be the whole valley.
     bodies.frustumCulled = fruit.frustumCulled = false;
     object.add(bodies, fruit);
-    // The one fruit that may be off its plant.
-    const loose = new Mesh(model.fruit, fruit.material);
-    loose.visible = false;
-    object.add(loose);
+    /** Fruit that is off its plant, one for each creature that eats so. */
+    const loose: Mesh[] = [];
+    const addLoose = () => {
+      const one = new Mesh(model.fruit, fruit.material);
+      object.add(one);
+      loose.push(one);
+      return one;
+    };
     model.fruit.computeBoundingBox();
     const underside = -(model.fruit.boundingBox?.min.y ?? 0);
-    return { mine, bodies, fruit, loose, underside };
+    return { mine, bodies, fruit, loose, addLoose, underside };
   });
-  const fall = fallenFruit();
+  const fall = fallenFruits();
 
-  /** Draws the fruit that is on its way, or away with it when there is none. */
-  function drawLoose(one: Loose | undefined) {
-    for (const { mine, loose, underside } of kinds) {
-      const plant = one && mine.find(({ number }) => number === one.plant);
-      loose.visible = !!plant;
-      if (!plant) continue;
-      const grows = plant.fruit[one.fruit];
-      if (!grows) {
-        loose.visible = false;
-        continue;
+  /** Draws the fruit that is on its way, and no other. */
+  function drawLoose(all: readonly Loose[]) {
+    for (const { mine, loose, addLoose, underside } of kinds) {
+      let used = 0;
+      for (const one of all) {
+        const plant = mine.find(({ number }) => number === one.plant);
+        const grows = plant?.fruit[one.fruit];
+        if (!plant || !grows) continue;
+        const mesh = loose[used++] ?? addLoose();
+        const { x, z } = one.spot;
+        const lies = valley.groundAt(x, z).height + underside * plant.size;
+        mesh.position.setFromMatrixPosition(grows).lerp(new Vector3(x, lies, z), one.fell);
+        mesh.quaternion.setFromRotationMatrix(new Matrix4().extractRotation(plant.at));
+        mesh.scale.setScalar(plant.size * one.size);
       }
-      const { x, z } = one.spot;
-      const lies = valley.groundAt(x, z).height + underside * plant.size;
-      loose.position.setFromMatrixPosition(grows).lerp(new Vector3(x, lies, z), one.fell);
-      loose.quaternion.setFromRotationMatrix(new Matrix4().extractRotation(plant.at));
-      loose.scale.setScalar(plant.size * one.size);
+      for (const [i, mesh] of loose.entries()) mesh.visible = i < used;
     }
   }
 
@@ -102,17 +106,19 @@ export function foodView(
       far = FAR[quality];
     },
     update({ camera, seconds }) {
-      const one = fall(
+      const loose = fall(
         seconds,
         fallen(),
         (plant, fruit) => fruitLeft(plant)?.includes(fruit) !== false,
       );
-      drawLoose(one);
-      /** Which fruit hangs on a plant: all that is left, but for that one while it is off it. */
+      drawLoose(loose);
+      /** Which fruit hangs on a plant: all that is left, but for those that are off it. */
       const hanging = ({ number, fruit }: { number: number; fruit: Matrix4[] }) => {
         const left = fruitLeft(number);
         return fruit.filter(
-          (_, i) => left?.includes(i) !== false && !(one?.plant === number && one.fruit === i),
+          (_, i) =>
+            left?.includes(i) !== false &&
+            !loose.some((one) => one.plant === number && one.fruit === i),
         );
       };
       const { x, z } = camera.position;

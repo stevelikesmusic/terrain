@@ -2,10 +2,12 @@ import type { Design } from '@terrain/shared/design/format.ts';
 import { saveDesign } from '@terrain/shared/design/save.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { Group } from 'three/webgpu';
+import type { InWater } from '../world/ripples/ripples.ts';
 import type { ScenePart } from '../view/view.ts';
 import { BodyView } from './body-view.ts';
 import { detailsFor } from './crowd.ts';
 import type { Detail } from './fineness.ts';
+import { floorOf, type WaterAt } from './floor.ts';
 import type { Mind } from './mind.ts';
 import { Moving } from './moving.ts';
 import { InSight } from './sight.ts';
@@ -18,6 +20,8 @@ export interface Living {
   creature: Design;
   /** What it does with its head. */
   mind?: Mind;
+  /** A player's creature goes into the water, which animals keep out of, and is drawn finely before any of them. */
+  isPlayer?: boolean;
 }
 
 export interface LivingBodies extends ScenePart {
@@ -25,12 +29,19 @@ export interface LivingBodies extends ScenePart {
   show(all: ReadonlyMap<number, Living>): void;
   /** The bodies that are in the picture now. */
   inPicture(): BodyView[];
+  /** Those in the picture that water carries now, which it answers with rings and a wake. */
+  swimmers(): InWater[];
+  /** Where on the ground what this one eats has dropped to, if it has. */
+  drops(id: number): { x: number; z: number } | undefined;
 }
 
 interface Body {
   creature: Design;
   place: Place;
   mind?: Mind | undefined;
+  isPlayer?: boolean | undefined;
+  /** What it stands on. */
+  floor: GroundAt;
   /** Undefined until its stance is known, and for good when it can't be drawn. */
   moving?: Moving | undefined;
   view?: BodyView;
@@ -40,7 +51,7 @@ interface Body {
 /** Draws creatures that aren't the player's own, each with its body. Until a body is ready, nobody is seen there. */
 export function livingBodies(
   groundAt: GroundAt,
-  options: StrollOptions = {},
+  { waterAt, ...options }: StrollOptions & { waterAt?: WaterAt } = {},
   stanceOf: typeof bestStance = bestStance,
 ): LivingBodies {
   const object = new Group();
@@ -58,11 +69,12 @@ export function livingBodies(
     body.moving = undefined;
     console.error(error);
   };
-  const begin = ({ place, creature }: Living) => {
-    const body: Body = { place, creature };
+  const begin = ({ place, creature, isPlayer }: Living) => {
+    const body: Body = { place, creature, isPlayer, floor: groundAt };
     stanceOf(creature).then(
       (stance) => {
         try {
+          if (isPlayer) body.floor = floorOf(creature, groundAt, waterAt);
           body.moving = new Moving(creature, stance, options);
         } catch (error) {
           giveUp(body, error);
@@ -85,6 +97,11 @@ export function livingBodies(
     object,
     inPicture: () =>
       [...bodies.values()].flatMap(({ view }) => (view?.object.visible ? [view] : [])),
+    swimmers: () =>
+      [...bodies].flatMap(([id, { view, moving }]) =>
+        view?.object.visible && moving?.inWater ? [{ ...moving.inWater, id }] : [],
+      ),
+    drops: (id) => bodies.get(id)?.moving?.drops,
     show(all) {
       for (const [id, body] of bodies) {
         if (all.has(id)) continue;
@@ -109,7 +126,7 @@ export function livingBodies(
         if (!body.moving) continue;
         try {
           // Also out of sight, or it would come into the picture in the middle of a jump.
-          body.moving.go(seconds, body.place, groundAt, body.mind);
+          body.moving.go(seconds, body.place, body.floor, body.mind);
           const isSeen = sight.has(body.moving);
           if (body.view) body.view.object.visible = isSeen;
           if (isSeen) seen.push(body);

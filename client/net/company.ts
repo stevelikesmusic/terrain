@@ -3,8 +3,10 @@ import { type Moment, Past } from '@terrain/shared/movement/past.ts';
 import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import type { Place, Push } from '@terrain/shared/movement/walk.ts';
 import type {
-  Seen,
+  Doing,
   Food,
+  Friend,
+  Seen,
   SeenAnimal,
   ServerMessage,
   StepsMessage,
@@ -13,6 +15,7 @@ import type {
 } from '@terrain/shared/protocol/messages.ts';
 import { bodiesSeen } from '@terrain/shared/protocol/seen-bodies.ts';
 import type { Living } from '../creature/bodies.ts';
+import { mindOf } from '../creature/doing.ts';
 import { Follower } from './follower.ts';
 import { ServerClock } from './server-clock.ts';
 import { Walker } from './walker.ts';
@@ -21,6 +24,9 @@ import { Walker } from './walker.ts';
 const MOST_REMEMBERED = 60;
 
 type Followers = Map<number, Follower>;
+
+/** Another player's creature, and the fruit it eats. */
+export type LivingFriend = Living & Pick<Doing, 'fruit'>;
 
 /** Everyone in the world, as this device sees them. Times are in seconds by this device's clock. */
 export class Company {
@@ -33,6 +39,9 @@ export class Company {
   /** Which fruit is left on the plants that some is gone from. */
   #picked = new Map<number, readonly number[]>();
   #others: Followers = new Map();
+  /** What the others made, and what each of them does, by the last word. */
+  #made = new Map<number, Design>();
+  #doing = new Map<number, Doing>();
   #animals: Followers = new Map();
   /** What each animal does with its head, by the last word. */
   #minds = new Map<number, Partial<SeenAnimal>>();
@@ -51,11 +60,16 @@ export class Company {
       return;
     }
     if (!this.#welcome) return;
+    if (message.type === 'friend') {
+      this.#meet(this.#welcome, message);
+      return;
+    }
     if (this.#isNew) {
       // The server may have started anew, so nothing from before counts.
       this.#isNew = false;
       this.#you = undefined;
       this.#others = new Map();
+      this.#made = new Map(this.#welcome.friends?.map(({ id, creature }) => [id, creature]));
       this.#animals = new Map();
       this.#looks = looksIn(this.#welcome);
       this.#past = new Past(MOST_REMEMBERED);
@@ -79,10 +93,19 @@ export class Company {
     }
     const others = message.players.filter((player) => player !== own);
     this.#others = followed(this.#others, others, seconds);
+    this.#doing = new Map(others.map((other) => [other.id, other]));
+    // Nobody comes back under the same number.
+    for (const id of this.#made.keys()) if (!this.#others.has(id)) this.#made.delete(id);
     const { animals = [] } = message;
     this.#animals = followed(this.#animals, animals, seconds);
     this.#minds = new Map(animals.map((animal) => [animal.id, animal]));
     this.#past.add(message.tick, bodiesSeen(this.#welcome.animals ?? [], animals));
+  }
+
+  /** Until the first word about the world, everyone in the picture still has their number from before. */
+  #meet(welcome: WelcomeMessage, { id, creature }: Friend) {
+    if (this.#isNew) welcome.friends = [...(welcome.friends ?? []), { id, creature }];
+    else this.#made.set(id, creature);
   }
 
   /**
@@ -119,6 +142,24 @@ export class Company {
   /** Where all other players are, by their number in the world. */
   others(now: number): Map<number, Place> {
     return this.#placesOf(this.#others, now);
+  }
+
+  /** The other players' creatures, by their number in the world. One that is not known yet is left out. */
+  friends(now: number): Map<number, LivingFriend> {
+    const all = new Map<number, LivingFriend>();
+    for (const [id, place] of this.others(now)) {
+      const creature = this.#made.get(id);
+      const doing = this.#doing.get(id) ?? {};
+      if (creature)
+        all.set(id, {
+          place,
+          creature,
+          isPlayer: true,
+          mind: mindOf(doing),
+          ...(doing.fruit && { fruit: doing.fruit }),
+        });
+    }
+    return all;
   }
 
   /** Where the animals are and what they look like, by their number in the world. */

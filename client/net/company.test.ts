@@ -1,6 +1,6 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
-import type { ServerMessage, StepsMessage } from '@terrain/shared/protocol/messages.ts';
+import type { Doing, ServerMessage, StepsMessage } from '@terrain/shared/protocol/messages.ts';
 import { ribbon, strider } from '@terrain/shared/testing/examples.ts';
 import { describe, expect, test } from 'vitest';
 import { World } from '../../server/world.ts';
@@ -221,7 +221,7 @@ test('someone who is told to be nowhere is left out until there is word of where
 describe('friends', () => {
   const heading = 0;
   const start = { type: 'welcome', you: 1, tickSeconds: 1 / 30, pace: settings.pace } as const;
-  const world = (tick: number, ...others: ({ id: number } & object)[]): ServerMessage => ({
+  const world = (tick: number, ...others: ({ id: number } & Doing)[]): ServerMessage => ({
     ...{ type: 'world', tick, confirmed: 0 },
     players: [{ id: 1 }, ...others].map((one) => ({ x: 5, z: 1, heading, ...one })),
   });

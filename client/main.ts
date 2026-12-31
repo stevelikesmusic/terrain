@@ -61,17 +61,21 @@ async function openGame() {
       trunksNear,
       waterAt: valley.surfaceAt,
     });
-  // Browser tests that show plain shapes look for those by their colors, and an animal could be taken for one.
-  const animals = body ? livingBodies(valley.groundAt, { calm, trunksNear }) : undefined;
+  // The animals and the other players' creatures. Browser tests that show plain shapes look for those by their colors, and
+  // an animal could be taken for one.
+  const bodies = body
+    ? livingBodies(valley.groundAt, { calm, trunksNear, waterAt: valley.surfaceAt })
+    : undefined;
   const walking = startWalking(
     creatures,
     valley.groundAt,
     ticketBefore(),
     isLookTest ? LOOK_CAMERAS[body] : undefined,
-    animals,
+    bodies,
     (x, z) => valley.waterAt(x, z)?.level,
   );
-  const swimmers = () => creatures.swimmers?.() ?? [];
+  const swimmers = () => [...(creatures.swimmers?.() ?? []), ...(bodies?.swimmers() ?? [])];
+  const inPicture = () => [...(creatures.inPicture?.() ?? []), ...(bodies?.inPicture() ?? [])];
   const { drawnWith } = await openView(
     settings,
     [
@@ -79,15 +83,12 @@ async function openGame() {
       valleyView(valley, { calm }),
       plantsView(valley, creatures.yours, {
         calm,
-        touchers: () => [...(creatures.inPicture?.() ?? []), ...(animals?.inPicture() ?? [])],
+        touchers: inPicture,
       }),
       foodView(valley, walking.fruitLeft, walking.fallen),
       creatures,
-      ...(animals ? [animals] : []),
-      clearWaterView(valley, () => [
-        ...(creatures.inPicture?.() ?? []),
-        ...(animals?.inPicture() ?? []),
-      ]),
+      ...(bodies ? [bodies] : []),
+      clearWaterView(valley, inPicture),
       ripplesView(swimmers, { calm }),
       sprayView(swimmers),
     ],
