@@ -21,9 +21,9 @@ repository. GitHub has the current state of every pull request, and the
   prints it, on port 3000. Without the build, 3000 shows an old version.
 - **[107](https://github.com/stevelikesmusic/terrain/pull/107), eating grass and leaves**, is merged. `reviewer`: tall ones stretch toward the leaves of a tree, but the mouth stays visibly below them. `builder-2` is to be
   cleared once its handoff is there, and then makes [lower branches, and an edge without crystals](../next/builder-2.md).
-- **[108](https://github.com/stevelikesmusic/terrain/pull/108), players see each other's creatures**, is with `reviewer`. `leader` has read what is told about players at 5cb6bd2. It has to take in 107 and show a friend's grazing.
-  Then players become solid. The rule, decided by `leader`: whoever keeps pushing for 1.5 seconds walks slowly through other players, nobody is moved by someone else, and joining puts you on free ground. The user has
-  been told, and sees a film.
+- **[108](https://github.com/stevelikesmusic/terrain/pull/108), players see each other's creatures**, is merged. The user is asked in the hub to play together, and how Low runs on the phone with others around.
+- **Solid players** are built on the branch `solid-friends`, not yet a pull request. The rule, decided by `leader`: whoever keeps pushing for 1.5 seconds walks slowly through other players, nobody is moved by someone
+  else, and joining puts you on free ground. The user has been told. `leader` reads the server's and the shared rule. Tails are not solid, for players or animals: ask the user with the second round on collisions.
 - **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**, is merged. The user is asked in the hub about the surge and the tall dog paddle. `builder` is on the water that
   answers, legs that show first, then six and eight legs on land.
 - [102](https://github.com/stevelikesmusic/terrain/pull/102), hopping and galloping: the user tried it and said "All good".
