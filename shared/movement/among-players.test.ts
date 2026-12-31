@@ -10,7 +10,8 @@ const passing = {
   pushSeconds: 1.5,
   pauseSeconds: 0.4,
   forgetSeconds: 2,
-  pushShare: 0.33,
+  patienceSeconds: 3.5,
+  awayMetres: 2,
   slowShare: 0.5,
   fullPaceSeconds: 2,
   clearSeconds: 0.5,
@@ -176,9 +177,9 @@ describe('friends all round a player', () => {
 
   test('forget little by little that one pushed who stands still, though someone has walked into them', () => {
     const how = { push: STILL, players: [round(0, 0.5)], was: { pushed: 1, clear: 0 } };
-    // A short pause takes nothing away, and two seconds take it all, even from one who pushed as long as can be.
-    expect(last(go(0.36, how)).passing.pushed).toBe(1);
-    expect(last(go(1.2, how)).passing.pushed).toBeCloseTo(0.25, 1);
+    // A short pause counts as pushing, and two seconds take it all, even from one who pushed as long as can be.
+    expect(last(go(0.36, how)).passing.pushed).toBeCloseTo(1.36, 1);
+    expect(last(go(1.2, how)).passing.pushed).toBeCloseTo(0.65, 1);
     expect(last(go(2.1, { ...how, was: { pushed: 1.5, clear: 0 } })).passing).toBe(AT_REST);
   });
 
@@ -186,9 +187,10 @@ describe('friends all round a player', () => {
     const paused = last(go(0.36, { push: STILL, was: { pushed: 1, clear: 0 } })).passing;
     // Someone holds them for a moment.
     const held = last(go(TICK, { players: ring(12, 0.8), was: paused })).passing;
-    const pushed = held.pushed;
-    expect(pushed).toBeGreaterThan(1);
-    expect(last(go(0.36, { push: STILL, was: held })).passing.pushed).toBe(pushed);
+    expect(held.pushed).toBeGreaterThan(paused.pushed);
+    expect(
+      last(go(0.1, { push: STILL, was: { ...held, pushed: 1 } })).passing.pushed,
+    ).toBeGreaterThan(1);
   });
 
   test('hold one who mostly stands', () => {
@@ -221,9 +223,10 @@ test('animals never let anyone through, not even one who is getting through frie
   const held = go(5, { bodies: ring(12, 0.8), players: [round(0, 1.6)] });
   expect(throughFrom(held)).toBe(-1);
   expect(last(held).passing.pushed).toBeLessThan(1);
-  const went = go(4, { bodies: ring(8, 2), players: ring() });
+  const animals = ring(28, 3.5);
+  const went = go(6, { bodies: animals, players: ring() });
   expect(throughFrom(went)).toBeGreaterThan(0);
-  for (const { place } of went) expect(isClearOf(place, ring(8, 2), pace)).toBe(true);
+  for (const { place } of went) expect(isClearOf(place, animals, pace)).toBe(true);
 });
 
 test('a friend in front of nobody makes no difference', () => {

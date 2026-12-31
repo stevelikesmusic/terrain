@@ -171,13 +171,13 @@
       "value": 1.5,
       "min": 0.3,
       "max": 5,
-      "about": "Players are solid for each other. After pushing at others for so long without getting on, a player walks through them, so that nobody can be shut in."
+      "about": "Players are solid for each other. After pushing for so long without getting away from others, a player walks through them, so that nobody can be shut in."
     },
     "pauseSeconds": {
       "value": 0.4,
       "min": 0,
       "max": 0.9,
-      "about": "A pause up to this long counts as tapping and not as letting go, so that a player who taps gets through others as well."
+      "about": "A pause up to this long is only a tap and counts as pushing, so that a player who taps gets through others as well."
     },
     "forgetSeconds": {
       "value": 2,
@@ -185,11 +185,17 @@
       "max": 10,
       "about": "For how long a player has to stand still until all of their pushing is forgotten."
     },
-    "pushShare": {
-      "value": 0.33,
-      "min": 0.05,
-      "max": 0.9,
-      "about": "It counts as pushing when other players leave less than this share of the way that was asked for."
+    "patienceSeconds": {
+      "value": 3.5,
+      "min": 0.5,
+      "max": 20,
+      "about": "Whoever others have held up for so long walks through them, also when there was a way round that the player didn't find."
+    },
+    "awayMetres": {
+      "value": 2,
+      "min": 0.5,
+      "max": 5,
+      "about": "Whoever is this far from where other players first held them up has got away, and their pushing is forgotten. To and fro inside a ring of friends is not getting away."
     },
     "slowShare": {
       "value": 0.5,

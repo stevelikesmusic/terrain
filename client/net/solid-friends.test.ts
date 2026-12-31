@@ -237,7 +237,7 @@ test.each([
   });
   // It stands until that is forgotten, and nothing after that.
   expect(Math.max(...said)).toBeGreaterThan(35);
-  expect(Math.max(...said)).toBeLessThan(55);
+  expect(Math.max(...said)).toBeLessThan(62);
   hear(70, Math.max(...said));
   expect(company.pass(1 / 30, STILL, 103)).toBeUndefined();
 });
@@ -378,6 +378,27 @@ const outAfter = (frames: Shown[], from: Place, metres: number) => {
   return out < 0 ? Number.POSITIVE_INFINITY : out * FRAME - 1;
 };
 
+test('a long friend who fills the gap between two trunks is got through by pushing on', () => {
+  const { middle, way } = narrows();
+  const turn = Math.atan2(way.x, way.z);
+  const friend = child(at(middle.x, middle.z, turn + Math.PI / 2), stand, ribbon);
+  const from = at(middle.x - way.x * 2.5, middle.z - way.z * 2.5, turn);
+  const [frames = []] = playing(
+    [
+      child(
+        from,
+        later(() => ({ ...way, run: false })),
+      ),
+      friend,
+    ],
+    good,
+    8,
+  );
+  const held = frames.findIndex(({ isThrough }) => isThrough);
+  expect(held * FRAME - 1).toBeGreaterThan(1.5);
+  expect(outAfter(frames, from, 5)).toBeLessThan(6);
+});
+
 describe.each(links)('over a %s link, a child who', (_, link) => {
   test.each(ways)('%s gets out of any ring of friends, and none of them is moved', (_, push) => {
     for (const [many, metres] of [
@@ -409,11 +430,27 @@ describe.each(links)('over a %s link, a child who', (_, link) => {
   });
 
   test.each(ways)('%s in the open is never let through friends who leave room', (_, push) => {
-    const others = [at(2, 24.9, 1), at(4.6, 23, 0), at(-0.2, 26.5, 2), at(1.5, 28, 0.5)];
-    for (const from of [at(2, 24), at(2.6, 22.5), at(1.2, 25.5)]) {
-      const friends = others.map((place) => child(place, stand));
-      const [frames = []] = playing([child(from, later(push)), ...friends], link, 9);
+    for (const from of openPlaces) {
+      const [frames = []] = playing([child(from, later(push)), ...roomy()], link, 9);
       expect(frames.some(({ isThrough }) => isThrough)).toBe(false);
     }
   });
+});
+
+const openPlaces = [at(2, 24), at(2.6, 22.5), at(1.2, 25.5)];
+/** Friends who stand about, with room between them. */
+const roomy = () =>
+  [at(2, 24.9, 1), at(4.6, 23, 0), at(-1.2, 27.2, 2), at(2.5, 28.5, 0.5)].map((place) =>
+    child(place, stand),
+  );
+
+test('these friends do leave room: whoever goes one way gets round them', () => {
+  for (const from of openPlaces)
+    for (let i = 0; i < 8; i++) {
+      const [x, z] = [Math.sin((i * Math.PI) / 4), Math.cos((i * Math.PI) / 4)];
+      const push = later(() => ({ x, z, run: false }));
+      const [frames = []] = playing([child(from, push), ...roomy()], good, 6);
+      expect(outAfter(frames, from, 5)).toBeLessThan(4);
+      expect(frames.some(({ isThrough }) => isThrough)).toBe(false);
+    }
 });

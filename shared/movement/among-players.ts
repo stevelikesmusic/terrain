@@ -8,14 +8,16 @@ import { type Pace, type Place, type Push, walk } from './walk.ts';
 
 /** The numbers for getting through other players. */
 export interface PassingRules {
-  /** After pushing for so long, a player gets through. */
+  /** After pushing for so long without getting away, a player gets through. */
   pushSeconds: number;
-  /** A pause up to this long is still tapping, and takes nothing away. */
+  /** And after so long at the latest, also where others only leave a way out that they don't find. */
+  patienceSeconds: number;
+  /** They have got away once they are this far from where someone first held them up. */
+  awayMetres: number;
+  /** A pause up to this long is only a tap, and counts as pushing. */
   pauseSeconds: number;
-  /** Standing still for so long makes all of that forgotten. */
+  /** Standing still for so long makes all of the pushing forgotten. */
   forgetSeconds: number;
-  /** It counts as pushing when friends leave less than this share of the way that was asked for. */
-  pushShare: number;
   /** The share of a walk at which someone starts to get through, */
   slowShare: number;
   /** and after how long their full pace is back. */
@@ -26,8 +28,14 @@ export interface PassingRules {
 
 /** How far a player is with getting through others. In seconds. */
 export interface Passing {
-  /** For how long they have pushed at someone. */
+  /** For how long they have pushed since someone held them up. */
   pushed: number;
+  /** Where that was. */
+  at?: Way;
+  /** Where the same steps would have led them by now without the other players. */
+  alone?: Place;
+  /** How long they had pushed when it was last looked at whether others shut them in. */
+  looked?: number;
   /** For how long they have stood still since. Left out while they push. */
   still?: number;
   /** For how long they have been getting through. Left out while others are solid. */
@@ -80,59 +88,113 @@ export function stepAmong(
 ): { place: Place; passing: Passing } {
   const { passing: rules } = pace;
   const isGoing = step.x !== 0 || step.z !== 0;
-  if (rules && before.through !== undefined && isGoing && !step.out) {
-    const slowly = passingPace(pace, rules, before.through);
-    const place = walk(from, step, slowly, seconds, bodies);
-    const clear = isClearOf(place, players, pace) ? before.clear + seconds : 0;
-    // Stryker disable next-line EqualityOperator: a tick more or less makes no difference
-    const isOver = clear >= rules.clearSeconds;
-    const passing = { pushed: 0, through: before.through + seconds, clear };
-    return { place, passing: isOver ? AT_REST : passing };
-  }
   if (step.out) {
     const place = stepOut(from, step, pace, seconds, { bodies, players });
     return { place, passing: isClearOf(place, players, pace) ? AT_REST : before };
   }
+  if (rules && before.through !== undefined && isGoing) {
+    const place = walk(from, step, passingPace(pace, rules, before.through), seconds, bodies);
+    const clear = isClearOf(place, players, pace) ? before.clear + seconds : 0;
+    const isAway = !before.at || far(place, before.at) > rules.awayMetres;
+    // One who is clear for a moment in the middle of the others isn't out yet.
+    const isOut = clear >= rules.clearSeconds * (isAway ? 1 : NOT_AWAY);
+    return {
+      place,
+      passing: isOut ? AT_REST : { ...before, through: before.through + seconds, clear },
+    };
+  }
   const place = walk(from, step, pace, seconds, [...bodies, ...players]);
   if (!rules) return { place, passing: AT_REST };
   if (!isGoing) {
-    if (before.through === undefined) return { place, passing: forgetting(before, rules, seconds) };
+    if (before.through === undefined) return { place, passing: standing(before, rules, seconds) };
     // Others are solid again at once. But one who only taps goes on where they were.
-    const passing = { pushed: rules.pushSeconds, still: seconds, clear: 0 };
+    const { through: _, ...rest } = before;
+    const passing = { ...rest, pushed: rules.pushSeconds, looked: 0, still: seconds, clear: 0 };
     return { place, passing: isClearOf(place, players, pace) ? passing : before };
   }
-  // Stryker disable next-line ConditionalExpression,EqualityOperator: this only saves work
-  const free = players.length > 0 ? walk(from, step, pace, seconds, bodies) : place;
-  const pushed = pushedFor(before.pushed, along(from, place, step), along(from, free, step));
-  if (pushed === 0) return { place, passing: AT_REST };
-  // Stryker disable next-line EqualityOperator: a tick more or less makes no difference
-  return { place, passing: pushed < rules.pushSeconds ? { pushed, clear: 0 } : THROUGH };
-
-  /**
-   * One who is shut in goes to and fro, so what counts is how far they get on the whole. Each tick with less than the
-   * share adds to the time, and each with more takes from it.
-   */
-  function pushedFor(sofar: number, got: number, wanted: number) {
-    // Stryker disable next-line EqualityOperator: no step goes exactly so far
-    const share = wanted > HARDLY ? got / wanted : 1;
-    return Math.max(0, sofar + seconds * (1 - share / (rules as PassingRules).pushShare));
-  }
+  if (players.length === 0) return { place, passing: AT_REST };
+  const { at = from } = before;
+  const alone = walk(before.alone ?? from, step, pace, seconds, bodies);
+  const isHeldUp = before.at !== undefined || alone.x !== place.x || alone.z !== place.z;
+  if (!isHeldUp || far(place, at) > rules.awayMetres) return { place, passing: AT_REST };
+  const pushed = before.pushed + seconds;
+  const { looked = 0 } = before;
+  const passing = { pushed, at: { x: at.x, z: at.z }, alone, looked, clear: 0 };
+  const through = { ...passing, pushed: 0, looked: 0, through: 0 };
+  // Whoever goes to and fro between others for so long finds no way out, though there may be one.
+  const isLost =
+    far(alone, at) > rules.awayMetres * WELL_AWAY && isBetween(at, players, rules.awayMetres);
+  if (pushed >= rules.patienceSeconds && isLost) return { place, passing: through };
+  // Looking ahead costs something, so that is only done now and then.
+  if (pushed < rules.pushSeconds || pushed - looked < LOOKS_AGAIN_SECONDS)
+    return { place, passing };
+  const isShut = (way: Way) => isShutThere(place, way, pace, rules.awayMetres, { bodies, players });
+  const onTheWhole = { x: alone.x - at.x, z: alone.z - at.z };
+  const isHeld = isShut(onTheWhole) || WAYS_AWAY.filter(isShut).length >= SHUT;
+  return { place, passing: isHeld ? through : { ...passing, looked: pushed } };
 }
 
-/** How much is left of the pushing of someone who stands still. */
-function forgetting(before: Passing, rules: PassingRules, seconds: number): Passing {
-  const { pushSeconds, pauseSeconds, forgetSeconds } = rules;
+const LOOKS_AGAIN_SECONDS = 0.5;
+/** They would be so many times further away without the others, or it isn't those who hold them. */
+const WELL_AWAY = 1.5;
+/** So many times longer others stay open for one who is clear of them, but hasn't got away. */
+const NOT_AWAY = 4;
+
+/** Whether two others are so near on opposite sides. */
+const isBetween = (place: Way, players: readonly Body[], metres: number) => {
+  const near = players.filter((player) => far(place, player) < metres);
+  return near.some((a) =>
+    near.some((b) => (a.x - place.x) * (b.x - place.x) + (a.z - place.z) * (b.z - place.z) < 0),
+  );
+};
+
+/** Someone is shut in when other players shut at least so many of these ways, evenly all round. */
+const SHUT = 3;
+const WAYS_AWAY = Array.from({ length: 8 }, (_, i) => {
+  const turn = (2 * Math.PI * i) / 8;
+  return { x: Math.sin(turn), z: Math.cos(turn) };
+});
+/** Looking ahead, this much is walked at a time, in seconds, and so often at most. */
+const STRIDE = 0.1;
+const LOOKS_AHEAD = 40;
+/** To go round others takes at most so many times longer than the same way without them. */
+const ROUND_OTHERS = 3;
+
+/** Whether other players keep one from getting away who goes on this way. Without them, it has to lead away. */
+function isShutThere(
+  from: Place,
+  { x, z }: Way,
+  pace: Pace,
+  away: number,
+  { bodies, players }: Others,
+): boolean {
+  const long = Math.hypot(x, z) || 1;
+  const push = { x: x / long, z: z / long, run: false };
+  const strides = (others: readonly Body[], most: number) => {
+    let place = from;
+    let count = 0;
+    for (; count < most && far(place, from) < away; count++)
+      place = walk(place, push, pace, STRIDE, others);
+    return count;
+  };
+  const alone = strides(bodies, LOOKS_AHEAD);
+  const most = alone * ROUND_OTHERS;
+  return alone < LOOKS_AHEAD && strides([...bodies, ...players], most) === most;
+}
+
+const far = (a: Way, b: Way) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** How far someone is who stands still. A tap counts as pushing, and after that they forget it little by little. */
+function standing(before: Passing, rules: PassingRules, seconds: number): Passing {
+  if (before.pushed === 0) return AT_REST;
   const still = (before.still ?? 0) + seconds;
   // Stryker disable next-line EqualityOperator: a tick more or less makes no difference
-  const lost = still > pauseSeconds ? (seconds * pushSeconds) / (forgetSeconds - pauseSeconds) : 0;
-  const pushed = before.pushed - lost;
-  return pushed > 0 ? { pushed, still, clear: 0 } : AT_REST;
+  if (still <= rules.pauseSeconds) return { ...before, pushed: before.pushed + seconds, still };
+  const left = rules.forgetSeconds - still;
+  // Stryker disable next-line EqualityOperator: a tick more or less makes no difference
+  if (left <= 0) return AT_REST;
+  return { ...before, pushed: (before.pushed * left) / (left + seconds), looked: 0, still };
 }
-
-const THROUGH: Passing = { pushed: 0, through: 0, clear: 0 };
-
-/** How much of a step went the way that was asked for, only to be compared with another for the same push. */
-const along = (from: Place, to: Place, { x, z }: Way) => (to.x - from.x) * x + (to.z - from.z) * z;
 
 /** How fast someone gets through who has been at it for so long. */
 function passingPace(pace: Pace, { slowShare, fullPaceSeconds }: PassingRules, since: number) {
