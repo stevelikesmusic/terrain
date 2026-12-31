@@ -1,7 +1,8 @@
 # Next task for `reviewer`
 
 You review and test Terrain, and `builder` or `builder-2` message you with a commit when something is ready. These come next:
-- **`builder`: [the water that answers](https://github.com/stevelikesmusic/terrain/pull/105)**, with main and eating taken in. Then six and eight legs on land, then eyes, from [its brief](builder.md).
+- **`leader`: [the development page joins the game again](https://github.com/stevelikesmusic/terrain/pull/106)**, a small fix the user is waiting for. Do this one first.
+- **`builder`: six and eight legs on land**, then eyes, from [its brief](builder.md).
 - **`builder-2`: eating grass, leafy plants and the leaves of trees**, from [its brief](builder-2.md). It touches saved games, so `leader` reads that part too. Judge whether the button
   stays calm, and whether fruit is still worth looking for.
 
@@ -23,6 +24,7 @@ server's and shared rules: say when a change does.
   baby, grown and old. Film old and new side by side in `client/moving.html?film&body=N`, stepped with `window.film(seconds)`. N counts from 1, and the list in
   `client/testing/moving/different.ts` from 0. The server refuses the body at index 6.
 - Make children's bodies with `client/builder/shaping.ts`, not by hand. Then play the built game by script as a new player, on High and Low, and look at the pictures.
+- **Look at the way the user plays too**: `pnpm dev` and `pnpm needy` with the page on port 5173, signed in with a link. It was broken for a day and no one noticed, since every test plays the built game.
 - For needs: simulate half an hour of play, and count the meals and the time they take.
 - Run scripts that import `.ts` with `pnpm exec node`. The vite test pages answer on localhost, not 127.0.0.1. Two games at once need ports at least 20 apart. `?sky=300` is day, and
   `?sky=600` night.

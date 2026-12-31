@@ -1,7 +1,8 @@
 # Next task for `builder`: six and eight legs on land, then eyes, then hatching and growing up in the valley
 
 You make the creatures of Terrain. Swimming is done: [four ways to swim](https://github.com/stevelikesmusic/terrain/pull/103) and
-[water that answers](https://github.com/stevelikesmusic/terrain/pull/105). Your handoff is in the comments of 105: read it first.
+[water that answers](https://github.com/stevelikesmusic/terrain/pull/105). Your handoff is
+[in the comments of 105](https://github.com/stevelikesmusic/terrain/pull/105#issuecomment-8247892395): read it first.
 
 **Why:** a child should see their own creature hatch from an egg, be small in a big valley, and watch it grow. This begins "First life" (J2) in the
 [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). Two steps come before it, since the user is playing with these now.

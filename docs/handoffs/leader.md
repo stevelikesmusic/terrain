@@ -15,7 +15,10 @@ repository. GitHub has the current state of every pull request, and the
 ## Under way
 - **[104](https://github.com/stevelikesmusic/terrain/pull/104), hunger and eating**, is merged, with [101](https://github.com/stevelikesmusic/terrain/pull/101) in it. The user is asked in the hub to try it.
   `builder-2` is ready to be cleared, and starts on grass and leaves from `docs/next/builder-2.md`. It tells `leader` its plan for what is saved first.
-- **[105](https://github.com/stevelikesmusic/terrain/pull/105), the water that answers**: with `reviewer`. `builder` takes main into it because of 104. After it: handoff, clear, then six and eight legs on land.
+- **[105](https://github.com/stevelikesmusic/terrain/pull/105), the water that answers**, is merged. The user judges the legs at night (paler and pinker than the body) and the small drops. `builder` is ready to be
+  cleared, and starts on six and eight legs on land.
+- **[106](https://github.com/stevelikesmusic/terrain/pull/106), the development page joins the game again**: `leader`'s own fix, for `reviewer`. On port 5173 the page could not join since December 30, and opened itself
+  again and again when not signed in. Steps for the user: `pnpm build`, then `pnpm needy` or `pnpm dev`, and the link exactly as `pnpm invite` prints it, on port 3000. Without the build, 3000 shows an old version.
 - **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**, is merged. The user is asked in the hub about the surge and the tall dog paddle. `builder` is on the water that
   answers, legs that show first, then six and eight legs on land.
 - [102](https://github.com/stevelikesmusic/terrain/pull/102), hopping and galloping: the user tried it and said "All good".
@@ -31,7 +34,7 @@ repository. GitHub has the current state of every pull request, and the
 ## Owed
 - **Speed tests**, when the user says that the Mac is free (about 15 minutes, game closed, on power, all sessions quiet): 75 at fixed places, slow frames on High, a herd at
   speed; 76, 78, 82 on Low, and 87; swimming; zoomed out on Low (99); drinking; the builder's drawing while shaping (100);
-  the wake and the creature that is drawn twice in the water, on Low (branch `water-answers`).
+  the wake and the creature that is drawn twice in the water, on Low (105).
 - The browser test in which the server crashes and comes back (`e2e/together.spec.ts`) fails now and then on a busy machine: about 1 in 20 with 104, 3 in 40 on main. In the failure looked into, both
   players came back, but Fern walked out of Moss's 300 px window between two looks. Make it steady in a small pull request of its own, never by running it again.
 - A second round on collisions, which the user wants to hear about before it starts: tails that go through trunks and saplings, and legless creatures that sink into animals on a slow link.
