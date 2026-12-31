@@ -17,6 +17,13 @@ export interface Swimmer {
   pair: number;
   pairs: number;
   side: 'left' | 'right';
+  /**
+   * How freely the legs of its body can stroke, from 1 to 0 for legs so close together that they have to move as one. A
+   * way to swim has to keep them clear of each other at 0.
+   */
+  free: number;
+  /** How far the body bulges out beside this leg, further than its hip, in leg lengths. */
+  beside: number;
 }
 
 /** How a leg is held in the water. */

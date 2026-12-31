@@ -10,17 +10,18 @@ import { buildOf } from './gaits/build.ts';
 import type { Gait } from './gaits/gait.ts';
 import { runOf } from './gaits/gaits.ts';
 import { Going } from './going.ts';
-import { bent, jointsOf, type Leg, reach, STRAIGHT, type Under } from './leg.ts';
-import { OwnSpace } from './own-space.ts';
 import { Head } from './head.ts';
+import { bent, jointsOf, type Leg, reach, STRAIGHT, type Under } from './leg.ts';
 import { type Mind, turnTo } from './mind.ts';
 import { damp, mix, smooth, soft, wrap } from './numbers.ts';
+import { OwnSpace } from './own-space.ts';
 import { at, carried, type Pose, pieceAt, posed, type Rest, restOf, type Turn } from './posing.ts';
 import { neckOf, noseOver, reachDown } from './reach-down.ts';
 import { type Bender, benderFor } from './round-trunks.ts';
 import { Slither } from './slither.ts';
 import type { StandingBody } from './standing.ts';
-import { Swimming, type Water } from './swims/swimming.ts';
+import type { Water } from './swims/strokes.ts';
+import { Swimming } from './swims/swimming.ts';
 import { Tail } from './tail.ts';
 
 /**
@@ -295,6 +296,7 @@ export class Stroll {
   #tick(life: Life, seconds: number, place: Place, groundAt: GroundAt) {
     const { going, treads, back, feet, slither, head, tail } = life;
     this.#tread(life, seconds, place, groundAt);
+    const { yaw } = going;
     going.go(seconds, place);
     life.seconds += seconds;
     const natural = Math.sqrt(9.81 * (this.#legLength || 0.4));
@@ -325,7 +327,7 @@ export class Stroll {
       tail.go(seconds, this.#tailRoot(life, pose.turns), moving);
     }
     slither?.go(seconds, going);
-    life.swimming.go(seconds, going.speed, going.yawRate);
+    life.swimming.go(seconds, going.speed, (going.yaw - yaw) / seconds);
     const { eats, droops, watches } = this.#mind;
     head.go(seconds, going, moving, jolt, {
       eats,

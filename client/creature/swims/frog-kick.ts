@@ -1,5 +1,6 @@
 import { mix, smooth } from '../numbers.ts';
-import type { Limb, Way } from './way.ts';
+import { folded } from './folded.ts';
+import type { Way } from './way.ts';
 
 /** Rear legs this much longer than the front ones do all the work. */
 const LONG_REAR = 1.4;
@@ -7,11 +8,6 @@ const LONG_REAR = 1.4;
 const KICKS = 0.2;
 const GLIDES_UNTIL = 0.65;
 
-const CHEST: Limb = {
-  foot: { x: 0.05, y: -0.3, z: -0.45 },
-  knee: { x: 0.8, y: 0, z: 0 },
-  toes: 1.8,
-};
 /** Where a foot is drawn up, where it sweeps out, and where it trails. */
 const DRAWN = { x: 0.3, y: -0.3, z: -0.02 };
 const OUT = { x: 1.35, y: -0.15, z: -0.4 };
@@ -23,8 +19,9 @@ export const frogKick: Way = {
   often: 1,
   clock: (_, strokes) => strokes,
   pushes: KICKS,
-  limb({ pair }, now) {
-    if (pair > 0) return CHEST;
+  limb(leg, now) {
+    // Against the chest and the belly, below the ones that kick.
+    if (leg.pair > 0) return folded(leg, 2);
     const isKicking = now < KICKS;
     const kicked = isKicking ? smooth(0, KICKS, now) : 1 - smooth(GLIDES_UNTIL, 1, now);
     // Out in an arc, but straight back up between the knees.
@@ -33,7 +30,7 @@ export const frogKick: Way = {
       mix(DRAWN[of], TRAILS[of], kicked) + arc * (OUT[of] - (DRAWN[of] + TRAILS[of]) / 2);
     return {
       foot: { x: along('x'), y: along('y'), z: along('z') },
-      knee: { x: 2.5, y: 0.4, z: 1 },
+      knee: { x: 2.5, y: 0.4, z: leg.free },
       toes: mix(1.2, 2.8, kicked),
     };
   },

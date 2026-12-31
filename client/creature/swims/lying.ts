@@ -21,9 +21,20 @@ export class Lying {
     this.#slope = Math.atan2(middle.y - rump.y, middle.z - rump.z);
   }
 
+  /** Where a place on the resting body is once it lies in the water. */
+  place(place: Point, nose: number): Point {
+    const middle = at(this.#rest.trunk, this.#rest.middle);
+    return add(middle, turned(add(place, middle, -1), { yaw: 0, pitch: this.#pitch(nose) }));
+  }
+
+  /** How far it turns to lie down. */
+  #pitch(nose: number) {
+    return clamp(nose - this.#slope, -MOST, MOST);
+  }
+
   /** Turns the whole body about its middle, so much of the way from how it stands. */
   down(pose: Pose, nose: number, amount: number): Pose {
-    const pitch = clamp(nose - this.#slope, -MOST, MOST) * amount;
+    const pitch = this.#pitch(nose) * amount;
     const middle = at(pose.trunk, this.#rest.middle);
     const lay = (joint: Point) => add(middle, turned(add(joint, middle, -1), { yaw: 0, pitch }));
     const trunk = pose.trunk.map(lay);

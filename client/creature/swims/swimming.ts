@@ -3,23 +3,15 @@ import type { Leg } from '../leg.ts';
 import { damp, mix, smooth } from '../numbers.ts';
 import { at, type Pose, type Rest, turned } from '../posing.ts';
 import { Lying } from './lying.ts';
-import { type Held, Strokes, widthOf } from './strokes.ts';
+import { type Held, Strokes, type Water } from './strokes.ts';
 import { Wave } from './wave.ts';
 
 /** It swims with all it has from this speed on, in metres a second. */
 const FULL_SPEED = 2;
 /** How eagerly its effort follows its speed. In a turn straight round, the speed goes through nothing for a moment. */
-const EAGER = 3;
+const EAGER = 6;
 /** How far a body one metre long goes up and down as it floats, in metres, and how often in a second. */
 const BOBS = { metres: 0.018, often: 0.28 };
-
-/** The water where a body is now. */
-export interface Water {
-  /** How far it carries the body, from 0 to 1. */
-  afloat: number;
-  /** The height of the surface in the creature's own space. */
-  surface: number;
-}
 
 /** What a body does in the water: how it strokes, waves, bobs and holds up its head. On land it changes nothing. */
 export class Swimming {
@@ -32,6 +24,8 @@ export class Swimming {
   readonly #strokes: Strokes | undefined;
   readonly #lively: number;
   readonly #bob: number;
+  /** Followed in two steps, so that it never begins to change with a jerk. */
+  #wish = 0;
   #effort = 0;
   #waves = 0;
   #bobs = 0;
@@ -46,7 +40,11 @@ export class Swimming {
     this.#lying = new Lying(rest);
     this.#winds = how.winds;
     if (how.legs.length > 0)
-      this.#strokes = new Strokes(how.legs, { wide: widthOf(rest.volumes), tail: rest.tailLong });
+      this.#strokes = new Strokes(how.legs, {
+        back: rest.volumes.filter(({ of }) => of === 'trunk'),
+        tail: rest.tailLong,
+        lay: (hip, nose) => this.#lying.place(hip, nose),
+      });
     const long = at(rest.trunk, rest.trunk.length - 1).z - at(rest.trunk, 0).z;
     this.#lively = how.lively;
     this.#bob = BOBS.metres * Math.sqrt(Math.max(0.1, long)) * how.lively;
@@ -54,7 +52,8 @@ export class Swimming {
 
   /** Lets a short time pass at this speed, turning to its left by so much a second. */
   go(seconds: number, speed: number, turning: number) {
-    this.#effort = damp(this.#effort, smooth(0, FULL_SPEED, speed), EAGER, seconds);
+    this.#wish = damp(this.#wish, smooth(0, FULL_SPEED, speed), EAGER, seconds);
+    this.#effort = damp(this.#effort, this.#wish, EAGER, seconds);
     this.#strokes?.go(seconds, { effort: this.#effort, speed, turning });
     this.#waves += this.#wave.oftenAt(speed) * seconds;
     this.#bobs += BOBS.often * seconds;
@@ -89,9 +88,9 @@ export class Swimming {
   }
 
   /** How a leg is held whose ankle would be here on land, and which hangs from this hip. */
-  hold(leg: Leg, hip: Point, onLand: Point, { afloat }: Water): Held {
+  hold(leg: Leg, hip: Point, onLand: Point, water: Water): Held {
     return (
-      this.#strokes?.hold(leg, hip, onLand, { afloat, effort: this.#effort }) ?? {
+      this.#strokes?.hold(leg, hip, onLand, { ...water, effort: this.#effort }) ?? {
         at: onLand,
         bend: leg.bend,
         toes: 0,
