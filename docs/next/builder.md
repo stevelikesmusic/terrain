@@ -1,4 +1,4 @@
-# Next task for `builder`: skins as rich as in the demo, then eyes that are alive, then fur
+# Next task for `builder`: skins as rich as in the demo, then eyes and mouths that are alive, then fur
 
 You make the creatures of Terrain. Players see each other's creatures ([108](https://github.com/stevelikesmusic/terrain/pull/108)) and are solid for each other
 ([109](https://github.com/stevelikesmusic/terrain/pull/109)). Your handoff is in the comments of 109: read it first. If 109 isn't merged yet, ask `leader` before you start.
@@ -10,7 +10,7 @@ The repository is at `~/dev/terrain` (never work or switch branches there). Make
 
 **Decided by the user on December 31, 2026**, after the first pictures: the first creature gets the skin "Sunset" (orange with berry-red spots). And: "We should be able to pick different skin types: scales, fur
 (different lengths, curly, straight), colors, patterns, etc. I don't want canned skins. The builder is where we can customize everything. When coloring, we should be able to select all parts, body, head, legs, belly,
-tail, etc." So there are no ready-made skins to pick. The order is now: skins, the saved format for all these choices, eyes, fur.
+tail, etc." So there are no ready-made skins to pick. The order is now: skins, the saved format for all these choices, eyes, mouths, fur.
 
 ## What is there now
 - **The demo** is `client/look-creature/`. `skin.ts` paints one creature: scales from one small picture laid on from three sides, a dark saddle, warm flanks, a pale belly, spots with rings, a glowing heart, light
@@ -77,7 +77,20 @@ Design.covering: { type, thickness, curl }   // curl 0 is straight, 100 is curly
   Its field in the format comes with pull request 2.
 - Friends see it too: what is sent about a player stays what anyone can see it do (`Doing` in `shared/protocol/messages.ts`). Never how hungry or thirsty it is.
 
-## Pull request 4: fur
+## Pull request 4: mouths that open
+The user on December 31, 2026: "We have prior art with the mouth from the demo as well. Though we only have herbivores at the moment, so the teeth should reflect that diet." And earlier: "We'll want to eventually have
+mouths that can animate drinking and eating."
+- **Like the demo's**: a jaw on a hinge, a dark red inside, a tongue and teeth. See `BONE.jaw` and `JAW_OPEN` in `client/look-creature/body.ts` and `motion.ts`, and the colors in `skin.ts`. Today a mouth is a thin, dark
+  line (`drawSmile` in `client/creature/face-shape.ts`). The demo's is made for one fixed head: this one has to fit every head and size of mouth a child can make, at every age.
+- **Teeth fit what a creature eats.** Everything in the game eats plants for now, animals too, so all teeth are flat, broad and blunt, for biting off and grinding leaves. No fangs. Let the shape of the teeth follow from
+  one small rule, so that other diets can get theirs later, but don't build those now. The first creature is an omnivore in its design: it gets flat teeth too.
+- **It moves with what the creature does**: it bites and chews leaves, grass and fruit, laps or sips water, and pants a little after a run, as in the demo. At rest it is closed and friendly. Friends see it too, from
+  what is sent already (`Doing`).
+- The mouth meets what it eats: `builder-2` brings it to the leaves ([its brief](builder-2.md)). Build on that, and ask it before you change `mouth-reach.ts`.
+- Show `leader` a short film early, with the demo beside it: the first creature, one with a long head and a legless one, eating, drinking and resting, from the front and the side.
+- No change to the saved format. If you find that you need one, say so before pull request 2 is built.
+
+## Pull request 5: fur
 - Short to long, straight and curly, in all colors and patterns, on every body, at a cost that Low can carry. Show `leader` pictures of two or three ways to draw it before you choose one.
 
 ## Checks

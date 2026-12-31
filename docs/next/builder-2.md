@@ -15,6 +15,7 @@ sapling. The neck of "Strider" even bends backwards over its back. The numbers a
 - The share of trees reached stays about as in 110, and the button must stay easy to get: a child who walks up to a plant finds it without searching. Drinking, fruit and grass stay as they are.
 - Friends see the same. Check the first creature, the tall one, "Strider", two legs, eight legs and a legless one, as baby and grown, from the side, on High and Low.
 - `builder` works on skins in `client/creature/`. `mouth-reach.ts`, `strolling.ts` and `doing.ts` there are yours for this pull request. Ask before you change others there.
+- `builder` later makes mouths that open and chew, as in the demo. This pull request only brings the closed mouth to the right place, so leave how it looks alone.
 - Show `leader` pictures from the side early: a tall creature at a branch and at a sapling, before and after.
 
 ## Pull request 2: no huge crystals past the edge

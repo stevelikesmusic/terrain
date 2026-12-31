@@ -19,7 +19,7 @@ repository. GitHub has the current state of every pull request, and the
   and decided on December 31:
   - The first creature gets "Sunset", orange with berry-red spots.
   - No ready-made skins. Everything is chosen in the creature builder: skin, scales or fur (lengths, curly, straight), patterns, and a color for each part (body, head, legs, belly, tail and so on).
-  - `leader` then set the order: skins, the saved format for all of these at once (with the color of the eyes), eyes, fur. `builder` sends `leader` the proposed fields first. Read that pull request yourself: it touches saved games.
+  - `leader` then set the order: skins, the saved format for all of these at once (with the color of the eyes), eyes, mouths, fur. `builder` sends `leader` the proposed fields first. Read that pull request yourself: it touches saved games.
   - `leader` agreed to the proposed format: a coat (color, accent, pattern, size) for the body, the belly and each part, the color of the iris, and curl. Fur length is `covering.thickness`, so longer fur is warmer.
   - **Asked of the user in the hub, not answered yet:** may each part have its own covering (skin, scales, fur), or is it one for the whole creature? `leader` advised each part, with the biology counting only the body's.
     `builder` waits for this answer before it builds the format.
@@ -32,11 +32,11 @@ repository. GitHub has the current state of every pull request, and the
 - The user tried eating leaves (107), and playing together with solid players (108, 109): all good. Tails that block and creatures that bump off one another come [later](../next/later-collisions.md).
 
 ## Next, in this order
-- `builder`: **[skins, the format for all choices, eyes that also show age, and fur](../next/builder.md)**. Then [six and eight legs on land, hatching and growing up](../next/later-legs-and-hatching.md). The user sees an early film of each. Then the rest of J2: growing old, a gentle
+- `builder`: **[skins, the format for all choices, eyes that also show age, mouths that open with teeth for eating plants, and fur](../next/builder.md)**. Then [six and eight legs on land, hatching and growing up](../next/later-legs-and-hatching.md). The user sees an early film of each. Then the rest of J2: growing old, a gentle
   goodbye, nests and the next generation.
 - `builder-2`: [a mouth that gets to the leaves, and the edge](../next/builder-2.md), then **a creature builder in stages**, so that shape, skin, colors and eyes don't clutter each other
   (the user sees a sketch first). Then a first dive (for creatures that breathe air, with the lungs and heart from the biology rules), a gentle river current, and the rest of B3.
-- **Later, asked for by the user on December 31**: mouths that move while eating and drinking; better water effects overall, with research first ("but not just yet"). Hunger and thirst must stay easy to set: the numbers are in
+- **Later, asked for by the user on December 31**: better water effects overall, with research first ("but not just yet"). Hunger and thirst must stay easy to set: the numbers are in
   `shared/tuning/tuning.json` under `eating`, `drinking`, `reserves` and `foodWorth`. A short guide to the few that matter most is owed.
 - The user's Pixel 6: Low looks good and is needed. High runs at 8 to 16 frames a second while moving. The admin page and the QR code worked very well.
 - To plan with the user, each as a task of its own: arms for two-legged creatures; a display of how the creature is doing, and tapping a plant or an animal to see what it is.
