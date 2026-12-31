@@ -16,7 +16,7 @@ import { Head } from './head.ts';
 import { type Mind, turnTo } from './mind.ts';
 import { damp, mix, smooth, soft, wrap } from './numbers.ts';
 import { at, carried, type Pose, pieceAt, posed, type Rest, restOf, type Turn } from './posing.ts';
-import { neckOf, noseOver, reachDown } from './reach-down.ts';
+import { neckOf, noseOver, type Reach, reachMouth } from './mouth-reach.ts';
 import { type Bender, benderFor } from './round-trunks.ts';
 import { Slither } from './slither.ts';
 import type { StandingBody } from './standing.ts';
@@ -43,6 +43,8 @@ const FAR_METRES = 2;
 const LONGEST_TICK = 1 / 120;
 /** How quickly a body that sank to reach its feet comes up again, for each second. */
 const COMES_UP = 6;
+/** What is eaten is another when its height differs by this much, in metres. */
+const ANOTHER = 0.02;
 /** How far above the ground it stays when it sinks, in metres. */
 const CLEAR = 0.02;
 /** How far a standing body leans to each side when its legs let it, as a share of their length. */
@@ -125,6 +127,8 @@ export class Stroll {
   #last: Place | undefined;
   #life: Life | undefined;
   #mind: Mind = {};
+  /** How it holds itself to eat what is this high. */
+  #eating: { height: number; reach: Reach } | undefined;
 
   constructor(
     body: StandingBody,
@@ -180,6 +184,7 @@ export class Stroll {
     const lengths = this.#legs.filter(({ pair }) => pair >= 0).map(({ long }) => long);
     this.#legLength = lengths.length > 0 ? Math.min(...lengths) : 0;
     this.#life = undefined;
+    this.#eating = undefined;
   }
 
   /** Lets time pass, in which it came here with this in mind. */
@@ -245,12 +250,7 @@ export class Stroll {
       hips: this.#walking.map(({ hip }) => hip),
       round: benderFor(rest, isCarried),
       tail: new Tail(rest, going.yaw, lively * amounts.tail.value),
-      head: new Head(
-        rest,
-        this.#random,
-        amounts.head.value * (this.#calm ? CALM.head : 1),
-        this.#down(back),
-      ),
+      head: new Head(rest, this.#random, amounts.head.value * (this.#calm ? CALM.head : 1)),
       seconds: 0,
       breaths: 0,
       effort: 0,
@@ -259,14 +259,22 @@ export class Stroll {
     };
   }
 
-  /** How it bends down to eat. */
-  #down(back: Back | undefined) {
+  /** How it holds itself to eat. Finding that takes a while, so it is kept until what it eats is another. */
+  #toEat({ back }: Life, groundAt: GroundAt): Reach {
+    const { food } = this.#mind;
+    const height = food ? this.#space.place(food, food.up, groundAt).y : 0;
+    if (this.#eating && Math.abs(this.#eating.height - height) < ANOTHER) return this.#eating.reach;
     const rest = this.#rest;
-    return reachDown(rest, ({ neck, head, bow }) => {
-      // A back that nothing has moved yet is at rest, but for its neck.
-      const end = back?.pose({ yaw: 0, pitch: neck }, bow).trunk.at(-1)?.y ?? neckOf(rest);
-      return noseOver(rest, end, head);
-    });
+    const reach = reachMouth(
+      rest,
+      ({ neck, head, bow }) => {
+        const end = back?.pose({ yaw: 0, pitch: neck }, bow).trunk.at(-1)?.y ?? neckOf(rest);
+        return noseOver(rest, end, head);
+      },
+      height,
+    );
+    this.#eating = { height, reach };
+    return reach;
   }
 
   /**
@@ -326,7 +334,7 @@ export class Stroll {
     life.swimming.go(seconds, going.speed);
     const { eats, droops, watches } = this.#mind;
     head.go(seconds, going, moving, jolt, {
-      eats,
+      eats: eats ? this.#toEat(life, groundAt) : undefined,
       droops,
       watches: watches && turnTo(watches, going, neckOf(this.#rest), groundAt),
     });

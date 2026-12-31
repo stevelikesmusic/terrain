@@ -10,6 +10,7 @@ import { needsView } from './needs/needs-view.ts';
 import { openAgainButton, tell } from './ui/message.ts';
 import type { Capsules } from './view/capsules.ts';
 import { type CameraPlace, FollowCamera } from './view/follow-camera.ts';
+import { fruitPlace } from './world/food/fruit-place.ts';
 
 const STILL = { x: 0, z: 0, run: false };
 const START = { x: 0, z: 0, heading: 0 };
@@ -76,8 +77,10 @@ export function startWalking(
       own?.eatReach !== undefined &&
       foodInReach(you, own.eatReach, (plant) => fruitOn(plant) > 0) !== undefined;
     needs.show({ water: own?.water, food: own?.food, isNearWater, isNearFood }, own?.drinkSeconds);
-    const eats = own?.water?.drinking || own?.food?.eating !== undefined;
-    const mind = { eats, droops: own?.isWorn };
+    const eating = own?.food?.eating;
+    const eats = own?.water?.drinking || eating !== undefined;
+    const food = eating === undefined ? undefined : fruitPlace(eating, fruitOn(eating));
+    const mind = { eats, food, droops: own?.isWorn };
     creatures.show(you, company.others(now), mind);
     animals?.show(company.animals(now));
     const { from, at } = follow.behind(
