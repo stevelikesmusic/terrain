@@ -57,6 +57,9 @@ export class Stage implements ScenePart {
   /** While someone pulls, the camera stays, and this end of the body does too. */
   #held: { end: 'nose' | 'rump'; at: number } | undefined;
 
+  /** While a creature is looked at as a baby, its grown body, so that it looks as small as it is. */
+  sizedAs: readonly Volume[] | undefined;
+
   constructor(body: BodyView) {
     this.#body = body;
     this.#sun.castShadow = true;
@@ -118,7 +121,8 @@ export class Stage implements ScenePart {
 
   /** Puts the camera in its place for this frame. */
   aim(camera: PerspectiveCamera, free: Free, seconds: number) {
-    const goal = aimAt(this.#body.volumes);
+    const { z: middle } = aimAt(this.#body.volumes);
+    const goal = { ...aimAt(this.sizedAs ?? this.#body.volumes), z: middle };
     const now = this.#aim ?? goal;
     // Someone who looks closely at a part would lose it if the camera moved to fit the rest in.
     const isStill = this.#held || this.#zoomGoal.times > 1;

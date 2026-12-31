@@ -261,8 +261,9 @@ test('a player looks at their creature at each age, and shaping always changes t
   await expect(dot(page, 'Young')).toBeHidden();
   const { spine, parts } = await kept(page);
   expect(spine).toEqual(start.spine);
-  expect(parts).toEqual(expect.arrayContaining(start.parts));
-  expect(parts).toHaveLength(start.parts.length + 1);
+  // A pair of legs with its feet, as large as for a grown one, and nothing else.
+  expect(parts.slice(0, start.parts.length)).toEqual(start.parts);
+  expect(legs({ ...start, parts })).toHaveLength(legs(start).length + 1);
 });
 
 test('the dots stay on the creature when the Tab key reaches one outside the picture', async ({
