@@ -21,8 +21,7 @@ repository. GitHub has the current state of every pull request, and the
   - No ready-made skins. Everything is chosen in the creature builder: skin, scales or fur (lengths, curly, straight), patterns, and a color for each part (body, head, legs, belly, tail and so on).
   - `leader` then set the order: skins, the saved format for all of these at once (with the color of the eyes), eyes, mouths, fur. `builder` sends `leader` the proposed fields first. Read that pull request yourself: it touches saved games.
   - `leader` agreed to the proposed format: a coat (color, accent, pattern, size) for the body, the belly and each part, the color of the iris, and curl. Fur length is `covering.thickness`, so longer fur is warmer.
-  - **Asked of the user in the hub, not answered yet:** may each part have its own covering (skin, scales, fur), or is it one for the whole creature? `leader` advised each part, with the biology counting only the body's.
-    `builder` waits for this answer before it builds the format.
+  - The user decided: each part may have its own covering (skin, scales, fur). The biology counts only the body's.
 - **Decided by the user:** each part may have a pattern of its own, such as a striped tail on a spotted body. It's in `builder`'s brief.
 - **`builder-2`:** lower branches are merged ([110](https://github.com/stevelikesmusic/terrain/pull/110)). Once its handoff is posted it is cleared, and then makes [a mouth that really gets to the leaves](../next/builder-2.md).
   After that, ask the user about both at once: do the branches look natural, and can children tell in the shade of the woods that there is something to eat?

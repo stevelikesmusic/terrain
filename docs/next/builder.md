@@ -42,8 +42,7 @@ The glowing heart, light through thin parts, wounds and fur are not in this pull
 - Change the format once for all of these. Every saved creature must open and look as it did. Send `leader` the proposed fields before you build them.
 - The screens for choosing are not in this pull request.
 
-**Agreed with `leader` on December 31, 2026** (you proposed it). One question is still with the user: may each part have a covering of its own, or is it one for the whole creature? **Don't build the format before
-`leader` sends the answer.**
+**Agreed with `leader` on December 31, 2026** (you proposed it), and **decided by the user: each part may be skin, scales or fur of its own**, such as a furry body with scaly legs. You can build it.
 ```
 interface Coat { base: string; accent: string; pattern: Pattern; patternSize: number }
 
@@ -52,15 +51,17 @@ Design.color:    Coat                  // the body: back and flanks
 Design.belly:    { base: string; coat: 'body' | Omit<Coat, 'base'> }
 Part.coat:       'body' | Coat         // head, tail, legs, feet, fins, ears, horns and so on
 eye.iris:        string                // a color, only on eyes
-Design.covering: { type, thickness, curl }   // curl 0 is straight, 100 is curly
+Design.covering: Covering              // the body, belly included
+Part.covering:   'body' | Covering     // on the same parts as a coat
+interface Covering { type; thickness: number; curl: number }   // curl 0 is straight, 100 is curly
 ```
 - `'body'` follows the body, also when the body's color changes later. A mirrored part shares one coat. The length of fur is `covering.thickness`, with its effect on warmth and weight. `curl` counts only in how it looks.
-- If the answer is a covering for each part, the biology goes on counting only the body's.
-- **Old creatures:** version 1 is turned into 2 when it is read: every part gets `'body'`, the belly keeps its color, `curl` is 0, the iris is nearly black as now. It is written back only when the player saves. Don't
+- The biology goes on counting only the body's covering. A part's covering counts only in how it looks. The creature builder in stages will tell children that warmth comes from the body.
+- **Old creatures:** version 1 is turned into 2 when it is read: every part gets `'body'` for its coat and its covering, the belly keeps its color, `curl` is 0, the iris is nearly black as now. It is written back only when the player saves. Don't
   keep the old text beside the new one: put "copy the database before the update" in the description.
 - A page still open from before the update can save: version 1 is accepted and stored as 2. When such a page gets a version 2 design, its own or a friend's, nothing may break or be lost. Check that with a real old
   build, and say what a child sees.
-- Test that the largest design (32 parts, each with a full coat) stays under `MOST_SAVED_CHARACTERS`. `parseDesign` goes on refusing an unknown version, and `nearest.ts` keeps the new fields.
+- Test that the largest design (32 parts, each with a full coat and covering) stays under `MOST_SAVED_CHARACTERS`. `parseDesign` goes on refusing an unknown version, and `nearest.ts` keeps the new fields.
 
 ## Pull request 3: eyes
 - "The eyes need to be as expressive as they were in the demo." The demo is `client/look-creature/` (`motion.ts`, `skin.ts`, `body.ts`): lids that blink,

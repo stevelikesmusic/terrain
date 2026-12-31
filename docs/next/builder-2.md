@@ -36,5 +36,6 @@ after. Ask `reviewer` for each review, and message `leader` when it is approved 
 ## After this
 1. **A creature builder in stages.** The user: "the builder will likely need to have different stages so that we can focus on different areas and not get confused or cluttered." It makes room for skins, colors and
    eyes, which `builder` makes at about the same time. `leader` writes the brief, and the user sees a sketch before anything is built. The user on December 31, 2026: no ready-made skins. Everything is chosen here: skin, scales or fur (length, straight or curly), patterns,
-   and a color for each part (body, head, legs, belly, tail and so on). `builder` makes the saved format for it.
+   and a color for each part (body, head, legs, belly, tail and so on). Each part may have its own pattern, and its own covering. Only the body's covering counts for warmth: tell children so. `builder` makes the saved
+   format for it.
 2. A first dive for creatures that breathe air, then a gentle river current.
