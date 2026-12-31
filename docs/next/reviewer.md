@@ -14,7 +14,7 @@ request how often each failed before and after, in as many runs.
 
 ## When a review comes in, it goes first
 - **`builder`: the saved format for all that a player can choose, eyes, mouths, then fur**, from [its brief](builder.md), four pull requests. For the format: saved creatures that look different from before, and pages that are still open from before the update.
-- **`builder-2`: a mouth that really gets to the leaves, as you suggested, then an edge that looks wooded**, from [its brief](builder-2.md): two pull requests.
+- **`builder-2`: an edge of the valley that looks wooded**, from [its brief](builder-2.md).
 
 ## How you review
 **Your approval is enough to merge ordinary changes** once the checks are green. `leader` also reads what touches child safety, sign-in, saved games or the

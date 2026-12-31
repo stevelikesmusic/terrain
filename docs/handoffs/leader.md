@@ -22,8 +22,8 @@ repository. GitHub has the current state of every pull request, and the
   - `leader` agreed to the proposed format: a coat (color, accent, pattern, size) for the body, the belly and each part, the color of the iris, and curl. Fur length is `covering.thickness`, so longer fur is warmer.
   - The user decided: each part may have its own covering (skin, scales, fur). The biology counts only the body's.
 - **Decided by the user:** each part may have a pattern of its own, such as a striped tail on a spotted body. It's in `builder`'s brief.
-- **`builder-2`** was cleared after [110](https://github.com/stevelikesmusic/terrain/pull/110) and makes [a mouth that really gets to the leaves](../next/builder-2.md).
-  After that, ask the user about both at once: do the branches look natural, and can children tell in the shade of the woods that there is something to eat?
+- **`builder-2`:** the mouth in the leaves is merged ([112](https://github.com/stevelikesmusic/terrain/pull/112)). Once its handoff is posted and it is cleared, it makes [the edge of the valley](../next/builder-2.md). Decided by `leader`: a tall creature eats
+  from about two in three trees, the first creature from 5%, only on slopes. Asked of the user: is the first creature's long neck at a small tree charming or too much? Do the branches look natural, and can children tell in the shade that there is something to eat?
 - **`reviewer`** has posted its handoff in 111. Once cleared, it makes [the two shaky browser tests](../next/reviewer.md) steady. `leader` reviews that pull request.
 - **Thirst:** the user found it far too fast. The game was running with `pnpm needy`, which makes it about ten times as fast. In the normal game a full drink lasts the first creature 6.5 minutes. They know how to set
   `leastMinutes` under `drinking` in the tuning file themselves. If they name a number, it needs a pull request.
@@ -32,7 +32,7 @@ repository. GitHub has the current state of every pull request, and the
 ## Next, in this order
 - `builder`: **[skins, the format for all choices, eyes that also show age, mouths that open with teeth for eating plants, and fur](../next/builder.md)**. Then [six and eight legs on land, hatching and growing up](../next/later-legs-and-hatching.md). The user sees an early film of each. Then the rest of J2: growing old, a gentle
   goodbye, nests and the next generation.
-- `builder-2`: [a mouth that gets to the leaves, and the edge](../next/builder-2.md), then **a creature builder in stages**, so that shape, skin, colors and eyes don't clutter each other
+- `builder-2`: [the edge of the valley](../next/builder-2.md), then **a creature builder in stages**, so that shape, skin, colors and eyes don't clutter each other
   (the user sees a sketch first). Then a first dive (for creatures that breathe air, with the lungs and heart from the biology rules), a gentle river current, and the rest of B3.
 - **Later, asked for by the user on December 31**: better water effects overall, with research first ("but not just yet"). Hunger and thirst must stay easy to set: the numbers are in
   `shared/tuning/tuning.json` under `eating`, `drinking`, `reserves` and `foodWorth`. A short guide to the few that matter most is owed.
@@ -42,8 +42,9 @@ repository. GitHub has the current state of every pull request, and the
 ## Owed
 - **Speed tests**, when the user says that the Mac is free (about 15 minutes, game closed, on power, all sessions quiet): 75 at fixed places, slow frames on High, a herd at
   speed; 76, 78, 82 on Low, and 87; swimming; zoomed out on Low (99); drinking; the builder's drawing while shaping (100);
-  the wake and the creature that is drawn twice in the water, on Low (105); low branches (110); skins on Low and High (111).
+  the wake and the creature that is drawn twice in the water, on Low (105); low branches (110); skins on Low and High (111); looking for leaves in reach (112).
 - [A second round on collisions](../next/later-collisions.md), which the user wants to hear about before it starts.
+- About one time in four, a creature that stops at leaves gets grass, since both have the same button (112). If the user minds, leaves go first.
 - Before players can choose a diet: a creature that doesn't digest plants picks fruit and gets nothing from it.
 - A creature with legs just long enough to gallop trots as a baby and when old. `leader` leaves that so: it fits their ages.
 - How plants other than grass respond to creatures: they stay still until there is a design. The user turned tipping down.
