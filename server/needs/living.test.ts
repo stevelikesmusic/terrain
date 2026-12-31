@@ -115,7 +115,7 @@ describe('a creature gets thirsty', () => {
 
   test('cannot drink on dry land', () => {
     const one = creature();
-    one.pass(60);
+    one.pass(60 * tuning.drinking.lastsLonger);
     expect(waterInReach(one.at.place, one.living.reachOf(ME))).toBe(false);
     one.drink();
     expect(one.water().drinking).toBe(false);
@@ -125,7 +125,7 @@ describe('a creature gets thirsty', () => {
 
   test('stops drinking when it moves away, and has got nothing from it', () => {
     const one = creature();
-    one.pass(60);
+    one.pass(60 * tuning.drinking.lastsLonger);
     one.at.place = banks[0][1];
     one.drink();
     one.at.place = { ...one.at.place, x: one.at.place.x - 0.5 };
