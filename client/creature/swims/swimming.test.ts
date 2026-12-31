@@ -161,3 +161,47 @@ describe.each(ALL)('a %s body', (_, design) => {
     expect(beats(heights)).toBeLessThan(0.6);
   });
 });
+
+/** The most that the step of one of these points changes from one frame to the next, in metres: how much it jerks. */
+const jerk = (seen: SeenBody[], points: (body: SeenBody) => { x: number; z: number }[]) => {
+  const all = seen.map(points);
+  let worst = 0;
+  for (let i = 2; i < all.length; i++)
+    all[i]?.forEach((now, n) => {
+      const [was, before] = [all[i - 1]?.[n], all[i - 2]?.[n]];
+      if (!was || !before) return;
+      const change = Math.hypot(now.x - 2 * was.x + before.x, now.z - 2 * was.z + before.z);
+      worst = Math.max(worst, change);
+    });
+  return worst;
+};
+const veryLongTailed = change(starter, (d) => {
+  for (const tail of partsOf(d, 'tail')) tail.length = 2000;
+});
+/** On its rear legs alone, which are folded low, with a long tail to balance it. */
+const twoLegged = change(longTailed, (d) => {
+  const [, front] = partsOf(d, 'leg');
+  d.parts = d.parts.filter(({ id, on }) => id !== front?.id && on !== front?.id);
+});
+
+test.each<[string, Design]>([
+  ['first', starter],
+  ['tall', withLegs(1000)],
+  ['very long-tailed', veryLongTailed],
+])('a %s body that starts, turns straight round and stops does not jerk', (_, design) => {
+  const body = inRiver(design);
+  const seen = [
+    ...body.go(2),
+    ...body.go(2, EAST, true),
+    ...body.go(2, -EAST, true),
+    ...body.go(2),
+  ];
+  expect(jerk(seen, ({ feet }) => feet)).toBeLessThan(0.06);
+  expect(jerk(seen, ({ tail }) => tail)).toBeLessThan(0.06);
+});
+
+test('the feet of a two-legged body stay on their way as it swims on', () => {
+  const body = inRiver(twoLegged);
+  body.go(2, EAST, true);
+  expect(jerk(body.go(5, EAST, true), ({ feet }) => feet)).toBeLessThan(0.03);
+});
