@@ -14,6 +14,7 @@ import { type Quality, viewSettings } from './view/settings.ts';
 import { openView } from './view/view.ts';
 import { startWalking } from './walk.ts';
 import { plantsView } from './world/plants-view.ts';
+import { ripplesView } from './world/ripples/ripples-view.ts';
 import { skyView } from './world/sky-view.ts';
 import { valleyView } from './world/valley-view.ts';
 import { depthUnder } from './world/water-light.ts';
@@ -78,6 +79,7 @@ async function openGame() {
       }),
       creatures,
       ...(animals ? [animals] : []),
+      ripplesView(() => creatures.swimmers?.() ?? []),
     ],
     {
       beforeFrame: walking.beforeFrame,

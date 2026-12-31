@@ -17,6 +17,7 @@ import { damp, mix, smooth, soft, wrap } from './numbers.ts';
 import { OwnSpace } from './own-space.ts';
 import { at, carried, type Pose, pieceAt, posed, type Rest, restOf, type Turn } from './posing.ts';
 import { neckOf, noseOver, reachDown } from './reach-down.ts';
+import type { InWater } from '../world/ripples/ripples.ts';
 import { type Bender, benderFor } from './round-trunks.ts';
 import { Slither } from './slither.ts';
 import type { StandingBody } from './standing.ts';
@@ -63,6 +64,9 @@ const BREATHS_PER_SECOND = { resting: 0.32, running: 2 };
 const STEADIES_LEAP = 0.5;
 /** Without any of the extra sway, some of the winding and of the looking around stays. */
 const CALM = { slither: 0.4, head: 0.5, bob: 0.4 };
+
+/** The water answers a body that it carries this far. */
+const AFLOAT = 0.3;
 
 const amounts = tuningFile.liveliness;
 
@@ -128,6 +132,7 @@ export class Stroll {
   #last: Place | undefined;
   #life: Life | undefined;
   #mind: Mind = {};
+  #inWater: InWater | undefined;
 
   constructor(
     body: StandingBody,
@@ -139,6 +144,11 @@ export class Stroll {
     this.#calm = calm;
     this.#random = random;
     this.take(body);
+  }
+
+  /** How it is in the water, if that carries it. */
+  get inWater(): InWater | undefined {
+    return this.#inWater;
   }
 
   /** Goes on from here with another body, or in another pose. */
@@ -414,6 +424,13 @@ export class Stroll {
       };
     }
     const water = this.#waterAt(going, groundAt);
+    this.#inWater =
+      water.afloat > AFLOAT
+        ? {
+            ...{ x: going.x, z: going.z, level: water.surface + this.at.y, speed: going.speed },
+            ...{ width: 2 * rest.widest, pushes: life.swimming.pushes },
+          }
+        : undefined;
     pose = life.swimming.pose(pose, water);
     pose = life.round.bend(pose, this.#trunksBy(life, groundAt), seconds, going.yawRate);
     const deep = mix(BREATHS.resting, BREATHS.running, life.effort) * amounts.breath.value;

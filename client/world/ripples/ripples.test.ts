@@ -27,8 +27,16 @@ describe('a swimmer', () => {
   });
 
   test('makes a stronger ring at each push', () => {
-    const strongest = (often: number) =>
-      Math.max(...swum(new Ripples(60), 3, 1.5, often).rings.map(({ strength }) => strength));
+    const strongest = (often: number) => {
+      const ripples = new Ripples(60);
+      let most = 0;
+      for (let i = 0; i < 180; i++) {
+        const z = i * FRAME * 1.5;
+        ripples.pass(FRAME, [{ ...body, z, speed: 1.5, pushes: i * FRAME * often }]);
+        most = Math.max(most, ...ripples.rings.map(({ strength }) => strength));
+      }
+      return most;
+    };
     expect(strongest(1)).toBeGreaterThan(strongest(0) * 1.5);
   });
 
