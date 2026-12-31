@@ -19,7 +19,7 @@ const NECK = 0.4;
 /** Someone who looks at something turns further, and more with the neck. */
 const WATCHES = { aside: 1.4, neck: 0.6 };
 /** How far the head and the neck of someone worn out hang, in radians. */
-const HANGS = { head: 0.35, neck: 0.25 };
+const HANGS = { head: 0.6, neck: 0.5 };
 /** How eagerly the head goes down to eat and up again. */
 const LOWERS = 4;
 /** While it eats, its head goes a little up and down, in radians, and so many times a second. */

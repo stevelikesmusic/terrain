@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expect, test } from '@playwright/test';
 import { drawn } from '../client/testing/see.ts';
+import map from '../shared/world/valley.json' with { type: 'json' };
 import { openSaves } from '../server/saves.ts';
 import { realServer } from '../server/testing/real-server.ts';
 import { openWithLink } from '../server/testing/sign-in-page.ts';
@@ -8,6 +9,9 @@ import { linkFor } from '../server/testing/visit.ts';
 
 // One look at the picture takes up to three seconds on a busy computer that draws without a graphics card.
 const PATIENT = { timeout: 20_000 };
+// On dry land, a step from the edge of a pond.
+const pond = map.ponds[5] as (typeof map.ponds)[number];
+const beside = { x: pond.x - pond.radius - 1, z: pond.z, heading: Math.PI / 2 };
 const settings = { backUpEveryMinutes: 60, latestBackupsToKeep: 1, daysOfBackupsToKeep: 1 };
 
 test('a thirsty child by the water drinks, with the button and with the key', async ({
@@ -18,11 +22,11 @@ test('a thirsty child by the water drinks, with the button and with the key', as
   try {
     await linkFor(server.data, 'Fern');
     await server.kill();
-    /** Puts Fern at the river with little water left, as if they had walked there. */
+    /** Puts Fern beside a pond with little water left, as if they had walked there. */
     const thirstyByTheRiver = () => {
       const saves = openSaves(server.data, settings);
       const player = saves.playerNamed('Fern') as string;
-      saves.savePlaces(new Map([[player, { x: 0, z: 0, heading: 0 }]]));
+      saves.savePlaces(new Map([[player, beside]]));
       saves.saveWater(new Map([[player, { share: 0.1, thirst: 0 }]]));
       saves.close();
     };
