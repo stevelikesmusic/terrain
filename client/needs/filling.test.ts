@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { filling } from './filling.ts';
+import { callsOut, filling } from './filling.ts';
 
 const water = (left: number, drinking: boolean) => ({ left, low: left < 0.25, drinking });
 
@@ -26,5 +26,14 @@ describe('the drop', () => {
     expect(shown(water(0.19, false), 11.5)).toBe(0.19);
     // And the next drink starts from what there is then.
     expect(shown(water(0.1, true), 20)).toBeCloseTo(0.1);
+  });
+});
+
+describe('the drop calls for attention', () => {
+  test('while water is low and nothing is being drunk, also again after a drink is broken off', () => {
+    expect(callsOut(water(0.1, false))).toBe(true);
+    expect(callsOut(water(0.1, true))).toBe(false);
+    expect(callsOut(water(0.1, false))).toBe(true);
+    expect(callsOut(water(0.6, false))).toBe(false);
   });
 });
