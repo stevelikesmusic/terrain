@@ -1,6 +1,7 @@
 import type { AllowanceTuning } from '../biology/allowance.ts';
 import type { Design } from '../design/format.ts';
 import type { BodySize } from '../movement/body-size.ts';
+import type { Slowing } from '../movement/slowed.ts';
 import type { Pace, Place, Push } from '../movement/walk.ts';
 import type { SkyLengths } from '../world/sky.ts';
 
@@ -17,6 +18,24 @@ export interface StepsMessage {
   steps: Step[];
 }
 
+/** From a device: its player wants to drink, once the server has taken its steps up to `after`. */
+export interface DrinkMessage {
+  type: 'drink';
+  after: number;
+  steps?: never;
+}
+
+export type DeviceMessage = StepsMessage | DrinkMessage;
+
+/** How a creature is for water, for its own player. */
+export interface Water {
+  /** From 0, none, to 1, a full drink. */
+  left: number;
+  /** Time to go and drink. */
+  low: boolean;
+  drinking: boolean;
+}
+
 /** To a page when it joins. */
 export interface WelcomeMessage extends PlaceInWorld {
   /** When this page was opened, by the server's count. It shows this when it joins again by itself. */
@@ -27,6 +46,10 @@ export interface WelcomeMessage extends PlaceInWorld {
   sky: SkyLengths;
   /** The body this player is in the world as. */
   creature: Design;
+  /** Metres from the middle of its creature within which water can be drunk. */
+  drinkReach?: number;
+  /** How long a drink takes, to fill the drop by. */
+  drinkSeconds?: number;
   /** What the animals here look like. */
   animals?: Look[];
 }
@@ -66,6 +89,9 @@ export interface WorldMessage {
   confirmed: number;
   players: Seen[];
   animals?: SeenAnimal[];
+  /** Once anything has changed the pace of this player's creature. */
+  slowed?: Slowing;
+  water?: Water;
 }
 
 /** A creature's number in the world, and where it is. */
@@ -97,18 +123,24 @@ export const MOST_STEPS = 60;
 export const MOST_MESSAGE_BYTES = 8192;
 
 /** Reads a message from a device. Undefined when it is not one a real client would send. */
-export function readDeviceMessage(text: string): StepsMessage | undefined {
+export function readDeviceMessage(text: string): DeviceMessage | undefined {
   let message: unknown;
   try {
     message = JSON.parse(text);
   } catch {
     // It stays undefined, and is refused with everything else that is no message.
   }
-  if (!isObject(message) || message.type !== 'steps' || !Array.isArray(message.steps))
-    return undefined;
+  if (!isObject(message)) return undefined;
+  if (message.type === 'drink') return readDrink(message.after);
+  if (message.type !== 'steps' || !Array.isArray(message.steps)) return undefined;
   if (message.steps.length > MOST_STEPS) return undefined;
   const steps = message.steps.map(readStep);
   return steps.every((step) => step !== undefined) ? { type: 'steps', steps } : undefined;
+}
+
+function readDrink(after: unknown): DrinkMessage | undefined {
+  if (!Number.isSafeInteger(after) || Number(after) < 0) return undefined;
+  return { type: 'drink', after: Number(after) };
 }
 
 function readStep(value: unknown): Step | undefined {

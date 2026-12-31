@@ -1,5 +1,6 @@
 import type { Moment } from '@terrain/shared/movement/past.ts';
 import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
+import { paceAt, type Slowing, UNSLOWED } from '@terrain/shared/movement/slowed.ts';
 import { type Pace, type Place, type Push, walk } from '@terrain/shared/movement/walk.ts';
 import { MOST_STEPS, type Step, type StepsMessage } from '@terrain/shared/protocol/messages.ts';
 import { between } from './between.ts';
@@ -30,6 +31,7 @@ export class Walker {
   #unconfirmed: Taken[] = [];
   #lastStep = 0;
   #sinceTick = 0;
+  #slowed = UNSLOWED;
   /** How far the drawn creature still is from the predicted one, shrinking to nothing. */
   #off = { x: 0, z: 0 };
 
@@ -56,6 +58,16 @@ export class Walker {
     return ticked && this.#unconfirmed.length > 0
       ? { type: 'steps', steps: this.#unconfirmed.map(({ step }) => step) }
       : undefined;
+  }
+
+  /** The number of the last step taken, or 0 before any. */
+  get lastStep() {
+    return this.#lastStep;
+  }
+
+  /** Takes the server's word for how fast the creature goes from a step on. */
+  slow(slowed: Slowing) {
+    this.#slowed = slowed;
   }
 
   /**
@@ -104,7 +116,8 @@ export class Walker {
   #take({ step, around }: Taken) {
     const { pace, tickSeconds } = this.#options;
     this.#before = this.#now;
-    const next = walk(this.#now, step, pace, tickSeconds, around?.bodies);
+    const slowed = paceAt(pace, this.#slowed, step.number);
+    const next = walk(this.#now, step, slowed, tickSeconds, around?.bodies);
     // The server decides anyway, and from nowhere there is no way back.
     if (isRealPlace(next)) this.#now = next;
   }

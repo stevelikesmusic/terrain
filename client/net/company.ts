@@ -7,6 +7,7 @@ import type {
   SeenAnimal,
   ServerMessage,
   StepsMessage,
+  Water,
   WelcomeMessage,
 } from '@terrain/shared/protocol/messages.ts';
 import { bodiesSeen } from '@terrain/shared/protocol/seen-bodies.ts';
@@ -26,6 +27,8 @@ export class Company {
   /** Until the first word about the world, everyone stays in the picture as they were. */
   #isNew = false;
   #you: Walker | undefined;
+  /** How your own creature is, by the last word. */
+  #own: { water: Water | undefined; isWorn: boolean } | undefined;
   #others: Followers = new Map();
   #animals: Followers = new Map();
   /** What each animal does with its head, by the last word. */
@@ -40,6 +43,7 @@ export class Company {
     if (message.type === 'welcome') {
       this.#welcome = message;
       this.#isNew = true;
+      this.#own = undefined;
       return;
     }
     if (!this.#welcome) return;
@@ -56,11 +60,16 @@ export class Company {
     const { you, pace, tickSeconds } = this.#welcome;
     const seconds = message.tick * tickSeconds;
     this.#clock.hear(seconds, now);
+    this.#own = { water: message.water, isWorn: (message.slowed?.share ?? 1) < 1 };
     const own = message.players.find(({ id }) => id === you);
     if (own) {
       const { id, ...place } = own;
+      if (message.slowed) this.#you?.slow(message.slowed);
       if (this.#you) this.#you.correct(place, message.confirmed);
-      else if (isRealPlace(place)) this.#you = new Walker({ start: place, pace, tickSeconds });
+      else if (isRealPlace(place)) {
+        this.#you = new Walker({ start: place, pace, tickSeconds });
+        if (message.slowed) this.#you.slow(message.slowed);
+      }
     }
     const others = message.players.filter((player) => player !== own);
     this.#others = followed(this.#others, others, seconds);
@@ -82,6 +91,13 @@ export class Company {
   #seenAnimals(now: number | undefined): Moment | undefined {
     if (now === undefined || !this.#welcome) return this.#past.at();
     return this.#past.at(Math.round(this.#drawnSeconds(now) / this.#welcome.tickSeconds));
+  }
+
+  /** What your own creature needs, once the server has said, and how far it reaches for water. */
+  needs() {
+    if (!this.#own) return undefined;
+    const { drinkReach: reach, drinkSeconds } = this.#welcome as WelcomeMessage;
+    return { ...this.#own, reach, drinkSeconds, lastStep: this.#you?.lastStep ?? 0 };
   }
 
   /** Where the player's own creature is, once the server has said so. */

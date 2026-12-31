@@ -1,62 +1,58 @@
-# Next task for `builder-2`: creatures that get thirsty and drink
+# Next task for `builder-2`: hunger, and the first plants to eat
 
-You build the world of Terrain. [82](https://github.com/stevelikesmusic/terrain/pull/82) and
-[87](https://github.com/stevelikesmusic/terrain/pull/87) are in the game. Your handoff is
-[in the comments of 82](https://github.com/stevelikesmusic/terrain/pull/82#issuecomment-8240855228): read it first.
+You build the world of Terrain. Thirst and drinking are in the game with [98](https://github.com/stevelikesmusic/terrain/pull/98). Your handoff
+is in its comments: read it first.
 
-**Why:** this begins B3, "Food, water and climate", in the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). The body a
-child builds should matter in the valley: what it needs, how often, and where it finds it. B3 comes in small steps. **This one is only thirst
-and drinking**, from the rules to the screen. Eating plants, the other foods, and warmth follow, each on its own.
+**Why:** this is the second step of B3, "Food, water and climate", in the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). A child
+should spot something good to eat in the valley, walk up to it, eat it, and find it again later. **This step is hunger and three plants to eat.**
+Every creature is an omnivore for now, since players can't choose a diet yet, so plants feed everyone.
 
-Work in a new worktree: `git -C ~/dev/terrain worktree add ~/dev/terrain-needs -b b2-drinking origin/main`, then `pnpm install` there.
+Work in `~/dev/terrain-needs`, on a new branch from `origin/main` for each pull request.
 
 ## What to make
-- **The rules are there already, and tested:** `needsOf`, `passTime`, `drink` and `vigorOf` in `shared/biology/needs.ts` and `reserves.ts`. Use
-  them as they are. Until climate comes, every place has the same mild weather. Until food comes, nobody gets hungry.
-- **The server keeps each player's water** and lets it go down with time while they play. While they're away, it stands still. It is saved with
-  the game, and a creature saved before this starts full. A new body starts with the same share of water as the old one had.
-- **Nobody dies.** Dying gently comes in J2, with the next generation. Until then thirst can make a creature warned, then slow, then weak, and
-  no further (`isProtected` in `passTime` does that).
-- **A slower pace when thirsty is part of the one shared rule for walking and swimming**, so the device foresees it and nobody is pulled back
-  when it changes.
-- **Drinking:** near any water, or in it, the player presses a key or a button on the screen, and the creature lowers its head and drinks. The
-  server checks that there is water within its reach. It takes a moment, and moving away stops it. After it, the creature recovers as the rules
-  say.
-- **What the player sees:** a small water drop that empties, without words or numbers, and readable for a child of 7. Near water, a hint shows how
-  to drink. When water gets low the drop draws attention gently, with no alarm and nothing scary. It works on a phone, and beside the settings and
-  the frame rate that are there now.
-- A thirsty creature shows it: head and tail lower, slower steps. Small and simple is enough.
+- **Three invented plants to eat**, each at home somewhere: one by the water, one in the forest, one on the meadow and the ridge. Each has its own
+  shape and color and is known as food at first sight, on High and on Low: it stands above the grass, and nothing that can't be eaten looks like
+  it. They are lush and a little strange, as the rest of the valley. They grow where a shared rule puts them, as trees do, so the server and every
+  device agree. Nobody bumps into them.
+- **Eating:** in front of such a plant the same button and the same key as for drinking offer to eat, with a picture of food. There is only ever
+  one button: where both are in reach, it offers what the creature needs more. The head goes down, or up to the food, and moving away stops it. The
+  server checks the reach.
+- **What was eaten is gone**: the fruit, not the plant. It grows back after some minutes, for everyone at the same time. Two players at the same
+  plant can't both have the last of it. After a restart everything has grown back, so none of this is saved.
+- **Hunger stands beside thirst**, as you built it for: its own file in `server/needs/`, its own table, its own picture beside the drop. The rules are
+  there: `eat`, `passTime` and `vigorOf` in `shared/biology/reserves.ts`. Moving burns more than resting. A meal takes a while to digest, and the
+  picture shows at once that it was eaten. A game saved before this starts with a full stomach.
+- **Nobody dies.** Hunger and thirst together slow a creature no more than the worse of the two, which is what `vigorOf` does.
+- Pictures without words or numbers, readable at 7. Color is never the only sign.
 
 ## Balance
-Thirst must not feel like a constant errand: the plan asks that after J2. Use the numbers in the tuning file, and write in the pull request how
-long a full drink lasts for the first creature, a small one and a large one, and how far the furthest place in the valley is from water.
+Eating and drinking together must not feel like constant errands. Aim for a meal about every 8 to 10 minutes for the first creature, using a
+number for the game beside `drinking.lastsLonger`. The biology rules stay as they are. There should be food within about 20 seconds' walk of
+anywhere but bare rock and deep water. Write in the pull request how long a meal lasts for the first creature, a small one and a large one, and
+how far it is to food at the most.
 
 ## Modular, a rule from the user
-Hunger and warmth come next and must fit in beside thirst without changes to it: on the server, in the save, in what is sent, and on the
-screen. Don't build them now.
+More plants, the other foods (insects, leaf litter, fish, meat), diets and wrong food that makes queasy come next. A new plant should be a new entry
+with its model, its place and its worth, and no change to how eating works. Animals will eat these plants later. Don't build any of that now.
 
-## Two pull requests
-1. The server's side: water that goes down, drinking, saving, the slower pace, and what devices are told. **It changes saved games and the
-   server's rules**, so `leader` reads it. The saved game gets one more upgrade step in `server/saves.ts`: an old game must open, and erasing a player
-   removes this too.
-2. The screen: the drop, the hint, the key and the button, the head that goes down, and how thirst shows.
+## Pull requests
+1. The server's side: where the plants stand, what's eaten and grows back, hunger, saving, and what devices are told. It changes saved games and
+   the server's rules, so `leader` reads it.
+2. The screen: the plants, the picture for hunger, the button, and the creature that eats.
 
-Then stop, and ask `leader` for the next step.
+They go in together, so build the second on the first. **Show `leader` pictures of the three plants on High and Low early**, before you finish the
+rest: the user will want a say in how they look.
 
 ## Checks
-- Tests first, for **real use cases** (rule 7 in CLAUDE.md): a player walks until warned, goes to the river, the stream and a pond, and drinks; one
-  tries it on dry land; one drinks while swimming; one leaves and comes back the next day; one is thirsty on a slow link.
-- One browser test at most for this. Read every description whole before you change it, and look at it after.
-- Mutation testing has 20 minutes on GitHub. New rules in a file that `walk.ts` imports make most tests run for each breakage. Keep what
-  `walk.ts` needs small.
-- No speed tests until `leader` says the Mac is quiet.
-- Pictures or a short film on a branch of its own, and steps with which the user can try it. Give the user a quick way to get thirsty in the dev
-  server, that isn't in the built game.
-
-## Not in this task
-Food, warmth, health, dying, sounds, and animals that drink.
+- Tests first, for **real use cases** (rule 7 in CLAUDE.md): a player walks until warned, finds food in each of the three places and eats; one comes
+  back before and after it has grown again; two at the same plant; one stands by the water next to a plant; one leaves and comes back the next
+  day; one on a slow link.
+- One browser test at most. Mutation testing has 20 minutes: keep what `walk.ts` needs small. A test may take 30 seconds on GitHub.
+- No speed tests until `leader` says the Mac is quiet, but draw the plants as cheaply as the ones that are there.
+- `pnpm thirsty` should make a creature hungry quickly too. Give it a name that fits both.
 
 ## How
-Commit and push after each working step. `builder` works on how bodies move and swim: keep changes in `client/creature/` small, and tell it if
-you need something there. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Ask
-`reviewer` for each review, and message `leader` when a pull request is approved and green, or when you're blocked.
+Commit and push after each working step. `builder` works on how creatures grow up, in `client/creature/` and the creature builder: keep your changes
+there small, and tell it if you need something. The repository is public: no names of children, invites, addresses or personal folder paths in
+anything you post. Read a description whole before you change it, and look at it after. Ask `reviewer` for each review, and message `leader` when a
+pull request is approved and green, or when you're blocked. Then stop, and ask `leader` for the next step.

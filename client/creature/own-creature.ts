@@ -6,6 +6,7 @@ import type { Capsules } from '../view/capsules.ts';
 import { BodyView } from './body-view.ts';
 import { boundsOf } from './bounds.ts';
 import { floorOf, type WaterAt } from './floor.ts';
+import type { Mind } from './mind.ts';
 import { Moving } from './moving.ts';
 import { settling } from './settle.ts';
 import { quickStanding } from './standing.ts';
@@ -27,6 +28,7 @@ export function ownCreature(
   yours.visible = false;
   let body: BodyView | undefined;
   let own: Place | undefined;
+  let minds: Mind | undefined;
   let made: Moving | undefined;
   let floor = groundAt;
   let isDrawn = false;
@@ -60,8 +62,9 @@ export function ownCreature(
       const { back, front, top } = shape;
       return { long: front - back, high: top, reach: Math.max(front, -back) };
     },
-    show(you, others) {
+    show(you, others, mind) {
       own = you;
+      minds = mind;
       yours.visible = you !== undefined;
       if (you) {
         yours.position.set(you.x, floor(you.x, you.z).height, you.z);
@@ -77,7 +80,7 @@ export function ownCreature(
         body.object.position.y = HIDDEN;
         return;
       }
-      made.go(seconds, own, floor);
+      made.go(seconds, own, floor, minds);
       made.drawOn(body);
     },
   };

@@ -1,6 +1,7 @@
 import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
 import { NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
+import { paceAt, type Slowing, UNSLOWED } from '@terrain/shared/movement/slowed.ts';
 import { inside, type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
 import type {
   PlaceInWorld,
@@ -40,6 +41,8 @@ interface Player {
   allowance: number;
   /** For how many ticks on end a step was left waiting. */
   ticksWithSpare: number;
+  /** Once hunger or thirst has changed how fast they go. */
+  slowed?: Slowing;
   /** Friends see the player this far from the real place, less and less over these ticks. */
   easing: { x: number; z: number; ticks: number };
 }
@@ -83,6 +86,9 @@ export class World {
     player.waiting = [];
     player.confirmed = 0;
     player.pace = pace ?? player.pace;
+    // Steps are counted anew, so what was announced holds at once.
+    if (player.slowed)
+      player.slowed = { share: player.slowed.share, before: player.slowed.share, from: 0 };
     // A creature that was made wider may now reach into the trunk beside it.
     player.place = inside(player.place, player.pace);
     return this.#welcome(id, player.pace);
@@ -94,6 +100,28 @@ export class World {
 
   placeOf(id: number): Place | undefined {
     return this.#players.get(id)?.place;
+  }
+
+  /** The last of this player's steps that has been dealt with. */
+  confirmedOf(id: number): number {
+    return this.#players.get(id)?.confirmed ?? 0;
+  }
+
+  /**
+   * From now on this creature keeps this share of its speed. It starts a little ahead of the steps that have arrived,
+   * so that its device hears of it before taking those steps.
+   */
+  slow(id: number, share: number) {
+    const player = this.#players.get(id);
+    if (!player) return;
+    const slowed = player.slowed ?? UNSLOWED;
+    if (share === slowed.share) return;
+    const arrived = player.waiting.at(-1)?.number ?? player.confirmed;
+    player.slowed = {
+      share,
+      before: arrived + 1 >= slowed.from ? slowed.share : slowed.before,
+      from: arrived + this.#settings.ticksPerSecond,
+    };
   }
 
   /** The ground that all players take up now. */
@@ -147,7 +175,8 @@ export class World {
   #take(player: Player, steps: number) {
     for (const step of player.waiting.splice(0, steps)) {
       const bodies = this.#settings.bodiesAt?.(step.sees);
-      const next = walk(player.place, step, player.pace, this.#tickSeconds, bodies);
+      const pace = paceAt(player.pace, player.slowed ?? UNSLOWED, step.number);
+      const next = walk(player.place, step, pace, this.#tickSeconds, bodies);
       player.place = this.#orElse(next, player.place);
       player.confirmed = step.number;
       player.allowance--;
@@ -185,13 +214,19 @@ export class World {
     return {
       type: 'world',
       tick: this.#tick,
-      confirmed: this.#players.get(id)?.confirmed ?? 0,
+      confirmed: this.confirmedOf(id),
+      ...this.#slowedOf(id),
       players: [...this.#players].map(([playerId, player]) => ({
         id: playerId,
         // Their own device compares the place with its own steps, so it has to be exact.
         ...(playerId === id ? player.place : this.#eased(player)),
       })),
     };
+  }
+
+  #slowedOf(id: number) {
+    const slowed = this.#players.get(id)?.slowed;
+    return slowed && { slowed };
   }
 
   #eased({ place, easing }: Player): Place {
