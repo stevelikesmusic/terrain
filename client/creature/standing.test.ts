@@ -1,8 +1,6 @@
 import type { Design, Part } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
-import type { Point } from '@terrain/shared/movement/point.ts';
 import { stanceOf } from '@terrain/shared/movement/stance.ts';
-import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { change, partsOf, withoutParts } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { crowdedLegs, randomDesign } from '@terrain/shared/testing/random-designs.ts';
@@ -10,7 +8,9 @@ import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { touching } from './overlap.ts';
+import type { Point } from '@terrain/shared/movement/point.ts';
 import { quickStanding, type StandingBody, standing } from './standing.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const lowest = ({ from, to, fromRadius, toRadius, tall }: Volume) =>

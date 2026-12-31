@@ -1,7 +1,7 @@
 import type { Going } from './going.ts';
-import type { Reach } from './mouth-reach.ts';
 import { clamp, mix, Spring, soft, wrap } from './numbers.ts';
 import type { Rest, Turn } from './posing.ts';
+import type { Reach } from './mouth-reach.ts';
 
 /** How eagerly a head of this size turns. A bigger one is heavier, so it is slower and nods deeper. */
 const EAGER = { value: 9, atMetres: 0.18 };

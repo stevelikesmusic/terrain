@@ -1,3 +1,4 @@
+import type { Mind } from '../creature/mind.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
@@ -10,7 +11,6 @@ import {
   SphereGeometry,
 } from 'three/webgpu';
 import { floorOf, type WaterAt } from '../creature/floor.ts';
-import type { Mind } from '../creature/mind.ts';
 import type { Toucher } from '../world/touch/presses.ts';
 import type { ScenePart } from './view.ts';
 

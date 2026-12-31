@@ -1,5 +1,4 @@
 import type { Design } from '@terrain/shared/design/format.ts';
-import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import {
   Color,
   CylinderGeometry,
@@ -12,6 +11,7 @@ import {
 } from 'three/webgpu';
 import { touching } from '../../creature/overlap.ts';
 import type { StandingBody } from '../../creature/standing.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
 
 const ball = new SphereGeometry(1, 16, 12);
 const UP = new Vector3(0, 1, 0);

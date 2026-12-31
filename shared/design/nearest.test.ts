@@ -1,11 +1,11 @@
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { ribbon, strider, trundler } from '../testing/examples.ts';
+import type { Design, PartOf, PartType } from './format.ts';
 import { altered, first, limitCases, segment } from '../testing/limit-cases.ts';
+import { type Change, type Changed, nearestValid } from './nearest.ts';
 import { draggedLegs, randomDesign, wildDraft } from '../testing/random-designs.ts';
 import { randomRuns } from '../testing/random-runs.ts';
-import type { Design, PartOf, PartType } from './format.ts';
-import { type Change, type Changed, nearestValid } from './nearest.ts';
 import { loadDesign, saveDesign } from './save.ts';
 
 const without = (design: Design, ...types: PartType[]) =>

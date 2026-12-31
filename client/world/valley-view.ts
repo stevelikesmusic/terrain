@@ -1,6 +1,15 @@
 import map from '@terrain/shared/world/valley.json' with { type: 'json' };
 import type { theValley } from '@terrain/shared/world/valley.ts';
 import {
+  BufferAttribute,
+  BackSide,
+  BufferGeometry,
+  Group,
+  Mesh,
+  MeshBasicNodeMaterial,
+  MeshStandardNodeMaterial,
+} from 'three/webgpu';
+import {
   attribute,
   cameraPosition,
   float,
@@ -11,23 +20,14 @@ import {
   smoothstep,
   time,
 } from 'three/tsl';
-import {
-  BackSide,
-  BufferAttribute,
-  BufferGeometry,
-  Group,
-  Mesh,
-  MeshBasicNodeMaterial,
-  MeshStandardNodeMaterial,
-} from 'three/webgpu';
 import type { ScenePart } from '../view/view.ts';
+import counts from './plant-counts.json' with { type: 'json' };
 import { beyondMesh, beyondOf } from './distance.ts';
 import { groundMaterial } from './ground-material.ts';
 import { groundMesh, type Patch, type Mesh as Triangles, waterMesh, waterSheet } from './meshes.ts';
-import counts from './plant-counts.json' with { type: 'json' };
-import water from './water.json' with { type: 'json' };
 import { waterAir } from './water-air.ts';
 import { depthUnder } from './water-light.ts';
+import water from './water.json' with { type: 'json' };
 
 /** Squares of the grid along one side of a patch: 100 metres, small enough to leave out most of the valley. */
 const PATCH = 50;

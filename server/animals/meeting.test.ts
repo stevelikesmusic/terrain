@@ -1,7 +1,7 @@
-import { starter } from '@terrain/shared/design/starter.ts';
 import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
 import { sizeOf } from '@terrain/shared/movement/body-size.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { trunksNear } from '@terrain/shared/world/trunks.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';

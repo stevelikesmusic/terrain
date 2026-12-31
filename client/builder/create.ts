@@ -10,7 +10,6 @@ import type { CreatureAnswer } from '@terrain/shared/protocol/messages.ts';
 import { PerspectiveCamera } from 'three/webgpu';
 import { atEase } from '../creature/at-ease.ts';
 import { BodyView } from '../creature/body-view.ts';
-import { settling } from '../creature/settle.ts';
 import { onWheelOrTrackpad, pinchOf, ZOOM_STEP, zoomKey } from '../input/zoom-input.ts';
 import { forget as forgetKept, recall, remember } from '../memory.ts';
 import { openAgainButton, tell } from '../ui/message.ts';
@@ -23,6 +22,7 @@ import { openedWith, pullWithin } from './growing.ts';
 import { growthBar } from './growth-bar.ts';
 import { History } from './history.ts';
 import { Poses } from './poses.ts';
+import { settling } from '../creature/settle.ts';
 import {
   addLegs,
   type HeadStyle,

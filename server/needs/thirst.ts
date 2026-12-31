@@ -1,5 +1,5 @@
+import { needsOf, type Needs, type Weather } from '@terrain/shared/biology/needs.ts';
 import { bodyTraits } from '@terrain/shared/biology/body.ts';
-import { type Needs, needsOf, type Weather } from '@terrain/shared/biology/needs.ts';
 import {
   drink,
   fullReserves,

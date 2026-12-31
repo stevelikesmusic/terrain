@@ -1,11 +1,11 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { spineLength } from '@terrain/shared/design/rules.ts';
-import { starter } from '@terrain/shared/design/starter.ts';
 import type { Point } from '@terrain/shared/movement/point.ts';
 import { partsOf, withoutParts } from '@terrain/shared/testing/bodies.ts';
 import { describe, expect, test } from 'vitest';
 import { quickStanding } from '../creature/standing.ts';
 import { dotAt, type Grip, gripAt, gripsOf, type Look, pull } from './grips.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 
 const PER_METRE = 200;
 /** From the creature's left, far away: its head is on the left of the screen. */

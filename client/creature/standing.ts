@@ -2,9 +2,9 @@ import type { Design } from '@terrain/shared/design/format.ts';
 import { add, clamp, type Point } from '@terrain/shared/movement/point.ts';
 import {
   besideHip,
+  canReach,
   CLEAR_BY,
   COMFORTABLE,
-  canReach,
   type Hip,
   hipOf,
   LEAST,

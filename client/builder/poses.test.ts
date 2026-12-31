@@ -1,8 +1,8 @@
-import { starter } from '@terrain/shared/design/starter.ts';
 import { expect, test } from 'vitest';
 import { quickStanding, standing } from '../creature/standing.ts';
 import { Poses } from './poses.ts';
 import { lengthenLegs, paint } from './shaping.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 
 const settled = standing(starter).volumes;
 

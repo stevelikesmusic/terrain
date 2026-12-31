@@ -29,11 +29,17 @@ const before = ({ x, z }: { x: number; z: number }, metres: number): Place => ({
   heading: 0,
 });
 
+function one<T>(of: readonly T[], isIt: (each: T) => boolean): T {
+  const found = of.find(isIt);
+  if (!found) throw new Error('The valley has no such plant');
+  return found;
+}
+
 /** A tree whose leaves hang low enough for a creature on stilts, and too high for the first creature. */
-const tree = plantsOf(valley, 'tree').find(({ shape, size }) => shape === 1 && size < 0.95)!;
-const sapling = saplingsOf(valley).find(({ size }) => size < 0.28)!;
-const tallSapling = saplingsOf(valley).find(({ size, shape }) => shape === 0 && size > 0.4)!;
-const fern = plantsOf(valley, 'fern')[40]!;
+const tree = one(plantsOf(valley, 'tree'), ({ shape, size }) => shape === 1 && size < 0.95);
+const sapling = one(saplingsOf(valley), ({ size }) => size < 0.28);
+const tallSapling = one(saplingsOf(valley), ({ size, shape }) => shape === 0 && size > 0.4);
+const fern = one(plantsOf(valley, 'fern').slice(40), () => true);
 
 function world(now = () => 0) {
   const living = new Living(tuning, now);
@@ -46,8 +52,8 @@ function world(now = () => 0) {
     for (let done = 0; done < seconds - 1e-9; done += 0.1) living.tick(0.1, (id) => places.get(id));
   };
   const eat = (id: number) => living.eat(id, 0);
-  const left = (id: number) => living.seen(id).food!.left;
-  const browsing = (id: number) => living.seen(id).food!.browsing?.of;
+  const left = (id: number) => living.seen(id).food?.left ?? Number.NaN;
+  const browsing = (id: number) => living.seen(id).food?.browsing?.of;
   /** Asks to eat, and returns what it begins on. */
   const begins = (id: number) => {
     eat(id);
@@ -60,95 +66,95 @@ function world(now = () => 0) {
 
 describe('grass', () => {
   test('feeds a hungry creature that has no fruit, a little for each bite', () => {
-    const one = world();
-    one.join(1, starter, MEADOW);
-    expect(one.begins(1)).toBe('grass');
-    one.pass(tuning.browsing.seconds);
-    expect(one.left(1) - hungry.share).toBeGreaterThan(0.02);
-    expect(one.left(1) - hungry.share).toBeLessThan(0.15);
+    const game = world();
+    game.join(1, starter, MEADOW);
+    expect(game.begins(1)).toBe('grass');
+    game.pass(tuning.browsing.seconds);
+    expect(game.left(1) - hungry.share).toBeGreaterThan(0.02);
+    expect(game.left(1) - hungry.share).toBeLessThan(0.15);
   });
 
   test('goes on for a few bites from one press, and then stops', () => {
-    const one = world();
-    one.join(1, starter, MEADOW);
-    one.begins(1);
-    one.pass(tuning.browsing.seconds);
-    const bite = one.left(1) - hungry.share;
-    one.pass(tuning.browsing.seconds * 20);
-    expect(one.browsing(1)).toBeUndefined();
-    expect(one.left(1) - hungry.share).toBeGreaterThan(bite * 2);
-    expect(one.left(1) - hungry.share).toBeLessThan(bite * (tuning.browsing.mostBites + 0.5));
+    const game = world();
+    game.join(1, starter, MEADOW);
+    game.begins(1);
+    game.pass(tuning.browsing.seconds);
+    const bite = game.left(1) - hungry.share;
+    game.pass(tuning.browsing.seconds * 20);
+    expect(game.browsing(1)).toBeUndefined();
+    expect(game.left(1) - hungry.share).toBeGreaterThan(bite * 2);
+    expect(game.left(1) - hungry.share).toBeLessThan(bite * (tuning.browsing.mostBites + 0.5));
   });
 
   test('stops when the creature walks off', () => {
-    const one = world();
-    one.join(1, starter, MEADOW);
-    one.begins(1);
-    one.move(1, { ...MEADOW, x: MEADOW.x + 2 });
-    one.pass(tuning.browsing.seconds * 3);
-    expect(one.browsing(1)).toBeUndefined();
-    expect(one.left(1)).toBeLessThanOrEqual(hungry.share);
+    const game = world();
+    game.join(1, starter, MEADOW);
+    game.begins(1);
+    game.move(1, { ...MEADOW, x: MEADOW.x + 2 });
+    game.pass(tuning.browsing.seconds * 3);
+    expect(game.browsing(1)).toBeUndefined();
+    expect(game.left(1)).toBeLessThanOrEqual(hungry.share);
   });
 
   test('is not eaten by a creature that has plenty', () => {
-    const one = world();
-    one.join(1, starter, MEADOW, fed);
-    expect(one.begins(1)).toBeUndefined();
-    expect(one.living.seen(1).food!.peckish).toBeUndefined();
+    const game = world();
+    game.join(1, starter, MEADOW, fed);
+    expect(game.begins(1)).toBeUndefined();
+    expect(game.living.seen(1).food?.peckish).toBeUndefined();
   });
 
   test('is eaten by a creature without legs', () => {
-    const one = world();
-    one.join(1, ribbon, MEADOW);
-    expect(one.begins(1)).toBe('grass');
+    const game = world();
+    game.join(1, ribbon, MEADOW);
+    expect(game.begins(1)).toBe('grass');
   });
 
   test('feeds two that graze side by side', () => {
-    const one = world();
-    one.join(1, starter, MEADOW);
-    one.join(2, starter, { ...MEADOW, x: MEADOW.x + 0.3 });
-    one.begins(1);
-    one.begins(2);
-    one.pass(tuning.browsing.seconds);
-    expect(one.left(1)).toBeGreaterThan(hungry.share);
-    expect(one.left(2)).toBeGreaterThan(hungry.share);
+    const game = world();
+    game.join(1, starter, MEADOW);
+    game.join(2, starter, { ...MEADOW, x: MEADOW.x + 0.3 });
+    game.begins(1);
+    game.begins(2);
+    game.pass(tuning.browsing.seconds);
+    expect(game.left(1)).toBeGreaterThan(hungry.share);
+    expect(game.left(2)).toBeGreaterThan(hungry.share);
   });
 
   test('runs out in one spot, is seen by those near, and grows back', () => {
     let clock = 0;
-    const one = world(() => clock);
-    one.join(1, starter, MEADOW);
-    one.begins(1);
-    one.pass(tuning.browsing.seconds * 6);
-    const eaten = one.living.seen(1).browsed!;
+    const game = world(() => clock);
+    game.join(1, starter, MEADOW);
+    game.begins(1);
+    game.pass(tuning.browsing.seconds * 6);
+    const eaten = game.living.seen(1).browsed ?? [];
     expect(eaten.some(([of, , bites]) => of === 'grass' && bites === 0)).toBe(true);
     clock += tuning.browsing.regrowMinutes * 60_000;
-    one.pass(0.1);
-    expect(one.living.seen(1).browsed).toBeUndefined();
+    game.pass(0.1);
+    expect(game.living.seen(1).browsed).toBeUndefined();
   });
 
   test('that is eaten far off is not told of', () => {
-    const one = world();
-    one.join(1, starter, MEADOW);
-    one.join(2, starter, { x: -100, z: -100, heading: 0 });
-    one.begins(1);
-    one.pass(tuning.browsing.seconds);
-    expect(one.living.seen(2).browsed).toBeUndefined();
+    const game = world();
+    game.join(1, starter, MEADOW);
+    game.join(2, starter, { x: -100, z: -100, heading: 0 });
+    game.begins(1);
+    game.pass(tuning.browsing.seconds);
+    expect(game.living.seen(2).browsed).toBeUndefined();
   });
 
   test('stays eaten over a restart', () => {
-    const one = world();
-    one.join(1, starter, MEADOW);
-    one.begins(1);
-    one.pass(tuning.browsing.seconds);
-    const saved = one.living.browsed();
+    const game = world();
+    game.join(1, starter, MEADOW);
+    game.begins(1);
+    game.pass(tuning.browsing.seconds);
+    const saved = game.living.browsed();
     expect(saved.length).toBeGreaterThan(0);
 
     const again = world();
     again.living.restoreBrowsed([...saved, { source: 'moss', at: 1, part: 0, due: 1 }]);
     again.join(1, starter, MEADOW);
     again.pass(0.1);
-    expect(again.living.seen(1).browsed).toEqual(one.living.seen(1).browsed);
+    expect(again.living.seen(1).browsed).toEqual(game.living.seen(1).browsed);
     expect(again.living.browsed()).toEqual(saved);
   });
 });
@@ -174,19 +180,19 @@ describe('leaves', () => {
   });
 
   test('of a fern are eaten from in front of it, rather than the grass', () => {
-    const one = world();
-    one.join(1, starter, before(fern, 0.9));
-    expect(one.begins(1)).toBe('fern');
+    const game = world();
+    game.join(1, starter, before(fern, 0.9));
+    expect(game.begins(1)).toBe('fern');
   });
 });
 
 test('a fruit in reach goes before the grass', () => {
-  const plant = foodPlantsOf(valley)[0]!;
+  const plant = one(foodPlantsOf(valley), () => true);
   const fruit = fruitAt(plant, 0);
-  const one = world();
-  one.join(1, starter, before(plant, Math.hypot(plant.x - fruit.x, plant.z - fruit.z) + 0.3));
-  one.eat(1);
-  one.pass(0.1);
-  expect(one.living.seen(1).food!.eating).toBe(0);
-  expect(one.browsing(1)).toBeUndefined();
+  const game = world();
+  game.join(1, starter, before(plant, Math.hypot(plant.x - fruit.x, plant.z - fruit.z) + 0.3));
+  game.eat(1);
+  game.pass(0.1);
+  expect(game.living.seen(1).food?.eating).toBe(0);
+  expect(game.browsing(1)).toBeUndefined();
 });

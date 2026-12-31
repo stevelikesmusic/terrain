@@ -1,6 +1,6 @@
 import { starter } from '@terrain/shared/design/starter.ts';
-import type { Place } from '@terrain/shared/movement/walk.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
+import type { Place } from '@terrain/shared/movement/walk.ts';
 import type { Water } from '@terrain/shared/protocol/messages.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { strider } from '@terrain/shared/testing/examples.ts';

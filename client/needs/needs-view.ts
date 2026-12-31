@@ -27,7 +27,7 @@ export function needsView(onAct: (what: Offer) => void) {
         drop.show(fill(water, performance.now() / 1000), callsOut(water));
       } else drop.show(undefined, false);
       // What is eaten counts at once, so this needs no filling of its own.
-      fruit.show(food?.left, !!food?.low && food.eating === undefined);
+      fruit.show(food?.left, !!food?.low && food.eating === undefined && !food.browsing);
     },
   };
 }

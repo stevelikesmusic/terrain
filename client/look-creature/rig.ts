@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three/webgpu';
-import { one, vector } from '../creature/numbers.ts';
 import type { Body } from './body.ts';
+import { one, vector } from '../creature/numbers.ts';
 
 export interface Bone {
   spot: Vector3;

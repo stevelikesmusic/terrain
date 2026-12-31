@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three/webgpu';
+import { type Body, BONE } from './body.ts';
 import type { Going } from '../creature/going.ts';
 import { clamp, damp, mix, one, smooth, turnAbout, UP, wrap } from '../creature/numbers.ts';
-import { BONE, type Body } from './body.ts';
 import type { Rig } from './rig.ts';
 
 /** How far the front winds to each side, and how many radians of its wave fit in a metre. */

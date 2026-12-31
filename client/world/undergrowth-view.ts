@@ -14,8 +14,8 @@ import {
 import counts from './plant-counts.json' with { type: 'json' };
 import { many, rockMaterial, type Scene } from './plant-materials.ts';
 import { SHADOWS_ONLY } from './shadow-place.ts';
-import { type Growth, undergrowthOf } from './undergrowth.ts';
 import { undergrowthMaterials } from './undergrowth-materials.ts';
+import { type Growth, undergrowthOf } from './undergrowth.ts';
 
 type Valley = ReturnType<typeof theValley>;
 type Place = { x: number; z: number };

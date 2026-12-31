@@ -4,6 +4,7 @@ import type { Camera } from 'three/webgpu';
 import type { LivingBodies } from './creature/bodies.ts';
 import { Controls } from './input/controls.ts';
 import { pushFrom } from './input/push.ts';
+import { canBrowse, leavesAt } from './needs/browse.ts';
 import { needsView } from './needs/needs-view.ts';
 import { Company } from './net/company.ts';
 import { type ConnectionState, joinWorld, type Ticket } from './net/connection.ts';
@@ -82,12 +83,25 @@ export function startWalking(
       !!you &&
       own?.eatReach !== undefined &&
       foodInReach(you, own.eatReach, (plant) => fruitLeft(plant)?.length !== 0) !== undefined;
-    needs.show({ water: own?.water, food: own?.food, isNearWater, isNearFood }, own?.drinkSeconds);
+    const mouth =
+      own?.eatReach !== undefined && own.mouthTop !== undefined
+        ? { metres: own.eatReach, top: own.mouthTop }
+        : undefined;
+    // Looked for only when it would be offered, since it is asked every frame.
+    const isNearBrowse =
+      !!you && !!mouth && !!own?.food?.peckish && canBrowse(you, mouth, company.bites());
+    const reachable = { water: own?.water, food: own?.food, isNearWater, isNearFood, isNearBrowse };
+    needs.show(reachable, own?.drinkSeconds);
     const eating = own?.food?.eating;
-    const eats = own?.water?.drinking || eating !== undefined;
+    const browsing = own?.food?.browsing;
+    const eats = own?.water?.drinking || eating !== undefined || !!browsing;
     const fruit = own?.food?.fruit;
     const food =
-      eating === undefined || fruit === undefined ? undefined : fruitPlace(eating, fruit);
+      eating !== undefined && fruit !== undefined
+        ? fruitPlace(eating, fruit)
+        : browsing && you && mouth
+          ? leavesAt(browsing, you, mouth)
+          : undefined;
     const mind = { eats, food, droops: own?.isWorn };
     creatures.show(you, company.others(now), mind);
     animals?.show(company.animals(now));
@@ -100,7 +114,14 @@ export function startWalking(
     camera.lookAt(at.x, at.y, at.z);
     return company.serverSeconds(now);
   };
-  return { beforeFrame, ticket: connection.ticket, sky: () => company.sky(), fruitLeft, fallen };
+  return {
+    beforeFrame,
+    ticket: connection.ticket,
+    sky: () => company.sky(),
+    fruitLeft,
+    fallen,
+    bites: () => company.bites(),
+  };
 }
 
 /** Tells the player about the connection when there is something to know. */

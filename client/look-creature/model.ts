@@ -12,11 +12,11 @@ import {
   SkinnedMesh,
   Vector3,
 } from 'three/webgpu';
-import { FORWARD, mix, one, RIGHTWARD, turnAbout, vector } from '../creature/numbers.ts';
 import type { Quality } from '../view/settings.ts';
-import { BODIES, BONE, type BodyName, type Turning } from './body.ts';
+import { BODIES, type BodyName, BONE, type Turning } from './body.ts';
 import { loadFiles } from './files.ts';
 import type { Motion } from './motion.ts';
+import { FORWARD, mix, one, RIGHTWARD, turnAbout, vector } from '../creature/numbers.ts';
 import {
   type Coat,
   earMaterial,

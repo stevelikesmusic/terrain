@@ -1,8 +1,8 @@
 import { add, type Point } from '@terrain/shared/movement/point.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { Fineness } from './fineness.ts';
-import { nearest, piecesBy } from './near-body.ts';
 import { blend } from './paint.ts';
+import { nearest, piecesBy } from './near-body.ts';
 import { cross, dot, minus, mixPoints, size, smoothly, unit } from './point.ts';
 import { capped, type Paint, type Ring, type Surface } from './surface.ts';
 
