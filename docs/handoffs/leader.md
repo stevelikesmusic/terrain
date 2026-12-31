@@ -13,9 +13,8 @@ repository. GitHub has the current state of every pull request, and the
 - The plan is in `docs/superpowers/plans/2026-12-28-stage-1a-plan.md`, with an identical copy in `hub/stage-1a-plan.md`. If it changes, update the hub's copy too.
 
 ## Under way
-- **[101](https://github.com/stevelikesmusic/terrain/pull/101), hunger and eating, the server's side** (`builder-2`). `leader` read it at f3efd06 and approved it. Since then it gets
-  a floor of about 5 minutes for the first warning of small bodies, and tests that Mutation asked for: read those two. **It merges only together with the screen's pull
-  request.**
+- **[101](https://github.com/stevelikesmusic/terrain/pull/101), hunger and eating, the server's side**: approved by `leader` and `reviewer` at 8795e66, all checks green. **It merges only together
+  with the screen's pull request**, which `builder-2` is making on `b2-hunger-screen`. It was cleared and began on that on December 31 at 10:22.
 - **[102](https://github.com/stevelikesmusic/terrain/pull/102), hopping, galloping and animals that are closer** (`builder`). The server's part (homes of the animals) is for `leader` to
   read. After it merges, take step 1 out of [builder's brief](../next/builder.md).
 
