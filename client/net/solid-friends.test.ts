@@ -1,5 +1,6 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
+import type { Passing } from '@terrain/shared/movement/among-players.ts';
 import { type Body, gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
 import { NO_SIZE } from '@terrain/shared/movement/body-size.ts';
 import type { Place, Push } from '@terrain/shared/movement/walk.ts';
@@ -201,6 +202,44 @@ test('one who starts to eat inside a friend stays there, and does not step out',
   expect(company.pass(1 / 30, STILL, 100.23)?.steps.length).toBe(lets?.steps.length);
 });
 
+test.each([
+  ['beside a friend', 1],
+  ['with a friend in them', 0.3],
+])('one who pushed and let go %s soon has nothing more to say to the server', (_, metres) => {
+  const one = child(at(2, 24), stand);
+  const company = new Company();
+  const { size = NO_SIZE } = one.pace;
+  company.hear(
+    {
+      ...{ type: 'welcome', you: 1, tickSeconds: 1 / 30, pace: one.pace, turn: 1, sky: tuning.sky },
+      ...{ creature: starter, friendsBehindSeconds: 0.1 },
+      friends: [{ id: 2, creature: starter, size }],
+    },
+    100,
+  );
+  const hear = (tick: number, confirmed: number, passing?: Passing) =>
+    company.hear(
+      {
+        ...{ type: 'world', tick, confirmed, ...(passing && { passing }) },
+        players: [
+          { id: 1, ...one.from },
+          { id: 2, ...at(2 + metres, 24) },
+        ],
+      },
+      100 + tick / 30,
+    );
+  hear(1, 0, { pushed: 1, clear: 0 });
+  const said = Array.from({ length: 60 }, (_, i) => {
+    const steps = company.pass(1 / 30, STILL, 100.1 + i / 30)?.steps ?? [];
+    return steps.at(-1)?.number ?? 0;
+  });
+  // It is a second's worth of standing, and nothing after that.
+  expect(Math.max(...said)).toBeGreaterThan(25);
+  expect(Math.max(...said)).toBeLessThan(35);
+  hear(70, Math.max(...said));
+  expect(company.pass(1 / 30, STILL, 103)).toBeUndefined();
+});
+
 test('two who swim at each other go past in the water too', () => {
   const pond = map.ponds[0] as (typeof map.ponds)[number];
   const [one, two] = [
@@ -273,6 +312,29 @@ describe('nobody can be shut in', () => {
     expect(far(last(frames).real, victim.from)).toBeGreaterThan(3);
     expectEven(frames, victim, false);
   });
+
+  test.each([
+    ['good', 0.4, 0.1, good],
+    ['slow', 0.4, 0.1, slow],
+    ['good', 0.7, 0.15, good],
+    ['slow', 0.7, 0.15, slow],
+  ])(
+    'by four friends who stand round one who taps, over a %s link (%s s on, %s s off)',
+    (_, on, off, link) => {
+      const ring = Array.from({ length: 4 }, (_, i) => {
+        const around = (i * Math.PI) / 2;
+        const [x, z] = [2 + Math.sin(around) * 1.1, 24 + Math.cos(around) * 1.1];
+        return child(at(x, z, around + Math.PI / 2), stand);
+      });
+      const taps: Child['push'] = (seconds, you) =>
+        seconds % (on + off) < on ? go(0, 1)(seconds, you) : STILL;
+      const victim = child(at(2, 24), taps);
+      const [frames = [], ...others] = playing([victim, ...ring], link, 8);
+      expect(far(last(frames).real, victim.from)).toBeGreaterThan(2.5);
+      expectEven(frames, victim, false);
+      for (const [i, friend] of others.entries()) expect(last(friend).real).toEqual(ring[i]?.from);
+    },
+  );
 
   test('and a ring of friends who only stand there holds for a second and a half, not longer', () => {
     const ring = Array.from({ length: 8 }, (_, i) => {

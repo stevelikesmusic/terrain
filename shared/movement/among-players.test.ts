@@ -149,21 +149,32 @@ describe('friends all round a player', () => {
     expect(stood.passing).toEqual(was);
   });
 
-  test('forget that one pushed who stands still, though someone has walked into them', () => {
-    const was = { pushed: 1, clear: 0 };
-    expect(last(go(TICK, { push: STILL, players: [round(0, 0.5)], was })).passing).toBe(AT_REST);
+  test.each([
+    [0.4, 0.1],
+    [0.7, 0.15],
+    [1.2, 0.1],
+  ])('let one through who taps instead of pushing on (%s s on, %s s off)', (on, off) => {
+    let now = { place: start, passing: AT_REST };
+    let seconds = 0;
+    for (; seconds < 6 && Math.hypot(now.place.x, now.place.z) < 2; seconds += on + off) {
+      now = last(go(on, { players: ring(), was: now.passing, from: now.place }));
+      now = last(go(off, { push: STILL, players: ring(), was: now.passing, from: now.place }));
+    }
+    expect(seconds).toBeLessThan(5);
   });
 
-  test('hold one who only pushes now and then', () => {
-    let was = AT_REST;
-    let from = start;
-    for (let i = 0; i < 6; i++) {
-      const pushed = last(go(1, { players: ring(), was, from }));
-      expect(pushed.passing.through).toBeUndefined();
-      const stood = last(
-        go(TICK, { push: STILL, players: ring(), was: pushed.passing, from: pushed.place }),
-      );
-      [was, from] = [stood.passing, stood.place];
+  test('forget little by little that one pushed who stands still, though someone has walked into them', () => {
+    const how = { push: STILL, players: [round(0, 0.5)], was: { pushed: 1, clear: 0 } };
+    expect(last(go(0.5, how)).passing.pushed).toBeCloseTo(0.5, 5);
+    expect(last(go(1.1, how)).passing).toBe(AT_REST);
+  });
+
+  test('hold one who mostly stands', () => {
+    let now = { place: start, passing: AT_REST };
+    for (let i = 0; i < 10; i++) {
+      now = last(go(0.4, { players: ring(), was: now.passing, from: now.place }));
+      expect(now.passing.through).toBeUndefined();
+      now = last(go(0.5, { push: STILL, players: ring(), was: now.passing, from: now.place }));
     }
   });
 
