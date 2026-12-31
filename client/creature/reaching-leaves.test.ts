@@ -25,7 +25,7 @@ import { Stroll } from './strolling.ts';
 const FRAME = 1 / 60;
 const ground = (x: number, z: number) => theValley().groundAt(x, z).height;
 /** A mouth is in the leaves when its tip is this close to one, in metres. Most are far closer; deep in a plant some are not. */
-const IN = 0.31;
+const IN = 0.26;
 
 const mouthOf = (design: Design): Mouth => {
   const { ahead, room } = sizeOf(design, tuning.trunks);

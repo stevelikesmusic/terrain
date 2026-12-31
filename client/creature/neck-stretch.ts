@@ -2,7 +2,7 @@ import { add, type Point } from '@terrain/shared/movement/point.ts';
 import { at, type Pose, type Rest, turned } from './posing.ts';
 
 /** A neck stretches this far at most for its mouth to get to a leaf, as a share of the length of the head. */
-const MOST = 1.5;
+const MOST = 2;
 /** It hardly draws back: that would take the head into the body. In metres. */
 const BACK = 0.1;
 /** The tip of the mouth stops this far short of the leaf, so that the eyes behind it stay out of the leaves. */
