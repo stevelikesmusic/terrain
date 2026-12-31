@@ -330,3 +330,43 @@ test('typing a name does not move the player', async ({ page }) => {
   expect(rounded(await asked(page))).toEqual(still);
   await expect(name).toHaveValue('w');
 });
+
+test('a wheel, two keys and two fingers beside each other zoom, and walking while looking never does', async ({
+  page,
+}) => {
+  /** How many times closer to look since the last time. */
+  const closer = async () => {
+    await asked(page);
+    return page.evaluate(() => window.controls.closer());
+  };
+  await page.mouse.move(500, 200);
+  await page.mouse.wheel(0, -100);
+  expect(await closer()).toBeGreaterThan(1.1);
+  expect(await closer()).toBe(1);
+  await page.mouse.wheel(0, 100);
+  expect(await closer()).toBeLessThan(0.9);
+  await page.keyboard.press('+');
+  expect(await closer()).toBeGreaterThan(1.1);
+  await page.keyboard.press('-');
+  expect(await closer()).toBeLessThan(0.9);
+
+  // Two thumbs that move apart, one on the stick and the other looking around.
+  const touch = await moveAndLook(page);
+  await touch('touchMove', thumb(100, 220), otherThumb(750, 200));
+  expect(await closer()).toBe(1);
+  await touch('touchEnd');
+
+  await asked(page);
+  await touch('touchStart', thumb(550, 200));
+  await touch('touchStart', thumb(550, 200), otherThumb(650, 200));
+  await touch('touchMove', thumb(500, 200), otherThumb(700, 200));
+  const pinched = await asked(page);
+  expect(pinched).toEqual({ ...still, look: { right: 0, up: 0 } });
+  expect(await closer()).toBeCloseTo(2);
+  // The finger that stays looks around from where it is.
+  await touch('touchEnd', otherThumb(700, 200));
+  await touch('touchMove', otherThumb(720, 200));
+  expect((await asked(page)).look.right).toBeCloseTo(0.1);
+  expect(await closer()).toBe(1);
+  await touch('touchEnd');
+});
