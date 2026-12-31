@@ -1,6 +1,7 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { sizeOf } from '@terrain/shared/movement/body-size.ts';
 import type { Mouth } from '@terrain/shared/movement/browse-in-reach.ts';
+import { mouthAhead } from '@terrain/shared/movement/mouth-ahead.ts';
 import { mouthTop } from '@terrain/shared/movement/mouth-top.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
@@ -71,7 +72,7 @@ export class Living {
     const { drinking, eating } = this.#tuning;
     const drinkReach = ahead + room + drinking.reachMetres;
     const eatReach = ahead + room + eating.reachMetres;
-    const mouth = { metres: eatReach, top: mouthTop(design) };
+    const mouth = { metres: eatReach, top: mouthTop(design), ahead: mouthAhead(design) };
     const creature: Creature = {
       thirst: thirstOf(design, this.#tuning),
       water: here?.water ?? water,

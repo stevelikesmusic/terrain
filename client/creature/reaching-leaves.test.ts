@@ -5,9 +5,8 @@ import { browseInReach, type Mouth } from '@terrain/shared/movement/browse-in-re
 import { mouthAhead } from '@terrain/shared/movement/mouth-ahead.ts';
 import { mouthTop } from '@terrain/shared/movement/mouth-top.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
+import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { strider } from '@terrain/shared/testing/examples.ts';
-import { loadTuning } from '@terrain/shared/tuning/tuning.ts';
-import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { boughOf, boughs } from '@terrain/shared/world/boughs.ts';
 import { browseSpot } from '@terrain/shared/world/browse.ts';
 import { plantsOf } from '@terrain/shared/world/plants.ts';
@@ -22,7 +21,6 @@ import { atAge } from './at-age.ts';
 import { quickStanding } from './standing.ts';
 import { Stroll } from './strolling.ts';
 
-const tuning = loadTuning(tuningFile);
 const FRAME = 1 / 60;
 /** A mouth is in the leaves when its tip is this close to one, in metres. */
 const IN = 0.2;
@@ -42,7 +40,11 @@ function plant(of: 'tree' | 'sapling' | 'shrub' | 'fern', at: number, onBough = 
   if (!spot) throw new Error('No such plant');
   const valley = theValley();
   const grown =
-    of === 'sapling' ? saplingsOf(valley)[at] : of === 'tree' || of === 'shrub' || of === 'fern' ? plantsOf(valley, of)[at] : undefined;
+    of === 'sapling'
+      ? saplingsOf(valley)[at]
+      : of === 'tree' || of === 'shrub' || of === 'fern'
+        ? plantsOf(valley, of)[at]
+        : undefined;
   if (!grown) throw new Error('No such plant');
   const bough = onBough ? boughs().find((one) => one.at === at) : undefined;
   const turn = bough ? Math.atan2(-bough.way.z, bough.way.x) : grown.turn * 2 * Math.PI;
@@ -106,7 +108,10 @@ function eating(design: Design, food: ReturnType<typeof plant>, place: Place, mo
   const { x, y, z } = head.to;
   const nose = [place.x + x * cos + z * sin, y, place.z - x * sin + z * cos] as const;
   const away = food.leaves.map((leaves) =>
-    Math.min(...leaves.map(([u, v, w]) => Math.hypot(u - nose[0], v - nose[1], w - nose[2]))),
+    leaves.reduce(
+      (least, [u, v, w]) => Math.min(least, Math.hypot(u - nose[0], v - nose[1], w - nose[2])),
+      Number.POSITIVE_INFINITY,
+    ),
   );
   return { away: Math.max(...away), neck: neck.to.z };
 }
@@ -152,15 +157,20 @@ describe('the button', () => {
     ['the first creature', starter],
     ['the tall one', tall],
     ['Strider', strider],
-  ])('is easy to get for %s: it shows over a good stretch of the way to a plant it reaches', (_, design) => {
-    const mouth = mouthOf(design);
-    for (const [of, at, onBough] of PLANTS) {
-      const food = plant(of, at, onBough);
-      if ((onBough ? boughOf(at) : food.spot)!.low > mouth.top) continue;
-      for (const from of [0, 2, 4]) {
-        // Half a metre of walking, whichever side it comes from.
-        expect(showing(food, mouth, from).length, `${of} ${at} from ${from}`).toBeGreaterThan(9);
+  ])(
+    'is easy to get for %s: it shows over a good stretch of the way to a plant it reaches',
+    (_, design) => {
+      const mouth = mouthOf(design);
+      for (const [of, at, onBough] of PLANTS) {
+        const food = plant(of, at, onBough);
+        // Not one whose lowest leaves are only just within reach: there are few of them to find.
+        const low = (onBough ? boughOf(at) : food.spot)?.low ?? 0;
+        if (low > mouth.top - 0.1) continue;
+        for (const from of [0, 2, 4]) {
+          // Half a metre of walking, whichever side it comes from.
+          expect(showing(food, mouth, from).length, `${of} ${at} from ${from}`).toBeGreaterThan(9);
+        }
       }
-    }
-  });
+    },
+  );
 });

@@ -3,6 +3,7 @@ import { starter } from '@terrain/shared/design/starter.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { change, tuning } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider } from '@terrain/shared/testing/examples.ts';
+import { boughs } from '@terrain/shared/world/boughs.ts';
 import { foodPlantsOf } from '@terrain/shared/world/food-plants.ts';
 import { fruitAt } from '@terrain/shared/world/fruit-places.ts';
 import { plantsOf } from '@terrain/shared/world/plants.ts';
@@ -35,8 +36,8 @@ function one<T>(of: readonly T[], isIt: (each: T) => boolean): T {
   return found;
 }
 
-/** A tree whose leaves hang low enough for a creature on stilts, and too high for the first creature. */
-const tree = one(plantsOf(valley, 'tree'), ({ shape, size }) => shape === 1 && size < 0.95);
+/** A low branch: its leaves hang low enough for a creature on stilts, and too high for the first creature. */
+const branch = one(boughs(), ({ low }) => low < 1.5);
 const sapling = one(saplingsOf(valley), ({ size }) => size < 0.28);
 const tallSapling = one(saplingsOf(valley), ({ size, shape }) => shape === 0 && size > 0.4);
 const fern = one(plantsOf(valley, 'fern').slice(40), () => true);
@@ -175,12 +176,16 @@ describe('grass', () => {
 
 describe('leaves', () => {
   test('of a tree are for a tall creature, and not for a small one', () => {
-    const under = before(tree, 1.3);
-    const tall = world();
-    tall.join(1, onStilts, under);
-    expect(tall.begins(1)).toBe('tree');
+    // Where the tall one, walking up to the branch, first has its mouth at the leaves.
+    const offered = (metres: number) => {
+      const game = world();
+      game.join(1, onStilts, before(branch, metres));
+      return game.begins(1) === 'tree';
+    };
+    const metres = Array.from({ length: 80 }, (_, i) => 8 - i / 10).find(offered);
+    expect(metres).toBeDefined();
     const small = world();
-    small.join(1, starter, under);
+    small.join(1, starter, before(branch, metres as number));
     expect(small.begins(1)).not.toBe('tree');
   });
 

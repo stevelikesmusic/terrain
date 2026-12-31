@@ -1,0 +1,63 @@
+/*
+ * Writes `shared/world/leaf-places.json` from the plant models: for each kind of leafy plant, spots spread over its
+ * leaves that are drawn both on High and on Low. Run it again when a model changes: `node scripts/leaf-places.ts`.
+ */
+import { writeFileSync } from 'node:fs';
+import { drawnLeaves } from '../client/testing/drawn-leaves.ts';
+import type { Point } from '../client/testing/models.ts';
+import { LEAFY, type Leafy } from '../shared/world/leaf-places.ts';
+
+/** A spot for each cube of this side that has leaves, for a plant of size 1. */
+const SPACING: Partial<Record<Leafy, number>> = { shrub: 0.45, fern: 0.2, bough: 0.25 };
+const TREE_SPACING = 0.6;
+/** Leaves on the other setting are this close, or a mouth would hang in the air there. */
+const SAME = 0.12;
+/** What lies on the ground is no leaf to aim at. */
+const LOWEST = 0.15;
+/** No mouth gets higher than this on a tree of size 1. */
+const HIGHEST = 5;
+
+const distance = ([x, y, z]: Point, [u, v, w]: Point) => Math.hypot(x - u, y - v, z - w);
+
+/** Points by the cube of this side that they are in. */
+function cubes(points: readonly Point[], side: number) {
+  const all = new Map<string, Point[]>();
+  for (const point of points) {
+    const key = point.map((v) => Math.floor(v / side)).join();
+    const there = all.get(key);
+    if (there) there.push(point);
+    else all.set(key, [point]);
+  }
+  return all;
+}
+
+function near(point: Point, others: Map<string, Point[]>) {
+  const [a, b, c] = point.map((v) => Math.floor(v / SAME)) as Point;
+  for (const x of [-1, 0, 1])
+    for (const y of [-1, 0, 1])
+      for (const z of [-1, 0, 1])
+        if (
+          others.get(`${a + x},${b + y},${c + z}`)?.some((other) => distance(point, other) < SAME)
+        )
+          return true;
+  return false;
+}
+
+function spots(leafy: Leafy): number[] {
+  const low = cubes(drawnLeaves(leafy, 'low'), SAME);
+  const both = drawnLeaves(leafy, 'high').filter(
+    (point) =>
+      point[1] > (leafy === 'bough' ? -0.2 : LOWEST) && point[1] < HIGHEST && near(point, low),
+  );
+  // The lowest in each cube, since a mouth that reaches up gets to those first.
+  return [...cubes(both, SPACING[leafy] ?? TREE_SPACING).values()].flatMap((there) => {
+    const lowest = there.reduce((a, b) => (a[1] <= b[1] ? a : b));
+    return lowest.map((v) => Math.round(v * 100));
+  });
+}
+
+const lines = LEAFY.map((leafy) => `  "${leafy}": ${JSON.stringify(spots(leafy))}`);
+writeFileSync(
+  new URL('../shared/world/leaf-places.json', import.meta.url),
+  `{\n${lines.join(',\n')}\n}\n`,
+);

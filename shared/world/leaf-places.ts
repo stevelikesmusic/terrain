@@ -20,6 +20,19 @@ export type Leafy = (typeof LEAFY)[number];
 /** `x`, `y` and `z` on the model of a plant of size 1, in metres. */
 export type LeafPlace = readonly [number, number, number];
 
+const spreads = new Map<Leafy, number>();
+
+/** How far from the plant's own spot the furthest of them is, over the ground. */
+export function leafSpread(leafy: Leafy): number {
+  let spread = spreads.get(leafy);
+  // Stryker disable next-line ConditionalExpression: working it out again gives the same
+  if (spread === undefined) {
+    spread = Math.max(0, ...leafPlaces(leafy).map(([x, , z]) => Math.hypot(x, z)));
+    spreads.set(leafy, spread);
+  }
+  return spread;
+}
+
 const places = new Map<Leafy, readonly LeafPlace[]>();
 
 export function leafPlaces(leafy: Leafy): readonly LeafPlace[] {

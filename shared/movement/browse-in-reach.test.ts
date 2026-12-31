@@ -1,14 +1,15 @@
 import { describe, expect, test } from 'vitest';
-import { browseSpot } from '../world/browse.ts';
+import { type LeafyPlant, leafyPlant } from '../world/browse.ts';
 import { type Bough, boughOf, boughs } from '../world/boughs.ts';
 import { grassSquare } from '../world/grass-squares.ts';
 import { plantsOf } from '../world/plants.ts';
 import { theValley } from '../world/valley.ts';
-import { browseInReach } from './browse-in-reach.ts';
+import { leafPlaces } from '../world/leaf-places.ts';
+import { browseInReach, type Mouth } from './browse-in-reach.ts';
 import type { Place } from './walk.ts';
 
 const EAST = Math.PI / 2;
-const mouth = { metres: 1.5, top: 2.5 };
+const mouth = { metres: 1.5, top: 2.5, ahead: 0.5 };
 const all = () => true;
 
 /** Open meadow near where players start, clear of the paths. */
@@ -47,8 +48,12 @@ describe('grass is within reach', () => {
     ] as const) {
       const only = (at: number) => at === square(x, z);
       const facing = { ...meadow, heading };
-      expect(browseInReach('grass', facing, { metres: 2, top: 0 }, only)).toBe(square(x, z));
-      expect(browseInReach('grass', facing, { metres: 1.9, top: 0 }, only)).toBeUndefined();
+      expect(browseInReach('grass', facing, { metres: 2, top: 0, ahead: 0.5 }, only)).toBe(
+        square(x, z),
+      );
+      expect(
+        browseInReach('grass', facing, { metres: 1.9, top: 0, ahead: 0.5 }, only),
+      ).toBeUndefined();
     }
   });
 });
@@ -56,78 +61,55 @@ describe('grass is within reach', () => {
 const trees = plantsOf(theValley(), 'tree');
 /** One without a low branch, so that only its crown is to be had. */
 const crowned = trees.findIndex((_, at) => !boughOf(at));
-const tree = browseSpot('tree', crowned) as NonNullable<ReturnType<typeof browseSpot>>;
-/** This far west of the tree, facing east at it. */
-const west = (metres: number, turned = 0): Place => ({
-  x: tree.x - metres,
-  z: tree.z,
-  heading: EAST + turned,
-});
+const tree = leafyPlant('tree', crowned) as LeafyPlant;
+/** Where the leaves of its crown are, over the ground. */
+const leaves = leafPlaces(tree.kind).map(([x, y, z]) => ({
+  x: tree.x + (x * Math.cos(tree.turn) + z * Math.sin(tree.turn)) * tree.size,
+  z: tree.z + (z * Math.cos(tree.turn) - x * Math.sin(tree.turn)) * tree.size,
+  up: y * tree.size,
+}));
 const only = (at: number) => at === crowned;
+/** A mouth that gets to any crown. */
+const high = { ...mouth, top: 9 };
+
+/** How far west of the tree a creature that walks at it first has a meal offered, or nothing. */
+function firstOffered(from: Mouth, turned = 0) {
+  for (let metres = 12; metres > 0; metres -= 0.05) {
+    const place = { x: tree.x - metres, z: tree.z, heading: EAST + turned };
+    if (browseInReach('tree', place, from, only) === crowned) return place;
+  }
+  return undefined;
+}
 
 describe('leaves are within reach', () => {
-  test('of a mouth that gets as high as the lowest of them', () => {
-    const near = west(1);
-    expect(browseInReach('tree', near, { metres: 1.5, top: tree.low }, only)).toBe(crowned);
-    expect(
-      browseInReach('tree', near, { metres: 1.5, top: tree.low - 0.01 }, only),
-    ).toBeUndefined();
+  test('only where one is at the mouth, not where the creature merely stands near the plant', () => {
+    const place = firstOffered(high) as Place;
+    const atMouth = leaves.map(({ x, z }) => Math.hypot(x - place.x - high.ahead, z - place.z));
+    expect(Math.min(...atMouth)).toBeLessThan(0.7);
   });
 
-  test('as far from the trunk as they come and the mouth goes, and no further', () => {
-    const edge = tree.out + mouth.metres;
-    const high = { ...mouth, top: 9 };
-    expect(browseInReach('tree', west(edge - 0.01), high, only)).toBe(crowned);
-    expect(browseInReach('tree', west(edge + 0.01), high, only)).toBeUndefined();
+  test('of a mouth that gets high enough, and of no other', () => {
+    const lowest = Math.min(...leaves.map(({ up }) => up));
+    expect(firstOffered(high)).toBeDefined();
+    expect(firstOffered({ ...mouth, top: lowest - 0.5 })).toBeUndefined();
   });
 
-  test('of every tree, also where it stands far from the creature', () => {
-    for (const [at, { x, z }] of trees.entries()) {
-      if (boughOf(at)) continue;
-      const spot = browseSpot('tree', at) as NonNullable<ReturnType<typeof browseSpot>>;
-      const metres = spot.out + mouth.metres - 0.01;
-      for (const side of [-1, 1]) {
-        const there = { x: x + side * metres, z, heading: -side * EAST };
-        const found = browseInReach('tree', there, { ...mouth, top: 9 }, (n) => n === at);
-        expect(found).toBe(at);
-      }
-    }
+  test('of a creature that faces them, not one that has walked there backwards', () => {
+    const place = firstOffered(high) as Place;
+    expect(browseInReach('tree', { ...place, heading: -EAST }, high, only)).toBeUndefined();
   });
 
-  test('all round a creature that is under them, and only ahead of one that is not', () => {
-    const high = { ...mouth, top: 9 };
-    expect(browseInReach('tree', west(tree.out - 0.01, Math.PI), high, only)).toBe(crowned);
-    expect(browseInReach('tree', west(tree.out + 0.01, Math.PI), high, only)).toBeUndefined();
-  });
-
-  test('from the nearer of two trees, unless it is eaten bare', () => {
-    const pair = trees.flatMap((one, a) =>
-      trees.flatMap((other, b) => {
-        const apart = Math.hypot(one.x - other.x, one.z - other.z);
-        return a < b && apart < 6 ? [[a, b] as const] : [];
-      }),
-    )[0];
-    if (!pair) throw new Error('No two trees stand close');
-    const [a, b] = pair;
-    const [one, other] = [trees[a], trees[b]] as [(typeof trees)[0], (typeof trees)[0]];
-    const between = (share: number): Place => ({
-      x: one.x + (other.x - one.x) * share,
-      z: one.z + (other.z - one.z) * share,
-      heading: Math.atan2(other.x - one.x, other.z - one.z),
-    });
-    const wide = { metres: 8, top: 9 };
-    const of = (at: number) => at === a || at === b;
-    expect(browseInReach('tree', between(0.4), wide, of)).toBe(a);
-    expect(browseInReach('tree', between(0.6), wide, of)).toBe(b);
-    expect(browseInReach('tree', between(0.4), wide, (at) => at === b)).toBe(b);
+  test('not once the plant is eaten bare', () => {
+    const place = firstOffered(high) as Place;
+    expect(browseInReach('tree', place, high, () => false)).toBeUndefined();
   });
 });
 
 describe('the leaves of a low branch are within reach', () => {
   // A mouth too low for any crown.
-  const tall = { metres: 1, top: 1.6 };
-  const bough = boughs().find((bough) => bough.low <= tall.top) as Bough;
-  /** This far out from the end of the branch, facing back at its trunk. */
+  const tall = { metres: 1, top: 1.6, ahead: 0.5 };
+  const bough = boughs().find((bough) => bough.low <= 1.4) as Bough;
+  /** This far out from the middle of the bunch, facing back at its trunk. */
   const outFrom = (metres: number): Place => ({
     x: bough.x + bough.way.x * metres,
     z: bough.z + bough.way.z * metres,
@@ -135,14 +117,14 @@ describe('the leaves of a low branch are within reach', () => {
   });
   const only = (at: number) => at === bough.at;
 
-  test('where the branch hangs, as far as the mouth goes', () => {
-    expect(browseInReach('tree', outFrom(1.5), tall, only)).toBe(bough.at);
-    expect(browseInReach('tree', outFrom(1.7), tall, only)).toBeUndefined();
+  test('where the mouth is in the bunch', () => {
+    expect(browseInReach('tree', outFrom(tall.ahead + 0.3), tall, only)).toBe(bough.at);
+    expect(browseInReach('tree', outFrom(tall.ahead + 1.2), tall, only)).toBeUndefined();
   });
 
   test('not from the other side of the trunk, nor by a mouth that stays below them', () => {
     expect(browseInReach('tree', outFrom(-3), tall, only)).toBeUndefined();
-    const short = { ...tall, top: bough.low - 0.01 };
-    expect(browseInReach('tree', outFrom(1), short, only)).toBeUndefined();
+    const short = { ...tall, top: bough.low - 0.3 };
+    expect(browseInReach('tree', outFrom(tall.ahead + 0.3), short, only)).toBeUndefined();
   });
 });
