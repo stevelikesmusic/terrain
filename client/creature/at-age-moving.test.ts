@@ -20,11 +20,29 @@ const baby = AGES['a baby'];
 const tall = change(starter, (d) => {
   for (const leg of partsOf(d, 'leg')) leg.length = 950;
 });
+/** Its belly is close to the ground, so its legs have hardly any length to spare. */
+const round = change(starter, (d) => {
+  for (const segment of d.spine.slice(0, 6)) Object.assign(segment, { width: 640, length: 125 });
+  for (const leg of partsOf(d, 'leg')) leg.length = 330;
+});
+const shortLegged = change(starter, (d) => {
+  for (const leg of partsOf(d, 'leg')) leg.length = 250;
+});
+const wide = change(starter, (d) => {
+  for (const segment of d.spine) segment.width = Math.round(segment.width * 1.25);
+  for (const leg of partsOf(d, 'leg')) leg.length = 300;
+});
+const LOW: [string, Design][] = [
+  ['a round one', round],
+  ['one with short legs', shortLegged],
+  ['a wide one with short legs', wide],
+];
 const LEGGED: [string, Design][] = [
   ['the first creature', starter],
   ['one with two legs', strider],
   ['one with six legs', trundler],
   ['a tall one', tall],
+  ...LOW,
 ];
 const ALL: [string, Design][] = [...LEGGED, ['one without legs', ribbon]];
 

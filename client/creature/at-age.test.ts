@@ -45,6 +45,24 @@ const BODIES: [string, Design][] = [
   ['one with horns', horned],
 ];
 
+/** Its belly is close to the ground, so its legs have hardly any length to spare. */
+const round = change(starter, (d) => {
+  for (const segment of d.spine.slice(0, 6)) Object.assign(segment, { width: 640, length: 125 });
+  for (const leg of partsOf(d, 'leg')) leg.length = 330;
+});
+const shortLegged = change(starter, (d) => {
+  for (const leg of partsOf(d, 'leg')) leg.length = 250;
+});
+const wide = change(starter, (d) => {
+  for (const segment of d.spine) segment.width = Math.round(segment.width * 1.25);
+  for (const leg of partsOf(d, 'leg')) leg.length = 300;
+});
+const LOW: [string, Design][] = [
+  ['a round one', round],
+  ['one with short legs', shortLegged],
+  ['a wide one with short legs', wide],
+];
+
 const sizeOf = (design: Design, type: PartType, side: 'length' | 'width') =>
   design.parts.find((part) => part.type === type)?.[side] ?? Number.NaN;
 
@@ -102,7 +120,7 @@ test('horns of a baby are only buds', () => {
 const standsOn = ({ legs }: StandingBody) =>
   legs.filter(({ onGround }) => onGround).map(({ id, side }) => `${id} ${side}`);
 
-describe.each(BODIES)('%s', (_, design) => {
+describe.each([...BODIES, ...LOW])('%s', (_, design) => {
   const grown = quickStanding(design);
 
   test.each(AGES)('stands as it does when it is grown, as %s', (_, now) => {
