@@ -30,7 +30,7 @@ export const grazer: Design = {
     base: '#cf9a5e',
     belly: '#fbf0dc',
     accent: '#fbf0dc',
-    pattern: 'plain',
-    patternSize: 40,
+    pattern: 'spots',
+    patternSize: 15,
   },
 };

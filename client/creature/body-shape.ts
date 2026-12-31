@@ -1,17 +1,19 @@
-import { clamp } from '@terrain/shared/movement/point.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { AgedBody } from './at-age.ts';
 import { backbone, type LitPart } from './backbone.ts';
 import { drawFace } from './face-shape.ts';
 import { type Detail, FINENESS } from './fineness.ts';
 import { drawLeg } from './leg-shape.ts';
-import { blend, linear } from './paint.ts';
-import { smoothly } from './point.ts';
+import { linear, litUp } from './paint.ts';
+import { BodySkin, tonesOf } from './skin/body-skin.ts';
 import { capped, type Paint, type Shape, Surface } from './surface.ts';
 
 export type { LitPart } from './backbone.ts';
 export type { Detail } from './fineness.ts';
 export type { Shape } from './surface.ts';
+
+/** The skin of an old face, paler towards the nose. */
+const PALE: Paint = [0.86, 0.83, 0.78];
 
 /**
  * Draws a body straight from its design and the places of its pieces: one smooth surface from the tail to the nose, and
@@ -28,48 +30,37 @@ export function bodyShape(
 ): Shape {
   const fine = FINENESS[detail];
   surface.clear();
-  const [base, belly] = [linear(design.color.base), linear(design.color.belly)];
+  const { color, paleFace } = design;
+  const [base, belly] = [linear(color.base), linear(color.belly)];
+  const tones = tonesOf(base, belly);
   const trunk = volumes.filter(({ limb }) => limb === undefined);
 
-  // A few shades from the back to the belly, made once.
-  const shades = Array.from({ length: 33 }, (_, i) => blend(base, belly, i / 32));
-  const bright = shades.map(litUp);
-  const { rings, parts } = backbone(trunk, fine.trunk);
-  const headAt = parts.indexOf('head');
-  const faces = design.paleFace ? paleFaces(shades, design.paleFace) : undefined;
-  /** The skin of an old face, paler towards the nose. */
-  const faceAt = (ring: number) => {
-    const share = (ring - fine.cap - headAt) / (parts.length - 1 - headAt);
-    return faces?.[Math.round(clamp(share, 0, 1) * (faces.length - 1))] ?? shades;
-  };
-  const partAt = (ring: number) => parts[clamp(ring - fine.cap, 0, parts.length - 1)];
-  surface.tube(capped(rings, fine.cap), fine.trunk.around, {
-    shade: (up) => Math.round(smoothly((-up - 0.15) / 0.6) * 32),
-    of: (ring) => (lit !== undefined && partAt(ring) === lit ? bright : faceAt(ring)),
-  });
+  const line = backbone(trunk, fine.trunk);
+  const rings = capped(line.rings, fine.cap);
+  const pale = paleFace ? { color: PALE, share: paleFace } : undefined;
+  const hips = volumes.flatMap(({ of, from, fromRadius }) =>
+    of === 'thigh' ? [{ at: from, radius: fromRadius }] : [],
+  );
+  const skin = surface.hasSkin
+    ? new BodySkin(rings, line, fine.cap, { color, tones, lit, pale, hips })
+    : undefined;
+  surface.tube(
+    rings,
+    fine.trunk.around,
+    (ring, round, at) => skin?.at(ring, round, at) ?? { color: base },
+  );
 
   const limbs = new Set(volumes.flatMap(({ limb }) => limb ?? []));
   for (const limb of limbs) {
     const isChosen = chosen !== undefined && limb.startsWith(`${chosen} `);
-    const color = isChosen ? litUp(base) : base;
     drawLeg(
       surface,
       volumes.filter((one) => one.limb === limb),
       trunk,
-      color,
+      { tones: isChosen ? tonesOf(litUp(base), belly) : tones, pattern: color.pattern, body: skin },
       fine,
     );
   }
   drawFace(surface, design, trunk, base, fine);
   return surface.shape();
 }
-
-const PALE: Paint = [0.86, 0.83, 0.78];
-/** From the neck to the nose, in so many steps, each a little paler. */
-const FACE_STEPS = 8;
-const paleFaces = (shades: Paint[], pale: number) =>
-  Array.from({ length: FACE_STEPS }, (_, i) =>
-    shades.map((shade) => blend(shade, PALE, smoothly(i / (FACE_STEPS - 1)) * pale)),
-  );
-
-const litUp = (color: Paint) => blend(color, [1, 1, 0.8], 0.22);

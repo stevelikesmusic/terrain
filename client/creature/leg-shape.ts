@@ -1,9 +1,9 @@
 import { add, type Point } from '@terrain/shared/movement/point.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { Fineness } from './fineness.ts';
-import { blend } from './paint.ts';
 import { nearest, piecesBy } from './near-body.ts';
 import { cross, dot, minus, mixPoints, size, smoothly, unit } from './point.ts';
+import { footColor, type LegLook, legSkin } from './skin/leg-skin.ts';
 import { capped, type Paint, type Ring, type Surface } from './surface.ts';
 
 /** How much wider a leg is where it leaves the body. */
@@ -13,7 +13,7 @@ export function drawLeg(
   surface: Surface,
   leg: Volume[],
   trunk: Volume[],
-  color: Paint,
+  look: LegLook,
   fine: Fineness,
 ) {
   const [thigh, shin, foot] = (['thigh', 'shin', 'foot'] as const).map((of) =>
@@ -42,7 +42,7 @@ export function drawLeg(
   }
   for (let s = 1; s <= steps; s++) path.push(line(shin, soft + (s / steps) * (1 - soft)));
 
-  let side: Point = { x: 1, y: 0, z: 0 };
+  let side = sideOf(unit(minus((path[1] as { at: Point }).at, thigh.from)));
   const rings = path.map(({ at, radius }, i): Ring => {
     const [behind, ahead] = [path[i - 1]?.at ?? at, path[i + 1]?.at ?? at];
     const way = unit(minus(ahead, behind));
@@ -55,7 +55,9 @@ export function drawLeg(
   const lastNear = fine.cap + steps;
   const reach = thigh.fromRadius * 0.9;
   const all = capped(rings, fine.cap);
-  const beside = all.slice(0, lastNear + 1).map((ring) => piecesBy(ring, trunk, reach));
+  // The big head of a baby can be nearer than its shoulder, and no leg grows out of a head.
+  const back = trunk.filter(({ of }) => of !== 'head');
+  const beside = all.slice(0, lastNear + 1).map((ring) => piecesBy(ring, back, reach));
   const melt = (at: Point, normal: Point, ring: number): Point => {
     const pieces = beside[ring] as Volume[];
     if (pieces.length === 0) return normal;
@@ -63,8 +65,8 @@ export function drawLeg(
     const share = smoothly(1 - away / reach);
     return unit(add(add({ x: 0, y: 0, z: 0 }, normal, 1 - share), outward, share));
   };
-  surface.tube(all, fine.leg.around, { all: color }, melt, lastNear + 1);
-  drawFoot(surface, foot, blend(color, [0, 0, 0], 0.12), fine);
+  surface.tube(all, fine.leg.around, legSkin(all, reach, lastNear, look), melt, lastNear + 1);
+  drawFoot(surface, foot, footColor(look), fine);
 }
 
 /** A flat, rounded foot. It goes from heel to toe, or from side to side when it is wider than long. */
@@ -78,5 +80,16 @@ function drawFoot(
   const way = size(line) > 1e-6 ? unit(line) : { x: 0, y: 0, z: 1 };
   const ring = { side: unit(cross(up, way)), up, radius: fromRadius, tall };
   const rings = [0, 1].map((share): Ring => ({ ...ring, at: mixPoints(from, to, share) }));
-  surface.tube(capped(rings, fine.cap), fine.leg.around, { all: color });
+  surface.tube(capped(rings, fine.cap), fine.leg.around, () => ({ color, pattern: 0, leg: 1 }));
+}
+
+/**
+ * The side of a leg that starts this way: +x for one that hangs down, turned along with the leg as it swings from there.
+ * So the front of a leg stays its front, also when it is folded up beside the body.
+ */
+function sideOf(way: Point): Point {
+  const turned = way.x / (1 - way.y);
+  // Straight up, there is no telling which way it was turned.
+  if (!Number.isFinite(turned)) return { x: 1, y: 0, z: 0 };
+  return { x: 1 - turned * way.x, y: turned * (1 - way.y), z: -turned * way.z };
 }

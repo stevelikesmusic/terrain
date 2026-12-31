@@ -29,8 +29,8 @@ export const plodder: Design = {
   color: {
     base: '#5f7488',
     belly: '#c3ced4',
-    accent: '#c3ced4',
-    pattern: 'plain',
-    patternSize: 40,
+    accent: '#3d5a63',
+    pattern: 'spots',
+    patternSize: 70,
   },
 };

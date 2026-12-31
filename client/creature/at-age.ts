@@ -20,6 +20,8 @@ const NECK_FROM = { onLegs: 60, withoutLegs: 80, aheadOfLegs: 10 };
 export interface AgedBody extends Design {
   /** How pale it is round its face, from 0 to 1. */
   paleFace?: number;
+  /** The creature that it grows up to. Left out, it is that one. */
+  grown?: Design;
 }
 
 /** The body of this design at this age. */
@@ -54,7 +56,7 @@ export function atAge(design: Design, now: Age): AgedBody {
     return { ...part, along, length: part.length * long, width: part.width * wide };
   });
   const body = {
-    ...{ ...design, spine, parts },
+    ...{ ...design, spine, parts, grown: design },
     ...(old > 0 && { paleFace: old * elderLook.paleFace.value }),
   };
   const wished = mix(1, babyLook.legs.value, young) * mix(1, elderLook.legs.value, old);

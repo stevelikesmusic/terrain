@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from '@playwright/test';
 import { starter } from '../shared/design/starter.ts';
-import { drawn } from '../client/testing/see.ts';
+import { drawn, whereIs } from '../client/testing/see.ts';
+import { saveDesign } from '../shared/design/save.ts';
 import { signIn } from '../server/testing/sign-in-page.ts';
 import type { Design } from '../shared/design/format.ts';
 import { spineLength } from '../shared/design/rules.ts';
@@ -93,6 +94,18 @@ test('a tail is pulled on its own, and the growth bar shows what that takes befo
   await press(page, 'Undo');
   expect(await kept(page)).toEqual(start);
   expect(await used(page)).toBe(before);
+});
+
+test('a creature wears the pattern that it was saved with', async ({ page }) => {
+  // Nothing else on this page is purple.
+  const color = { ...starter.color, pattern: 'bands', accent: '#a030e0' } as const;
+  const saved = await page.request.put('/creature', {
+    headers: { origin: new URL(test.info().project.use.baseURL ?? '').origin },
+    data: saveDesign({ ...starter, color }),
+  });
+  expect(saved.ok()).toBe(true);
+  await open(page);
+  await expect.poll(async () => (await whereIs(page, 'friend'))?.size ?? 0).toBeGreaterThan(300);
 });
 
 async function expectBarInSight(page: Page, width: number, height: number) {

@@ -260,12 +260,27 @@ function likelyLength(design: Design, id: number): number {
   return Math.round((Math.hypot(foot.x - hip.x, foot.y - hip.y) / COMFORTABLE) * 1000);
 }
 
-/** The creature's own color, and a paler one for its belly. */
-export function paint(design: Design, base: string): Design {
-  const belly = `#${[1, 3, 5]
-    .map((at) => Number.parseInt(base.slice(at, at + 2), 16))
-    .map((value) => Math.round(value + (255 - value) * 0.65))
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('')}`;
-  return valid({ ...design, color: { ...design.color, base, belly, accent: base } });
+const partsOfColor = (color: string) =>
+  [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
+const colorOf = (parts: number[]) =>
+  `#${parts.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
+
+/** Colors nearer to each other than this can't be told apart well enough for a pattern. */
+const TOO_ALIKE = 90;
+
+/** The color of a pattern on this base: the one it has, or a darker or paler one where that can't be seen. */
+export function accentFor(base: string, own: string): string {
+  const parts = partsOfColor(base);
+  const apart = Math.hypot(...partsOfColor(own).map((value, i) => value - (parts[i] as number)));
+  if (apart >= TOO_ALIKE) return own;
+  // On a dark color a paler pattern shows, and on any other a darker one.
+  const isDark = Math.max(...parts) < 150;
+  return colorOf(parts.map((value) => (isDark ? value + (255 - value) * 0.6 : value * 0.45)));
+}
+
+/** The creature's own color, and a paler one for its belly. Its pattern stays, in a color that shows on the new one. */
+export function paint(design: Design, base: string, own = design.color.accent): Design {
+  const belly = colorOf(partsOfColor(base).map((value) => value + (255 - value) * 0.65));
+  const accent = design.color.pattern === 'plain' ? base : accentFor(base, own);
+  return valid({ ...design, color: { ...design.color, base, belly, accent } });
 }
