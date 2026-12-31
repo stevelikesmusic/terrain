@@ -19,7 +19,7 @@ export function canBrowse(you: Place, mouth: Mouth, bites: ReadonlyMap<string, n
 export function leavesAt(
   { of, at }: NonNullable<Food['browsing']>,
   { x, z, heading }: Place,
-  { metres }: Mouth,
+  { metres }: Pick<Mouth, 'metres'> & Partial<Mouth>,
 ) {
   const spot = of === 'grass' ? undefined : browseSpot(of, at);
   if (!spot || of === 'grass') return undefined;

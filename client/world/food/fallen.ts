@@ -11,7 +11,7 @@ export interface Meal {
   spot: { x: number; z: number };
 }
 
-/** The one fruit that is away from its place. */
+/** A fruit that is away from its place. */
 export interface Loose extends Meal {
   /** How far it is from its place on the plant, at 0, to the ground, at 1. */
   fell: number;
@@ -53,5 +53,25 @@ export function fallenFruit() {
       now = undefined;
     }
     return undefined;
+  };
+}
+
+/** The same for all who eat at once. A fruit has one eater, so each is known by its plant and its number there. */
+export function fallenFruits() {
+  const all = new Map<string, ReturnType<typeof fallenFruit>>();
+  const keyOf = ({ plant, fruit }: Meal) => `${plant} ${fruit}`;
+  return (
+    seconds: number,
+    down: readonly Meal[],
+    isThere: (plant: number, fruit: number) => boolean,
+  ): Loose[] => {
+    const meals = new Map(down.map((meal) => [keyOf(meal), meal]));
+    for (const key of meals.keys()) if (!all.has(key)) all.set(key, fallenFruit());
+    return [...all].flatMap(([key, fall]) => {
+      const meal = meals.get(key);
+      const loose = fall(seconds, meal, isThere);
+      if (!loose && !meal) all.delete(key);
+      return loose ?? [];
+    });
   };
 }

@@ -1,19 +1,22 @@
 import { foodInReach } from '@terrain/shared/movement/food-in-reach.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
+import type { Place } from '@terrain/shared/movement/walk.ts';
 import type { Camera } from 'three/webgpu';
 import type { LivingBodies } from './creature/bodies.ts';
+import { mindOf } from './creature/doing.ts';
 import { Controls } from './input/controls.ts';
 import { pushFrom } from './input/push.ts';
-import { canBrowse, leavesAt } from './needs/browse.ts';
+import { canBrowse } from './needs/browse.ts';
 import { needsView } from './needs/needs-view.ts';
 import { Company } from './net/company.ts';
 import { type ConnectionState, joinWorld, type Ticket } from './net/connection.ts';
 import { openAgainButton, tell } from './ui/message.ts';
 import type { Capsules } from './view/capsules.ts';
 import { type CameraPlace, FollowCamera } from './view/follow-camera.ts';
-import { fruitPlace } from './world/food/fruit-place.ts';
+import type { Meal } from './world/food/fallen.ts';
 
 const STILL = { x: 0, z: 0, run: false };
+const NOBODY = new Map<number, Place>();
 const START = { x: 0, z: 0, heading: 0 };
 /** Shorter troubles than this pass before anyone could read about them. */
 const TELL_AFTER_MS = 1000;
@@ -24,8 +27,8 @@ export function startWalking(
   groundAt: (x: number, z: number) => { height: number },
   before?: Ticket,
   cameraPlace?: CameraPlace,
-  /** Draws the animals. Without it, nobody sees them. */
-  animals?: LivingBodies,
+  /** Draws the animals and the other players' creatures. Without it, the others are up to `creatures`, and nobody sees an animal. */
+  bodies?: LivingBodies,
   /** The height of any water's surface, which the camera keeps clear of. */
   waterAt?: (x: number, z: number) => number | undefined,
 ) {
@@ -59,11 +62,17 @@ export function startWalking(
     if (own) connection.send({ type, after: own.lastStep });
   });
   const fruitLeft = (plant: number) => company.fruitLeft(plant);
-  /** The plant and the place on the ground, while your creature eats a fruit that has dropped. */
-  const fallen = () => {
+  /** The fruit that your own creature eats. */
+  const ownFruit = () => {
     const { eating: plant, fruit } = company.needs()?.food ?? {};
-    const spot = creatures.drops?.();
-    return plant !== undefined && fruit !== undefined && spot ? { plant, fruit, spot } : undefined;
+    return plant !== undefined && fruit !== undefined ? { plant, fruit } : undefined;
+  };
+  /** The plant and the place on the ground, for everyone who eats a fruit that has dropped. */
+  const fallen = (): Meal[] => {
+    const meals = [{ fruit: ownFruit(), spot: creatures.drops?.() }];
+    for (const [id, { fruit }] of company.friends(seconds()))
+      meals.push({ fruit, spot: bodies?.drops(id) });
+    return meals.flatMap(({ fruit, spot }) => (fruit && spot ? [{ ...fruit, spot }] : []));
   };
 
   /** Returns the time on the server. */
@@ -93,19 +102,16 @@ export function startWalking(
       !!you && !!mouth && !!own?.food?.peckish && canBrowse(you, mouth, company.bites());
     const reachable = { water: own?.water, food: own?.food, isNearWater, isNearFood, isNearBrowse };
     needs.show(reachable, own?.drinkSeconds);
-    const eating = own?.food?.eating;
+    const fruit = ownFruit();
     const browsing = own?.food?.browsing;
-    const eats = own?.water?.drinking || eating !== undefined || !!browsing;
-    const fruit = own?.food?.fruit;
-    const food =
-      eating !== undefined && fruit !== undefined
-        ? fruitPlace(eating, fruit)
-        : browsing && you && mouth
-          ? leavesAt(browsing, you, mouth)
-          : undefined;
-    const mind = { eats, food, droops: own?.isWorn };
-    creatures.show(you, company.others(now), mind);
-    animals?.show(company.animals(now));
+    const doing = {
+      eats: !!own?.water?.drinking || !!fruit || !!browsing,
+      ...(fruit && { fruit }),
+      ...(browsing && { browsing }),
+      droops: !!own?.isWorn,
+    };
+    creatures.show(you, bodies ? NOBODY : company.others(now), mindOf(doing, you, own?.eatReach));
+    bodies?.show(new Map([...company.friends(now), ...company.animals(now)]));
     const { from, at } = follow.behind(
       you ? { ...you, y: creatures.yours.position.y } : START,
       groundAt,

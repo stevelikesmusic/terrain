@@ -4,6 +4,7 @@ import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import { paceAt, type Slowing, UNSLOWED } from '@terrain/shared/movement/slowed.ts';
 import { inside, type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
 import type {
+  Doing,
   PlaceInWorld,
   Step,
   StepsMessage,
@@ -209,8 +210,8 @@ export class World {
     };
   }
 
-  /** The world as sent to one player. */
-  seenBy(id: number): WorldMessage {
+  /** The world as sent to one player. `doing` says what each of the others does. */
+  seenBy(id: number, doing?: (id: number) => Doing): WorldMessage {
     return {
       type: 'world',
       tick: this.#tick,
@@ -219,7 +220,7 @@ export class World {
       players: [...this.#players].map(([playerId, player]) => ({
         id: playerId,
         // Their own device compares the place with its own steps, so it has to be exact.
-        ...(playerId === id ? player.place : this.#eased(player)),
+        ...(playerId === id ? player.place : { ...this.#eased(player), ...doing?.(playerId) }),
       })),
     };
   }

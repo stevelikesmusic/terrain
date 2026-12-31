@@ -66,6 +66,7 @@ async function walkFor(address: string, ticks: number) {
         you = message.you;
         return;
       }
+      if (message.type !== 'world') return;
       const z = message.players.find((player) => player.id === you)?.z ?? Number.NaN;
       from ??= z;
       if (message.confirmed >= ticks) {

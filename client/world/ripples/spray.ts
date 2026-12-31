@@ -1,4 +1,4 @@
-import { GOES, type InWater } from './ripples.ts';
+import { GOES, type InWater, swimmerIn } from './ripples.ts';
 
 /** A drop in the air or a bubble in the water. */
 export interface Dot {
@@ -29,8 +29,8 @@ export class Spray {
   readonly #most: number;
   readonly #random: () => number;
   #dots: Moving[] = [];
-  /** How often each had pushed, by their place in the list. */
-  #pushes: number[] = [];
+  /** How often each had pushed. */
+  #pushes = new Map<ReturnType<typeof swimmerIn>, number>();
 
   /** `most` is how many drops and bubbles there can be at once. */
   constructor(most: number, random = Math.random) {
@@ -50,10 +50,13 @@ export class Spray {
     }
     this.#dots = this.#dots.filter(({ isBubble, y, level }) => (isBubble ? y < level : y > level));
     for (const [i, swimmer] of swimmers.entries()) {
-      if (Math.floor(swimmer.pushes) > Math.floor(this.#pushes[i] ?? swimmer.pushes))
+      if (
+        Math.floor(swimmer.pushes) >
+        Math.floor(this.#pushes.get(swimmerIn(swimmer, i)) ?? swimmer.pushes)
+      )
         this.#stir(swimmer);
     }
-    this.#pushes = swimmers.map(({ pushes }) => pushes);
+    this.#pushes = new Map(swimmers.map((one, i) => [swimmerIn(one, i), one.pushes]));
     if (this.#dots.length > this.#most) this.#dots.splice(0, this.#dots.length - this.#most);
   }
 

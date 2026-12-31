@@ -1,5 +1,7 @@
 /** Someone in the water, as far as the water answers. */
 export interface InWater {
+  /** Its number in the world, to know it by when others come and go. Without one, it is known by its place in the list. */
+  id?: number;
   x: number;
   z: number;
   /** The height of the surface there. */
@@ -59,13 +61,17 @@ const STILL_EVERY = 1.3;
 /** The wake is as clear as it gets at this speed, and for a body of this width. */
 const FULL = { speed: 2.5, width: 0.7 };
 
+type Swimmer = ReturnType<typeof swimmerIn>;
+
+/** What a swimmer in this place of the list is known by. */
+export const swimmerIn = ({ id }: InWater, place: number) => id ?? `place ${place}`;
+
 interface Spreading extends Ring {
   kind: keyof typeof KINDS;
   age: number;
   /** How much of its time is over, from 0 to 1. */
   over: number;
-  /** Who made it, by their place in the list. */
-  by: number;
+  by: Swimmer;
   /** How clear it is at first. */
   clear: number;
   from: number;
@@ -87,8 +93,8 @@ interface Known {
 export class Ripples {
   readonly #most: number;
   #rings: Spreading[] = [];
-  /** By their place in the list, what each did up to now. */
-  #known: Known[] = [];
+  /** What each did up to now. */
+  #known = new Map<Swimmer, Known>();
 
   /** `most` is how many rings there can be at once. */
   constructor(most: number) {
@@ -100,7 +106,8 @@ export class Ripples {
   }
 
   /** Lets time pass, in which these were in the water. */
-  pass(seconds: number, swimmers: readonly InWater[]) {
+  pass(seconds: number, list: readonly InWater[]) {
+    const swimmers = new Map(list.map((one, i) => [swimmerIn(one, i), one]));
     for (const ring of this.#rings) {
       ring.age += seconds;
       ring.over += (seconds * this.#hurry(ring, swimmers)) / KINDS[ring.kind].seconds;
@@ -110,27 +117,27 @@ export class Ripples {
       ring.soft = SOFT.first + (SOFT.last - SOFT.first) * Math.min(1, over);
     }
     this.#rings = this.#rings.filter(({ over }) => over < 1);
-    this.#known.length = Math.min(this.#known.length, swimmers.length);
-    for (const [i, swimmer] of swimmers.entries()) this.#follow(i, swimmer, seconds);
+    for (const by of this.#known.keys()) if (!swimmers.has(by)) this.#known.delete(by);
+    for (const [by, swimmer] of swimmers) this.#follow(by, swimmer, seconds);
     // The oldest are the faintest.
     if (this.#rings.length > this.#most) this.#rings.splice(0, this.#rings.length - this.#most);
   }
 
   /** How many times faster than usual a ring fades. */
-  #hurry({ kind, by, going }: Spreading, swimmers: readonly InWater[]) {
-    const now = this.#known[by]?.going;
-    const speed = swimmers[by]?.speed ?? 0;
+  #hurry({ kind, by, going }: Spreading, swimmers: ReadonlyMap<Swimmer, InWater>) {
+    const now = this.#known.get(by)?.going;
+    const speed = swimmers.get(by)?.speed ?? 0;
     if (kind === 'still') return 1;
     if (!now || speed < GOES) return HURRIES.stopped;
     const same = Math.max(0, now.x * going.x + now.z * going.z);
     return 1 + (HURRIES.turned - 1) * (1 - same);
   }
 
-  #follow(i: number, swimmer: InWater, seconds: number) {
+  #follow(by: Swimmer, swimmer: InWater, seconds: number) {
     const { x, z, speed, pushes } = swimmer;
-    const known = this.#known[i];
+    const known = this.#known.get(by);
     if (!known) {
-      this.#known[i] = { x, z, pushes, since: 0, was: { x, z }, going: { x: 0, z: 1 } };
+      this.#known.set(by, { x, z, pushes, since: 0, was: { x, z }, going: { x: 0, z: 1 } });
       return;
     }
     known.since += seconds;
@@ -139,18 +146,18 @@ export class Ripples {
     if (far > 1e-4) known.going = { x: east / far, z: south / far };
     known.was = { x, z };
     if (Math.floor(pushes) > Math.floor(known.pushes) && speed > GOES)
-      this.#begin('push', i, swimmer, known.going);
+      this.#begin('push', by, swimmer, known.going);
     known.pushes = pushes;
     const isDue =
       speed > GOES ? Math.hypot(x - known.x, z - known.z) > APART : known.since > STILL_EVERY;
     if (!isDue) return;
-    this.#begin(speed > GOES ? 'wake' : 'still', i, swimmer, known.going);
+    this.#begin(speed > GOES ? 'wake' : 'still', by, swimmer, known.going);
     Object.assign(known, { x, z, since: 0 });
   }
 
   #begin(
     kind: Spreading['kind'],
-    by: number,
+    by: Swimmer,
     { x, z, level, speed, width }: InWater,
     going: Ring['going'],
   ) {

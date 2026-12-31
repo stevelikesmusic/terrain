@@ -15,7 +15,7 @@ import type { GroundAt, StrollOptions } from './strolling.ts';
 /** Metres below the ground, where nobody sees a body. */
 const HIDDEN = -1000;
 
-/** Draws the player's own creature with the body they made. Everyone else is still a plain shape. */
+/** Draws the player's own creature with the body they made. Everyone else is up to `shapes`. */
 export function ownCreature(
   shapes: Capsules,
   groundAt: GroundAt,

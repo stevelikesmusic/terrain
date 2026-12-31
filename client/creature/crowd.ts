@@ -23,9 +23,13 @@ const KEPT: Record<Detail, number> = { far: 1, low: KEEPS, high: KEEPS ** 2 };
 interface InCrowd {
   moving?: { at: Vector3; reach: number } | undefined;
   detail?: Detail;
+  isPlayer?: boolean | undefined;
 }
 
-/** How fine to draw each of these, from the one that looks largest to the smallest. However many there are, the cost stays bounded. */
+/**
+ * How fine to draw each of these: players first, and then from the one that looks largest to the smallest. However many
+ * there are, the cost stays bounded.
+ */
 export function detailsFor<B extends InCrowd>(
   bodies: readonly B[],
   sight: { farTo(at: Vector3): number },
@@ -34,14 +38,13 @@ export function detailsFor<B extends InCrowd>(
   const steps = FINE[quality];
   const farness = ({ moving, detail }: B) =>
     moving ? ((sight.farTo(moving.at) * USUAL_REACH) / moving.reach) * KEPT[detail ?? 'far'] : 0;
-  const near = bodies.map((body) => ({ body, far: farness(body) })).sort((a, b) => a.far - b.far);
-  let [step, used] = [0, 0];
-  return near.map(({ body, far }) => {
-    while (steps[step] && (far > (steps[step]?.within ?? 0) || used >= (steps[step]?.most ?? 0))) {
-      step++;
-      used = 0;
-    }
-    used++;
+  const inTurn = bodies
+    .map((body) => ({ body, far: farness(body) }))
+    .sort((a, b) => Number(!!b.body.isPlayer) - Number(!!a.body.isPlayer) || a.far - b.far);
+  const left = steps.map(({ most }) => most);
+  return inTurn.map(({ body, far }) => {
+    const step = steps.findIndex(({ within }, i) => far <= within && (left[i] ?? 0) > 0);
+    if (step >= 0) left[step] = (left[step] ?? 0) - 1;
     return [body, steps[step]?.detail ?? 'far'];
   });
 }

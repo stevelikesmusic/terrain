@@ -4,7 +4,7 @@ import type { Mouth } from '@terrain/shared/movement/browse-in-reach.ts';
 import { mouthTop } from '@terrain/shared/movement/mouth-top.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
-import type { Food, Water, WorldMessage } from '@terrain/shared/protocol/messages.ts';
+import type { Doing, Food, Water, WorldMessage } from '@terrain/shared/protocol/messages.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
 import { type BrowseSource, isWithin } from '@terrain/shared/world/browse.ts';
 import type { Browse, BrowsedBite } from './browse.ts';
@@ -201,6 +201,21 @@ export class Living {
 
   savedFood(id: number): SavedFood | undefined {
     return this.#creatures.get(id)?.food;
+  }
+
+  /** What everyone else can see this creature do. */
+  doing(id: number): Doing {
+    const creature = this.#creatures.get(id);
+    if (!creature) return {};
+    const { drinking, eating } = creature;
+    const { target } = eating;
+    const { eating: plant, fruit, browsing } = target?.from.seen(target.helping) ?? {};
+    return {
+      ...((drinking.target || target) && { eats: true }),
+      ...(plant !== undefined && fruit !== undefined && { fruit: { plant, fruit } }),
+      ...(browsing && { browsing }),
+      ...(this.paceShare(id) < 1 && { droops: true }),
+    };
   }
 
   /** How high this creature gets its mouth. */
