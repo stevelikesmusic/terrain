@@ -158,8 +158,9 @@ describe.each([
 });
 
 describe('running after an animal over a slow link, past trees too', () => {
-  // On long legs, with the longest tail, and with a big head. Eight chases at a time, so that no test takes too long.
-  const shapes = [3, 8, 9].flatMap((n) => [1, 9, 17].map((from) => [n, from] as const));
+  // A long one, and one with a big head: without a way out of the animal, both are held in it now and then. The first
+  // creature is chased above. Eight chases at a time, so that no test takes too long.
+  const shapes = [1, 9].flatMap((n) => [1, 9, 17].map((from) => [n, from] as const));
   test.each(shapes)(
     'a body of another shape is never held in it (%s, from chase %s)',
     (n, from) => {

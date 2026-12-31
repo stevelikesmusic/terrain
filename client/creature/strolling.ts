@@ -1,58 +1,50 @@
 import type { Trunk as TreeTrunk } from '@terrain/shared/movement/around-trunks.ts';
-import { add, clamp, type Point } from '@terrain/shared/movement/point.ts';
+import { add, type Point } from '@terrain/shared/movement/point.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
-import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import type { Quaternion, Vector3 } from 'three/webgpu';
 import { Back, type Foot } from './back.ts';
-import { Feet, type Lie, type WalkingLeg } from './feet.ts';
+import { Feet } from './feet.ts';
 import { buildOf } from './gaits/build.ts';
 import type { Gait } from './gaits/gait.ts';
 import { runOf } from './gaits/gaits.ts';
 import { Going } from './going.ts';
+import { bent, jointsOf, type Leg, reach, STRAIGHT, type Under } from './leg.ts';
+import { OwnSpace } from './own-space.ts';
 import { Head } from './head.ts';
 import { type Mind, turnTo } from './mind.ts';
 import { damp, mix, smooth, soft, wrap } from './numbers.ts';
-import { dot, minus, size, unit } from './point.ts';
-import {
-  at,
-  carried,
-  type Pose,
-  pieceAt,
-  posed,
-  type Rest,
-  restOf,
-  type Turn,
-  turned,
-} from './posing.ts';
+import { at, carried, type Pose, pieceAt, posed, type Rest, restOf, type Turn } from './posing.ts';
 import { neckOf, noseOver, reachDown } from './reach-down.ts';
 import { type Bender, benderFor } from './round-trunks.ts';
 import { Slither } from './slither.ts';
-import { atLeastUp, type StandingBody, type StandingLeg } from './standing.ts';
+import type { StandingBody } from './standing.ts';
+import { Swimming, type Water } from './swims/swimming.ts';
 import { Tail } from './tail.ts';
 
 /**
- * What a body stands on. `afloat` is how far water carries it there, from 0 to 1: then its feet hang, and don't push the
- * ground away.
+ * What a body stands on. `afloat` is how far water carries it there, from 0 to 1, `surface` the height of that
+ * water and `bed` that of the ground below it.
  */
-export type GroundAt = (x: number, z: number) => { height: number; afloat?: number };
-type Under = (x: number, z: number) => number;
+export type GroundAt = (
+  x: number,
+  z: number,
+) => {
+  height: number;
+  afloat?: number;
+  surface?: number;
+  bed?: number;
+};
 
 /** Whoever is further away than this after one frame was put there, and did not walk. */
 const FAR_METRES = 2;
 /** Springs fly apart in longer steps than this. */
 const LONGEST_TICK = 1 / 120;
-/** A leg is never quite straight. */
-const STRAIGHT = 0.995;
 /** How quickly a body that sank to reach its feet comes up again, for each second. */
 const COMES_UP = 6;
 /** How far above the ground it stays when it sinks, in metres. */
 const CLEAR = 0.02;
-/**
- * A foot that has to go further out is put there as exactly as this, in metres. Its place comes and goes with every
- * breath, so any coarser it would be seen to jump.
- */
-const EXACT = 0.0001;
 /** How far a standing body leans to each side when its legs let it, as a share of their length. */
 const LEANS_ASIDE = 0.045;
 /** How exactly it is found how far they let it, in metres. */
@@ -67,7 +59,7 @@ const BREATHS_PER_SECOND = { resting: 0.32, running: 2 };
 /** How much of a leap the neck takes away before it reaches the head. */
 const STEADIES_LEAP = 0.5;
 /** Without any of the extra sway, some of the winding and of the looking around stays. */
-const CALM = { slither: 0.4, head: 0.5 };
+const CALM = { slither: 0.4, head: 0.5, bob: 0.4 };
 
 const amounts = tuningFile.liveliness;
 
@@ -78,19 +70,6 @@ export interface StrollOptions {
   random?: () => number;
   /** The tree trunks within so many metres, for its rear and its tail to bend round. Without it, there are none. */
   trunksNear?: (x: number, z: number, metres: number) => readonly TreeTrunk[];
-}
-
-interface Leg extends WalkingLeg {
-  thigh: number;
-  shin: number;
-  /** Which way its knee points. */
-  bend: Point;
-  /** Its pieces as it stands. */
-  pieces: { thigh: Volume; shin: Volume; foot: Volume };
-  /** The piece of the trunk that it hangs from. */
-  piece: number;
-  /** Which of the feet that walk is its own, or -1. Then its pair is -1 too. */
-  foot: number;
 }
 
 /** Everything that swings, from when a creature is put somewhere until it is put somewhere else. */
@@ -106,6 +85,7 @@ interface Life {
   tail: Tail;
   head: Head;
   slither: Slither | undefined;
+  swimming: Swimming;
   /** Bends its rear and its tail round trunks. */
   round: Bender;
   seconds: number;
@@ -126,9 +106,10 @@ interface Life {
  */
 export class Stroll {
   /** Where that space is in the world, and how it is turned: ahead, and to lie along the slope. */
-  readonly at = new Vector3();
-  readonly turn = new Quaternion();
+  readonly at: Vector3;
+  readonly turn: Quaternion;
   volumes: Volume[] = [];
+  readonly #space = new OwnSpace();
   readonly #calm: boolean;
   readonly #random: () => number;
   readonly #trunksNear: NonNullable<StrollOptions['trunksNear']>;
@@ -139,8 +120,6 @@ export class Stroll {
   /** How it runs. */
   #run!: Gait;
   #stiff = 0;
-  /** Metres from the middle to where the slope is felt. */
-  #half = { long: 1, wide: 0.2 };
   /** Of the shortest leg that walks, or 0. */
   #legLength = 0;
   #last: Place | undefined;
@@ -151,6 +130,8 @@ export class Stroll {
     body: StandingBody,
     { calm = false, random = Math.random, trunksNear = () => [] }: StrollOptions = {},
   ) {
+    this.at = this.#space.at;
+    this.turn = this.#space.turn;
     this.#trunksNear = trunksNear;
     this.#calm = calm;
     this.#random = random;
@@ -192,7 +173,7 @@ export class Stroll {
     const back = moved.filter(({ of }) => of === 'trunk');
     this.#run = runOf(buildOf(back, this.#walking, { stiff, tail: this.#rest.tailLong }));
     const ends = this.#rest.trunk.map(({ z }) => Math.abs(z));
-    this.#half = {
+    this.#space.half = {
       long: Math.max(0.1, ...ends),
       wide: Math.max(0.1, ...this.#legs.map(({ ankle }) => Math.abs(ankle.x))),
     };
@@ -244,7 +225,7 @@ export class Stroll {
       going,
       treads: new Going(place),
       feet: isCarried
-        ? new Feet(this.#walking, this.#run, going, this.#lieAlong(going, groundAt))
+        ? new Feet(this.#walking, this.#run, going, this.#space.lieAlong(going, groundAt))
         : undefined,
       back,
       slither: isCarried
@@ -255,6 +236,12 @@ export class Stroll {
             winds,
             this.#legs.map(({ piece }) => piece),
           ),
+      swimming: new Swimming(rest, {
+        stiff: this.#stiff,
+        winds: !isCarried,
+        legLength: this.#legLength,
+        lively: this.#calm ? CALM.bob : 1,
+      }),
       hips: this.#walking.map(({ hip }) => hip),
       round: benderFor(rest, isCarried),
       tail: new Tail(rest, going.yaw, lively * amounts.tail.value),
@@ -292,7 +279,7 @@ export class Stroll {
       this.#walking.every((leg) =>
         [metres, -metres].every((aside) => {
           const hip = { ...leg.hip, x: leg.hip.x + aside };
-          return this.#bent(leg, hip, leg.ankle, level).deep <= 0;
+          return bent(leg, hip, leg.ankle, level).deep <= 0;
         }),
       );
     // Outward from where it stands: once a hip is past its foot, the leg would fit again.
@@ -318,7 +305,7 @@ export class Stroll {
 
     let jolt = 0;
     if (back && feet) {
-      feet.go(seconds, treads, this.#lieAlong(going, groundAt), life.hips);
+      feet.go(seconds, treads, this.#space.lieAlong(going, groundAt), life.hips);
       const pressed = this.#inPairs(feet.pressed);
       const { moves, curl } = feet.rhythm;
       back.go(seconds, treads, { moving, run, time: life.seconds }, pressed, {
@@ -336,6 +323,7 @@ export class Stroll {
       tail.go(seconds, this.#tailRoot(life, pose.turns), moving);
     }
     slither?.go(seconds, going);
+    life.swimming.go(seconds, going.speed);
     const { eats, droops, watches } = this.#mind;
     head.go(seconds, going, moving, jolt, {
       eats,
@@ -376,12 +364,18 @@ export class Stroll {
 
   #draw(life: Life, seconds: number, groundAt: GroundAt) {
     const { going, treads, back, feet, slither, head, tail } = life;
-    const under = this.#under(this.#lieAlong(going, groundAt), groundAt);
+    const lying = this.#space.lieAlong(going, groundAt);
+    const under = this.#space.under(lying, groundAt);
+    // Feet that hang in the water reach below what carries the body, down to the real ground.
+    const bed = this.#space.under(lying, (x, z) => {
+      const { height, bed = height } = groundAt(x, z);
+      return { height: bed };
+    });
     const rest = this.#rest;
     const { neck, looks, bow } = head;
     const carried = { x: going.x - treads.x, z: going.z - treads.z };
     const ankles = feet?.placed.map(({ spot, lift }, i) =>
-      this.#inOwnSpace(
+      this.#space.place(
         { x: spot.x + carried.x, z: spot.z + carried.z },
         at(this.#walking, i).ankle.y + lift,
         groundAt,
@@ -389,15 +383,15 @@ export class Stroll {
     );
     let pose: Pose;
     if (slither) {
-      const lying = slither.pose(going);
+      const wound = slither.pose(going);
       // It lies the way it came, and its head can only turn so far from there.
-      const ahead = at(lying.turns, lying.turns.length - 1).yaw;
+      const ahead = at(wound.turns, wound.turns.length - 1).yaw;
       const yaw = ahead + soft(wrap(looks.yaw - ahead), 0.9);
-      pose = { ...lying, head: { yaw, pitch: looks.pitch } };
+      pose = { ...wound, head: { yaw, pitch: looks.pitch } };
     } else {
       const leap = feet?.leap ?? 0;
       // As the body goes up in a leap, the neck goes down a little, so that the head goes less far.
-      const dips = (leap * STEADIES_LEAP) / this.#half.long;
+      const dips = (leap * STEADIES_LEAP) / this.#space.half.long;
       const held = (back as Back).pose({ ...neck, pitch: neck.pitch - dips }, bow);
       const upright = { ...held, trunk: held.trunk.map((one) => ({ ...one, y: one.y + leap })) };
       life.sunk = Math.max(
@@ -414,6 +408,8 @@ export class Stroll {
         tail: tail.joints(at(standing.trunk, 0), root, going.yaw),
       };
     }
+    const water = this.#waterAt(going, groundAt);
+    pose = life.swimming.pose(pose, water);
     pose = life.round.bend(pose, this.#trunksBy(life, groundAt), seconds, going.yawRate);
     const deep = mix(BREATHS.resting, BREATHS.running, life.effort) * amounts.breath.value;
     const breath = deep * (0.5 - 0.5 * Math.cos(life.breaths * 2 * Math.PI));
@@ -422,54 +418,26 @@ export class Stroll {
         const ankle = ankles?.[leg.foot];
         if (!back || !feet || !ankle) return this.#carry(leg, pose, under);
         const { yaw } = at(feet.placed, leg.foot);
-        const foot = { at: ankle, twist: wrap(yaw - going.yaw) };
-        return this.#reach(leg, this.#hip(leg, back, pose, under), foot, under);
+        const hip = this.#hip(leg, back, pose, under);
+        const twist = wrap(yaw - going.yaw) * (1 - water.afloat);
+        const foot = { at: life.swimming.ankle(leg, hip, ankle, water), twist };
+        return reach(leg, hip, foot, bed);
       }),
     );
+  }
+
+  /** The water under its middle, seen in its own space. */
+  #waterAt({ x, z }: Going, groundAt: GroundAt): Water {
+    const { afloat = 0, surface = 0 } = groundAt(x, z);
+    return { afloat, surface: surface - this.at.y };
   }
 
   /** The trunks that its rear could reach, in its own space. */
   #trunksBy({ going: { x, z }, round }: Life, groundAt: GroundAt) {
     const near = this.#trunksNear(x, z, round.reach);
     return new Map(
-      near.map((one) => [`${one.x},${one.z}`, { ...one, ...this.#inOwnSpace(one, 0, groundAt) }]),
+      near.map((one) => [`${one.x},${one.z}`, { ...one, ...this.#space.place(one, 0, groundAt) }]),
     );
-  }
-
-  /** Puts its space on the ground, along the slope between its ends and between its sides. */
-  #lieAlong({ x, z, yaw }: Going, groundAt: GroundAt): Lie & { up: Vector3 } {
-    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-    const height = (left: number, ahead: number) =>
-      groundAt(x + cos * left + sin * ahead, z - sin * left + cos * ahead).height;
-    const { long, wide } = this.#half;
-    const slopeAhead = (height(0, long) - height(0, -long)) / (2 * long);
-    const slopeLeft = (height(wide, 0) - height(-wide, 0)) / (2 * wide);
-    const ahead = new Vector3(sin, slopeAhead, cos).normalize();
-    const up = ahead
-      .clone()
-      .cross(new Vector3(cos, slopeLeft, -sin))
-      .normalize();
-    const left = up.clone().cross(ahead);
-    this.at.set(x, groundAt(x, z).height, z);
-    this.turn.setFromRotationMatrix(new Matrix4().makeBasis(left, up, ahead));
-    return { left, up, ahead };
-  }
-
-  /** How high the ground is at a place in its space, since the real ground is not flat. */
-  #under({ left, up, ahead }: Lie & { up: Vector3 }, groundAt: GroundAt) {
-    return (toLeft: number, toFront: number) => {
-      const spot = this.at.clone().addScaledVector(left, toLeft).addScaledVector(ahead, toFront);
-      return (groundAt(spot.x, spot.z).height - spot.y) * up.y;
-    };
-  }
-
-  /** Where something this high above a spot on the ground is in its space. */
-  #inOwnSpace({ x, z }: { x: number; z: number }, high: number, groundAt: GroundAt): Point {
-    const place = new Vector3(x, groundAt(x, z).height + high, z);
-    const { x: left, y, z: ahead } = place.sub(this.at).applyQuaternion(this.turn.clone().invert());
-    // Far from the middle of the world, a place on the body is only known to so many digits.
-    const exact = (metres: number) => Math.round(metres * 1e7) / 1e7;
-    return { x: exact(left), y: exact(y), z: exact(ahead) };
   }
 
   #hip(leg: Leg, back: Back, pose: Pose, under: Under): Point {
@@ -508,85 +476,13 @@ export class Stroll {
     // A body that crouches could press a foot that hangs just above the ground into it.
     const deep = under(ankle.x, ankle.z) + leg.pieces.shin.toRadius - ankle.y;
     if (deep > 0)
-      return this.#reach(
-        leg,
-        add(hip, up),
-        { at: { ...ankle, y: ankle.y + deep }, twist: 0 },
-        under,
-      );
+      return reach(leg, add(hip, up), { at: { ...ankle, y: ankle.y + deep }, twist: 0 }, under);
     return Object.values(leg.pieces).map((one) => ({
       ...one,
       from: add(at(one.from), up),
       to: add(at(one.to), up),
     }));
   }
-
-  /** A leg from its hip to its foot, which is turned this far to its left. */
-  /** A leg from its hip to where its foot should be, or as little further out as it takes to keep it off the ground. */
-  #reach(leg: Leg, hip: Point, foot: { at: Point; twist: number }, under: Under): Volume[] {
-    let bent = this.#bent(leg, hip, foot.at, under);
-    if (bent.deep > 0) {
-      const { x, y, z } = minus(foot.at, hip);
-      const out = leg.side === 'left' ? 1 : -1;
-      const most = Math.sqrt(Math.max(0, (leg.long * STRAIGHT) ** 2 - y ** 2 - z ** 2)) - x * out;
-      let [near, far] = [0, Math.max(0, most)];
-      while (far - near > EXACT) {
-        const metres = (near + far) / 2;
-        const { deep } = this.#bent(leg, hip, add(foot.at, { x: out, y: 0, z: 0 }, metres), under);
-        if (deep > 0) near = metres;
-        else far = metres;
-      }
-      bent = this.#bent(leg, hip, add(foot.at, { x: out, y: 0, z: 0 }, far), under);
-    }
-    const { knee, ankle } = bent;
-    const { twist } = foot;
-    const { thigh, shin, foot: own } = leg.pieces;
-    const sole = (place: Point) =>
-      add(ankle, turned(minus(place, leg.ankle), { yaw: twist, pitch: 0 }));
-    return [
-      { ...thigh, from: hip, to: knee },
-      { ...shin, from: knee, to: ankle },
-      { ...own, from: sole(own.from), to: sole(own.to) },
-    ];
-  }
-
-  /** The knee and the ankle of a leg that goes from its hip toward a place, and how much too deep they are. */
-  #bent(leg: Leg, hip: Point, wish: Point, under: Under) {
-    const line = minus(wish, hip);
-    const shortest = Math.abs(leg.thigh - leg.shin) * 1.01;
-    const reach = clamp(size(line), shortest, leg.long * STRAIGHT);
-    const down = unit(line);
-    const along = (leg.thigh ** 2 - leg.shin ** 2 + reach ** 2) / (2 * reach);
-    const off = Math.sqrt(Math.max(0, leg.thigh ** 2 - along ** 2));
-    const bend = unit(add(leg.bend, down, -dot(leg.bend, down)));
-    const middle = add(hip, down, along);
-    // A knee that would go into the ground turns up.
-    const wished = add(middle, bend, off);
-    const lowest = under(wished.x, wished.z) + leg.pieces.thigh.toRadius;
-    const knee = add(middle, atLeastUp(bend, down, (lowest - middle.y) / (off || 1)), off);
-    const ankle = add(hip, down, reach);
-    // A leg can only be folded so far. Then its foot ends up below the place where it should be.
-    return { knee, ankle, deep: Math.max(lowest - knee.y, wish.y - ankle.y) - 0.001 };
-  }
-}
-
-function jointsOf(leg: StandingLeg, by: Point) {
-  const [hip, knee, ankle] = [leg.hip, leg.knee, leg.ankle].map((one) => add(one, by)) as [
-    Point,
-    Point,
-    Point,
-  ];
-  const down = unit(minus(ankle, hip));
-  const toKnee = minus(knee, hip);
-  const bend = add(toKnee, down, -dot(toKnee, down));
-  return {
-    hip,
-    ankle,
-    thigh: size(toKnee),
-    shin: size(minus(ankle, knee)),
-    // A straight leg shows no way to bend, and then its knee goes ahead.
-    bend: size(bend) > 1e-4 ? unit(bend) : { x: 0, y: 0, z: 1 },
-  };
 }
 
 const shifted = (one: Volume, by: Point): Volume => ({
