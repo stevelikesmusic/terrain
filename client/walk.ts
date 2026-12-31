@@ -65,6 +65,7 @@ export function startWalking(
 
     const you = company.you();
     const walks = push.x !== 0 || push.z !== 0;
+    follow.closer(controls.closer());
     follow.turn(passed, asked.look, walks ? you?.heading : undefined);
     const own = company.needs();
     const isNearWater = !!you && own?.reach !== undefined && waterInReach(you, own.reach);

@@ -36,8 +36,11 @@ export interface Capsules extends ScenePart {
   /** Says where everyone is now. Anyone who is not mentioned is gone. */
   /** `mind` is what your own creature does with its head. */
   show(you: Place | undefined, others: ReadonlyMap<number, Place>, mind?: Mind): void;
-  /** Gives your own creature this body. Returns how long and high it is, in metres. Plain shapes have no body. */
-  become?(design: Design): { long: number; high: number };
+  /**
+   * Gives your own creature this body. Returns how long and high it is, and how far it reaches from where it stands,
+   * in metres. Plain shapes have no body.
+   */
+  become?(design: Design): { long: number; high: number; reach: number };
   /** The bodies that are in the picture now, which press on what they touch. Plain shapes have none. */
   inPicture?(): Toucher[];
 }

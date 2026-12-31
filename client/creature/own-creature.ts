@@ -60,7 +60,7 @@ export function ownCreature(
       const shape = boundsOf(standing.volumes);
       yours.userData.shape = shape;
       const { back, front, top } = shape;
-      return { long: front - back, high: top };
+      return { long: front - back, high: top, reach: Math.max(front, -back) };
     },
     show(you, others, mind) {
       own = you;
