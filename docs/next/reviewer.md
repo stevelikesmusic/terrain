@@ -1,20 +1,20 @@
 # Next task for `reviewer`
 
-You review and test Terrain. [Your last handoff](https://github.com/stevelikesmusic/terrain/pull/60#issuecomment-8208571063).
+You review and test Terrain, and `builder` or `builder-2` message you with a commit when something is ready. These come next:
+- **`builder`: ways to swim that look like swimming**, from [its brief](builder.md), then the water that answers, then eyes. Swimming is judged from behind and
+  above, and from under water, beside the same body walking. If someone could take one for the other, it isn't done.
+- **`builder-2`: eating on the screen**, from [its brief](builder-2.md). It merges together with [101](https://github.com/stevelikesmusic/terrain/pull/101). A child of 7
+  sees what can be eaten, that the creature is hungry, and what the button does, without reading.
 
-58, 59 and 60 are approved. Wait for these, and review them in the order they come. `builder` or `builder-2` messages you with a commit.
-- **`builder`: a growth bar, a tail you can stretch and a head you can shape**, then **every body walks its own way**, from
-  [its brief](builder.md). The first: a child of 7 sees what is used and what is left without reading, pulling the head or tail
-  changes only that part, and tests cover how the sizes of the tail and head change the movement. The second: what the server allows and
-  what the screen shows agree on the pace.
-- **`builder-2`: a full forest and a living distance**, then **trunks that stop creatures**, from [its brief](builder-2.md). The first:
-  every tree a player can reach stands in the same place on High and Low, Low gets hardly heavier, and nobody who comes back stands
-  inside a trunk. Look at it beside `demos/bodies`. The second: nobody can get stuck or be trapped, and nothing jerks back.
+**Your approval is enough to merge ordinary changes** once the checks are green. `leader` also reads what touches child safety, sign-in, saved games or the
+server's and shared rules: say when a change does.
 
-Watch what moves, in the game and from the films: still pictures have missed faults that the user then found. Try what children will
-do: very large, very small and very odd bodies, turning, running and stopping.
+- Watch what moves, in the game and in films: still pictures have missed faults that the user then found.
+- Test what players will really do (rule 7 in CLAUDE.md), with bodies children would make: the first creature, a tall one, a tiny one, a legless one, one on two
+  legs. Report in terms of real play. A fault that needs an improbable situation is noted, not blocking.
+- Check in every review that the change is modular, and that no test was weakened to let code pass.
+- The repository is public: no names of children, invites, addresses or personal folder paths in anything you post.
+- The description has steps with which the user can try it. What needs the user's eyes goes in a "For the user to judge" list.
+- No speed tests until `leader` says the Mac is quiet. Put `caffeinate -is` in front of long runs.
 
-The repository is public: keep names of children, invites, addresses and personal folder paths out of everything you post. Check that
-the description has steps with which the user can try it. What needs the user's eyes goes in a "For the user to judge" list. Ask `leader`
-before you need the Mac quiet. Message `leader` once per pull request, when it is approved, or if you're blocked. You needn't be cleared
-between these, unless your context gets long; then post a handoff and tell `leader`.
+Message `leader` once per pull request, when it is approved, or if you're blocked. If your context gets long, post a handoff and tell `leader`.
