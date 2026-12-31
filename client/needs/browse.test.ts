@@ -1,12 +1,12 @@
 import { boughs } from '@terrain/shared/world/boughs.ts';
-import { grassSquare } from '@terrain/shared/world/grass-squares.ts';
-import { plantsOf } from '@terrain/shared/world/plants.ts';
+import { type LeafyPlant, leafyPlant } from '@terrain/shared/world/browse.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
+import { grassSquare } from '@terrain/shared/world/grass-squares.ts';
 import { describe, expect, test } from 'vitest';
 import { canBrowse, leavesAt } from './browse.ts';
 
 const you = { x: 3.5, z: 3.5, heading: 0 };
-const mouth = { metres: 1.5, top: 0.9 };
+const mouth = { metres: 1.5, top: 0.9, ahead: 0.5 };
 
 describe('grass and leaves on your device', () => {
   test('are in reach on the meadow, until what is there is eaten bare', () => {
@@ -21,24 +21,36 @@ describe('grass and leaves on your device', () => {
     expect(leavesAt({ of: 'grass', at: grassSquare(you.x, you.z) }, you, mouth)).toBeUndefined();
   });
 
-  test('and lifts it into the leaves, which never drop', () => {
-    const trees = plantsOf(theValley(), 'tree');
-    const at = trees.findIndex(({ shape }) => shape === 1);
-    const point = leavesAt({ of: 'tree', at }, you, { metres: 2, top: 2.2 });
-    expect(point?.up).toBeGreaterThan(2.1 * (trees[at]?.size ?? 0));
+  /** A creature that looks along +z, with its mouth this far ahead of it, in front of this leaf. */
+  const tall = { ahead: 0.5, top: 2.2 };
+  const before = (x: number, z: number) => ({ x, z: z - tall.ahead, heading: 0 });
+
+  test('and takes it to a leaf of the plant, which never drops', () => {
+    const at = 3;
+    const sapling = leafyPlant('sapling', at) as LeafyPlant;
+    const point = leavesAt({ of: 'sapling', at }, before(sapling.x, sapling.z), tall);
     expect(point?.stays).toBe(true);
-    expect(point?.z).toBeGreaterThan(you.z);
+    expect(point?.up).toBeGreaterThanOrEqual(sapling.low);
+    expect(Math.hypot((point?.x ?? 0) - sapling.x, (point?.z ?? 0) - sapling.z)).toBeLessThan(
+      sapling.size * 5,
+    );
   });
 
-  test('or only as high as a low branch, when it stands at one', () => {
-    for (const bough of boughs().slice(0, 8)) {
+  test('or to the bunch at a low branch, when it stands at one', () => {
+    // On level ground, so that a branch is as high here as at its own tree.
+    const level = boughs().filter(({ x, z }) => {
+      const { slope } = theValley().groundAt(x, z);
+      return Math.hypot(slope.x, slope.z) < 0.08;
+    });
+    for (const bough of level.slice(0, 8)) {
       const facing = {
-        x: bough.x + bough.way.x,
-        z: bough.z + bough.way.z,
+        x: bough.x + bough.way.x * tall.ahead,
+        z: bough.z + bough.way.z * tall.ahead,
         heading: Math.atan2(-bough.way.x, -bough.way.z),
       };
-      const point = leavesAt({ of: 'tree', at: bough.at }, facing, { metres: 1 });
-      expect(point?.up).toBeCloseTo(bough.low + 0.3);
+      const point = leavesAt({ of: 'tree', at: bough.at }, facing, tall);
+      expect(Math.hypot((point?.x ?? 0) - bough.x, (point?.z ?? 0) - bough.z)).toBeLessThan(1);
+      expect(point?.up).toBeLessThan(bough.low + 1.2);
     }
   });
 });

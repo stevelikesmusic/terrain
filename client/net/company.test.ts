@@ -1,3 +1,4 @@
+import { browseSpot } from '@terrain/shared/world/browse.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import type {
   Doing,
@@ -290,19 +291,21 @@ describe('friends', () => {
   });
 
   test('eat leaves with their mouth at them, where the friend is drawn, and grass at the ground', () => {
-    const eatReach = 1.5;
     const creature = strider;
-    const company = joined({ id: 2, creature, eatReach }, { id: 3, creature, eatReach });
+    const company = joined({ id: 2, creature }, { id: 3, creature });
     const browsing = { of: 'shrub', at: 0 } as const;
     const grazing = { of: 'grass', at: 0 } as const;
+    const shrub = browseSpot('shrub', 0) as { x: number; z: number };
+    // It stands just before the shrub and looks along +z, into it.
+    const there = { x: shrub.x, z: shrub.z - 1 };
     company.hear(
-      world(1, { id: 2, eats: true, browsing }, { id: 3, eats: true, browsing: grazing }),
+      world(1, { id: 2, eats: true, browsing, ...there }, { id: 3, eats: true, browsing: grazing }),
       100,
     );
     const friends = company.friends(101);
     const food = friends.get(2)?.mind?.food;
-    // It stands at 5, 1 and looks along +z.
-    expect(food).toMatchObject({ x: 5, z: 2.5, stays: true });
+    expect(food).toMatchObject({ stays: true });
+    expect(Math.hypot((food?.x ?? 0) - shrub.x, (food?.z ?? 0) - shrub.z)).toBeLessThan(2.5);
     expect(food?.up).toBeGreaterThan(0);
     expect(friends.get(3)?.mind).toMatchObject({ eats: true });
     expect(friends.get(3)?.mind?.food).toBeUndefined();

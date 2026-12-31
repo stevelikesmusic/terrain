@@ -7,6 +7,7 @@ import { mindOf } from './creature/doing.ts';
 import { Controls } from './input/controls.ts';
 import { pushFrom } from './input/push.ts';
 import { canBrowse } from './needs/browse.ts';
+import { leafMouth } from './needs/leaf-mouth.ts';
 import { needsView } from './needs/needs-view.ts';
 import { Company } from './net/company.ts';
 import { type ConnectionState, joinWorld, type Ticket } from './net/connection.ts';
@@ -95,9 +96,10 @@ export function startWalking(
       !!you &&
       own?.eatReach !== undefined &&
       foodInReach(you, own.eatReach, (plant) => fruitLeft(plant)?.length !== 0) !== undefined;
+    const body = company.body();
     const mouth =
-      own?.eatReach !== undefined && own.mouthTop !== undefined
-        ? { metres: own.eatReach, top: own.mouthTop }
+      own?.eatReach !== undefined && body
+        ? { metres: own.eatReach, ...leafMouth(body) }
         : undefined;
     // Looked for only when it would be offered, since it is asked every frame.
     const isNearBrowse =
@@ -112,7 +114,7 @@ export function startWalking(
       ...(browsing && { browsing }),
       droops: !!own?.isWorn,
     };
-    creatures.show(you, bodies ? NOBODY : company.others(now), mindOf(doing, you, own?.eatReach));
+    creatures.show(you, bodies ? NOBODY : company.others(now), mindOf(doing, you, body));
     bodies?.show(new Map([...company.friends(now), ...company.animals(now)]));
     const { from, at } = follow.behind(
       you ? { ...you, y: creatures.yours.position.y } : START,

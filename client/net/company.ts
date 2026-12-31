@@ -144,6 +144,11 @@ export class Company {
     return this.#bites;
   }
 
+  /** The body that you are in the world as, once the server has said. */
+  body() {
+    return this.#welcome?.type === 'welcome' ? this.#welcome.creature : undefined;
+  }
+
   /** What your own creature needs, once the server has said, and how far it reaches for water and food. */
   needs() {
     if (!this.#own) return undefined;
@@ -172,14 +177,14 @@ export class Company {
   friends(now: number): Map<number, LivingFriend> {
     const all = new Map<number, LivingFriend>();
     for (const [id, place] of this.others(now)) {
-      const { creature, eatReach } = this.#made.get(id) ?? {};
+      const { creature } = this.#made.get(id) ?? {};
       const doing = this.#doing.get(id) ?? {};
       if (creature)
         all.set(id, {
           place,
           creature,
           isPlayer: true,
-          mind: mindOf(doing, place, eatReach),
+          mind: mindOf(doing, place, creature),
           ...(doing.fruit && { fruit: doing.fruit }),
         });
     }

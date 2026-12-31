@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { starter } from '../design/starter.ts';
+import { sizeOf } from '../movement/body-size.ts';
+import { browseInReach } from '../movement/browse-in-reach.ts';
+import { mouthAhead } from '../movement/mouth-ahead.ts';
 import { mouthTop } from '../movement/mouth-top.ts';
+import { tuning } from '../testing/bodies.ts';
 import { boughOf, boughs } from './boughs.ts';
 import { browseSpot } from './browse.ts';
 import { plantsOf } from './plants.ts';
@@ -17,10 +21,6 @@ const reached = (top: number) =>
   ).length / trees.length;
 
 describe('how many trees a creature reaches', () => {
-  test('none for the first creature', () => {
-    expect(reached(mouthTop(starter))).toBe(0);
-  });
-
   // How high the mouths of two clearly tall bodies get: long legs, and legs longer still.
   test.each([1.4, 1.52])('a quarter to a half for a clearly tall one, at %s m', (top) => {
     expect(reached(top)).toBeGreaterThan(0.25);
@@ -29,6 +29,42 @@ describe('how many trees a creature reaches', () => {
 
   test('most for the tallest that may be made', () => {
     expect(reached(2.2)).toBeGreaterThan(0.6);
+  });
+});
+
+// By where the leaves are drawn, which is what decides: a creature that stands uphill of a tree has them lower down.
+describe('the trees the first creature gets a meal from', () => {
+  const { ahead, room } = sizeOf(starter, tuning.trunks);
+  const mouth = { metres: ahead + room, top: mouthTop(starter), ahead: mouthAhead(starter) };
+
+  /** Whether there is anywhere round this tree, on the valley's side of its edge, where it can eat from it. */
+  const eatsFrom = (at: number) =>
+    [boughOf(at), trees[at]].some(
+      (target) =>
+        target &&
+        [0, 1, 2, 3, 4, 5, 6, 7].some((side) => {
+          const from = (side * Math.PI) / 4;
+          for (let far = 0.3; far <= 4; far += 0.3) {
+            const x = target.x + Math.sin(from) * far;
+            const z = target.z + Math.cos(from) * far;
+            const place = { x, z, heading: from + Math.PI };
+            if (browseInReach('tree', place, mouth, (one) => one === at) === at) return true;
+          }
+          return false;
+        }),
+    );
+
+  test('are none on level ground, and fewer than one in ten in all', () => {
+    // Every seventh tree: all of them take too long to walk round.
+    const looked = trees.map((_, at) => at).filter((at) => at % 7 === 0);
+    const got = looked.filter(eatsFrom);
+    const level = got.filter((at) => {
+      const { slope } = valley.groundAt(trees[at]?.x ?? 0, trees[at]?.z ?? 0);
+      return Math.hypot(slope.x, slope.z) < 0.15;
+    });
+    expect(level).toEqual([]);
+    expect(got.length).toBeGreaterThan(0);
+    expect(got.length / looked.length).toBeLessThan(0.1);
   });
 });
 

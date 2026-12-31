@@ -1,12 +1,12 @@
 /*
  * The low branch that many trees have, with a bunch of leaves at its end that a tall creature reaches.
  */
-import type { BrowseSpot } from './browse.ts';
+import type { LeafyPlant } from './browse.ts';
 import { plantsOf } from './plants.ts';
 import map from './valley.json' with { type: 'json' };
 import { chance, some, theValley } from './valley.ts';
 
-export interface Bough extends BrowseSpot {
+export interface Bough extends LeafyPlant {
   /** Which way it grows from its trunk, one metre long over the ground. */
   way: { x: number; z: number };
 }
@@ -40,6 +40,11 @@ function grow(): ReadonlyMap<number, Bough> {
       low: lowest + roll(2) * (highest - lowest),
       out: wide,
       way: { x: east, z: south },
+      kind: 'bough',
+      size: 1,
+      // Its model grows along x.
+      turn: Math.atan2(-south, east),
+      lift: lowest + roll(2) * (highest - lowest),
     });
   }
   return grown;
