@@ -17,6 +17,7 @@
     "dev": "pnpm run \"/^dev:/\"",
     "dev:client": "pnpm --filter @terrain/client run dev",
     "dev:server": "pnpm --filter @terrain/server run dev",
+    "thirsty": "node scripts/thirsty.ts",
     "admin": "node server/admin.ts",
     "invite": "node server/invite.ts",
     "format": "biome format .",

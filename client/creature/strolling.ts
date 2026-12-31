@@ -53,6 +53,8 @@ const LEAN_STEP = 0.001;
 const CROUCH = 0.08;
 /** The chest of a resting and of a running creature gets this much wider with each breath, as a share. */
 const BREATHS = { resting: 0.045, running: 0.075 };
+/** How far the tail of someone worn out hangs, in radians. */
+const TAIL_HANGS = 0.45;
 const BREATHS_PER_SECOND = { resting: 0.32, running: 2 };
 /** How much of a leap the neck takes away before it reaches the head. */
 const STEADIES_LEAP = 0.5;
@@ -322,9 +324,10 @@ export class Stroll {
     }
     slither?.go(seconds, going);
     life.swimming.go(seconds, going.speed);
-    const { eats, watches } = this.#mind;
+    const { eats, droops, watches } = this.#mind;
     head.go(seconds, going, moving, jolt, {
       eats,
+      droops,
       watches: watches && turnTo(watches, going, neckOf(this.#rest), groundAt),
     });
   }
@@ -341,10 +344,10 @@ export class Stroll {
   }
 
   /** How the end of its back is turned in the world, which its tail follows. */
-  #tailRoot({ going, back }: Life, turns: Turn[]): Turn {
+  #tailRoot({ going, back, head }: Life, turns: Turn[]): Turn {
     const { yaw, pitch } = at(turns, 0);
     const thrown = back ? back.rises.rear / this.#legLength : 0;
-    return { yaw: going.yaw + yaw, pitch: pitch + 2 * thrown };
+    return { yaw: going.yaw + yaw, pitch: pitch + 2 * thrown + TAIL_HANGS * head.droop };
   }
 
   /** What each pair of feet does, on the left and on the right, from the rear. */

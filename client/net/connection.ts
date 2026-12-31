@@ -1,7 +1,7 @@
 import {
   CLOSED_BECAUSE,
+  type DeviceMessage,
   type ServerMessage,
-  type StepsMessage,
 } from '@terrain/shared/protocol/messages.ts';
 import { log } from '../log.ts';
 
@@ -96,7 +96,7 @@ export function joinWorld({ onMessage, onState }: ConnectionEvents, before?: Tic
   join();
 
   return {
-    send(message: StepsMessage) {
+    send(message: DeviceMessage) {
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
     },
     ticket,

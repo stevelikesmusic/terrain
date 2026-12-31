@@ -18,6 +18,8 @@ const MOST_ASIDE = 0.95;
 const NECK = 0.4;
 /** Someone who looks at something turns further, and more with the neck. */
 const WATCHES = { aside: 1.4, neck: 0.6 };
+/** How far the head and the neck of someone worn out hang, in radians. */
+const HANGS = { head: 0.6, neck: 0.5 };
 /** How eagerly the head goes down to eat and up again. */
 const LOWERS = 4;
 /** While it eats, its head goes a little up and down, in radians, and so many times a second. */
@@ -32,6 +34,7 @@ export class Head {
   readonly #nod: Spring;
   readonly #low = new Spring(LOWERS, 1);
   readonly #turnsNeck = new Spring(LOWERS, 1);
+  readonly #droops = new Spring(LOWERS, 1);
   readonly #down: Down;
   #seconds = 0;
   #glance = { aside: 0, up: 0, left: 0.6 };
@@ -58,8 +61,17 @@ export class Head {
     going: Going,
     moving: number,
     jolt: number,
-    { eats = false, watches }: { eats?: boolean | undefined; watches?: Turn | undefined } = {},
+    {
+      eats = false,
+      droops = false,
+      watches,
+    }: {
+      eats?: boolean | undefined;
+      droops?: boolean | undefined;
+      watches?: Turn | undefined;
+    } = {},
   ) {
+    this.#droops.go(droops ? 1 : 0, seconds);
     this.#seconds += seconds;
     this.#low.go(eats && !watches ? 1 : 0, seconds);
     this.#turnsNeck.go(watches ? 1 : 0, seconds);
@@ -86,8 +98,14 @@ export class Head {
   get looks(): Turn {
     const low = this.#low.value;
     const bites = BITES.deep * (0.5 - 0.5 * Math.cos(this.#seconds * BITES.often * 2 * Math.PI));
-    const pitch = mix(this.#up.value, this.#down.head + bites, low);
+    const up = this.#up.value - HANGS.head * this.#droops.value;
+    const pitch = mix(up, this.#down.head + bites, low);
     return { yaw: this.#aside.value, pitch: pitch + soft(this.#nod.value, 0.12) * (1 - low) };
+  }
+
+  /** How worn out it looks, from 0 to 1. */
+  get droop() {
+    return this.#droops.value;
   }
 
   /** How far its front sinks for its mouth to reach the ground, as a share of its legs. */
@@ -99,7 +117,11 @@ export class Head {
     const share = mix(NECK, WATCHES.neck, this.#turnsNeck.value);
     return {
       yaw: this.#aside.value * share,
-      pitch: mix(this.#up.value * NECK, this.#down.neck, this.#low.value),
+      pitch: mix(
+        this.#up.value * NECK - HANGS.neck * this.#droops.value,
+        this.#down.neck,
+        this.#low.value,
+      ),
     };
   }
 }

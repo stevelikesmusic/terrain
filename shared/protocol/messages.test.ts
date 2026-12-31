@@ -65,3 +65,22 @@ test('a device can tell why it was disconnected, and never takes it for a reason
   const ours = [playingElsewhere, worldFull, signedOut].filter((why) => why >= 4000 && why < 5000);
   expect(new Set(ours).size).toBe(3);
 });
+
+test('a wish to drink says after which step, and anything extra is dropped', () => {
+  const text = JSON.stringify({ type: 'drink', after: 12, water: 'all of it' });
+  expect(readDeviceMessage(text)).toEqual({ type: 'drink', after: 12 });
+  expect(readDeviceMessage(JSON.stringify({ type: 'drink', after: 0 }))).toEqual({
+    type: 'drink',
+    after: 0,
+  });
+});
+
+test.each([
+  ['no step', undefined],
+  ['a step before the first', -1],
+  ['a step that is not whole', 1.5],
+  ['a step that is not a number', '3'],
+  ['a step too big to count on from', 1e300],
+])('a wish to drink after %s is refused', (_, after) => {
+  expect(readDeviceMessage(JSON.stringify({ type: 'drink', after }))).toBeUndefined();
+});

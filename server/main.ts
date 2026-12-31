@@ -14,6 +14,7 @@ import { dataFolder, inRepository, makePrivate } from './folders.ts';
 import { Gate } from './gate.ts';
 import { gettingAbout } from './getting-about.ts';
 import { homeAddress } from './home.ts';
+import { Living } from './needs/living.ts';
 import { openSaves, type Saves, SavesProblem } from './saves.ts';
 import { openSignIn, type SignIn } from './sign-in.ts';
 import { openWorld } from './sockets.ts';
@@ -79,6 +80,7 @@ const saveAll = openWorld(app, {
   paceOf: howItMoves,
   animals: new Animals(kinds, { tuning, paceOf: howItMoves, chance: Math.random }),
   sky: tuning.sky,
+  living: new Living(tuning),
   saves,
   signIn,
   gate,

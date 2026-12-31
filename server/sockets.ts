@@ -15,6 +15,7 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import type { Animals } from './animals/animals.ts';
 import { newComplaints } from './complaints.ts';
 import type { Gate } from './gate.ts';
+import type { Living, SavedWater } from './needs/living.ts';
 import { placesToSave } from './places-to-save.ts';
 import type { Saves } from './saves.ts';
 import type { Device, SignIn } from './sign-in.ts';
@@ -35,6 +36,8 @@ export interface SocketOptions extends Omit<WorldSettings, 'pace' | 'onLost'> {
   gate: Gate;
   /** Those who live here. Time only passes for them while someone plays. */
   animals?: Animals;
+  /** What players' creatures need. Without it, nobody gets thirsty. */
+  living?: Living;
 }
 
 interface Connection {
@@ -43,6 +46,13 @@ interface Connection {
   device: Device;
   /** Sent with the last check, and undefined once it has come back. Only a device that reads can send it back. */
   unanswered?: string | undefined;
+}
+
+/** What the saved game knows of someone who joins. */
+interface Saved {
+  design: Design;
+  place: Place | undefined;
+  water: SavedWater | undefined;
 }
 
 /** After a longer stop than this, such as a laptop asleep, the world carries on from where it was. */
@@ -64,7 +74,7 @@ const BROKE_THE_RULES = 1008;
  * Returns a function that saves everyone now.
  */
 export function openWorld(server: Server, options: SocketOptions): () => void {
-  const { saves, signIn, gate, paceOf, animals } = options;
+  const { saves, signIn, gate, paceOf, animals, living } = options;
   const complainOfLost = newComplaints('Someone keeps their last good place. The game goes on:');
   // Never says who, or where.
   const onLost = () => complainOfLost('a step led to a place that is not a number');
@@ -83,15 +93,25 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
   const connections = new Map<WebSocket, Connection>();
   const send = (socket: WebSocket, message: ServerMessage) => socket.send(JSON.stringify(message));
 
+  const waterOf = (playing: Iterable<Connection>) => {
+    const water = new Map<string, SavedWater>();
+    for (const { id, device } of playing) {
+      const saved = living?.saved(id);
+      if (saved) water.set(device.player, saved);
+    }
+    return water;
+  };
   let failing = false;
   const save = (playing: Iterable<Connection>) => {
+    const everyone = [...playing];
     const places = placesToSave(
-      [...playing].map(({ id, device }) => [device.player, world.placeOf(id)] as const),
+      everyone.map(({ id, device }) => [device.player, world.placeOf(id)] as const),
       onLost,
     );
     if (places.size === 0) return;
     try {
       saves.savePlaces(places);
+      saves.saveWater(waterOf(everyone));
       failing = false;
     } catch (error) {
       // A full disk should not end everyone's game. The next save tries again.
@@ -107,22 +127,26 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     connections.delete(socket);
     if (saving) save([connection]);
     world.leave(connection.id);
+    living?.leave(connection.id);
   };
   const sendAway = (socket: WebSocket, code: number, reason?: string) => {
     socket.close(code, reason);
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
-  const letIn = (socket: WebSocket, device: Device, pace: Pace, place: Place | undefined) => {
+  const letIn = (socket: WebSocket, device: Device, { design, place, water }: Saved) => {
+    const pace = paceOf(design);
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
       connections.delete(old);
       connections.set(socket, { id: connection.id, device });
       sendAway(old, PLAYING_ELSEWHERE);
+      living?.join(connection.id, design);
       return world.joinAgain(connection.id, pace);
     }
     const welcome = world.join(place, pace);
     connections.set(socket, { id: welcome.you, device });
+    living?.join(welcome.you, design, water);
     return welcome;
   };
   signIn.onRefused(() => {
@@ -139,13 +163,13 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     // Without this, one visitor hanging up at the wrong moment would stop the whole server.
     connection.on('error', () => connection.destroy());
     let device: Device | undefined;
-    let place: Place | undefined;
-    let creature: Design = starter;
+    const saved: Saved = { design: starter, place: undefined, water: undefined };
     try {
       if (gate.isFromOurPage(request)) device = gate.deviceOf(request);
       if (device) {
-        place = saves.placeOf(device.player);
-        creature = saves.creatureOf(device.player) ?? starter;
+        saved.place = saves.placeOf(device.player);
+        saved.design = saves.creatureOf(device.player) ?? starter;
+        saved.water = saves.waterOf(device.player);
       }
     } catch (error) {
       complain(error);
@@ -178,19 +202,22 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
         return;
       }
       const { friendsBehindSeconds, sky } = options;
-      const welcome = letIn(socket, device, paceOf(creature), place);
+      const welcome = letIn(socket, device, saved);
       send(socket, {
-        ...{ ...welcome, turn, friendsBehindSeconds, sky, creature },
+        ...{ ...welcome, turn, friendsBehindSeconds, sky, creature: saved.design },
+        ...(living && {
+          drinkReach: living.reachOf(welcome.you),
+          drinkSeconds: living.drinkSeconds,
+        }),
         ...(animals && { animals: animals.looks }),
       });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
         if (!playing) return;
         const message = readDeviceMessage(String(data));
-        if (message) {
-          world.receive(playing.id, message);
-          return;
-        }
+        if (message?.type === 'steps') world.receive(playing.id, message);
+        if (message?.type === 'drink') living?.drink(playing.id, message.after);
+        if (message) return;
         takeOut(socket);
         sendAway(socket, BROKE_THE_RULES);
       });
@@ -209,8 +236,15 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     if (connections.size === 0) return;
     animals?.tick(1 / options.ticksPerSecond, world.numberedBodies());
     animals?.remember(world.now);
+    living?.tick(1 / options.ticksPerSecond, (id) => {
+      const place = world.placeOf(id);
+      return place && { place, confirmed: world.confirmedOf(id) };
+    });
     const seen = animals && { animals: animals.seen() };
-    for (const [socket, { id }] of connections) send(socket, { ...world.seenBy(id), ...seen });
+    for (const [socket, { id }] of connections) {
+      if (living) world.slow(id, living.paceShare(id));
+      send(socket, { ...world.seenBy(id), ...seen, ...living?.seen(id) });
+    }
   });
   const listening = setInterval(() => {
     for (const [socket, connection] of connections) {

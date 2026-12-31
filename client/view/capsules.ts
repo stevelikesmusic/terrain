@@ -1,3 +1,4 @@
+import type { Mind } from '../creature/mind.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
@@ -33,7 +34,8 @@ export interface Capsules extends ScenePart {
    */
   yours: Object3D;
   /** Says where everyone is now. Anyone who is not mentioned is gone. */
-  show(you: Place | undefined, others: ReadonlyMap<number, Place>): void;
+  /** `mind` is what your own creature does with its head. */
+  show(you: Place | undefined, others: ReadonlyMap<number, Place>, mind?: Mind): void;
   /**
    * Gives your own creature this body. Returns how long and high it is, and how far it reaches from where it stands,
    * in metres. Plain shapes have no body.
