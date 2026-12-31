@@ -20,9 +20,8 @@ const LEGGED: [string, Design][] = [
   ['small', withLegs(320)],
   ['first', starter],
   ['tall', withLegs(1000)],
-  ['long-tailed', longTailed],
 ];
-const ALL: [string, Design][] = [...LEGGED, ['legless', legless]];
+const ALL: [string, Design][] = [...LEGGED, ['long-tailed', longTailed], ['legless', legless]];
 
 /** In the river, whose surface is at 0, facing across it. */
 function inRiver(design: Design, x = 34) {
@@ -57,7 +56,7 @@ const alike = (a: number[], b: number[]) => {
 const tipAside = (seen: SeenBody[]) =>
   seen.map(({ tail, back }) => (back[0]?.z ?? 0) - (tail.at(-1)?.z ?? 0));
 
-describe.each(LEGGED)('a %s body on legs', (_, design) => {
+describe.each(LEGGED)('a %s body that strokes with its legs in turn', (_, design) => {
   test('paddles as it swims, with its left and right legs in turn', () => {
     const body = inRiver(design);
     body.go(2, EAST, true);
@@ -87,38 +86,43 @@ describe.each(LEGGED)('a %s body on legs', (_, design) => {
     expect(range(still)).toBeLessThan(range(swims) * 0.7);
     expect(beats(still)).toBeLessThan(beats(swims));
   });
-
-  test('keeps its feet in the water and off the bed', () => {
-    const body = inRiver(design);
-    for (const { feet } of [...body.go(3), ...body.go(3, EAST, true)])
-      for (const { x, z, up } of feet) {
-        expect(up).toBeGreaterThan(-0.01);
-        expect(valley.groundAt(x, z).height + up).toBeLessThan(0);
-      }
-  });
-
-  test('changes from walking to paddling and back without a jerk', () => {
-    const body = inRiver(design, 20);
-    const speed = body.pace.runMetresPerSecond;
-    const seen = body.go(22, EAST, true);
-    expect((seen.at(-1) as SeenBody).head.x).toBeGreaterThan(65);
-    const isWet = ({ head }: SeenBody) => valley.waterAt(head.x, head.z) !== undefined;
-    let worst = 0;
-    for (const [i, now] of seen.slice(1).entries()) {
-      const before = seen[i] as SeenBody;
-      if (!isWet(now)) continue;
-      now.feet.forEach((foot, n) => {
-        const was = before.feet[n] as SeenFoot;
-        const [height, wasHeight] = [foot, was].map(
-          ({ x, z, up }) => valley.groundAt(x, z).height + up,
-        ) as [number, number];
-        worst = Math.max(worst, Math.hypot(foot.x - was.x, foot.z - was.z, height - wasHeight));
-      });
-    }
-    // A running foot swings forward at up to about three times the speed of its body.
-    expect(worst).toBeLessThan(3.2 * speed * FRAME);
-  });
 });
+
+describe.each<[string, Design]>([...LEGGED, ['long-tailed', longTailed]])(
+  'a %s body on legs',
+  (_, design) => {
+    test('keeps its feet in the water and off the bed', () => {
+      const body = inRiver(design);
+      for (const { feet } of [...body.go(3), ...body.go(3, EAST, true)])
+        for (const { x, z, up } of feet) {
+          expect(up).toBeGreaterThan(-0.01);
+          expect(valley.groundAt(x, z).height + up).toBeLessThan(0);
+        }
+    });
+
+    test('changes from walking to paddling and back without a jerk', () => {
+      const body = inRiver(design, 20);
+      const speed = body.pace.runMetresPerSecond;
+      const seen = body.go(22, EAST, true);
+      expect((seen.at(-1) as SeenBody).head.x).toBeGreaterThan(65);
+      const isWet = ({ head }: SeenBody) => valley.waterAt(head.x, head.z) !== undefined;
+      let worst = 0;
+      for (const [i, now] of seen.slice(1).entries()) {
+        const before = seen[i] as SeenBody;
+        if (!isWet(now)) continue;
+        now.feet.forEach((foot, n) => {
+          const was = before.feet[n] as SeenFoot;
+          const [height, wasHeight] = [foot, was].map(
+            ({ x, z, up }) => valley.groundAt(x, z).height + up,
+          ) as [number, number];
+          worst = Math.max(worst, Math.hypot(foot.x - was.x, foot.z - was.z, height - wasHeight));
+        });
+      }
+      // A running foot swings forward at up to about three times the speed of its body.
+      expect(worst).toBeLessThan(3.2 * speed * FRAME);
+    });
+  },
+);
 
 test('a long tail swings from side to side, and quicker the faster it swims', () => {
   const body = inRiver(longTailed);

@@ -10,17 +10,18 @@ import { buildOf } from './gaits/build.ts';
 import type { Gait } from './gaits/gait.ts';
 import { runOf } from './gaits/gaits.ts';
 import { Going } from './going.ts';
-import { bent, jointsOf, type Leg, reach, STRAIGHT, type Under } from './leg.ts';
-import { OwnSpace } from './own-space.ts';
 import { Head } from './head.ts';
+import { bent, jointsOf, type Leg, reach, STRAIGHT, type Under } from './leg.ts';
 import { type Mind, turnTo } from './mind.ts';
 import { damp, mix, smooth, soft, wrap } from './numbers.ts';
+import { OwnSpace } from './own-space.ts';
 import { at, carried, type Pose, pieceAt, posed, type Rest, restOf, type Turn } from './posing.ts';
 import { neckOf, noseOver, reachDown } from './reach-down.ts';
 import { type Bender, benderFor } from './round-trunks.ts';
 import { Slither } from './slither.ts';
 import type { StandingBody } from './standing.ts';
-import { Swimming, type Water } from './swims/swimming.ts';
+import type { Water } from './swims/strokes.ts';
+import { Swimming } from './swims/swimming.ts';
 import { Tail } from './tail.ts';
 
 /**
@@ -241,7 +242,7 @@ export class Stroll {
       swimming: new Swimming(rest, {
         stiff: this.#stiff,
         winds: !isCarried,
-        legLength: this.#legLength,
+        legs: this.#legs,
         lively: this.#calm ? CALM.bob : 1,
       }),
       hips: this.#walking.map(({ hip }) => hip),
@@ -295,6 +296,7 @@ export class Stroll {
   #tick(life: Life, seconds: number, place: Place, groundAt: GroundAt) {
     const { going, treads, back, feet, slither, head, tail } = life;
     this.#tread(life, seconds, place, groundAt);
+    const { yaw } = going;
     going.go(seconds, place);
     life.seconds += seconds;
     const natural = Math.sqrt(9.81 * (this.#legLength || 0.4));
@@ -325,7 +327,7 @@ export class Stroll {
       tail.go(seconds, this.#tailRoot(life, pose.turns), moving);
     }
     slither?.go(seconds, going);
-    life.swimming.go(seconds, going.speed);
+    life.swimming.go(seconds, going.speed, (going.yaw - yaw) / seconds);
     const { eats, droops, watches } = this.#mind;
     head.go(seconds, going, moving, jolt, {
       eats,
@@ -419,12 +421,16 @@ export class Stroll {
     this.volumes = posed(rest, pose, under, breath).concat(
       this.#legs.flatMap((leg) => {
         const ankle = ankles?.[leg.foot];
-        if (!back || !feet || !ankle) return this.#carry(leg, pose, under);
-        const { yaw } = at(feet.placed, leg.foot);
-        const hip = this.#hip(leg, back, pose, under);
+        const isWalking = back && feet && ankle;
+        if (!isWalking && water.afloat === 0) return this.#carry(leg, pose, under);
+        const hip = isWalking
+          ? this.#hip(leg, back, pose, under)
+          : this.#hanging(leg.hip, leg, pose, under);
+        hip.y += life.swimming.hipRise(leg.hip.x, water);
+        const onLand = isWalking ? ankle : this.#hanging(leg.ankle, leg, pose, under);
+        const yaw = isWalking ? at(feet.placed, leg.foot).yaw : going.yaw;
         const twist = wrap(yaw - going.yaw) * (1 - water.afloat);
-        const foot = { at: life.swimming.ankle(leg, hip, ankle, water), twist };
-        return reach(leg, hip, foot, bed);
+        return reach(leg, hip, { ...life.swimming.hold(leg, hip, onLand, water), twist }, bed);
       }),
     );
   }
@@ -467,6 +473,12 @@ export class Stroll {
   /** How far a back that is held like this can go down before it is on the ground. */
   #roomBelow(trunk: Point[]) {
     return Math.max(0, Math.min(...trunk.map(({ y }, i) => y - at(this.#rest.thick, i) - CLEAR)));
+  }
+
+  /** Where a place on a leg that hangs goes with the body. */
+  #hanging(place: Point, leg: Leg, pose: Pose, under: Under): Point {
+    const { x, y, z } = carried(place, leg.piece, this.#rest, pose);
+    return { x, y: y + under(x, z), z };
   }
 
   /** A leg that hangs goes where the body goes. */

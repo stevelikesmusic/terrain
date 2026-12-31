@@ -29,13 +29,19 @@ export interface Leg extends WalkingLeg {
   foot: number;
 }
 
+/** Where a foot should be, and how the leg to it is held. */
+export interface Placed {
+  at: Point;
+  /** How far the foot is turned to the left, and how far its toes point down, in radians. */
+  twist: number;
+  toes?: number;
+  /** Which way the knee points, if not as it does on land. */
+  bend?: Point;
+}
+
 /** A leg from its hip to where its foot should be, or as little further out as it takes to keep it off the ground. */
-export function reach(
-  leg: Leg,
-  hip: Point,
-  foot: { at: Point; twist: number },
-  under: Under,
-): Volume[] {
+export function reach(body: Leg, hip: Point, foot: Placed, under: Under): Volume[] {
+  const leg = foot.bend ? { ...body, bend: foot.bend } : body;
   let best = bent(leg, hip, foot.at, under);
   if (best.deep > 0) {
     const { x, y, z } = minus(foot.at, hip);
@@ -51,14 +57,18 @@ export function reach(
     best = bent(leg, hip, add(foot.at, { x: out, y: 0, z: 0 }, far), under);
   }
   const { knee, ankle } = best;
-  const { twist } = foot;
+  const turn = { yaw: foot.twist, pitch: -(foot.toes ?? 0) };
   const { thigh, shin, foot: own } = leg.pieces;
-  const sole = (place: Point) =>
-    add(ankle, turned(minus(place, leg.ankle), { yaw: twist, pitch: 0 }));
+  const sole = (place: Point) => add(ankle, turned(minus(place, leg.ankle), turn));
   return [
     { ...thigh, from: hip, to: knee },
     { ...shin, from: knee, to: ankle },
-    { ...own, from: sole(own.from), to: sole(own.to) },
+    {
+      ...own,
+      from: sole(own.from),
+      to: sole(own.to),
+      ...(foot.toes && { up: turned({ x: 0, y: 1, z: 0 }, turn) }),
+    },
   ];
 }
 
