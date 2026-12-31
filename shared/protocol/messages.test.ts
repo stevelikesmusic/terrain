@@ -33,7 +33,23 @@ test('a step says which animals its player saw, and the longest such message fit
   expect(steps(...list).length).toBeLessThan(MOST_MESSAGE_BYTES);
 });
 
+test('a step says when it leads out of another player, and the longest such message fits too', () => {
+  const list = Array.from({ length: 60 }, (_, i) => ({
+    number: 4_000_000_000 + i,
+    x: -0.12345678901234568,
+    z: -0.12345678901234568,
+    run: false,
+    sees: 4_000_000_000,
+    out: true,
+  }));
+  expect(readDeviceMessage(steps(...list))?.steps).toEqual(list);
+  expect(steps(...list).length).toBeLessThan(MOST_MESSAGE_BYTES);
+  expect(readDeviceMessage(steps({ ...step, out: false }))?.steps).toEqual([step]);
+  expect(Object.keys(readDeviceMessage(steps(step))?.steps?.[0] ?? {})).not.toContain('out');
+});
+
 test.each<[string, string]>([
+  ['a way out that is neither yes nor no', steps({ ...step, out: 1 })],
   ['a moment that is not a number', steps({ ...step, sees: 'now' })],
   ['a moment that is not whole', steps({ ...step, sees: 1.5 })],
   ['not JSON', 'hello'],

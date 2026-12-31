@@ -46,10 +46,9 @@ async function lookRight(page: Page, radians: number) {
 }
 
 test('two children see each other walk', async ({ browser }, running) => {
-  const [fern, moss] = await Promise.all([
-    child(browser, running, 'Fern'),
-    child(browser, running, 'Moss'),
-  ]);
+  // Fern is there first, so Moss starts beside them, on the left.
+  const fern = await child(browser, running, 'Fern');
+  const moss = await child(browser, running, 'Moss');
   const seenBy = async (page: Page) => (await whereIs(page, 'friend'))?.x ?? Number.NaN;
   await lookRight(fern, 1);
   await fern.keyboard.down('KeyW');
@@ -77,13 +76,13 @@ test('two children see each other walk', async ({ browser }, running) => {
 test('when the server crashes and comes back, everyone goes on where they were', async ({
   browser,
 }, running) => {
-  const [fern, moss] = await Promise.all([
-    child(browser, running, 'Fern'),
-    child(browser, running, 'Moss'),
-  ]);
+  // Fern is there first, so Moss starts beside them, on the left.
+  const fern = await child(browser, running, 'Fern');
+  const moss = await child(browser, running, 'Moss');
   await lookRight(fern, 1);
   await fern.keyboard.down('KeyW');
-  await fern.waitForTimeout(1500);
+  // Not far, since Moss has to see them walk on after this.
+  await fern.waitForTimeout(500);
   await fern.keyboard.up('KeyW');
   // The game is saved every second.
   await fern.waitForTimeout(1500);

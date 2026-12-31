@@ -22,8 +22,10 @@ repository. GitHub has the current state of every pull request, and the
 - **[107](https://github.com/stevelikesmusic/terrain/pull/107), eating grass and leaves**, is merged. `reviewer`: tall ones stretch toward the leaves of a tree, but the mouth stays visibly below them. `builder-2` is to be
   cleared once its handoff is there, and then makes [lower branches, and an edge without crystals](../next/builder-2.md).
 - **[108](https://github.com/stevelikesmusic/terrain/pull/108), players see each other's creatures**, is merged. The user is asked in the hub to play together, and how Low runs on the phone with others around.
-- **[109](https://github.com/stevelikesmusic/terrain/pull/109), players are solid for each other**, is with `reviewer`. `leader` has read it at 22bb08c. The rule: whoever keeps pushing for 1.5 seconds walks slowly through
-  other players, nobody is moved by someone else, and joining puts you on free ground. After it, `builder` hands off, is cleared and starts on [skins and eyes](../next/builder.md).
+- **[109](https://github.com/stevelikesmusic/terrain/pull/109), players are solid for each other**, is merged. Whoever is held up for 1.5 to 3.5 seconds walks through other players at a normal walk, however they push. Nobody is
+  moved by someone else, and joining puts you on free ground. In a crowd of 12, some slip through now and then. The user is asked in the hub how it feels; the numbers are in the tuning file under `passing`. `builder` hands off,
+  is cleared and starts on [skins and eyes](../next/builder.md).
+- `builder-2` is on [lower branches, then the woods past the edge](../next/builder-2.md).
 - Asked of the user: should the thick part of a tail be solid, for players and animals? What it takes is in 109 under "Tails". It belongs to the second round on collisions.
 - **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**, is merged. The user is asked in the hub about the surge and the tall dog paddle. `builder` is on the water that
   answers, legs that show first, then six and eight legs on land.

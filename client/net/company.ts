@@ -49,7 +49,7 @@ export class Company {
   #minds = new Map<number, Partial<SeenAnimal>>();
   /** What each animal looks like. */
   #looks = new Map<number, Design>();
-  /** Where the animals were in the last moments, to go round them where they are seen. */
+  /** Where the animals and the other players were in the last moments, to go round them where they are seen. */
   #past = new Past(MOST_REMEMBERED);
   #clock = new ServerClock();
 
@@ -86,12 +86,14 @@ export class Company {
     this.#bites = new Map(message.browsed?.map(([of, at, left]) => [`${of} ${at}`, left]));
     const own = message.players.find(({ id }) => id === you);
     if (own) {
-      const { id, ...place } = own;
+      const { x, z, heading } = own;
+      const place = { x, z, heading };
       if (message.slowed) this.#you?.slow(message.slowed);
-      if (this.#you) this.#you.correct(place, message.confirmed);
+      if (this.#you) this.#you.correct(place, message.confirmed, message.passing);
       else if (isRealPlace(place)) {
         this.#you = new Walker({ start: place, pace, tickSeconds });
         if (message.slowed) this.#you.slow(message.slowed);
+        this.#you.correct(place, message.confirmed, message.passing);
       }
     }
     const others = message.players.filter((player) => player !== own);
@@ -102,7 +104,9 @@ export class Company {
     const { animals = [] } = message;
     this.#animals = followed(this.#animals, animals, seconds);
     this.#minds = new Map(animals.map((animal) => [animal.id, animal]));
-    this.#past.add(message.tick, bodiesSeen(this.#welcome.animals ?? [], animals));
+    const made = [...this.#made].map(([id, friend]) => ({ ids: [id], ...friend }));
+    const looks = this.#welcome.animals ?? [];
+    this.#past.add(message.tick, bodiesSeen(looks, animals), bodiesSeen(made, others));
   }
 
   /** Until the first word about the world, everyone in the picture still has their number from before. */
@@ -113,14 +117,19 @@ export class Company {
 
   /**
    * Lets time pass until now, while the player pushes this way. Returns a message for the server when there is something
-   * to say. Without a time, the player sees the animals as they were last heard of.
+   * to say. Without a time, the player sees the others as they were last heard of.
    */
   pass(seconds: number, push: Push, now?: number): StepsMessage | undefined {
-    return this.#isNew ? undefined : this.#you?.pass(seconds, push, this.#seenAnimals(now));
+    return this.#isNew ? undefined : this.#you?.pass(seconds, push, this.#seenOthers(now));
+  }
+
+  /** The player wants to eat or drink here, so they don't step out of a friend they are in. */
+  stay() {
+    this.#you?.stay();
   }
 
   /** The tick that is nearest to what is drawn now. */
-  #seenAnimals(now: number | undefined): Moment | undefined {
+  #seenOthers(now: number | undefined): Moment | undefined {
     if (now === undefined || !this.#welcome) return this.#past.at();
     return this.#past.at(Math.round(this.#drawnSeconds(now) / this.#welcome.tickSeconds));
   }

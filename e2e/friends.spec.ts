@@ -32,10 +32,11 @@ test('a player sees a friend as the creature they made, also after they made ano
       return page;
     };
     const seesPurple = (page: Page) => whereIs(page, 'friend');
-    const [fern, moss] = await Promise.all([join('Fern'), join('Moss')]);
-    // Both start in the same place, so Moss goes ahead, to where Fern looks.
+    // Fern is there first, so Moss starts beside them, on the left. A little ahead, no button is in front of them.
+    const fern = await join('Fern');
+    const moss = await join('Moss');
     await moss.keyboard.down('KeyW');
-    await moss.waitForTimeout(1500);
+    await moss.waitForTimeout(500);
     await moss.keyboard.up('KeyW');
     expect(await seesPurple(fern)).toBeUndefined();
 
