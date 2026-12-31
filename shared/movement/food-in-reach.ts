@@ -24,7 +24,9 @@ export function foodInReach(
   for (const [number, plant] of foodPlantsOf(theValley()).entries()) {
     const [dx, dz] = [plant.x - x, plant.z - z];
     const distance = Math.hypot(dx, dz);
+    // Stryker disable next-line EqualityOperator: no creature is exactly so far from a plant
     if (distance > away) continue;
+    // Stryker disable next-line EqualityOperator: nor exactly on the edge of what counts as in front
     const isInFront = distance < UNDERFOOT || dx * east + dz * south >= distance * facing;
     if (!isInFront || !hasFruit(number)) continue;
     nearest = number;

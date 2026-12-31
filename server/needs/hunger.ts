@@ -30,9 +30,14 @@ export function hungerOf(design: Design, tuning: Tuning) {
   const weather: Weather = { temperature: tuning.weather.mildDegrees, sunshine: 0, wetness: 0 };
   const byBiology = needsOf(design, bodyTraits(design, FIRM_AND_DRY, tuning), weather, tuning);
   // Only the burning of food is slowed. Digesting, weakening and getting better take as long as the biology says.
+  const { lastsLonger, leastMinutes } = tuning.eating;
   const needs: Needs = {
     ...byBiology,
-    energyPerMinute: byBiology.energyPerMinute / tuning.eating.lastsLonger,
+    // A small body burns fast, and would be an errand every few minutes.
+    energyPerMinute: Math.min(
+      byBiology.energyPerMinute / lastsLonger,
+      byBiology.mostEnergy / leastMinutes,
+    ),
   };
   // Thirst is worked out by itself, so here there is always water.
   const reservesOf = ({ share, digesting, hunger }: SavedFood): Reserves => ({

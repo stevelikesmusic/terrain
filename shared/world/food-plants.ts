@@ -45,7 +45,7 @@ const ROUND: readonly Point[] = [
 
 /** The last dry step from water towards this way, a little further from the water, or undefined if none is near. */
 function bankFrom(valley: Valley, from: Point, way: Point): Point | undefined {
-  if (!valley.waterAt(from.x, from.z)) return undefined;
+  // Stryker disable next-line EqualityOperator: no water is so wide
   for (let out = 0.25; out < 30; out += 0.25)
     if (!valley.waterAt(from.x + way.x * out, from.z + way.z * out))
       return { x: from.x + way.x * (out + 0.7), z: from.z + way.z * (out + 0.7) };
@@ -61,10 +61,12 @@ function alongLine(line: readonly Point[], apart: number): { from: Point; way: P
     const a = line[i] as Point;
     const [east, south] = [b.x - a.x, b.z - a.z];
     const length = Math.sqrt(east * east + south * south);
+    // Stryker disable next-line EqualityOperator: no point falls exactly on a corner
     for (; toNext < length; toNext += apart) {
       const share = toNext / length;
       found.push({
         from: { x: a.x + east * share, z: a.z + south * share },
+        // Stryker disable next-line ArithmeticOperator: a side is 1 or -1, by which it is all the same to divide
         way: { x: (-south / length) * side, z: (east / length) * side },
       });
       side = -side;
@@ -81,6 +83,7 @@ function shore(valley: Valley, apart: number): Point[] {
     ...alongLine(stream.points, apart),
     ...ponds.flatMap((pond) => ROUND.map((way) => ({ from: { x: pond.x, z: pond.z }, way }))),
   ];
+  // Stryker disable next-line ArrayDeclaration: every such point has a bank
   return places.flatMap(({ from, way }) => bankFrom(valley, from, way) ?? []);
 }
 
@@ -96,6 +99,7 @@ function inZones(
   return Array.from({ length: across * across }).flatMap((_, square) => {
     const [column, row] = [square % across, Math.floor(square / across)];
     const roll = (n: number) => chance(column * 64 + n, row + salt * 1024);
+    // Stryker disable next-line EqualityOperator: no square takes exactly so many tries
     for (let i = 0; i < TRIES; i++) {
       const x = -half + (column + roll(i * 2)) * cell;
       const z = -half + (row + roll(i * 2 + 1)) * cell;
@@ -111,13 +115,16 @@ function grow(valley: Valley): FoodPlant[] {
     ...saplingsOf(valley),
   ];
   const { half, waterAt } = valley;
+  // Stryker disable EqualityOperator: no plant is tried exactly on any of these edges
   const isOpen = (x: number, z: number) =>
     Math.abs(x) < half - 10 &&
     Math.abs(z) < half - 10 &&
     Math.sqrt(x * x + z * z) >= map.plants.clearing &&
     !waterAt(x, z) &&
     wood.every((one) => (one.x - x) ** 2 + (one.z - z) ** 2 > (one.radius + CLEAR_OF_WOOD) ** 2);
+  // Stryker restore EqualityOperator
   const isDryRound = (x: number, z: number) =>
+    // Stryker disable next-line ArithmeticOperator: the ways are the same mirrored, and no plant is that close to water
     ROUND.every((way) => !waterAt(x + way.x * FROM_WATER, z + way.z * FROM_WATER));
 
   return FOOD_KINDS.flatMap((kind, n) => {

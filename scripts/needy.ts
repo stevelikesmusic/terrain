@@ -6,16 +6,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import tuning from '../shared/tuning/tuning.json' with { type: 'json' };
 
-const { needs, reserves, eating } = tuning;
+const { needs, reserves, drinking, eating } = tuning;
 const file = join(mkdtempSync(join(tmpdir(), 'terrain-needy-')), 'tuning.json');
 writeFileSync(
   file,
   JSON.stringify({
     ...tuning,
     needs: { ...needs, waterLoss: { ...needs.waterLoss, value: needs.waterLoss.value * 10 } },
+    drinking: { ...drinking, leastMinutes: { ...drinking.leastMinutes, value: 0 } },
     eating: {
       ...eating,
       lastsLonger: { ...eating.lastsLonger, value: 1 },
+      leastMinutes: { ...eating.leastMinutes, value: 0 },
       regrowMinutes: { ...eating.regrowMinutes, value: 0.5 },
     },
     reserves: {
