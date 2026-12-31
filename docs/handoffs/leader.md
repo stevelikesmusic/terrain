@@ -22,7 +22,7 @@ repository. GitHub has the current state of every pull request, and the
 - **[107](https://github.com/stevelikesmusic/terrain/pull/107), eating grass and leaves**, is merged. `reviewer`: tall ones stretch toward the leaves of a tree, but the mouth stays visibly below them. `builder-2` is to be
   cleared once its handoff is there, and then makes [lower branches, and an edge without crystals](../next/builder-2.md).
 - **[108](https://github.com/stevelikesmusic/terrain/pull/108), players see each other's creatures**, is merged. The user is asked in the hub to play together, and how Low runs on the phone with others around.
-- **[109](https://github.com/stevelikesmusic/terrain/pull/109), players are solid for each other**, is with `reviewer`. `leader` has read it at 943463d. The rule: whoever keeps pushing for 1.5 seconds walks slowly through
+- **[109](https://github.com/stevelikesmusic/terrain/pull/109), players are solid for each other**, is with `reviewer`. `leader` has read it at 22bb08c. The rule: whoever keeps pushing for 1.5 seconds walks slowly through
   other players, nobody is moved by someone else, and joining puts you on free ground. After it, `builder` hands off, is cleared and starts on [skins and eyes](../next/builder.md).
 - Asked of the user: should the thick part of a tail be solid, for players and animals? What it takes is in 109 under "Tails". It belongs to the second round on collisions.
 - **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**, is merged. The user is asked in the hub about the surge and the tall dog paddle. `builder` is on the water that
@@ -46,6 +46,8 @@ repository. GitHub has the current state of every pull request, and the
   the wake and the creature that is drawn twice in the water, on Low (105).
 - The browser test in which the server crashes and comes back (`e2e/together.spec.ts`) fails now and then on a busy machine: about 1 in 20 with 104, 3 in 40 on main. In the failure looked into, both
   players came back, but Fern walked out of Moss's 300 px window between two looks. Make it steady in a small pull request of its own, never by running it again.
+- **A phone that stays on "Looking for Terrain"**: the test "a phone whose first answer got lost goes on by itself when nobody plays elsewhere" (`e2e/together.spec.ts`) fails 3 times in 12 on main on this Mac. `reviewer` looks for the
+  cause after 109. It may be a real fault for phones on bad Wi-Fi. Then a builder fixes it in a small pull request.
 - A second round on collisions, which the user wants to hear about before it starts: tails that go through trunks and saplings, and legless creatures that sink into animals on a slow link.
 - On a very poor link (over half a second there and back) a plodder or peeper that stands still can walk through a player for about a second: `server/animals/step-aside.ts` chooses its way
   out from where the player was. Its own fix, with a test, fits that round.
