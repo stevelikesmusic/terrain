@@ -47,6 +47,8 @@ const COMES_UP = 6;
 const ANOTHER = 0.02;
 /** And how quickly it sinks for a foot in the air, which can wait. For one on the ground, it sinks at once. */
 const GOES_DOWN = 20;
+/** A mouth that stops this far under what it eats doesn't reach it, in metres. */
+const SHORT = 0.12;
 /** How far above the ground it stays when it sinks, in metres. */
 const CLEAR = 0.02;
 /** How far a standing body leans to each side when its legs let it, as a share of their length. */
@@ -129,8 +131,8 @@ export class Stroll {
   #last: Place | undefined;
   #life: Life | undefined;
   #mind: Mind = {};
-  /** How it holds itself to eat what is this high. */
-  #eating: { height: number; reach: Reach } | undefined;
+  /** How it holds itself to eat what is this high, and how far ahead of its middle that lies if it has dropped. */
+  #eating: { height: number; reach: Reach; ahead: number | undefined } | undefined;
 
   constructor(
     body: StandingBody,
@@ -261,21 +263,38 @@ export class Stroll {
     };
   }
 
+  /**
+   * Where on the ground what it eats lies, when it is too high for its mouth and so has dropped. Undefined when it is
+   * eaten where it grows.
+   */
+  get drops(): { x: number; z: number } | undefined {
+    const { eats, food } = this.#mind;
+    const ahead = this.#eating?.ahead;
+    if (!eats || !food || ahead === undefined || !this.#life) return undefined;
+    const { x, z, yaw } = this.#life.going;
+    return { x: x + Math.sin(yaw) * ahead, z: z + Math.cos(yaw) * ahead };
+  }
+
   /** How it holds itself to eat. Finding that takes a while, so it is kept until what it eats is another. */
   #toEat({ back }: Life, groundAt: GroundAt): Reach {
     const { food } = this.#mind;
     const height = food ? this.#space.place(food, food.up, groundAt).y : 0;
-    if (this.#eating && Math.abs(this.#eating.height - height) < ANOTHER) return this.#eating.reach;
+    const known = this.#eating;
+    // What has dropped stays down for the rest of the meal.
+    if (known && (known.ahead !== undefined || Math.abs(known.height - height) < ANOTHER))
+      return known.reach;
     const rest = this.#rest;
-    const reach = reachMouth(
-      rest,
-      ({ neck, head, bow }) => {
-        const end = back?.pose({ yaw: 0, pitch: neck }, bow).trunk.at(-1)?.y ?? neckOf(rest);
-        return noseOver(rest, end, head);
-      },
-      height,
-    );
-    this.#eating = { height, reach };
+    const neckEnd = ({ neck, bow }: Reach) =>
+      back?.pose({ yaw: 0, pitch: neck }, bow).trunk.at(-1) ??
+      at(rest.trunk, rest.trunk.length - 1);
+    const noseAt = (held: Reach) => noseOver(rest, neckEnd(held).y, held.head);
+    let reach = reachMouth(rest, noseAt, height);
+    let ahead: number | undefined;
+    if (noseAt(reach) < height - SHORT) {
+      reach = reachMouth(rest, noseAt);
+      ahead = neckEnd(reach).z + rest.headLong * Math.cos(reach.head);
+    }
+    this.#eating = { height, reach, ahead };
     return reach;
   }
 
@@ -335,6 +354,7 @@ export class Stroll {
     slither?.go(seconds, going);
     life.swimming.go(seconds, going.speed);
     const { eats, droops, watches } = this.#mind;
+    if (!eats) this.#eating = undefined;
     head.go(seconds, going, moving, jolt, {
       eats: eats ? this.#toEat(life, groundAt) : undefined,
       droops,

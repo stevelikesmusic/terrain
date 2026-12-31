@@ -1,0 +1,54 @@
+/*
+ * What becomes of a fruit that its eater can't reach: it drops to the ground to be eaten there. It is only how it is
+ * drawn. For the rules, it is on its plant until the meal is over.
+ */
+
+export interface Meal {
+  plant: number;
+  /** Where on the ground its fruit goes. */
+  spot: { x: number; z: number };
+}
+
+/** The one fruit that is away from its place. */
+export interface Loose extends Meal {
+  /** How far it is from its place on the plant, at 0, to the ground, at 1. */
+  fell: number;
+  /** As a share of its own size. */
+  size: number;
+}
+
+const SECONDS = { falls: 0.45, shrinks: 0.5, grows: 0.7 };
+
+export function fallenFruit() {
+  let now: (Meal & { had: number; down: number; fell: number; left: number }) | undefined;
+  /**
+   * Lets time pass. `down` is the meal whose fruit is on the ground, while there is one, and `fruitOn` says how much
+   * fruit a plant has.
+   */
+  return (
+    seconds: number,
+    down: Meal | undefined,
+    fruitOn: (plant: number) => number,
+  ): Loose | undefined => {
+    if (down && (now?.plant !== down.plant || now.left > 0))
+      now = { ...down, had: fruitOn(down.plant), down: 0, fell: 0, left: 0 };
+    if (!now) return undefined;
+    const { plant, spot, had } = now;
+    // One fewer: it has been eaten.
+    if (fruitOn(plant) < had && (!down || fruitOn(plant) === 0)) now = undefined;
+    else if (down) {
+      now.down += seconds;
+      // It falls ever faster.
+      now.fell = Math.min(1, now.down / SECONDS.falls) ** 2;
+      return { plant, spot, fell: now.fell, size: 1 };
+    } else {
+      // Nobody ate it: it shrinks away where it is, and then grows where it was.
+      now.left += seconds;
+      const growing = (now.left - SECONDS.shrinks) / SECONDS.grows;
+      if (growing < 0) return { plant, spot, fell: now.fell, size: 1 - now.left / SECONDS.shrinks };
+      if (growing < 1) return { plant, spot, fell: 0, size: growing };
+      now = undefined;
+    }
+    return undefined;
+  };
+}

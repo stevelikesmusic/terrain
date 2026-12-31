@@ -61,10 +61,10 @@ describe.each([
     expect(Math.abs(after(fruit(middle)).nose - middle)).toBeLessThan(0.1);
   });
 
-  test('lifts its head to a fruit above it', () => {
+  test('lifts its head to a fruit just above it', () => {
     const { after } = creature(design);
     const level = after({}).nose;
-    expect(after(fruit(level + 0.5)).nose).toBeGreaterThan(level + 0.05);
+    expect(after(fruit(level + 0.1)).nose).toBeGreaterThan(level + 0.05);
   });
 });
 

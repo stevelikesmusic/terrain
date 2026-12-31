@@ -7,11 +7,13 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
+  Mesh,
   MeshLambertNodeMaterial,
   Quaternion,
   Vector3,
 } from 'three/webgpu';
 import type { ScenePart } from '../../view/view.ts';
+import { fallenFruit, type Loose, type Meal } from './fallen.ts';
 import { FOOD_MODELS } from './models.ts';
 
 /** Metres from the eye that they are drawn to. */
@@ -33,6 +35,8 @@ export function foodView(
   valley: ReturnType<typeof theValley>,
   /** How many helpings are on the plant with this number. Without it, every plant is full. */
   fruitOn: (plant: number) => number = () => Number.POSITIVE_INFINITY,
+  /** The meal whose fruit has dropped to the ground, while there is one. */
+  fallen: () => Meal | undefined = () => undefined,
 ): ScenePart {
   const object = new Group();
   const plants = foodPlantsOf(valley);
@@ -50,7 +54,7 @@ export function foodView(
       const fruit = model.fruitAt.map((point) =>
         at.clone().multiply(new Matrix4().makeTranslation(...point)),
       );
-      return [{ number, x, z, at, fruit }];
+      return [{ number, x, z, size, at, fruit }];
     });
     const bodies = new InstancedMesh(model.plant, material(SHOWS.plant), mine.length);
     const fruit = new InstancedMesh(
@@ -61,8 +65,34 @@ export function foodView(
     // What is near is chosen here, and the box round them all would be the whole valley.
     bodies.frustumCulled = fruit.frustumCulled = false;
     object.add(bodies, fruit);
-    return { mine, bodies, fruit };
+    // The one fruit that may be off its plant.
+    const loose = new Mesh(model.fruit, fruit.material);
+    loose.visible = false;
+    object.add(loose);
+    model.fruit.computeBoundingBox();
+    const underside = -(model.fruit.boundingBox?.min.y ?? 0);
+    return { mine, bodies, fruit, loose, underside };
   });
+  const fall = fallenFruit();
+
+  /** Draws the fruit that is on its way, or away with it when there is none. */
+  function drawLoose(one: Loose | undefined) {
+    for (const { mine, loose, underside } of kinds) {
+      const plant = one && mine.find(({ number }) => number === one.plant);
+      loose.visible = !!plant;
+      if (!plant) continue;
+      const grows = plant.fruit[Math.min(fruitOn(one.plant), plant.fruit.length) - 1];
+      if (!grows) {
+        loose.visible = false;
+        continue;
+      }
+      const { x, z } = one.spot;
+      const lies = valley.groundAt(x, z).height + underside * plant.size;
+      loose.position.setFromMatrixPosition(grows).lerp(new Vector3(x, lies, z), one.fell);
+      loose.quaternion.setFromRotationMatrix(new Matrix4().extractRotation(plant.at));
+      loose.scale.setScalar(plant.size * one.size);
+    }
+  }
 
   let from: { x: number; z: number } | undefined;
   let shown = '';
@@ -71,7 +101,14 @@ export function foodView(
     setup({ quality }) {
       far = FAR[quality];
     },
-    update({ camera }) {
+    update({ camera, seconds }) {
+      const one = fall(seconds, fallen(), fruitOn);
+      drawLoose(one);
+      /** How much hangs on a plant: one less while that one is off it. */
+      const hanging = ({ number, fruit }: { number: number; fruit: unknown[] }) => {
+        const has = Math.min(fruitOn(number), fruit.length);
+        return Math.max(0, one?.plant === number ? has - 1 : has);
+      };
       const { x, z } = camera.position;
       const moved = !from || Math.hypot(x - from.x, z - from.z) > AGAIN_METRES;
       if (moved) from = { x, z };
@@ -80,7 +117,7 @@ export function foodView(
         near: kind.mine.filter((one) => Math.hypot(one.x - x, one.z - z) < far),
       }));
       const now = near
-        .flatMap((kind) => kind.near.map(({ number }) => `${number}:${fruitOn(number)}`))
+        .flatMap((kind) => kind.near.map((plant) => `${plant.number}:${hanging(plant)}`))
         .join();
       if (!moved && now === shown) return;
       shown = now;
@@ -88,7 +125,7 @@ export function foodView(
         let picked = 0;
         for (const [i, one] of those.entries()) {
           bodies.setMatrixAt(i, one.at);
-          for (const matrix of one.fruit.slice(0, fruitOn(one.number)))
+          for (const matrix of one.fruit.slice(0, hanging(one)))
             fruit.setMatrixAt(picked++, matrix);
         }
         bodies.count = those.length;
