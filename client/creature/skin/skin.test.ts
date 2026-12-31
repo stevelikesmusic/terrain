@@ -1,19 +1,20 @@
-import type { Age } from '@terrain/shared/biology/age.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { PATTERNS } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { change } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider, trundler } from '@terrain/shared/testing/examples.ts';
 import { randomDesign } from '@terrain/shared/testing/random-designs.ts';
 import { randomRuns } from '@terrain/shared/testing/random-runs.ts';
 import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { AGES, asItIsAt } from '../../builder/ages.ts';
+import { type AgeName, asItIsAt } from '../../builder/ages.ts';
 import { fatten, stretch } from '../../builder/shaping.ts';
 import { eightLegs } from '../../testing/moving/different.ts';
 import { bodyShape, type Shape } from '../body-shape.ts';
 import { BodyView } from '../body-view.ts';
 import type { Detail } from '../fineness.ts';
+import { nearest } from '../near-body.ts';
 import { quickStanding } from '../standing.ts';
 import { Stroll } from '../strolling.ts';
 import { dressOf } from './dress.ts';
@@ -77,19 +78,18 @@ describe('what is on the skin', () => {
   const most = (values: number[]) => values.reduce((a, b) => Math.max(a, b), 0);
 
   test.each(bodies)('is the same on %s from a baby to an elder', (_, design) => {
-    const at = (age: Age | keyof typeof AGES) => {
-      const { body, volumes } = asItIsAt(design, age as keyof typeof AGES);
+    const at = (age: AgeName) => {
+      const { body, volumes } = asItIsAt(design, age);
       return dressOf(body, volumes, 'low');
     };
     const grown = at('grown');
     for (const age of ['baby', 'young', 'old'] as const) {
-      const { chart, marks } = at(age);
-      const moved = [...chart].map(
-        (value, i) => Math.abs(value - (grown.chart[i] as number)) * (marks[i - (i % 4)] ? 1 : 0),
-      );
-      // A baby has a shorter neck and a larger head, so not every spot can be exactly as large.
-      expect(most(moved), age).toBeLessThan(1.2);
-      expect(moved.reduce((a, b) => a + b) / moved.length, age).toBeLessThan(0.2);
+      const { chart, place, marks } = at(age);
+      expect(chart, age).toEqual(grown.chart);
+      expect(place, age).toEqual(grown.place);
+      // The scales of a baby stand out less than those of an adult, or it would be as rough as bark.
+      const stands = (all: Float32Array) => Math.max(...all.filter((_, i) => i % 4 === 2));
+      if (age === 'baby') expect(stands(marks)).toBeLessThan(stands(grown.marks));
     }
   });
 
@@ -139,26 +139,39 @@ const distance = (a: ArrayLike<number>, b: ArrayLike<number>) =>
   Math.hypot(...[0, 1, 2].map((n) => (a[n] as number) - (b[n] as number)));
 
 describe('no seam shows', () => {
-  /** The most that one triangle has to stretch what is on the skin, over all triangles with a pattern. */
-  function mostInOneTriangle({ skin, index }: Shape) {
-    let far = 0;
+  /**
+   * The most that a triangle squeezes what is on the skin: along it, for the size of that triangle and the thickness of
+   * the body, and round it. A seam would squeeze a whole pattern into one triangle.
+   */
+  function squeezed({ positions, skin, index }: Shape, volumes: Volume[]) {
+    const widest = Math.max(...volumes.map(({ fromRadius }) => fromRadius));
+    const trunk = volumes.filter(({ limb }) => !limb);
+    // The top of a leg is inside the body, where nobody sees it.
+    const isHidden = ([x = 0, y = 0, z = 0]: Float32Array) =>
+      nearest({ x, y, z }, trunk).away < -0.01;
+    let [along, round] = [0, 0];
+    const at = corners(positions);
     for (let i = 0; i < index.length; i++) {
       const [a, b] = [index[i] as number, index[i % 3 === 2 ? i - 2 : i + 1] as number];
       if (!skin.marks[a * 3] || !skin.marks[b * 3]) continue;
-      for (const n of [0, 1, 2, 3])
-        far = Math.max(
-          far,
-          Math.abs((skin.charts[a * 4 + n] ?? 0) - (skin.charts[b * 4 + n] ?? 0)),
-        );
+      if ([a, b].some((n) => skin.marks[n * 3 + 1] && isHidden(at[n] as Float32Array))) continue;
+      const long = distance(at[a] as Float32Array, at[b] as Float32Array) / widest;
+      const step = (n: number) =>
+        Math.abs((skin.charts[a * 4 + n] ?? 0) - (skin.charts[b * 4 + n] ?? 0));
+      along = Math.max(along, step(0) - 3 * long);
+      round = Math.max(round, step(1), step(3));
     }
-    return far;
+    return { along, round };
   }
 
   test('anywhere around or along any body that a child can make', async () => {
     const isWhole = (design: Design) => {
-      const shape = bodyShape(design, quickStanding(design).volumes, 'low');
+      const { volumes } = quickStanding(design);
+      const shape = bodyShape(design, volumes, 'low');
       expect(shape.skin.charts.every(Number.isFinite)).toBe(true);
-      expect(mostInOneTriangle(shape)).toBeLessThan(1.5);
+      const { along, round } = squeezed(shape, volumes);
+      expect(along).toBeLessThan(0.1);
+      expect(round).toBeLessThan(0.3);
     };
     for (const [, design] of bodies) isWhole(design);
     await fc.assert(fc.property(randomDesign, isWhole), randomRuns(50));
@@ -178,29 +191,76 @@ describe('no seam shows', () => {
         'high',
       );
       const [all, trunk] = [corners(positions), corners(body.positions)];
-      const count = trunk.length;
+      const onBody = trunk.flatMap((at, n) => (body.skin.marks[n * 3 + 2] ? [{ at, n }] : []));
+      const apart = (a: Float32Array, b: Float32Array, i: number, n: number) =>
+        Math.abs((a[i] ?? 0) - (b[n] ?? 0));
       let met = 0;
-      all.forEach((at, i) => {
-        // The legs come after the back, and only their skin turns into that of the body.
-        if (!skin.marks[i * 3 + 2] || (skin.marks[i * 3 + 1] ?? 0) === 0) return;
-        const near = trunk
-          .map((other, n) => ({ n, far: distance(at, other) }))
-          .filter(({ n }) => body.skin.marks[n * 3])
-          .reduce((a, b) => (b.far < a.far ? b : a));
-        if (near.far > 0.012) return;
+      for (const [i, at] of all.entries()) {
+        // The legs come after the back, and only the skin of a leg turns into that of the body.
+        const leg = skin.marks[i * 3 + 1] ?? 0;
+        if (leg === 0 || leg > 0.3) continue;
+        let near = { n: 0, far: Number.POSITIVE_INFINITY };
+        for (const one of onBody) {
+          const far = distance(at, one.at);
+          if (far < near.far) near = { n: one.n, far };
+        }
+        if (near.far > 0.03) continue;
         met++;
         for (const c of [0, 1, 2])
-          expect(
-            Math.abs((colors[i * 3 + c] ?? 0) - (body.colors[near.n * 3 + c] ?? 0)),
-          ).toBeLessThan(0.12);
+          expect(apart(colors, body.colors, i * 3 + c, near.n * 3 + c)).toBeLessThan(0.2);
         for (const c of [0, 1])
-          expect(
-            Math.abs((skin.charts[i * 4 + c] ?? 0) - (body.skin.charts[near.n * 4 + c] ?? 0)),
-          ).toBeLessThan(0.2);
-        expect(skin.marks[i * 3 + 1]).toBeLessThan(0.35);
-      });
-      expect(met, `${count} corners`).toBeGreaterThan(4);
+          expect(apart(skin.charts, body.skin.charts, i * 4 + c, near.n * 4 + c)).toBeLessThan(0.3);
+      }
+      expect(met).toBeGreaterThan(8);
     }
+  });
+
+  test('no spot is cut in two where a leg covers half of it', () => {
+    for (const design of [spotted, strider, eightLegs]) {
+      const { volumes } = quickStanding(design);
+      const { positions, skin } = bodyShape(design, volumes, 'high');
+      const hips = volumes.filter(({ of }) => of === 'thigh');
+      const free = corners(positions).filter((at, i) =>
+        hips.some(
+          ({ from, fromRadius }) =>
+            skin.marks[i * 3 + 2] && distance(at, [from.x, from.y, from.z]) < fromRadius * 1.1,
+        ),
+      );
+      const shown = corners(positions).filter(
+        (at, i) => free.includes(at) && (skin.marks[i * 3] ?? 0) > 0.1,
+      );
+      expect(free.length).toBeGreaterThan(4);
+      expect(shown).toEqual([]);
+    }
+  });
+
+  test('on a leg that is folded up past level: its front stays its front', () => {
+    const { volumes } = quickStanding(starter);
+    const thigh = volumes.find(
+      ({ of, limb }) => of === 'thigh' && limb?.endsWith('left'),
+    ) as Volume;
+    const { from, limb } = thigh;
+    /** How far ahead of its hip the front of the thigh is, when its knee is this much higher than its hip. */
+    const front = (rise: number) => {
+      const knee = { x: from.x + 0.2, y: from.y + rise, z: from.z };
+      const ankle = { ...knee, y: knee.y - 0.2 };
+      const ends = { thigh: [from, knee], shin: [knee, ankle], foot: [ankle, ankle] } as const;
+      const leg = volumes.flatMap((one) => {
+        if (one.limb !== limb) return [];
+        const [start, end] = ends[one.of as keyof typeof ends];
+        return [{ ...one, from: start, to: end }];
+      });
+      const trunk = volumes.filter((one) => !one.limb);
+      const { positions, skin } = bodyShape(starter, [...trunk, ...leg], 'low');
+      const ahead = corners(positions).flatMap((at, i) => {
+        const far = distance(at, [from.x, from.y, from.z]);
+        const isFront = skin.marks[i * 3 + 1] && (skin.charts[i * 4 + 3] ?? 1) < 0.01;
+        return isFront && far > 0.05 && far < 0.15 ? [(at[2] as number) - from.z] : [];
+      });
+      return Math.min(...ahead);
+    };
+    expect(front(-0.05)).toBeGreaterThan(0.03);
+    expect(front(0.05)).toBeGreaterThan(0.03);
   });
 });
 

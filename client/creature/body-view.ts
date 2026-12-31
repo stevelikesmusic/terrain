@@ -3,10 +3,13 @@ import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
 import { bodyShape, type Detail, type LitPart } from './body-shape.ts';
 import { easeTo } from './easing.ts';
+import { type Dress, dressOf, NUMBERS } from './skin/dress.ts';
+import { wearSkin } from './skin/skin-material.ts';
 import { Surface } from './surface.ts';
 
 /** The one material of all bodies. A new one for each change would make the picture stop for a moment. */
-const skin = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.62 });
+const skin = new MeshStandardNodeMaterial();
+wearSkin(skin);
 
 /** One creature in the picture: a single mesh that is reshaped in place. */
 export class BodyView {
@@ -20,7 +23,9 @@ export class BodyView {
   #chosen: number | undefined;
   #lit: LitPart | undefined;
   #isDrawn = false;
-  readonly #surface = new Surface();
+  /** What changes when it moves. Its skin is drawn on another one, only when that changes. */
+  readonly #surface = new Surface(false);
+  #dressed: unknown[] = [];
   /** The triangles that it has now. */
   #index: number[] | undefined;
 
@@ -69,27 +74,35 @@ export class BodyView {
   draw(design: Design, volumes: Volume[]) {
     this.#volumes = volumes;
     const { detail } = this;
-    const shape = bodyShape(design, volumes, detail, this.#chosen, this.#lit, this.#surface);
+    const look = [detail, this.#chosen, this.#lit] as const;
+    const { positions, normals, index } = bodyShape(design, volumes, ...look, this.#surface);
     const { geometry } = this.object;
-    const parts = [
-      ['position', shape.positions],
-      ['normal', shape.normals],
-      ['color', shape.colors],
-    ] as const;
-    if (shape.index === this.#index) {
-      for (const [name, values] of parts) {
-        const attribute = geometry.getAttribute(name) as BufferAttribute;
-        attribute.array.set(values);
-        attribute.needsUpdate = true;
-      }
-      return;
+    const isNew = index !== this.#index;
+    if (isNew) {
+      this.#index = index;
+      this.object.geometry = new BufferGeometry().setIndex(index);
+      geometry.dispose();
     }
-    this.#index = shape.index;
-    const next = new BufferGeometry().setIndex(shape.index);
-    for (const [name, values] of parts)
-      next.setAttribute(name, new BufferAttribute(values.slice(), 3));
-    this.object.geometry = next;
-    geometry.dispose();
+    this.#put('position', positions, 3);
+    this.#put('normal', normals, 3);
+
+    const wears = [design, ...look];
+    if (!isNew && wears.every((one, i) => one === this.#dressed[i])) return;
+    this.#dressed = wears;
+    const dress = dressOf(design, volumes, ...look);
+    for (const [name, each] of Object.entries(NUMBERS))
+      this.#put(name, dress[name as keyof Dress], each);
+  }
+
+  /** Puts these numbers on its corners, so many for each, over the ones that were there. */
+  #put(name: string, values: Float32Array, each: number) {
+    const { geometry } = this.object;
+    const known = geometry.getAttribute(name) as BufferAttribute | undefined;
+    if (!known) geometry.setAttribute(name, new BufferAttribute(values.slice(), each));
+    else {
+      known.array.set(values);
+      known.needsUpdate = true;
+    }
   }
 
   /** Frees what it holds on the graphics card. Take it out of the picture first. All bodies share the material. */

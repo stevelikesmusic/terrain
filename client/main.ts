@@ -2,6 +2,7 @@ import { readyTrunks, trunksNear } from '@terrain/shared/world/trunks.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { livingBodies } from './creature/bodies.ts';
 import { ownCreature } from './creature/own-creature.ts';
+import { loadGrain } from './creature/skin/skin-material.ts';
 import { log } from './log.ts';
 import { chosenBody, LOOK_CAMERAS, lookCreature } from './look-creature/look-creature.ts';
 import { recall, recallOnce, remember } from './memory.ts';
@@ -46,6 +47,7 @@ async function openGame() {
     // Everything is built for one quality, so the game opens again with the other.
     location.reload();
   };
+  void loadGrain(settings.quality);
   let showFrame = (_now: number) => {};
   const valley = theValley();
   readyTrunks();

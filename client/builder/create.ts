@@ -10,6 +10,7 @@ import type { CreatureAnswer } from '@terrain/shared/protocol/messages.ts';
 import { PerspectiveCamera } from 'three/webgpu';
 import { atEase } from '../creature/at-ease.ts';
 import { BodyView } from '../creature/body-view.ts';
+import { loadGrain } from '../creature/skin/skin-material.ts';
 import { onWheelOrTrackpad, pinchOf, ZOOM_STEP, zoomKey } from '../input/zoom-input.ts';
 import { forget as forgetKept, recall, remember } from '../memory.ts';
 import { openAgainButton, tell } from '../ui/message.ts';
@@ -102,6 +103,7 @@ const settings = viewSettings({
   touch: matchMedia('(pointer: coarse)').matches,
   development: import.meta.env.DEV,
 });
+void loadGrain(settings.quality);
 const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pace = (usual: number) => (isCalm ? AT_ONCE : usual);
 
