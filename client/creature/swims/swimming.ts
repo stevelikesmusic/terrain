@@ -50,6 +50,11 @@ export class Swimming {
     this.#bob = BOBS.metres * Math.sqrt(Math.max(0.1, long)) * how.lively;
   }
 
+  /** How often it has pushed with its legs until now. */
+  get pushes() {
+    return this.#strokes?.pushes ?? 0;
+  }
+
   /** Lets a short time pass at this speed, turning to its left by so much a second. */
   go(seconds: number, speed: number, turning: number) {
     this.#wish = damp(this.#wish, smooth(0, FULL_SPEED, speed), EAGER, seconds);

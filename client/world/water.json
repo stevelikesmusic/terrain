@@ -6,5 +6,6 @@
   "murkPerMetre": 0.1,
   "seesMetres": 18,
   "opacity": { "shallow": 0.3, "deep": 0.88, "deepAtMetres": 1.8 },
+  "clear": { "atSurface": 0.62, "goneAtMetres": 1.5 },
   "underside": { "brighter": 2.4, "ripples": 0.22, "straightUp": 0.35, "grazing": 0.92 }
 }

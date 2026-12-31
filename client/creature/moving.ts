@@ -32,6 +32,11 @@ export class Moving {
     return this.#stroll.at;
   }
 
+  /** How it is in the water, if that carries it. */
+  get inWater() {
+    return this.#stroll.inWater;
+  }
+
   /** How far its body reaches from there at most, in metres. */
   get reach() {
     return this.#reach;

@@ -3,7 +3,7 @@ import { add, type Point } from '@terrain/shared/movement/point.ts';
 import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
-import type { Quaternion, Vector3 } from 'three/webgpu';
+import { type Quaternion, Vector3 } from 'three/webgpu';
 import { Back, type Foot } from './back.ts';
 import { Feet } from './feet.ts';
 import { buildOf } from './gaits/build.ts';
@@ -16,6 +16,7 @@ import { type Mind, turnTo } from './mind.ts';
 import { damp, mix, smooth, soft, wrap } from './numbers.ts';
 import { OwnSpace } from './own-space.ts';
 import { at, carried, type Pose, pieceAt, posed, type Rest, restOf, type Turn } from './posing.ts';
+import type { InWater } from '../world/ripples/ripples.ts';
 import { neckOf, noseOver, type Reach, reachMouth } from './mouth-reach.ts';
 import { type Bender, benderFor } from './round-trunks.ts';
 import { Slither } from './slither.ts';
@@ -67,6 +68,9 @@ const BREATHS_PER_SECOND = { resting: 0.32, running: 2 };
 const STEADIES_LEAP = 0.5;
 /** Without any of the extra sway, some of the winding and of the looking around stays. */
 const CALM = { slither: 0.4, head: 0.5, bob: 0.4 };
+
+/** The water answers a body that it carries this far. */
+const AFLOAT = 0.3;
 
 const amounts = tuningFile.liveliness;
 
@@ -132,6 +136,7 @@ export class Stroll {
   #last: Place | undefined;
   #life: Life | undefined;
   #mind: Mind = {};
+  #inWater: Omit<InWater, 'feet'> | undefined;
   /** How it holds itself to eat what is this high, and how far ahead of its middle that lies if it has dropped. */
   #eating: { height: number; reach: Reach; ahead: number | undefined } | undefined;
 
@@ -145,6 +150,17 @@ export class Stroll {
     this.#calm = calm;
     this.#random = random;
     this.take(body);
+  }
+
+  /** How it is in the water, if that carries it. */
+  get inWater(): InWater | undefined {
+    if (!this.#inWater) return undefined;
+    const feet = this.volumes
+      .filter(({ of }) => of === 'foot')
+      .map(({ from }) =>
+        new Vector3(from.x, from.y, from.z).applyQuaternion(this.turn).add(this.at),
+      );
+    return { ...this.#inWater, feet };
   }
 
   /** Goes on from here with another body, or in another pose. */
@@ -445,6 +461,13 @@ export class Stroll {
       };
     }
     const water = this.#waterAt(going, groundAt);
+    this.#inWater =
+      water.afloat > AFLOAT
+        ? {
+            ...{ x: going.x, z: going.z, level: water.surface + this.at.y, speed: going.speed },
+            ...{ width: 2 * rest.widest, pushes: life.swimming.pushes },
+          }
+        : undefined;
     pose = life.swimming.pose(pose, water);
     pose = life.round.bend(pose, this.#trunksBy(life, groundAt), seconds, going.yawRate);
     const deep = mix(BREATHS.resting, BREATHS.running, life.effort) * amounts.breath.value;
