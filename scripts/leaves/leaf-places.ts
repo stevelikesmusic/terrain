@@ -43,16 +43,22 @@ function near(point: Point, others: Map<string, Point[]>) {
   return false;
 }
 
+/** How far a spot is from the middle of its plant, or of its bunch at a branch. */
+const out = ([x, y, z]: Point, leafy: Leafy) =>
+  leafy === 'bough' ? Math.hypot(x, y - 0.4, z) : Math.hypot(x, z);
+
 function spots(leafy: Leafy): number[] {
   const low = cubes(drawnLeaves(leafy, 'low'), SAME);
   const both = drawnLeaves(leafy, 'high').filter(
     (point) =>
       point[1] > (leafy === 'bough' ? -0.2 : LOWEST) && point[1] < HIGHEST && near(point, low),
   );
-  // The lowest in each cube, since a mouth that reaches up gets to those first.
+  // The lowest in each cube, since a mouth that reaches up gets to those first, and the one furthest out, so that a
+  // mouth stops at the edge of the plant and the head behind it stays in view.
   return [...cubes(both, SPACING[leafy] ?? TREE_SPACING).values()].flatMap((there) => {
     const lowest = there.reduce((a, b) => (a[1] <= b[1] ? a : b));
-    return lowest.map((v) => Math.round(v * 100));
+    const outer = there.reduce((a, b) => (out(a, leafy) >= out(b, leafy) ? a : b));
+    return [...new Set([lowest, outer])].flatMap((spot) => spot.map((v) => Math.round(v * 100)));
   });
 }
 

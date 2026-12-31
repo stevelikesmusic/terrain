@@ -5,7 +5,9 @@ import type { Place } from './walk.ts';
 
 /** How much nearer and further than the mouth usually is a leaf may be, in metres. Further, it would be in the air. */
 const NEARER = 0.5;
-const FURTHER = 0;
+const FURTHER = 0.15;
+/** A branch hangs free, so the head is in view there without the neck stretching as far. */
+const FURTHER_AT_BRANCH = 0.05;
 /** A neck that bends down or up brings the mouth this much back, so a leaf so much nearer is best. */
 const SHORTER = 0.1;
 /** How far to the side the neck and the head turn to a leaf, in radians. */
@@ -76,7 +78,8 @@ export function leafFor(
     const turns = Math.abs(Math.atan2(aside, forward));
     // A leaf near the highest that the mouth gets is harder to get to.
     const off = Math.abs(more + SHORTER) + TURNING * turns + Math.max(0, up - top + SHORTER);
-    const inReach = more >= -NEARER && more <= FURTHER && turns <= TURNS;
+    const inReach =
+      more >= -NEARER && more <= (kind === 'bough' ? FURTHER_AT_BRANCH : FURTHER) && turns <= TURNS;
     if (best && (best.inReach !== inReach ? best.inReach : best.off <= off)) continue;
     best = { x: leafX, z: leafZ, up: high, off, inReach };
   }

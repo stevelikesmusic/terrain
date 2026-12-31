@@ -25,7 +25,7 @@ import { Stroll } from './strolling.ts';
 const FRAME = 1 / 60;
 const ground = (x: number, z: number) => theValley().groundAt(x, z).height;
 /** A mouth is in the leaves when its tip is this close to one, in metres. */
-const IN = 0.22;
+const IN = 0.24;
 
 const mouthOf = (design: Design): Mouth => {
   const { ahead, room } = sizeOf(design, tuning.trunks);
@@ -109,6 +109,26 @@ function showing({ of, at, spot }: ReturnType<typeof plant>, mouth: Mouth, from:
   return places;
 }
 
+/**
+ * How far behind the edge of the leaves the eyes are, for someone who looks from the side, on the setting where that is
+ * further. Only leaves near the head count: those far to the side are not what hides it.
+ */
+function behindLeaves(food: ReturnType<typeof plant>, place: Place, eye: Vector3) {
+  const [x, z] = [Math.sin(place.heading), Math.cos(place.heading)];
+  const along = (u: number, w: number) => (u - place.x) * x + (w - place.z) * z;
+  return Math.max(
+    ...food.leaves.map((leaves) => {
+      let edge = Number.POSITIVE_INFINITY;
+      for (const [u, v, w] of leaves) {
+        const beside = Math.abs((u - eye.x) * z - (w - eye.z) * x);
+        if (Math.abs(v - eye.y) > 0.06 || beside > 0.4 || along(u, w) <= 0) continue;
+        edge = Math.min(edge, along(u, w));
+      }
+      return along(eye.x, eye.z) - edge;
+    }),
+  );
+}
+
 /** How far the mouth is from the leaves, on the setting where that is further, and how the neck is held. */
 function eating(design: Design, food: ReturnType<typeof plant>, place: Place, mouth: Mouth) {
   const stroll = new Stroll(quickStanding(design), { random: () => 0.5, calm: true });
@@ -128,7 +148,11 @@ function eating(design: Design, food: ReturnType<typeof plant>, place: Place, mo
       Number.POSITIVE_INFINITY,
     ),
   );
-  return { away: Math.max(...away), neck: neck.to.z };
+  const eye = new Vector3(head.from.x, head.from.y, head.from.z)
+    .lerp(new Vector3(head.to.x, head.to.y, head.to.z), 0.55)
+    .applyQuaternion(stroll.turn)
+    .add(stroll.at);
+  return { away: Math.max(...away), neck: neck.to.z, buried: behindLeaves(food, place, eye) };
 }
 
 const baby = (design: Design) =>
@@ -164,6 +188,29 @@ describe.each([
       }
     }
     expect(meals).toBeGreaterThan(0);
+  });
+});
+
+describe('the head stays in view where a player would stop, as the button first shows', () => {
+  test.each([
+    ['the first creature', starter, 'sapling'],
+    ['the tall one', tall, 'sapling'],
+    ['the tall one', tall, 'tree'],
+    ['Strider', strider, 'tree'],
+  ])('%s, at its food', (_, design, kind) => {
+    const mouth = mouthOf(design);
+    const buried: number[] = [];
+    for (const [of, at, onBough] of PLANTS) {
+      if (of !== kind) continue;
+      const food = plant(of, at, onBough);
+      for (const from of [0, 2, 4]) {
+        const [place] = showing(food, mouth, from);
+        if (place) buried.push(eating(design, food, place, mouth).buried);
+      }
+    }
+    // A crown is uneven, so from some sides a lump of it is nearer than what the mouth goes to. Most meals show the eyes.
+    const inView = buried.filter((metres) => metres < 0.1).length;
+    expect(inView / buried.length).toBeGreaterThan(0.7);
   });
 });
 
