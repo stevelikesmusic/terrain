@@ -13,6 +13,7 @@ import { reopening } from './view/reopening.ts';
 import { type Quality, viewSettings } from './view/settings.ts';
 import { openView } from './view/view.ts';
 import { startWalking } from './walk.ts';
+import { foodView } from './world/food/food-view.ts';
 import { plantsView } from './world/plants-view.ts';
 import { skyView } from './world/sky-view.ts';
 import { valleyView } from './world/valley-view.ts';
@@ -76,6 +77,7 @@ async function openGame() {
         calm,
         touchers: () => [...(creatures.inPicture?.() ?? []), ...(animals?.inPicture() ?? [])],
       }),
+      foodView(valley),
       creatures,
       ...(animals ? [animals] : []),
     ],
