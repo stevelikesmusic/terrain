@@ -15,7 +15,7 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import type { Animals } from './animals/animals.ts';
 import { newComplaints } from './complaints.ts';
 import type { Gate } from './gate.ts';
-import type { Living, SavedWater } from './needs/living.ts';
+import type { Living, SavedFood, SavedWater } from './needs/living.ts';
 import { placesToSave } from './places-to-save.ts';
 import type { Saves } from './saves.ts';
 import type { Device, SignIn } from './sign-in.ts';
@@ -36,7 +36,7 @@ export interface SocketOptions extends Omit<WorldSettings, 'pace' | 'onLost'> {
   gate: Gate;
   /** Those who live here. Time only passes for them while someone plays. */
   animals?: Animals;
-  /** What players' creatures need. Without it, nobody gets thirsty. */
+  /** What players' creatures need. Without it, nobody gets hungry or thirsty. */
   living?: Living;
 }
 
@@ -53,6 +53,7 @@ interface Saved {
   design: Design;
   place: Place | undefined;
   water: SavedWater | undefined;
+  food: SavedFood | undefined;
 }
 
 /** After a longer stop than this, such as a laptop asleep, the world carries on from where it was. */
@@ -93,13 +94,14 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
   const connections = new Map<WebSocket, Connection>();
   const send = (socket: WebSocket, message: ServerMessage) => socket.send(JSON.stringify(message));
 
-  const waterOf = (playing: Iterable<Connection>) => {
-    const water = new Map<string, SavedWater>();
+  /** What these have of something, by their player, to be saved. */
+  const byPlayer = <T>(playing: Iterable<Connection>, of: (id: number) => T | undefined) => {
+    const found = new Map<string, T>();
     for (const { id, device } of playing) {
-      const saved = living?.saved(id);
-      if (saved) water.set(device.player, saved);
+      const saved = of(id);
+      if (saved) found.set(device.player, saved);
     }
-    return water;
+    return found;
   };
   let failing = false;
   const save = (playing: Iterable<Connection>) => {
@@ -111,7 +113,8 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     if (places.size === 0) return;
     try {
       saves.savePlaces(places);
-      saves.saveWater(waterOf(everyone));
+      saves.saveWater(byPlayer<SavedWater>(everyone, (id) => living?.saved(id)));
+      saves.saveFood(byPlayer<SavedFood>(everyone, (id) => living?.savedFood(id)));
       failing = false;
     } catch (error) {
       // A full disk should not end everyone's game. The next save tries again.
@@ -134,7 +137,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
-  const letIn = (socket: WebSocket, device: Device, { design, place, water }: Saved) => {
+  const letIn = (socket: WebSocket, device: Device, { design, place, water, food }: Saved) => {
     const pace = paceOf(design);
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
@@ -146,7 +149,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     }
     const welcome = world.join(place, pace);
     connections.set(socket, { id: welcome.you, device });
-    living?.join(welcome.you, design, water);
+    living?.join(welcome.you, design, water, food);
     return welcome;
   };
   signIn.onRefused(() => {
@@ -163,13 +166,14 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     // Without this, one visitor hanging up at the wrong moment would stop the whole server.
     connection.on('error', () => connection.destroy());
     let device: Device | undefined;
-    const saved: Saved = { design: starter, place: undefined, water: undefined };
+    const saved: Saved = { design: starter, place: undefined, water: undefined, food: undefined };
     try {
       if (gate.isFromOurPage(request)) device = gate.deviceOf(request);
       if (device) {
         saved.place = saves.placeOf(device.player);
         saved.design = saves.creatureOf(device.player) ?? starter;
         saved.water = saves.waterOf(device.player);
+        saved.food = saves.foodOf(device.player);
       }
     } catch (error) {
       complain(error);
@@ -208,6 +212,8 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
         ...(living && {
           drinkReach: living.reachOf(welcome.you),
           drinkSeconds: living.drinkSeconds,
+          eatReach: living.eatReachOf(welcome.you),
+          eatSeconds: living.eatSeconds,
         }),
         ...(animals && { animals: animals.looks }),
       });
@@ -217,6 +223,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
         const message = readDeviceMessage(String(data));
         if (message?.type === 'steps') world.receive(playing.id, message);
         if (message?.type === 'drink') living?.drink(playing.id, message.after);
+        if (message?.type === 'eat') living?.eat(playing.id, message.after);
         if (message) return;
         takeOut(socket);
         sendAway(socket, BROKE_THE_RULES);

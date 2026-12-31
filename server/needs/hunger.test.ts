@@ -291,7 +291,7 @@ describe('hunger beside thirst', () => {
     before.walkUpTo(0);
     before.helping();
     before.pass(30);
-    const after = world(starter, { food: before.living.savedFood(ME) });
+    const after = world(starter, { food: before.living.savedFood(ME) as SavedFood });
     expect(after.food()).toEqual(before.food());
   });
 });
