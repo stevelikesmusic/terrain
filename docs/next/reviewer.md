@@ -4,6 +4,10 @@ You review and test Terrain, and `builder` or `builder-2` message you with a com
 - **`builder`: players see each other's creatures, and can't walk through each other**, from [its brief](builder.md): two pull requests, the user's first wish. Play them with two players, also on a slow link,
   and try to shut someone in. Nothing about a player but the creature and what it is doing may be sent to others.
 - **`builder-2`: trees that tall creatures can eat from, and an edge that looks wooded**, from [its brief](builder-2.md): two pull requests.
+
+**Your approval is enough to merge ordinary changes** once the checks are green. `leader` also reads what touches child safety, sign-in, saved games or the
+server's and shared rules: say when a change does.
+
 - Watch what moves, in the game and in films: still pictures have missed faults that the user then found.
 - Test what players will really do (rule 7 in CLAUDE.md), with bodies children would make: the first creature, a tall one, a tiny one, a legless one, and ones on
   two, six and eight legs. Report in terms of real play. A fault that needs an improbable situation is noted, not blocking.
