@@ -373,6 +373,9 @@ is hurt and nothing is eaten up yet. Predators wait until creatures have health 
 - **J3 Skills.** The 21 skills that 1A can support; venom, resist, glide and fly come in 1B. Nine standout
   combinations. Skills and combinations are data with tags, not special cases. builder: movement skills,
   defense and calls. builder-2: senses, feeding, climate and discoveries. Also the three ready-made valleys.
+- **Before J4: a slow phone's old page can take the game back** (found December 30, 2026). If a phone lost its first answer and joins again
+  by itself, the server can take it for newer than a device opened seconds later. Rare, and reloading the other device takes the game
+  back. [What we know](https://github.com/stevelikesmusic/terrain/pull/82#issuecomment-8232516385).
 - **J4 Ready for kids.** Sound, icons and reading level; security test; long-play test of two hours; real
   device tests; every 1A item in the design's "Done when" list. An iPad must be borrowed first.
 

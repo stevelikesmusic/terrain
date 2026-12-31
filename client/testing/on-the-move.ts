@@ -1,0 +1,110 @@
+import { paceOf } from '@terrain/shared/biology/pace.ts';
+import type { Design } from '@terrain/shared/design/format.ts';
+import type { Volume } from '@terrain/shared/movement/trunk.ts';
+import { type Place, walk } from '@terrain/shared/movement/walk.ts';
+import { tuning } from '@terrain/shared/testing/bodies.ts';
+import { Vector3 } from 'three/webgpu';
+import { quickStanding } from '../creature/standing.ts';
+import { type GroundAt, Stroll } from '../creature/strolling.ts';
+
+/** A foot, in the world. */
+export interface SeenFoot {
+  x: number;
+  z: number;
+  /** Of the sole, above the ground below it. */
+  up: number;
+  end: 'rear' | 'front' | 'between';
+  side: 'left' | 'right';
+}
+
+export interface SeenBody {
+  feet: SeenFoot[];
+  /** From the rump to the neck. */
+  back: Vector3[];
+  /** From the root to the tip. */
+  tail: Vector3[];
+  head: Vector3;
+  /** The lowest point of its back above the ground. */
+  clear: number;
+}
+
+/** A foot this near to the ground is on it, in metres. */
+export const DOWN = 0.002;
+
+/** A body that goes at its own pace, moved as the server would, and what is seen of it in every frame. */
+export function onTheMove(
+  design: Design,
+  {
+    frame = 1 / 60,
+    groundAt = () => ({ height: 0 }),
+  }: { frame?: number; groundAt?: GroundAt } = {},
+) {
+  const standing = quickStanding(design);
+  const stroll = new Stroll(standing, { random: () => 0.8 });
+  const pace = paceOf(design, tuning);
+  let place: Place = { x: 0, z: 0, heading: 0 };
+  const ends = standing.legs.map(({ hip }) => hip.z);
+  const endOf = (z: number) => {
+    if (z === Math.min(...ends)) return 'rear';
+    return z === Math.max(...ends) ? 'front' : 'between';
+  };
+
+  const look = (): SeenBody => {
+    const inWorld = ({ x, y, z }: Volume['from']) =>
+      new Vector3(x, y, z).applyQuaternion(stroll.turn).add(stroll.at);
+    const all = (kind: Volume['of']) => stroll.volumes.filter(({ of }) => of === kind);
+    const joints = (kind: Volume['of']) => {
+      const pieces = all(kind);
+      return pieces
+        .slice(0, 1)
+        .map(({ from }) => inWorld(from))
+        .concat(pieces.map(({ to }) => inWorld(to)));
+    };
+    const above = (at: Volume['from'], radius: number) => {
+      const { x, y, z } = inWorld(at);
+      return y - radius - groundAt(x, z).height;
+    };
+    return {
+      feet: all('foot').map(({ from, fromRadius, tall }, i) => {
+        const leg = standing.legs[i] as (typeof standing.legs)[number];
+        const { x, z } = inWorld(from);
+        return { x, z, up: above(from, fromRadius * tall), end: endOf(leg.hip.z), side: leg.side };
+      }),
+      back: joints('trunk'),
+      tail: joints('tail'),
+      head: inWorld((all('head')[0] as Volume).from),
+      clear: Math.min(...all('trunk').map((one) => above(one.from, one.fromRadius * one.tall))),
+    };
+  };
+
+  stroll.go(frame, place, groundAt);
+  return {
+    pace,
+    /** Pushed this way, or not at all. */
+    go: (seconds: number, heading?: number, run = false): SeenBody[] =>
+      Array.from({ length: Math.round(seconds / frame) }, () => {
+        const [x, z] = heading === undefined ? [0, 0] : [Math.sin(heading), Math.cos(heading)];
+        place = walk(place, { x, z, run }, pace, frame);
+        stroll.go(frame, place, groundAt);
+        return look();
+      }),
+  };
+}
+
+/** In which frames each foot comes down. */
+export function landings(seen: SeenBody[]): number[][] {
+  return (seen[0] as SeenBody).feet.map((_, n) => {
+    const isDown = seen.map(({ feet }) => (feet[n] as SeenFoot).up < DOWN);
+    return isDown.flatMap((down, i) => (down && isDown[i - 1] === false ? [i] : []));
+  });
+}
+
+/** How far each foot moves over the ground from frame to frame, for every time that it is down in both, in metres. */
+export function slides(seen: SeenBody[]): number[] {
+  return seen.slice(1).flatMap(({ feet }, i) =>
+    feet.flatMap(({ x, z, up }, n) => {
+      const before = seen[i]?.feet[n] as SeenFoot;
+      return up < DOWN && before.up < DOWN ? [Math.hypot(x - before.x, z - before.z)] : [];
+    }),
+  );
+}

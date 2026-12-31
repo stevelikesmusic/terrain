@@ -5,6 +5,9 @@ import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { Back, type Foot } from './back.ts';
+import { buildOf } from './gaits/build.ts';
+import type { Gait } from './gaits/gait.ts';
+import { runOf } from './gaits/gaits.ts';
 import { Feet, type Lie, type WalkingLeg } from './feet.ts';
 import { Going } from './going.ts';
 import { Head } from './head.ts';
@@ -55,6 +58,8 @@ const CROUCH = 0.08;
 /** The chest of a resting and of a running creature gets this much wider with each breath, as a share. */
 const BREATHS = { resting: 0.045, running: 0.075 };
 const BREATHS_PER_SECOND = { resting: 0.32, running: 2 };
+/** How much of a leap the neck takes away before it reaches the head. */
+const STEADIES_LEAP = 0.5;
 /** Without any of the extra sway, some of the winding and of the looking around stays. */
 const CALM = { slither: 0.4, head: 0.5 };
 
@@ -78,11 +83,8 @@ interface Leg extends WalkingLeg {
   pieces: { thigh: Volume; shin: Volume; foot: Volume };
   /** The piece of the trunk that it hangs from. */
   piece: number;
-  /** Which pair of legs that walk it belongs to, from the rear, or -1. */
-  pair: number;
-  /** Which of the feet that walk is its own, or -1. */
+  /** Which of the feet that walk is its own, or -1. Then its pair is -1 too. */
   foot: number;
-  side: StandingLeg['side'];
 }
 
 /** Everything that swings, from when a creature is put somewhere until it is put somewhere else. */
@@ -91,6 +93,8 @@ interface Life {
   /** Without legs to stand on, it has a way to slither instead of these two. */
   back: Back | undefined;
   feet: Feet | undefined;
+  /** Where the back holds the hips of the legs that it stands on. */
+  hips: Point[];
   tail: Tail;
   head: Head;
   slither: Slither | undefined;
@@ -124,6 +128,9 @@ export class Stroll {
   #legs: Leg[] = [];
   /** The legs that it stands on, in the order of their feet. */
   #walking: Leg[] = [];
+  /** How it runs. */
+  #run!: Gait;
+  #stiff = 0;
   /** Metres from the middle to where the slope is felt. */
   #half = { long: 1, wide: 0.2 };
   /** Of the shortest leg that walks, or 0. */
@@ -143,7 +150,7 @@ export class Stroll {
   }
 
   /** Goes on from here with another body, or in another pose. */
-  take({ volumes, legs, carriedBy, weightAt }: StandingBody) {
+  take({ volumes, legs, carriedBy, weightAt, stiff }: StandingBody) {
     // The server's place for a creature is where its weight is.
     const middle = { x: 0, y: 0, z: -weightAt.z };
     const moved = volumes.map((one) => shifted(one, middle));
@@ -173,6 +180,9 @@ export class Stroll {
       };
     });
     this.#walking = this.#legs.filter(({ foot }) => foot >= 0);
+    this.#stiff = stiff;
+    const back = moved.filter(({ of }) => of === 'trunk');
+    this.#run = runOf(buildOf(back, this.#walking, { stiff, tail: this.#rest.tailLong }));
     const ends = this.#rest.trunk.map(({ z }) => Math.abs(z));
     this.#half = {
       long: Math.max(0.1, ...ends),
@@ -216,11 +226,17 @@ export class Stroll {
     const winds = amounts.slither.value * (this.#calm ? CALM.slither : 1);
     const isCarried = hips.length > 0;
     const back = isCarried
-      ? new Back(rest, this.#legLength, hips, lively * amounts.back.value, this.#roomToLean())
+      ? new Back(rest, this.#legLength, hips, {
+          lively: lively * amounts.back.value,
+          shifts: this.#roomToLean(),
+          stiff: this.#stiff,
+        })
       : undefined;
     return {
       going,
-      feet: isCarried ? new Feet(this.#walking, going, this.#lieAlong(going, groundAt)) : undefined,
+      feet: isCarried
+        ? new Feet(this.#walking, this.#run, going, this.#lieAlong(going, groundAt))
+        : undefined,
       back,
       slither: isCarried
         ? undefined
@@ -230,6 +246,7 @@ export class Stroll {
             winds,
             this.#legs.map(({ piece }) => piece),
           ),
+      hips: this.#walking.map(({ hip }) => hip),
       round: benderFor(rest, isCarried),
       tail: new Tail(rest, going.yaw, lively * amounts.tail.value),
       head: new Head(
@@ -291,14 +308,22 @@ export class Stroll {
 
     let jolt = 0;
     if (back && feet) {
-      feet.go(seconds, going, this.#lieAlong(going, groundAt));
+      feet.go(seconds, going, this.#lieAlong(going, groundAt), life.hips);
       const pressed = this.#inPairs(feet.pressed);
-      back.go(seconds, going, { moving, run, time: life.seconds }, pressed, feet.usualLoad);
+      const { moves, curl } = feet.rhythm;
+      back.go(seconds, going, { moving, run, time: life.seconds }, pressed, {
+        usual: feet.usualLoad,
+        moves,
+        curl,
+      });
       const height = back.rises.front;
       const speed = (height - life.thrown.height) / seconds;
       jolt = (speed - life.thrown.speed) / seconds;
       life.thrown = { height, speed };
-      tail.go(seconds, this.#tailRoot(life, back.pose(head.neck, head.bow).turns), moving);
+      const pose = back.pose(head.neck, head.bow);
+      if (feet.rhythm.running > 0)
+        life.hips = this.#walking.map(({ hip, piece }) => carried(hip, piece, this.#rest, pose));
+      tail.go(seconds, this.#tailRoot(life, pose.turns), moving);
     }
     slither?.go(seconds, going);
     const { eats, watches } = this.#mind;
@@ -343,9 +368,14 @@ export class Stroll {
       const yaw = ahead + soft(wrap(looks.yaw - ahead), 0.9);
       pose = { ...lying, head: { yaw, pitch: looks.pitch } };
     } else {
-      const upright = (back as Back).pose(neck, bow);
+      const leap = feet?.leap ?? 0;
+      // As the body goes up in a leap, the neck goes down a little, so that the head goes less far.
+      const dips = (leap * STEADIES_LEAP) / this.#half.long;
+      const held = (back as Back).pose({ ...neck, pitch: neck.pitch - dips }, bow);
+      const upright = { ...held, trunk: held.trunk.map((one) => ({ ...one, y: one.y + leap })) };
       life.sunk = Math.max(
-        damp(life.sunk, 0, COMES_UP, seconds),
+        // In a leap there was more room to sink than there is once it lands.
+        Math.min(damp(life.sunk, 0, COMES_UP, seconds), this.#roomBelow(upright.trunk)),
         this.#sinks(life, upright, ankles ?? [], under),
       );
       const trunk = upright.trunk.map((joint) => ({ ...joint, y: joint.y - life.sunk }));
@@ -433,9 +463,13 @@ export class Stroll {
       const down = Math.sqrt(Math.max(0, (leg.long * STRAIGHT) ** 2 - across ** 2));
       return hip.y - ankle.y - down;
     });
-    const room = pose.trunk.map(({ y }, i) => y - at(this.#rest.thick, i) - CLEAR);
     const most = Math.min(...this.#walking.map(({ sinks }) => sinks));
-    return Math.max(0, Math.min(Math.max(...wished), most, ...room));
+    return Math.max(0, Math.min(Math.max(...wished), most, this.#roomBelow(pose.trunk)));
+  }
+
+  /** How far a back that is held like this can go down before it is on the ground. */
+  #roomBelow(trunk: Point[]) {
+    return Math.max(0, Math.min(...trunk.map(({ y }, i) => y - at(this.#rest.thick, i) - CLEAR)));
   }
 
   /** A leg that hangs goes where the body goes. */
