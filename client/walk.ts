@@ -1,3 +1,4 @@
+import { foodInReach } from '@terrain/shared/movement/food-in-reach.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
 import type { Camera } from 'three/webgpu';
 import type { LivingBodies } from './creature/bodies.ts';
@@ -50,10 +51,11 @@ export function startWalking(
     before,
   );
 
-  const needs = needsView(() => {
+  const needs = needsView((type) => {
     const own = company.needs();
-    if (own) connection.send({ type: 'drink', after: own.lastStep });
+    if (own) connection.send({ type, after: own.lastStep });
   });
+  const fruitOn = (plant: number) => company.fruitOn(plant);
 
   /** Returns the time on the server. */
   const beforeFrame = (passed: number, camera: Camera): number => {
@@ -69,8 +71,13 @@ export function startWalking(
     follow.turn(passed, asked.look, walks ? you?.heading : undefined);
     const own = company.needs();
     const isNearWater = !!you && own?.reach !== undefined && waterInReach(you, own.reach);
-    needs.show(own?.water, isNearWater, own?.drinkSeconds);
-    const mind = { eats: own?.water?.drinking, droops: own?.isWorn };
+    const isNearFood =
+      !!you &&
+      own?.eatReach !== undefined &&
+      foodInReach(you, own.eatReach, (plant) => fruitOn(plant) > 0) !== undefined;
+    needs.show({ water: own?.water, food: own?.food, isNearWater, isNearFood }, own?.drinkSeconds);
+    const eats = own?.water?.drinking || own?.food?.eating !== undefined;
+    const mind = { eats, droops: own?.isWorn };
     creatures.show(you, company.others(now), mind);
     animals?.show(company.animals(now));
     const { from, at } = follow.behind(
@@ -82,7 +89,7 @@ export function startWalking(
     camera.lookAt(at.x, at.y, at.z);
     return company.serverSeconds(now);
   };
-  return { beforeFrame, ticket: connection.ticket, sky: () => company.sky() };
+  return { beforeFrame, ticket: connection.ticket, sky: () => company.sky(), fruitOn };
 }
 
 /** Tells the player about the connection when there is something to know. */
