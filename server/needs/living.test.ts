@@ -201,4 +201,38 @@ describe('a creature gets thirsty', () => {
     const one = creature();
     expect(one.living.reachOf(ME)).toBeGreaterThan(tuning.drinking.reachMetres);
   });
+
+  test('as a baby, reaches less far, and has a drink that lasts less long but never none', () => {
+    const minutesOfWater = (size: number) => {
+      const one = creature();
+      Object.assign(one.at, { size });
+      return one.passUntil(() => one.water().left === 0) / 60;
+    };
+    const [baby, grown] = [minutesOfWater(0.35), minutesOfWater(1)];
+    expect(baby).toBeLessThan(grown);
+    // Long enough to play, and not only to drink.
+    expect(baby).toBeGreaterThan(2);
+
+    const small = creature();
+    const place = banks[0][1];
+    const drinksFrom = (metres: number, size: number) => {
+      small.at.place = { ...place, x: place.x + 0.5 - metres };
+      Object.assign(small.at, { size });
+      small.drink();
+      return small.water().drinking;
+    };
+    const reach = small.living.reachOf(ME);
+    expect(drinksFrom(reach * 0.8, 0.35)).toBe(false);
+    expect(drinksFrom(reach * 0.3, 0.35)).toBe(true);
+  });
+
+  test('keeps the same share of water while it grows', () => {
+    const one = creature();
+    Object.assign(one.at, { size: 0.35 });
+    one.pass(60);
+    const { left } = one.water();
+    Object.assign(one.at, { size: 0.36 });
+    one.pass(0.1);
+    expect(one.water().left).toBeCloseTo(left, 2);
+  });
 });

@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { saveDesign } from '@terrain/shared/design/save.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { strider } from '@terrain/shared/testing/examples.ts';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
@@ -189,6 +190,62 @@ describe('water', () => {
     expect(saves.waterOf('a1')).toBeUndefined();
     saves.saveWater(new Map([['a1', { share: 0.5, thirst: 0 }]]));
     expect(saves.waterOf('a1')).toEqual({ share: 0.5, thirst: 0 });
+  });
+});
+
+describe('growing up', () => {
+  test('is still as far along after closing and opening again, and only for players', () => {
+    const { saves: before, one, two } = openWithPlayers();
+    before.saveGrowth(new Map([[one, 0.2]]));
+    before.saveGrowth(
+      new Map([
+        [one, 0.3],
+        ['gone', 0.5],
+      ]),
+    );
+    const saves = reopen();
+    expect(saves.growthOf(one)).toBe(0.3);
+    // This one has yet to hatch.
+    expect(saves.growthOf(two)).toBeUndefined();
+    expect(saves.growthOf('gone')).toBeUndefined();
+  });
+
+  test('is removed with everything else when its player is erased', () => {
+    const { saves, one, two } = openWithPlayers();
+    saves.saveGrowth(
+      new Map([
+        [one, 0.4],
+        [two, 0.6],
+      ]),
+    );
+    saves.erase([one]);
+    expect(saves.growthOf(one)).toBeUndefined();
+    expect(saves.growthOf(two)).toBe(0.6);
+  });
+
+  test('is over for every creature from before there was any, and yet to begin for who never had one', () => {
+    // The format as it was then, written out so that it stays as it was.
+    open([
+      'CREATE TABLE places (player TEXT PRIMARY KEY, x REAL NOT NULL, z REAL NOT NULL, heading REAL NOT NULL) STRICT, WITHOUT ROWID',
+      'CREATE TABLE players (id TEXT PRIMARY KEY, nickname TEXT NOT NULL, name TEXT NOT NULL UNIQUE) STRICT, WITHOUT ROWID',
+      'CREATE TABLE creatures (player TEXT PRIMARY KEY, design TEXT NOT NULL) STRICT, WITHOUT ROWID',
+      'CREATE TABLE water (player TEXT PRIMARY KEY, share REAL NOT NULL, thirst REAL NOT NULL) STRICT, WITHOUT ROWID',
+    ]);
+    opened.pop()?.close();
+    const old = new DatabaseSync(join(folder, 'terrain.db'));
+    old.exec(`INSERT INTO players VALUES
+        ('a1', 'Fern', 'fern'), ('b2', 'Moss', 'moss'), ('c3', 'Reed', 'reed'), ('d4', 'Ash', 'ash');
+      INSERT INTO places VALUES ('a1', 1.25, -7.1, 0.3), ('b2', 90, 80, -2)`);
+    old.prepare('INSERT INTO creatures VALUES (?, ?)').run('b2', saveDesign(strider));
+    old.prepare('INSERT INTO creatures VALUES (?, ?)').run('c3', saveDesign(starter));
+    old.close();
+    const saves = open();
+    expect(['a1', 'b2', 'c3', 'd4'].map((player) => saves.growthOf(player))).toEqual([
+      ...[1, 1, 1],
+      undefined,
+    ]);
+    expect(saves.placeOf('b2')).toEqual(elsewhere);
+    expect(saves.creatureOf('b2')).toEqual(strider);
   });
 });
 
