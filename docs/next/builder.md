@@ -1,55 +1,47 @@
-# Next task for `builder`: creatures that wade, float and swim
+# Next task for `builder`: zooming, then creatures that grow up
 
-You build the creatures of Terrain. Your worktree is `terrain-own-walk`. Your last pull request is
-[91](https://github.com/stevelikesmusic/terrain/pull/91), two legs that run or hop. Your handoff is in its comments: read it first. If
-`reviewer` or a failing check needs something on 91, that goes first. `leader` merges it.
+You make the creatures of Terrain. Running, swimming and the animals are in the game, or go in with
+[94](https://github.com/stevelikesmusic/terrain/pull/94), where your handoff is, in the comments: read it first.
 
-**Why:** the user asked for "water collisions, the underwater view, and swimming". Today a creature walks along the riverbed as if the
-water weren't there. It's in J1 of the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). `builder-2` makes how the water
-looks, above and below, in [87](https://github.com/stevelikesmusic/terrain/pull/87). You make how creatures get about in it. Two pull
-requests, in this order.
+Work in your worktree `~/dev/terrain-own-walk`, on a new branch from `origin/main` for each pull request.
 
-## First: the rules
-- **Wading:** the deeper the water on this body, the slower it goes. A tall creature wades where a small one swims.
-- **Floating and swimming:** once the water would carry it, the body floats at the surface and moves at its own `swimSpeed`
-  (`shared/biology/body.ts`). Any body can swim. From wading to swimming and back is gradual, with no jump in height or speed.
-- **The server decides**, by one shared rule that the device foresees with, as on land (`shared/movement/walk.ts`, and `waterAt` in
-  `shared/world/valley.ts`). Trunks, saplings, animals and the edge of the valley go on stopping a swimmer.
-- **Nobody gets stuck in the water.** Every body can get out again on some side of the river, the stream and each pond.
-- **How high a floating body lies** (your question): one shared function works it out from the place, the body and the water there, so the
-  server and every device get the same answer, and nothing new is sent or saved. A place stays `x`, `z` and heading. The bob and the lean
-  are only on the screen.
-- A saved creature that wakes on the riverbed comes up to the surface.
-- Animals go on staying out of the water. Their rules don't change, and one that runs away still never runs into it.
-- Numbers for balance go in the tuning files.
-- Until the second pull request, a swimmer simply floats along: its legs mustn't run on the spot.
+## 1. Zooming in the valley (small)
+The last open part of "Camera and controls" in J1. The player zooms in and out with the wheel, a pinch on a trackpad, two fingers on a
+touch screen, and two keys, as in the creature builder: share what is there already. Zoomed in, the creature stays in sight and nothing cuts
+through the camera, also among trees, on a slope and at the water's surface. Zoomed out, it stays within what the game can draw smoothly. The
+default stays as it is now. On a touch screen, walking with the left thumb while looking with the right must never turn into a zoom.
 
-It changes the server's rules, so say so in the pull request: `leader` reads it too.
+## 2. Creatures that grow up: how they look
+**Why:** in Terrain a creature hatches as a baby and grows to young, adult and elder. Children should love their baby at first sight, and still
+recognize their own design in it. This begins A3 in the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). **This step is only
+how each age looks and moves, and seeing it in the creature builder.** Living through the ages in the valley comes with "First life" (J2).
 
-## Then: how bodies swim
-Beside the gaits in `client/creature/gaits/`, each way to swim a small piece of its own:
-- With a long body or a tail that can push: a wave through the back and tail, faster with speed.
-- With legs: paddling, in turn. With no legs: the slither goes on, in the water.
-- In shallows the feet still walk on the ground, and lift off when the water carries the body. Change over smoothly, both ways.
-- Standing still, it floats: a slow bob, and small strokes. The head stays above the surface.
-- It's only what the screen shows.
+- **One function turns a design and an age into the body to draw.** The design itself is never changed and nothing new is saved. The rules for
+  size and pace by age are there: `ageAt` in `shared/biology/age.ts`. Use them as they are.
+- **A baby** is small, with a bigger head and eyes for its size, a shorter snout, neck, tail and legs, and thicker feet. Horns and the like are
+  only buds. **Young** is between baby and adult. **Adult** is the design exactly as it is now. **An elder** is as big as an adult, a little lower and
+  slower, with paler colors round the face. It looks dignified, and never sick or sad.
+- Growing is smooth: every age between two stages gives a sound body, without jumps.
+- **Every body can grow up**: the first creature, the examples, a legless one, one on two legs, one with six legs, a tall one. The baby must stand,
+  walk, run and swim with the ways to move that are there. Its steps are quicker, as its size asks.
+- **In the creature builder**, the player can look at their creature at each age, with pictures and few words, readable at 7, by touch and by keys.
+  Shaping always changes the adult. What the player sees while they shape must stay as quick as it is now.
+- The numbers that make a baby a baby go in the tuning file.
 
 ## Checks
-- Tests first, for **real use cases** (rule 7 in CLAUDE.md): a small, a tall and a legless creature going into the river, the stream and a pond,
-  across, and out again, walking and running. Add a few named edge cases a player could reach: joining in the water, stopping halfway,
-  swimming along a steep bank, meeting another player in the water. A slow link once: the device and the server agree, and nobody is
-  pulled back.
-- No sweeps over thousands of cases, and no test over 30 seconds on GitHub, which is four to five times slower than here.
-- Look at it in the game yourself, on High and Low. No exact speed tests until `leader` says the Mac is quiet.
-- Short films on a branch of its own, and steps with which the user can try it.
+- Tests first, for **real use cases** (rule 7 in CLAUDE.md): bodies children would make at each of the four stages and one age between each two.
+  No runs over many random bodies, unless you're looking for a fault.
+- One browser test at most for each pull request.
+- Mutation testing has 20 minutes on GitHub: `shared/` only gets what the server will need too.
+- No speed tests until `leader` says the Mac is quiet.
+- Pictures of the bodies above side by side at the four ages, on a branch of their own, and steps with which the user can try it. **Show `leader` the
+  first pictures of the babies before you finish the rest**: the user will want a say in how they look.
 
 ## Not in this task
-Diving down, running out of air, drowning, currents, fins as a part, splashes and ripples, fish, and sounds. Swimmers stay at the surface.
-
-## Left over from 75, only when `leader` writes "measure now"
-[Your handoff on 75](https://github.com/stevelikesmusic/terrain/pull/75#issuecomment-8218148404) has the commands: frame times in fixed
-places, the slow frames of 40 to 60 ms on High, and the herd at full speed. Keep `dist-before` and `dist-after` in `tmp-look/` until then.
+Age on the server or in the saved game, eggs and the nest, wounds and healing, dying, animals' babies, and new sounds.
 
 ## How
-Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in
-anything you post. Ask `reviewer` for each review, and message `leader` when a pull request is approved and green, or when you're blocked.
+Commit and push after each working step. `builder-2` works on thirst: the water drop, a button and a head that goes down to drink. It changes
+`client/ui`, `client/input` and a little in `client/creature`. Talk to it before you change the same files. The repository is public: no names of
+children, invites, addresses or personal folder paths in anything you post. Ask `reviewer` for each review, and message `leader` when a pull
+request is approved and green, or when you're blocked.
