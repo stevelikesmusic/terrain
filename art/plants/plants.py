@@ -154,6 +154,17 @@ def far_trunk(H):
 
 SHRUB=[(Vector((0,.42,0)),.95),(Vector((.75,.28,.25)),.68),(Vector((-.55,.30,.5)),.74),(Vector((-.1,.25,-.7)),.7)]
 
+def bough(cards,size,seg):
+    """The low branch of a tree and the bunch of leaves at its end. The rules hang it: 0 is how high they count its
+    lowest leaves, and a little hangs below that. The trunk stands 1.5 metres back along x."""
+    q=[Vector((-1.55+1.55*u,.45+.3*math.sin(math.pi*u)*(1-u*.4),0)) for u in [i/7 for i in range(8)]]
+    wood=M(); tube(wood,q,[.10*(1-i/7)+.03 for i in range(8)],7,col=(0,.8,.5))
+    leaves=canopy([(Vector((0,.45,0)),.72)],cards,size,21,seg,.62)
+    lift=-.1-min(v[1] for v in leaves.v)
+    out=M(); out.merge(leaves,lambda p:p+Vector((0,lift,0)),lambda n:n)
+    raised=M(); raised.merge(wood,lambda p:p+Vector((0,lift*max(0,1+p.x/1.55),0)))
+    return raised,out
+
 def build(out):
     reset()
     # Many simple tufts hide the ground far better than a few fine ones: three triangles a blade, and one far off.
@@ -170,6 +181,7 @@ def build(out):
         commit(f'vines{i}',vines(tips,i))
     commit('bigleaf',bigleaf()); commit('bellflower',bellflower()); commit('capshroom',capshroom()); commit('clover',clover())
     commit('rock0',rock(1,4,(1,.72,.85)),solid=True); commit('rock1',rock(2,3,(1.1,.5,.9)),solid=True)
+    wood,leaves=bough(220,.46,2); commit('boughWood',wood,solid=True); commit('boughLeaves',leaves,True)
     export(out+'/plants.glb')
 
 def build_low(out):
@@ -180,4 +192,5 @@ def build_low(out):
     for i,H in enumerate((6.6,5.4)):
         t,tips=trunk(H,i+3); commit(f'trunk{i}',t,solid=True); commit(f'trunkFar{i}',far_trunk(H)); commit(f'canopyFar{i}',canopy(tips,52,1.05,i,1),True)
     commit('shrubFar',canopy(SHRUB[:3],38,.86,10,1),True)
+    wood,leaves=bough(70,.66,1); commit('boughWood',wood,solid=True); commit('boughLeaves',leaves,True)
     export(out+'/plants_low.glb')

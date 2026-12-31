@@ -1,3 +1,4 @@
+import { boughs } from '@terrain/shared/world/boughs.ts';
 import { grassSquare } from '@terrain/shared/world/grass-squares.ts';
 import { plantsOf } from '@terrain/shared/world/plants.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
@@ -27,5 +28,17 @@ describe('grass and leaves on your device', () => {
     expect(point?.up).toBeGreaterThan(2.1 * (trees[at]?.size ?? 0));
     expect(point?.stays).toBe(true);
     expect(point?.z).toBeGreaterThan(you.z);
+  });
+
+  test('or only as high as a low branch, when it stands at one', () => {
+    for (const bough of boughs().slice(0, 8)) {
+      const facing = {
+        x: bough.x + bough.way.x,
+        z: bough.z + bough.way.z,
+        heading: Math.atan2(-bough.way.x, -bough.way.z),
+      };
+      const point = leavesAt({ of: 'tree', at: bough.at }, facing, { metres: 1 });
+      expect(point?.up).toBeCloseTo(bough.low + 0.3);
+    }
   });
 });
