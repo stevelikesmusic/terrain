@@ -49,9 +49,11 @@ test('two who start at the same place stand apart, know how big the other is, an
   const cookie = await signInAt(server.address, server.data, 'Moss');
   const moss = await open(cookie);
   expect(moss.friends).toMatchObject([{ id: fern.you, size: fern.pace.size }]);
-  await expect.poll(() => fern.messages.find(({ type }) => type === 'friend')).toMatchObject({
-    size: moss.pace.size,
-  });
+  await expect
+    .poll(() => fern.messages.find(({ type }) => type === 'friend'))
+    .toMatchObject({
+      size: moss.pace.size,
+    });
   const body = (id: number, { size } = fern.pace) => ({ ...moss.placeOf(id), ...size }) as Body;
   expect(gapBetween(body(moss.you), body(fern.you))).toBeGreaterThan(0);
 
