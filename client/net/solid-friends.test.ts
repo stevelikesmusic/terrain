@@ -315,35 +315,6 @@ describe('nobody can be shut in', () => {
     expectEven(frames, victim, false);
   });
 
-  test.each([
-    ['good', 0.4, 0.1, good],
-    ['slow', 0.4, 0.1, slow],
-    ['good', 0.7, 0.15, good],
-    ['slow', 0.7, 0.15, slow],
-    ['good', 0.3, 0.2, good],
-    ['slow', 0.3, 0.2, slow],
-    ['good', 0.2, 0.2, good],
-    ['slow', 0.2, 0.2, slow],
-    ['good', 0.55, 0.3, good],
-    ['slow', 0.55, 0.3, slow],
-  ])(
-    'by four friends who stand round one who taps, over a %s link (%s s on, %s s off)',
-    (_, on, off, link) => {
-      const ring = Array.from({ length: 4 }, (_, i) => {
-        const around = (i * Math.PI) / 2;
-        const [x, z] = [2 + Math.sin(around) * 1.1, 24 + Math.cos(around) * 1.1];
-        return child(at(x, z, around + Math.PI / 2), stand);
-      });
-      const taps: Child['push'] = (seconds, you) =>
-        seconds % (on + off) < on ? go(0, 1)(seconds, you) : STILL;
-      const victim = child(at(2, 24), taps);
-      const [frames = [], ...others] = playing([victim, ...ring], link, 8);
-      expect(far(last(frames).real, victim.from)).toBeGreaterThan(2.5);
-      expectEven(frames, victim, false);
-      for (const [i, friend] of others.entries()) expect(last(friend).real).toEqual(ring[i]?.from);
-    },
-  );
-
   test('and a ring of friends who only stand there holds for a second and a half, not longer', () => {
     const ring = Array.from({ length: 8 }, (_, i) => {
       const around = (i * Math.PI) / 4;
@@ -358,5 +329,91 @@ describe('nobody can be shut in', () => {
     expect(out * FRAME).toBeGreaterThan(2.5);
     expect(out * FRAME).toBeLessThan(5);
     for (const [i, friend] of others.entries()) expect(last(friend).real).toEqual(ring[i]?.from);
+  });
+});
+
+/** What thumbs do: one key or several in turn, held or tapped, and a thumb that goes round on a phone. */
+const keys: Record<string, [number, number]> = { w: [0, 1], a: [1, 0], s: [0, -1], d: [-1, 0] };
+const mash =
+  (order: string, on: number, off: number, run = false): Child['push'] =>
+  (seconds) => {
+    const pressed = Math.floor(seconds / (on + off)) % order.length;
+    const [x, z] = keys[order[pressed] as string] as [number, number];
+    return seconds % (on + off) < on ? { x, z, run } : STILL;
+  };
+const thumbRound =
+  (every: number, drift: number): Child['push'] =>
+  (seconds) => {
+    const turn = (2 * Math.PI * seconds) / every;
+    const [x, z] = [Math.sin(turn), Math.cos(turn) + drift];
+    const long = Math.hypot(x, z) || 1;
+    return { x: x / long, z: z / long, run: false };
+  };
+const ways: [string, Child['push']][] = [
+  ['holds one key', mash('w', 1, 0)],
+  ['taps it', mash('w', 0.4, 0.1)],
+  ['taps it quickly', mash('w', 0.2, 0.2)],
+  ['mashes two keys', mash('wd', 0.25, 0.1)],
+  ['mashes two keys more slowly', mash('wd', 0.5, 0.1)],
+  ['mashes three keys', mash('wdwa', 0.25, 0.1)],
+  ['mashes three keys while running', mash('wdwa', 0.25, 0.1, true)],
+  ['mashes three keys more slowly', mash('wdwa', 0.5, 0.1)],
+  ['mashes all four', mash('wwdwas', 0.3, 0.05)],
+  ['goes round with a thumb', thumbRound(1.5, 0.7)],
+];
+const later =
+  (push: Child['push'], from = 1): Child['push'] =>
+  (seconds, you) =>
+    seconds > from ? push(seconds - from, you) : STILL;
+/** Friends who stand in a ring round 2, 24. */
+const ringOf = (many: number, metres: number) =>
+  Array.from({ length: many }, (_, i) => {
+    const around = (i * 2 * Math.PI) / many;
+    const [x, z] = [2 + Math.sin(around) * metres, 24 + Math.cos(around) * metres];
+    return child(at(x, z, around + Math.PI / 2), stand);
+  });
+/** Seconds of pushing after which the first of them is this far from where they were. */
+const outAfter = (frames: Shown[], from: Place, metres: number) => {
+  const out = frames.findIndex(({ real }) => far(real, from) > metres);
+  return out < 0 ? Number.POSITIVE_INFINITY : out * FRAME - 1;
+};
+
+describe.each(links)('over a %s link, a child who', (_, link) => {
+  test.each(ways)('%s gets out of any ring of friends, and none of them is moved', (_, push) => {
+    for (const [many, metres] of [
+      [4, 1.1],
+      [6, 1.1],
+      [8, 1.4],
+    ] as const) {
+      const [victim, ring] = [child(at(2, 24), later(push)), ringOf(many, metres)];
+      const [frames = [], ...others] = playing([victim, ...ring], link, 9);
+      expect(outAfter(frames, victim.from, 2)).toBeLessThan(6.5);
+      expectEven(frames, victim, true);
+      for (const [i, friend] of others.entries()) expect(last(friend).real).toEqual(ring[i]?.from);
+    }
+  });
+
+  test.each(ways)('%s gets out between two trunks and two friends', (_, push) => {
+    const { middle, way } = narrows();
+    const turn = Math.atan2(way.x, way.z);
+    const spot = (metres: number, aside = 0) =>
+      at(middle.x + way.x * metres, middle.z + way.z * metres, turn + aside);
+    const along: Child['push'] = (seconds, you) => {
+      const { x, z, run } = push(seconds, you);
+      return { x: x * way.z + z * way.x, z: z * way.z - x * way.x, run };
+    };
+    const friends = [1.3, -1.3].map((metres) => child(spot(metres, Math.PI / 2), stand));
+    const victim = child(spot(0), later(along));
+    const [frames = []] = playing([victim, ...friends], link, 9);
+    expect(outAfter(frames, victim.from, 2)).toBeLessThan(6.5);
+  });
+
+  test.each(ways)('%s in the open is never let through friends who leave room', (_, push) => {
+    const others = [at(2, 24.9, 1), at(4.6, 23, 0), at(-0.2, 26.5, 2), at(1.5, 28, 0.5)];
+    for (const from of [at(2, 24), at(2.6, 22.5), at(1.2, 25.5)]) {
+      const friends = others.map((place) => child(place, stand));
+      const [frames = []] = playing([child(from, later(push)), ...friends], link, 9);
+      expect(frames.some(({ isThrough }) => isThrough)).toBe(false);
+    }
   });
 });

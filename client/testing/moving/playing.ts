@@ -31,6 +31,8 @@ export interface Shown {
   you: Place;
   friends: Map<number, Place>;
   real: Place;
+  /** The server lets them through others. */
+  isThrough: boolean;
 }
 
 /** The same uneven numbers from 0 to 1 every time. */
@@ -111,7 +113,10 @@ export function playing(
       if (steps) up.post(() => world.receive(id, steps));
       const you = company.you();
       const real = world.placeOf(id);
-      if (you && real) frames.push({ you, friends: company.others(now), real });
+      if (you && real) {
+        const isThrough = world.seenBy(id).passing?.through !== undefined;
+        frames.push({ you, friends: company.others(now), real, isThrough });
+      }
     }
   }
   return devices.map(({ frames }) => frames);
