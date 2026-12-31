@@ -24,13 +24,21 @@ export interface Placed {
 /** Where each plant's model and the dark patch under it go. */
 export function placed(
   valley: Valley,
-  plants: readonly { x: number; z: number; size: number; turn: number; shape: number }[],
+  plants: readonly {
+    x: number;
+    z: number;
+    size: number;
+    turn: number;
+    shape: number;
+    /** How many metres above the ground its model is put. */
+    lift?: number;
+  }[],
   shadowMetres = 0,
 ): Placed[] {
   const up = new Vector3(0, 1, 0);
-  return plants.map(({ x, z, size, turn, shape }) => {
+  return plants.map(({ x, z, size, turn, shape, lift = 0 }) => {
     const { height, slope } = valley.groundAt(x, z);
-    const at = new Vector3(x, height, z);
+    const at = new Vector3(x, height + lift, z);
     const matrix = new Matrix4().compose(
       at,
       new Quaternion().setFromAxisAngle(up, turn * 2 * Math.PI),
