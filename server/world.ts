@@ -1,8 +1,10 @@
+import { AT_REST, type Passing, stepAmong } from '@terrain/shared/movement/among-players.ts';
 import type { Body } from '@terrain/shared/movement/bodies-apart.ts';
-import { NO_SIZE } from '@terrain/shared/movement/body-size.ts';
+import { type BodySize, NO_SIZE } from '@terrain/shared/movement/body-size.ts';
+import { Past } from '@terrain/shared/movement/past.ts';
 import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import { paceAt, type Slowing, UNSLOWED } from '@terrain/shared/movement/slowed.ts';
-import { inside, type Pace, type Place, walk } from '@terrain/shared/movement/walk.ts';
+import { inside, type Pace, type Place } from '@terrain/shared/movement/walk.ts';
 import type {
   Doing,
   PlaceInWorld,
@@ -10,6 +12,7 @@ import type {
   StepsMessage,
   WorldMessage,
 } from '@terrain/shared/protocol/messages.ts';
+import { freeGround } from './free-ground.ts';
 
 export interface WorldSettings {
   ticksPerSecond: number;
@@ -24,7 +27,9 @@ export interface WorldSettings {
   waitsLessAfterSeconds: number;
   /** For whoever joins without a pace of their own. */
   pace: Pace;
-  /** Those who players have to go round, where they were at this tick, or are now. */
+  /** For how long it is remembered where players were, to go round them where they are seen. */
+  othersRememberedSeconds?: number;
+  /** The animals, which players have to go round, where they were at this tick, or are now. */
   bodiesAt?: (tick: number | undefined) => readonly Body[];
   /** Told when a player would have ended up nowhere, which is a mistake in the game. They stay where they were. */
   onLost?: () => void;
@@ -46,35 +51,46 @@ interface Player {
   slowed?: Slowing;
   /** Friends see the player this far from the real place, less and less over these ticks. */
   easing: { x: number; z: number; ticks: number };
+  /** How far they are with getting through others. */
+  passing: Passing;
 }
 
 const START: Place = { x: 0, z: 0, heading: 0 };
+const REMEMBERED_SECONDS = 1;
 const AT_EASE = { x: 0, z: 0, ticks: 0 };
+
+const isSameSize = (one: BodySize = NO_SIZE, other: BodySize = NO_SIZE) =>
+  one.behind === other.behind && one.ahead === other.ahead && one.room === other.room;
 
 /** Everyone in one terrain. It alone decides where they are; devices only ask to move. */
 export class World {
   readonly #settings: WorldSettings;
   readonly #players = new Map<number, Player>();
+  /** Where they were, as devices were told. */
+  readonly #past: Past<Body & { id: number }>;
   #lastId = 0;
   #tick = 0;
 
   constructor(settings: WorldSettings) {
     this.#settings = settings;
+    const { ticksPerSecond, othersRememberedSeconds = REMEMBERED_SECONDS } = settings;
+    this.#past = new Past(Math.ceil(ticksPerSecond * othersRememberedSeconds));
   }
 
-  /** Adds a player at the pace of their creature, where they were last time if that is known. */
+  /** Adds a player at the pace of their creature, where they were last time if that is known, or on free ground near it. */
   join(place: Place = START, pace: Pace = this.#settings.pace): PlaceInWorld {
     const you = ++this.#lastId;
     // A creature saved outside, perhaps when the valley had no edge, comes back.
     const within = inside(this.#orElse(place, START), pace);
     this.#players.set(you, {
-      place: within,
+      place: freeGround(within, pace, this.#others()),
       pace,
       waiting: [],
       confirmed: 0,
       allowance: 0,
       ticksWithSpare: 0,
       easing: AT_EASE,
+      passing: AT_REST,
     });
     return this.#welcome(you, pace);
   }
@@ -86,13 +102,22 @@ export class World {
     // The allowance stays as it was, or joining again and again would be a way to move faster.
     player.waiting = [];
     player.confirmed = 0;
+    const isAnother = pace !== undefined && !isSameSize(pace.size, player.pace.size);
     player.pace = pace ?? player.pace;
     // Steps are counted anew, so what was announced holds at once.
     if (player.slowed)
       player.slowed = { share: player.slowed.share, before: player.slowed.share, from: 0 };
     // A creature that was made wider may now reach into the trunk beside it.
     player.place = inside(player.place, player.pace);
+    // Or into a friend.
+    if (isAnother) player.place = freeGround(player.place, player.pace, this.#others(id));
     return this.#welcome(id, player.pace);
+  }
+
+  /** Everyone who takes up ground now, but for this player. */
+  #others(id?: number): Body[] {
+    const players = this.numberedBodies().filter((other) => other.id !== id);
+    return [...players, ...(this.#settings.bodiesAt?.(undefined) ?? [])];
   }
 
   leave(id: number) {
@@ -161,24 +186,36 @@ export class World {
   tick() {
     this.#tick++;
     const { mostTicksToCatchUp, stepsKeptWaiting } = this.#settings;
-    for (const player of this.#players.values()) {
+    for (const [id, player] of this.#players) {
       player.allowance = Math.min(player.allowance + 1, mostTicksToCatchUp);
       const due = Math.max(1, player.waiting.length - stepsKeptWaiting);
       const { x, z } = player.place;
-      this.#take(player, Math.min(due, player.allowance));
+      this.#take(id, player, Math.min(due, player.allowance));
       // What is left of the easing is at most one step. A tick in which the player goes nowhere has room for it, and
       // spread any longer it would show friends a creature that stands and yet slides.
       if (player.place.x === x && player.place.z === z) player.easing = AT_EASE;
-      this.#waitLess(player);
+      this.#waitLess(id, player);
     }
+    this.#past.add(this.#tick, this.#seen());
   }
 
-  #take(player: Player, steps: number) {
+  /** The ground that players take up where devices are told that they are. Those without a size are in nobody's way. */
+  #seen() {
+    return [...this.#players].flatMap(([id, player]) =>
+      player.pace.size ? { id, ...this.#eased(player), ...player.pace.size } : [],
+    );
+  }
+
+  #take(id: number, player: Player, steps: number) {
     for (const step of player.waiting.splice(0, steps)) {
-      const bodies = this.#settings.bodiesAt?.(step.sees);
+      const bodies = this.#settings.bodiesAt?.(step.sees) ?? [];
+      const seen = this.#past.at(step.sees)?.bodies ?? [];
+      const others = { bodies, players: seen.filter((other) => other.id !== id) };
       const pace = paceAt(player.pace, player.slowed ?? UNSLOWED, step.number);
-      const next = walk(player.place, step, pace, this.#tickSeconds, bodies);
-      player.place = this.#orElse(next, player.place);
+      const { place, passing } = player;
+      const next = stepAmong(place, step, pace, this.#tickSeconds, others, passing);
+      player.place = this.#orElse(next.place, place);
+      player.passing = next.passing;
       player.confirmed = step.number;
       player.allowance--;
     }
@@ -195,13 +232,13 @@ export class World {
    * Steps that wait after a hiccup would go on waiting for as long as the player keeps moving, and friends would see
    * them late. So one more is taken now and then, and friends see the way it led spread over the time until the next.
    */
-  #waitLess(player: Player) {
+  #waitLess(id: number, player: Player) {
     if (player.easing.ticks > 0)
       player.easing = { ...player.easing, ticks: player.easing.ticks - 1 };
     player.ticksWithSpare = player.waiting.length > 0 ? player.ticksWithSpare + 1 : 0;
     if (player.ticksWithSpare < this.#ticksToWaitLess || player.allowance < 1) return;
     const { x, z } = player.place;
-    this.#take(player, 1);
+    this.#take(id, player, 1);
     player.ticksWithSpare = 0;
     player.easing = {
       x: x - player.place.x,
@@ -217,12 +254,18 @@ export class World {
       tick: this.#tick,
       confirmed: this.confirmedOf(id),
       ...this.#slowedOf(id),
+      ...this.#passingOf(id),
       players: [...this.#players].map(([playerId, player]) => ({
         id: playerId,
         // Their own device compares the place with its own steps, so it has to be exact.
         ...(playerId === id ? player.place : { ...this.#eased(player), ...doing?.(playerId) }),
       })),
     };
+  }
+
+  #passingOf(id: number) {
+    const passing = this.#players.get(id)?.passing;
+    return passing && passing !== AT_REST && { passing };
   }
 
   #slowedOf(id: number) {

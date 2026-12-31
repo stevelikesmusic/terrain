@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { saveDesign } from '@terrain/shared/design/save.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
+import type { BodySize } from '@terrain/shared/movement/body-size.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import {
   CLOSED_BECAUSE,
@@ -46,8 +47,9 @@ interface Connection {
   /** The player's number in the world. */
   id: number;
   device: Device;
-  /** The body they are in the world as. */
+  /** The body they are in the world as, and the ground it takes up. */
   creature: Design;
+  size: BodySize | undefined;
   /** Sent with the last check, and undefined once it has come back. Only a device that reads can send it back. */
   unanswered?: string | undefined;
 }
@@ -150,9 +152,10 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
   /** Everyone else who is playing. */
   const othersThan = (id: number) => [...connections].filter(([, other]) => other.id !== id);
   /** What the others are told of a player when they first hear of them. */
-  const asFriend = ({ id, creature }: Connection): Friend => ({
+  const asFriend = ({ id, creature, size }: Connection): Friend => ({
     ...{ id, creature },
     ...(living && { eatReach: living.eatReachOf(id) }),
+    ...(size && { size }),
   });
   /** Shows everyone else what this player's creature looks like, before they hear where it is. */
   const introduce = (connection: Connection) => {
@@ -165,7 +168,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
       connections.delete(old);
-      const here = { id: connection.id, device, creature: design };
+      const here = { id: connection.id, device, creature: design, size: pace.size };
       connections.set(socket, here);
       sendAway(old, PLAYING_ELSEWHERE);
       living?.join(connection.id, design);
@@ -173,7 +176,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       return world.joinAgain(connection.id, pace);
     }
     const welcome = world.join(place, pace);
-    const here = { id: welcome.you, device, creature: design };
+    const here = { id: welcome.you, device, creature: design, size: pace.size };
     connections.set(socket, here);
     living?.join(welcome.you, design, water, food);
     introduce(here);

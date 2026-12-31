@@ -22,3 +22,11 @@ test('forgets what is too old, and then gives the oldest that it knows', () => {
   past.add(4, bodies(4));
   expect(past.at(1)?.tick).toBe(2);
 });
+
+test('keeps other players apart from the rest, where there are any', () => {
+  const past = new Past(3);
+  past.add(1, bodies(1), bodies(2));
+  past.add(2, bodies(1));
+  expect(past.at(1)).toStrictEqual({ tick: 1, bodies: bodies(1), players: bodies(2) });
+  expect(past.at(2)).toStrictEqual({ tick: 2, bodies: bodies(1) });
+});

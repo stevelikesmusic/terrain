@@ -1,7 +1,10 @@
+import { gapBetween } from '@terrain/shared/movement/bodies-apart.ts';
+import { inWater } from '@terrain/shared/movement/in-water.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import type { Step } from '@terrain/shared/protocol/messages.ts';
 import { type Plant, plantsOf } from '@terrain/shared/world/plants.ts';
 import { type Sapling, saplingsOf } from '@terrain/shared/world/saplings.ts';
+import { nearestTrunk } from '@terrain/shared/world/trunks.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';
 import map from '../shared/world/valley.json' with { type: 'json' };
@@ -185,6 +188,93 @@ test('a creature saved outside the valley comes back inside before anyone sees i
   const world = new World(short);
   const { you } = world.join({ x: 900, z: -251, heading: 1 });
   expect(world.placeOf(you)).toEqual({ x: map.half - 8, z: -(map.half - 8), heading: 1 });
+});
+
+describe('whoever joins', () => {
+  const room = 0.4;
+  const size = { behind: 0.2, ahead: 0.4, room };
+  const pace = { ...settings.pace, roomMetres: room, turnAsideMetres: 0.5, size };
+  const placeOf = (world: World, id: number) => world.placeOf(id) as Place;
+  const gap = (world: World, one: number, other: number) =>
+    gapBetween({ ...placeOf(world, one), ...size }, { ...placeOf(world, other), ...size });
+
+  test('where others stand gets free ground close by, each of twelve', () => {
+    const world = new World(settings);
+    const all = Array.from({ length: 12 }, () => world.join(undefined, pace).you);
+    expect(placeOf(world, all[0] as number)).toEqual({ x: 0, z: 0, heading: 0 });
+    for (const one of all) {
+      const { x, z } = placeOf(world, one);
+      expect(Math.hypot(x, z)).toBeLessThan(6);
+      for (const other of all) if (one < other) expect(gap(world, one, other)).toBeGreaterThan(0);
+    }
+  });
+
+  test('where someone stands who looks into the valley gets the ground beside them', () => {
+    const world = new World(settings);
+    world.join(undefined, pace);
+    const { x, z, heading } = placeOf(world, world.join(undefined, pace).you);
+    expect(Math.abs(x)).toBeGreaterThan(0.8);
+    expect(z).toBeCloseTo(0, 5);
+    expect(heading).toBe(0);
+  });
+
+  test('comes back exactly where they were when that is free, also right beside a friend or an animal', () => {
+    const animal = { x: -1.5, z: 0, heading: 0, ...size };
+    const world = new World({ ...settings, bodiesAt: () => [animal] });
+    world.join({ x: 1.5, z: 0, heading: 1 }, pace);
+    const back = { x: 0, z: 0, heading: 2 };
+    expect(placeOf(world, world.join(back, pace).you)).toEqual(back);
+  });
+
+  test('is kept out of an animal, and out of the trunks', () => {
+    const tree = plantsOf(theValley(), 'tree')[3] as Plant;
+    const beside = { x: tree.x + map.plants.tree.stops * tree.size + room, z: tree.z, heading: 0 };
+    const animal = { ...beside, x: beside.x + 0.5, ...size };
+    const world = new World({ ...settings, bodiesAt: () => [animal] });
+    const { x, z, heading } = placeOf(world, world.join(beside, pace).you);
+    expect(gapBetween({ x, z, heading, ...size }, animal)).toBeGreaterThan(0);
+    const trunk = nearestTrunk(x, z, room);
+    if (trunk) expect(Math.hypot(x - trunk.x, z - trunk.z)).toBeGreaterThan(trunk.keep - 0.001);
+  });
+
+  test('is not put in deep water, unless they were in it', () => {
+    const swims = { ...pace, swimming: { metresPerSecond: 1, draughtMetres: 0.4 } };
+    const isDeep = ({ x, z }: Place) => inWater({ x, z }, 0.4).deep >= 1;
+    // Along the river, where dry ground and deep water are close to each other.
+    let bank: Place | undefined;
+    let river: Place | undefined;
+    for (let x = 15; x < 60 && !river; x += 0.25) {
+      const here = { x, z: 0, heading: 0 };
+      if (isDeep(here)) river = { ...here, x: x + 1 };
+      else bank = here;
+    }
+    if (!bank || !river) throw new Error('There is no river');
+    const world = new World(settings);
+    for (let i = 0; i < 6; i++)
+      expect(isDeep(placeOf(world, world.join(bank, swims).you))).toBe(false);
+    expect(placeOf(world, world.join(river, swims).you)).toEqual(river);
+  });
+
+  test('joins anyway where no ground is free', () => {
+    const everywhere = { x: 0, z: 0, heading: 0, behind: 0, ahead: 0, room: 60 };
+    const world = new World({ ...settings, bodiesAt: () => [everywhere] });
+    expect(placeOf(world, world.join(undefined, pace).you)).toEqual({ x: 0, z: 0, heading: 0 });
+  });
+
+  test('and goes on with a wider creature is not stuck in a friend, and stays put with the same one', () => {
+    const world = new World(settings);
+    const you = world.join(undefined, pace).you;
+    const friend = world.join({ x: 1, z: 0, heading: 0 }, pace).you;
+    const [before, friends] = [placeOf(world, you), placeOf(world, friend)];
+    world.joinAgain(you, pace);
+    expect(placeOf(world, you)).toEqual(before);
+    const wide = { behind: 0.8, ahead: 1, room: 0.9 };
+    world.joinAgain(you, { ...pace, roomMetres: 0.9, size: wide });
+    expect(
+      gapBetween({ ...placeOf(world, you), ...wide }, { ...friends, ...size }),
+    ).toBeGreaterThan(0);
+    expect(placeOf(world, friend)).toEqual(friends);
+  });
 });
 
 describe('tree trunks', () => {
