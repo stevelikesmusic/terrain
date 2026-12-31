@@ -14,8 +14,29 @@ const createPage: Plugin = {
   },
 };
 
+/**
+ * Vite gives its pages to anybody, while the game's server gives a device that is not signed in only the page that says
+ * how to get in. Without that here, the game would open itself again and again to get to it.
+ */
+const signInFirst: Plugin = {
+  name: 'sign-in-first',
+  configureServer({ middlewares }) {
+    middlewares.use(async (request, response, next) => {
+      const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+      if (!['/', '/create'].includes(pathname)) return next();
+      const answer = await fetch(`http://${server}/sky`, {
+        headers: { cookie: request.headers.cookie ?? '' },
+      }).catch(() => undefined);
+      // When the server is not up yet, the game itself says that it is looking for it.
+      if (answer?.status !== 401) return next();
+      response.writeHead(401, { 'content-type': 'text/html; charset=utf-8' });
+      response.end(await answer.text());
+    });
+  },
+};
+
 export default defineConfig({
-  plugins: [createPage],
+  plugins: [signInFirst, createPage],
   build: { rollupOptions: { input: ['index.html', 'create.html'] } },
   server: {
     proxy: {
@@ -24,7 +45,8 @@ export default defineConfig({
       '^/sign-in$': { target: `http://${server}` },
       '^/creature$': { target: `http://${server}` },
       '^/sky$': `http://${server}`,
-      '^/world$': { target: `ws://${server}`, ws: true },
+      // The page says which one it is after a question mark.
+      '^/world([?]|$)': { target: `ws://${server}`, ws: true },
     },
   },
 });
