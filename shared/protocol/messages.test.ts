@@ -84,3 +84,9 @@ test.each([
 ])('a wish to drink after %s is refused', (_, after) => {
   expect(readDeviceMessage(JSON.stringify({ type: 'drink', after }))).toBeUndefined();
 });
+
+test('a wish to eat says after which step, and anything extra is dropped', () => {
+  const text = JSON.stringify({ type: 'eat', after: 7, plant: 3 });
+  expect(readDeviceMessage(text)).toEqual({ type: 'eat', after: 7 });
+  expect(readDeviceMessage(JSON.stringify({ type: 'eat', after: -1 }))).toBeUndefined();
+});

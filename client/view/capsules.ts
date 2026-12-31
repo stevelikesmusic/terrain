@@ -42,6 +42,8 @@ export interface Capsules extends ScenePart {
    * in metres. Plain shapes have no body.
    */
   become?(design: Design): { long: number; high: number; reach: number };
+  /** Where on the ground what your creature eats has dropped to, if it has. Plain shapes eat nothing. */
+  drops?(): { x: number; z: number } | undefined;
   /** The bodies that are in the picture now, which press on what they touch. Plain shapes have none. */
   inPicture?(): (Toucher & { object: Mesh })[];
   /** Those that water carries now, which it answers with rings and a wake. */

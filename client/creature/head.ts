@@ -1,7 +1,7 @@
 import type { Going } from './going.ts';
 import { clamp, mix, Spring, soft, wrap } from './numbers.ts';
 import type { Rest, Turn } from './posing.ts';
-import type { Down } from './reach-down.ts';
+import type { Reach } from './mouth-reach.ts';
 
 /** How eagerly a head of this size turns. A bigger one is heavier, so it is slower and nods deeper. */
 const EAGER = { value: 9, atMetres: 0.18 };
@@ -35,13 +35,12 @@ export class Head {
   readonly #low = new Spring(LOWERS, 1);
   readonly #turnsNeck = new Spring(LOWERS, 1);
   readonly #droops = new Spring(LOWERS, 1);
-  readonly #down: Down;
+  #reach: Reach = { neck: 0, head: 0, bow: 0 };
   #seconds = 0;
   #glance = { aside: 0, up: 0, left: 0.6 };
 
-  /** `far` is the share of its usual glances, and `down` how it is turned for its mouth to be at the ground. */
-  constructor(rest: Rest, random: () => number, far: number, down: Down) {
-    this.#down = down;
+  /** `far` is the share of its usual glances. */
+  constructor(rest: Rest, random: () => number, far: number) {
     this.#random = random;
     this.#far = far;
     // As if it were a ball of the same weight.
@@ -54,7 +53,7 @@ export class Head {
 
   /**
    * Lets a short time pass. `jolt` is how hard the neck is thrown up, in metres a second for each second. `watches` is
-   * how it would turn to look at someone.
+   * how it would turn to look at someone, and `eats` how it holds itself while it eats.
    */
   go(
     seconds: number,
@@ -62,17 +61,19 @@ export class Head {
     moving: number,
     jolt: number,
     {
-      eats = false,
+      eats,
       droops = false,
       watches,
     }: {
-      eats?: boolean | undefined;
+      eats?: Reach | undefined;
       droops?: boolean | undefined;
       watches?: Turn | undefined;
     } = {},
   ) {
     this.#droops.go(droops ? 1 : 0, seconds);
     this.#seconds += seconds;
+    // It keeps the last one as it comes up again.
+    if (eats) this.#reach = eats;
     this.#low.go(eats && !watches ? 1 : 0, seconds);
     this.#turnsNeck.go(watches ? 1 : 0, seconds);
     const glance = this.#glance;
@@ -99,7 +100,7 @@ export class Head {
     const low = this.#low.value;
     const bites = BITES.deep * (0.5 - 0.5 * Math.cos(this.#seconds * BITES.often * 2 * Math.PI));
     const up = this.#up.value - HANGS.head * this.#droops.value;
-    const pitch = mix(up, this.#down.head + bites, low);
+    const pitch = mix(up, this.#reach.head + bites, low);
     return { yaw: this.#aside.value, pitch: pitch + soft(this.#nod.value, 0.12) * (1 - low) };
   }
 
@@ -108,9 +109,9 @@ export class Head {
     return this.#droops.value;
   }
 
-  /** How far its front sinks for its mouth to reach the ground, as a share of its legs. */
+  /** How far it sinks for its mouth to get there, as a share of its legs. */
   get bow() {
-    return this.#down.bow * this.#low.value;
+    return this.#reach.bow * this.#low.value;
   }
 
   get neck(): Turn {
@@ -119,7 +120,7 @@ export class Head {
       yaw: this.#aside.value * share,
       pitch: mix(
         this.#up.value * NECK - HANGS.neck * this.#droops.value,
-        this.#down.neck,
+        this.#reach.neck,
         this.#low.value,
       ),
     };

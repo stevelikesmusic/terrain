@@ -5,6 +5,8 @@ import type { Turn } from './posing.ts';
 /** What a creature does with its head. With neither, it looks around by itself. */
 export interface Mind {
   eats?: boolean | undefined;
+  /** Where what it eats is, so high above the ground there. Without it, it eats or drinks at the ground. */
+  food?: { x: number; z: number; up: number } | undefined;
   /** It is worn out, from thirst for one, and lets its head and tail hang. */
   droops?: boolean | undefined;
   /** Where the one stands that it looks at. */

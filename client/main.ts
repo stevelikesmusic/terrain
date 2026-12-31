@@ -13,6 +13,7 @@ import { reopening } from './view/reopening.ts';
 import { type Quality, viewSettings } from './view/settings.ts';
 import { openView } from './view/view.ts';
 import { startWalking } from './walk.ts';
+import { foodView } from './world/food/food-view.ts';
 import { plantsView } from './world/plants-view.ts';
 import { ripplesView } from './world/ripples/ripples-view.ts';
 import { sprayView } from './world/ripples/spray-view.ts';
@@ -80,6 +81,7 @@ async function openGame() {
         calm,
         touchers: () => [...(creatures.inPicture?.() ?? []), ...(animals?.inPicture() ?? [])],
       }),
+      foodView(valley, walking.fruitLeft, walking.fallen),
       creatures,
       ...(animals ? [animals] : []),
       clearWaterView(valley, () => [

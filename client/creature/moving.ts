@@ -58,6 +58,11 @@ export class Moving {
     this.#easing -= seconds;
   }
 
+  /** Where on the ground what it eats has dropped to, if it has. */
+  get drops() {
+    return this.#stroll.drops;
+  }
+
   drawOn(view: BodyView) {
     view.object.position.copy(this.#stroll.at);
     view.object.quaternion.copy(this.#stroll.turn);
