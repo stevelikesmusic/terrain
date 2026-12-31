@@ -1,4 +1,5 @@
 import type { Design } from '@terrain/shared/design/format.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import {
   CapsuleGeometry,
@@ -8,6 +9,7 @@ import {
   type Object3D,
   SphereGeometry,
 } from 'three/webgpu';
+import { floorOf, type WaterAt } from '../creature/floor.ts';
 import type { Toucher } from '../world/touch/presses.ts';
 import type { ScenePart } from './view.ts';
 
@@ -38,7 +40,12 @@ export interface Capsules extends ScenePart {
   inPicture?(): Toucher[];
 }
 
-export function capsules(groundAt: (x: number, z: number) => { height: number }): Capsules {
+export function capsules(
+  groundAt: (x: number, z: number) => { height: number },
+  waterAt?: WaterAt,
+): Capsules {
+  // Nobody knows the bodies behind these shapes, so they all lie in the water as the first creature does.
+  const floor = floorOf(starter, groundAt, waterAt);
   const object = new Group();
   const body = new CapsuleGeometry(RADIUS, HEIGHT - 2 * RADIUS, 8, 16).translate(0, HEIGHT / 2, 0);
   const nose = new SphereGeometry(0.15, 12, 8).translate(0, HEIGHT * 0.75, RADIUS);
@@ -52,7 +59,7 @@ export function capsules(groundAt: (x: number, z: number) => { height: number })
     return one;
   };
   const put = (one: Group, { x, z, heading }: Place) => {
-    one.position.set(x, groundAt(x, z).height, z);
+    one.position.set(x, floor(x, z).height, z);
     one.rotation.y = heading;
   };
 

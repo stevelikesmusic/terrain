@@ -33,6 +33,20 @@
       "about": "Creatures stop this many metres short of where the ground ends, so that nobody stands in empty sky."
     }
   },
+  "swimming": {
+    "metresPerSecond": {
+      "value": 2.5,
+      "min": 0.2,
+      "max": 10,
+      "about": "How fast the first creature swims. Every other body is faster or slower than this, by what it can do."
+    },
+    "underShare": {
+      "value": 0.7,
+      "min": 0.3,
+      "max": 0.95,
+      "about": "How much of the thickness of its back is under water when a creature floats."
+    }
+  },
   "trunks": {
     "leastRoomMetres": {
       "value": 0.25,

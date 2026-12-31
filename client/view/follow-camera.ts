@@ -18,6 +18,8 @@ const CLEAR_OF_SURFACE = 0.2;
 /** How steeply it looks down, in radians. */
 const USUAL_TILT = 0.12;
 const LEAST_TILT = -0.1;
+/** The same behind a creature that floats with this many metres of water below it: from there, it can look up at it. */
+const LEAST_AFLOAT = { tilt: -0.6, metres: 1 };
 const MOST_TILT = 1.2;
 /** How eagerly it swings behind a walking creature, for each second. */
 const SWING = 0.8;
@@ -49,7 +51,7 @@ export class FollowCamera {
   /** Lets time pass. `walking` is the heading of the creature while it walks, and undefined while it stands. */
   turn(seconds: number, look: { right: number; up: number }, walking: number | undefined) {
     this.#looking -= look.right;
-    this.#tilt = Math.max(LEAST_TILT, Math.min(MOST_TILT, this.#tilt - look.up));
+    this.#tilt = Math.max(LEAST_AFLOAT.tilt, Math.min(MOST_TILT, this.#tilt - look.up));
     const isLooking = look.right !== 0 || look.up !== 0;
     if (walking === undefined || isLooking) return;
     const apart = walking - this.#looking;
@@ -59,14 +61,21 @@ export class FollowCamera {
     this.#looking += shortWay - left;
   }
 
-  /** Where the camera is, and what it looks at, for a creature here. `waterAt` is the height of any water's surface. */
+  /**
+   * Where the camera is, and what it looks at, for a creature here. Without a height `y`, it stands on the ground.
+   * `waterAt` is the height of any water's surface.
+   */
   behind(
-    { x, z }: Place,
+    { x, z, y }: Place & { y?: number },
     groundAt: (x: number, z: number) => { height: number },
     waterAt?: (x: number, z: number) => number | undefined,
   ): { from: Point; at: Point } {
     const { looksAtMetres, awayMetres } = this.#place;
-    const at = { x, y: groundAt(x, z).height + looksAtMetres, z };
+    const ground = groundAt(x, z).height;
+    const at = { x, y: (y ?? ground) + looksAtMetres, z };
+    const free = Math.min(1, Math.max(0, at.y - looksAtMetres - ground) / LEAST_AFLOAT.metres);
+    const least = LEAST_TILT + (LEAST_AFLOAT.tilt - LEAST_TILT) * free;
+    this.#tilt = Math.max(least, this.#tilt);
     const across = Math.cos(this.#tilt) * awayMetres;
     const from = {
       x: x - Math.sin(this.#looking) * across,

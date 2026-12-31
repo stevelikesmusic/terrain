@@ -4,6 +4,7 @@ import { besideBodies, bodiesNear, entersBody, roundBodies, wayOut } from './aro
 import { outOfTrunk } from './around-trunks.ts';
 import type { Body } from './bodies-apart.ts';
 import type { BodySize } from './body-size.ts';
+import { inWater } from './in-water.ts';
 
 /** Where a creature stands, in metres, and which way it faces, in radians. Heading 0 looks along +z. */
 export interface Place {
@@ -19,6 +20,13 @@ export interface Push {
   run: boolean;
 }
 
+/** What water does to a body. */
+export interface Swimming {
+  metresPerSecond: number;
+  /** Water this deep carries it. */
+  draughtMetres: number;
+}
+
 export interface Pace {
   walkMetresPerSecond: number;
   runMetresPerSecond: number;
@@ -30,6 +38,8 @@ export interface Pace {
   turnAsideMetres?: number;
   /** The ground that this body takes up, for others who go round it. Without it, only its middle counts. */
   size?: BodySize;
+  /** Without it, a body goes through water as if there were none. */
+  swimming?: Swimming;
 }
 
 /** A tick is walked in pieces no longer than this, so that no speed carries a creature through a trunk. */
@@ -51,8 +61,7 @@ export function walk(
   const [east, south] = [push.x / most, push.z / most];
   const size = Math.hypot(east, south);
   if (size === 0) return from;
-  const metresPerSecond = push.run ? pace.runMetresPerSecond : pace.walkMetresPerSecond;
-  const distance = (metresPerSecond * seconds) / Math.max(1, size);
+  const distance = (speedAt(from, push.run, pace) * seconds) / Math.max(1, size);
   const length = distance * size;
   const straight = { x: east / size, z: south / size };
   const pieces = pace.roomMetres === undefined ? 1 : Math.ceil(length / LONGEST_PIECE);
@@ -82,6 +91,15 @@ export function walk(
     place = next;
   }
   return place;
+}
+
+/** The deeper the water is on this body, the slower it goes, until it swims. No push is stronger in water than on land. */
+function speedAt(place: Place, run: boolean, pace: Pace): number {
+  const land = run ? pace.runMetresPerSecond : pace.walkMetresPerSecond;
+  if (!pace.swimming) return land;
+  const { metresPerSecond, draughtMetres } = pace.swimming;
+  const wading = Math.min(1, inWater(place, draughtMetres).deep);
+  return land + (Math.min(land, metresPerSecond) - land) * wading;
 }
 
 /** How far from the middle of the valley it may go in each direction. */

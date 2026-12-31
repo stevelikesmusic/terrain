@@ -61,7 +61,11 @@ export function startWalking(
     follow.turn(passed, asked.look, walks ? you?.heading : undefined);
     creatures.show(you, company.others(now));
     animals?.show(company.animals(now));
-    const { from, at } = follow.behind(you ?? START, groundAt, waterAt);
+    const { from, at } = follow.behind(
+      you ? { ...you, y: creatures.yours.position.y } : START,
+      groundAt,
+      waterAt,
+    );
     camera.position.set(from.x, from.y, from.z);
     camera.lookAt(at.x, at.y, at.z);
     return company.serverSeconds(now);

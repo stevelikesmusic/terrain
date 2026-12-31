@@ -36,6 +36,11 @@ async function openInThePool(page: Page, running: TestInfo, quality: 'Low' | 'Hi
   await standAt(page, POOL);
   await page.goto('/');
   await drawn(page);
+  // The creature floats, so the player looks up at it from below.
+  await page.mouse.move(400, 380);
+  await page.mouse.down();
+  await page.mouse.move(400, 20, { steps: 6 });
+  await page.mouse.up();
   return problems;
 }
 
