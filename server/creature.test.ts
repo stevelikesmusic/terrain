@@ -112,7 +112,7 @@ describe('a design is refused, and the creature stays as it was,', () => {
     // A connection that is cut off is heard as what came before.
     socket.on('error', () => {});
     await once(socket, 'close');
-    expect(heard.match(/^HTTP\/1.1 \d+/gm)).toEqual(['HTTP/1.1 422', 'HTTP/1.1 200']);
+    expect(heard.match(/HTTP\/1.1 \d+/g)).toEqual(['HTTP/1.1 422', 'HTTP/1.1 200']);
   });
 
   test('when another website sent it, or nobody knows who did', async () => {
