@@ -73,7 +73,9 @@ afterEach(async () => {
 /** A player by the pond, and a way to join the world as them again and again. */
 function playerByThePond() {
   const player = saves.addPlayer('Fern');
-  saves.savePlaces(new Map([[player, { x: pond.x - pond.radius - 1, z: pond.z, heading: 0 }]]));
+  saves.savePlaces(
+    new Map([[player, { x: pond.x - pond.radius - 0.5, z: pond.z, heading: Math.PI / 2 }]]),
+  );
   const link = signIn.makeLink(player, 'tablet', new Date());
   const cookie = `terrain=${signIn.useLink(link, false, new Date())?.secret}`;
   const join = async () => {
@@ -107,10 +109,13 @@ function playerByThePond() {
 }
 
 test('a device sees its water go down and its creature slow, drinks, and finds it all again', async () => {
-  expect(theValley().waterAt(pond.x - pond.radius - 1, pond.z)).toBeUndefined();
+  expect(theValley().waterAt(pond.x - pond.radius - 0.5, pond.z)).toBeUndefined();
   const { player, join } = playerByThePond();
   const one = await join();
-  expect(one.welcome).toMatchObject({ drinkReach: expect.any(Number) });
+  expect(one.welcome).toMatchObject({
+    drinkReach: expect.any(Number),
+    drinkSeconds: quick.drinking.seconds,
+  });
   await one.until(() => (one.latest()?.slowed?.share ?? 1) < 1);
   expect(one.water()).toMatchObject({ left: 0, low: true });
 

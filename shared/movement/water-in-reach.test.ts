@@ -21,36 +21,54 @@ const riverMiddle = course[Math.floor(course.length / 2)] as (typeof course)[num
 const stream = map.stream.points;
 const streamMiddle = stream[Math.floor(stream.length / 2)] as (typeof stream)[number];
 
+const EAST = Math.PI / 2;
+const facing = (x: number, z: number, heading = EAST) => ({ x, z, heading });
 describe('water is within reach', () => {
-  test.each([
+  const banks = [
     ['a pond', { x: pond.x - pond.radius - 15, z: pond.z }],
     ['the river', { x: riverMiddle.x - map.river.halfWidth - 15, z: riverMiddle.z }],
     ['the stream', { x: streamMiddle.x - 15, z: streamMiddle.z }],
-  ])('from just short of the edge of %s, and not from further back', (_, from) => {
-    expect(waterAt(from.x, from.z)).toBeUndefined();
+  ] as const;
+
+  test.each(banks)(
+    'from just short of the edge of %s, facing it, and not from further back',
+    (_, from) => {
+      expect(waterAt(from.x, from.z)).toBeUndefined();
+      const edge = bank(from, 1);
+      expect(waterInReach(facing(edge.x - 1.5, edge.z), REACH)).toBe(true);
+      expect(waterInReach(facing(edge.x - 4, edge.z), REACH)).toBe(false);
+    },
+  );
+
+  test.each(banks)('not from the edge of %s with its back or its side to it', (_, from) => {
     const edge = bank(from, 1);
-    expect(waterInReach({ x: edge.x - 1.5, z: edge.z }, REACH)).toBe(true);
-    expect(waterInReach({ x: edge.x - 4, z: edge.z }, REACH)).toBe(false);
+    for (const heading of [-EAST, 0, Math.PI])
+      expect(waterInReach(facing(edge.x - 1.5, edge.z, heading), REACH)).toBe(false);
   });
 
-  test('whichever side of the creature it is on', () => {
-    for (const [dx, dz] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
+  test('a little to either side of straight ahead, and on every side of a pond', () => {
+    for (const heading of [0, EAST, Math.PI, -EAST]) {
       const away = pond.radius + 1;
-      expect(waterInReach({ x: pond.x + dx * away, z: pond.z + dz * away }, REACH)).toBe(true);
+      const place = {
+        x: pond.x - Math.sin(heading) * away,
+        z: pond.z - Math.cos(heading) * away,
+      };
+      for (const aside of [-0.7, 0, 0.7])
+        expect(waterInReach({ ...place, heading: heading + aside }, REACH)).toBe(true);
     }
   });
 
-  test('in the water, even far from any bank', () => {
-    expect(waterInReach(riverMiddle, REACH)).toBe(true);
-    expect(waterInReach(pond, REACH)).toBe(true);
+  test('in the water, whichever way it faces', () => {
+    const edge = bank({ x: pond.x - pond.radius - 15, z: pond.z }, 1);
+    for (const heading of [EAST, -EAST, 0, Math.PI]) {
+      expect(waterInReach(facing(riverMiddle.x, riverMiddle.z, heading), REACH)).toBe(true);
+      // Standing just inside the edge, where the bank is all there is behind it.
+      expect(waterInReach(facing(edge.x + 0.25, edge.z, heading), REACH)).toBe(true);
+    }
   });
 
   test('not on dry land far from water', () => {
-    expect(waterInReach({ x: -168, z: 32 }, REACH)).toBe(false);
+    for (const heading of [EAST, -EAST, 0, Math.PI])
+      expect(waterInReach(facing(-168, 32, heading), REACH)).toBe(false);
   });
 });

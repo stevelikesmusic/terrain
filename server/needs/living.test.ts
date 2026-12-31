@@ -38,7 +38,7 @@ function creature(design = starter, saved?: SavedWater) {
 function bankOf({ x, z }: { x: number; z: number }, halfWidth: number): Place {
   let east = x - halfWidth - 15;
   while (!waterAt(east, z)) east += 0.25;
-  return { x: east - 1, z, heading: Math.PI / 2 };
+  return { x: east - 0.5, z, heading: Math.PI / 2 };
 }
 
 const pond = map.ponds[0] as (typeof map.ponds)[number];
@@ -111,6 +111,14 @@ describe('a creature gets thirsty', () => {
     one.drink();
     one.pass(tuning.drinking.seconds - 0.5);
     expect(one.water().left).toBeLessThan(before);
+  });
+
+  test.each(banks.slice(0, 3))('cannot drink %s with its back to the water', (_, place) => {
+    const one = creature();
+    one.pass(60);
+    one.at.place = { ...place, heading: -Math.PI / 2 };
+    one.drink();
+    expect(one.water().drinking).toBe(false);
   });
 
   test('cannot drink on dry land', () => {

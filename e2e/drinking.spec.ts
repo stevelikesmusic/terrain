@@ -11,7 +11,7 @@ import { linkFor } from '../server/testing/visit.ts';
 const PATIENT = { timeout: 20_000 };
 // On dry land, a step from the edge of a pond.
 const pond = map.ponds[5] as (typeof map.ponds)[number];
-const beside = { x: pond.x - pond.radius - 1, z: pond.z, heading: Math.PI / 2 };
+const beside = { x: pond.x - pond.radius - 0.5, z: pond.z, heading: Math.PI / 2 };
 const settings = { backUpEveryMinutes: 60, latestBackupsToKeep: 1, daysOfBackupsToKeep: 1 };
 
 test('a thirsty child by the water drinks, with the button and with the key', async ({
