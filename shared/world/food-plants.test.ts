@@ -27,7 +27,8 @@ describe('the plants to eat', () => {
   test('stand where they are at home: by the water, in the forest, or on the meadow and ridge', () => {
     for (const { x, z } of of('lanternpod')) expect(isByWater(x, z, WATER_WITHIN)).toBe(true);
     for (const { x, z } of of('rubyberry')) expect(valley.zoneAt(x, z)).toBe('forest floor');
-    for (const { x, z } of of('skyplum')) expect(['riverbank', 'ridge']).toContain(valley.zoneAt(x, z));
+    for (const { x, z } of of('skyplum'))
+      expect(['riverbank', 'ridge']).toContain(valley.zoneAt(x, z));
   });
 
   test('stand on dry ground, clear of trunks and stems, and not where players start', () => {
