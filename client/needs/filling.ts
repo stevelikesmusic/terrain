@@ -16,3 +16,6 @@ export function filling(drinkSeconds: number) {
     return began.left + (1 - began.left) * done;
   };
 }
+
+/** Whether the drop asks to be noticed. Once the creature drinks, it has been. */
+export const callsOut = ({ low, drinking }: Water) => low && !drinking;

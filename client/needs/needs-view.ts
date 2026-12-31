@@ -1,5 +1,5 @@
 import type { Water } from '@terrain/shared/protocol/messages.ts';
-import { filling } from './filling.ts';
+import { callsOut, filling } from './filling.ts';
 
 /** A drop, 24 wide and 32 high, with its point at the top. */
 const DROP = 'M12 1C12 1 2 14 2 21a10 10 0 0 0 20 0C22 14 12 1 12 1Z';
@@ -51,7 +51,7 @@ export function needsView(onDrink: () => void) {
       fill ??= filling(drinkSeconds);
       const full = fill(now, performance.now() / 1000);
       drop.setAttribute('aria-valuenow', String(Math.round(full * 100)));
-      drop.classList.toggle('low', now.low);
+      drop.classList.toggle('low', callsOut(now));
       // The drop is narrow at the top, so the surface never quite leaves it before it is empty.
       water.setAttribute('y', String(32 * (1 - full)));
     },
