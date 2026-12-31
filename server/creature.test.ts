@@ -172,7 +172,7 @@ test('a stranger who sends without end is cut off early', async () => {
   const { port } = game.server.address() as AddressInfo;
   const socket = connect(port, '127.0.0.1');
   socket.on('error', () => {});
-  const closed = once(socket, 'close');
+  const closed = new Promise((done) => socket.once('close', done));
   socket.write(
     `POST /sign-in HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nOrigin: ${ourPage()}\r\nContent-Length: 1000000000000\r\n\r\n`,
   );
@@ -181,7 +181,7 @@ test('a stranger who sends without end is cut off early', async () => {
   // Far more than the server and the connection hold between them.
   while (!socket.destroyed && megabytes < 100) {
     if (!socket.write(megabyte))
-      await Promise.race([once(socket, 'drain').catch(() => {}), closed]);
+      await Promise.race([new Promise((done) => socket.once('drain', done)), closed]);
     megabytes += 1;
   }
   const wasCutOff = socket.destroyed;

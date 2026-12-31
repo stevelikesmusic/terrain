@@ -25,10 +25,13 @@ export function readPage(name: string): { html: string; rules: string } {
   };
 }
 
+/** Nothing that our own pages send comes near this. */
+const MOST_HEARD_OUT_BYTES = 4_000_000;
+
 /**
  * The JSON object in a request, or undefined when it holds anything else or is longer than this. One that is too long is
  * still heard out, and not kept: to stop in the middle would cut off the connection, and with it whatever is asked next.
- * How long it may take is limited for every request.
+ * Only someone who goes on and on is cut off.
  */
 export async function readJson(
   request: IncomingMessage,
@@ -39,6 +42,7 @@ export async function readJson(
   try {
     for await (const chunk of request) {
       bytes += chunk.length;
+      if (bytes > MOST_HEARD_OUT_BYTES) return undefined;
       if (bytes <= mostBytes) chunks.push(chunk);
     }
     if (bytes > mostBytes) return undefined;
