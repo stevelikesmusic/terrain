@@ -327,9 +327,18 @@ export class Feet {
     const before = swing.plan ?? wished;
     swing.plan = wished;
     // Close to the ground it is too late for that, and its next step puts it right.
-    const melts = Math.exp(-NEW_PLAN * seconds * smooth(1, 0.6, swing.done));
+    const isOpen = smooth(1, 0.6, swing.done);
+    const melts = Math.exp(-NEW_PLAN * seconds * isOpen);
     off.x = (off.x + before.x - wished.x) * melts;
     off.z = (off.z + before.z - wished.z) * melts;
+    // But no foot comes down where its leg can't hold it, or it would have to step again at once.
+    if (isMoving) {
+      const aim = { x: wished.x + off.x, z: wished.z + off.z };
+      const held = withinReach({ ...leg, hip }, aim, going.after(left), lie);
+      const gives = 1 - Math.exp(-NEW_PLAN * seconds * (1 - isOpen));
+      off.x += (held.x - aim.x) * gives;
+      off.z += (held.z - aim.z) * gives;
+    }
     const over = smooth(0, 1, swing.done);
     foot.spot = {
       x: mix(from.x, wished.x + off.x, over),

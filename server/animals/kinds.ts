@@ -33,5 +33,5 @@ export const kinds: Kind[] = [
   /** Slow and calm, further on in the same meadow, where they can be seen from afar. */
   { design: plodder, home: { x: 12, z: 70 }, temper: 'plodders' },
   /** Curious, where the path goes from the meadow into the forest. */
-  { design: peeper, home: { x: -18, z: 28 }, temper: 'peepers' },
+  { design: peeper, home: { x: -20, z: 25 }, temper: 'peepers' },
 ];
