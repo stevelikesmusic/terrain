@@ -1,50 +1,36 @@
 # Leader's handoff
 
-December 29, 2026, late morning. Read `CLAUDE.md`, this, and section 5 or 6 of the
-[1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md) as needed. The
-[hub](https://claude.ai/artifact/3pj4TpFE5GBtjbqNCZmsGV) is what the user reads. Check GitHub for the current state.
+December 31, 2026. Read `CLAUDE.md`, this, and your own private notes (the memory file `terrain-leader-notes`), which hold what doesn't belong in a public
+repository. GitHub has the current state of every pull request, and the
+[hub](https://claude.ai/artifact/3pj4TpFE5GBtjbqNCZmsGV) is what the user reads.
 
 ## How we work
+- `leader` plans, briefs and merges. `builder` makes creatures and animals, `builder-2` the world and needs, `reviewer` reviews and tests.
+- **Before a new task, a session writes a handoff and is cleared.** Write and push its brief in `docs/next/<session>.md` first. It must stand on its own.
+- **`reviewer`'s approval and green checks are enough** for ordinary changes. Read what touches child safety, sign-in, saved games, or the server's or shared rules.
+- Never merge around a failing or missing check, and never rerun a failure until it passes by luck.
+- Only `docs/`, `hub/` and top-level `.md` files go straight to main, and only from `leader`.
+- The plan is in `docs/superpowers/plans/2026-12-28-stage-1a-plan.md`, with an identical copy in `hub/stage-1a-plan.md`. If it changes, update the hub's copy too.
 
-- `leader` plans, briefs, reads and merges. `builder` (Opus) builds creatures, `builder-2` (Sonnet) the world, and
-  `reviewer` (Opus) reviews. Sessions are reached by name with SendMessage.
-- **No session gets a new task until it has written a handoff and the user has cleared it.** Tell the user when one is
-  ready to clear, then wait until they say it's done. Briefs must stand on their own, with links.
-  Write the brief in `docs/next/<session>.md` and push it **before** telling the user to clear, and give them the prompt from
-  `CLAUDE.md` to paste. Don't send the same brief as a message too.
-- The user is watching cost. Few messages, short briefs, and no subagents unless asked, then on Sonnet or Haiku.
-- **Merging:** read the code that isn't tests, wait for `reviewer` to approve a commit, bring main in with
-  `gh pr update-branch`, check that the diff is unchanged, then `pnpm merge <number> --accept-checks=<full commit>`
-  from a clean main when all five checks are green. Only documents go straight to main.
-- **Hub:** slug `16dc279b-9ab8-4e9c-85df-67fc9d61f08a`. The page is `hub/index.html`, and the plan is copied to
-  `hub/stage-1a-plan.md`. Tasks, progress and decisions are in its database: `items`, `pieces`, `work`. Every reference
-  is a link. Tasks where the user tests something need full steps in the `how` field, from starting the server and
-  getting an invite to stopping it.
-
-## In progress
-
-Everything up to 54 is merged: denser grass, browser tests in three parts, both demos in `demos/`, and the page where you
-shape a creature, with zoom. The briefs in `docs/next/` say what each session does.
-
-Before other players get bodies: a friend who stops soon after a network hiccup glides up to 27 cm over 8 seconds. See the
-suggestions on [45](https://github.com/stevelikesmusic/terrain/pull/45).
+## Under way
+- **[101](https://github.com/stevelikesmusic/terrain/pull/101), hunger and eating, the server's side** (`builder-2`). `leader` read it at f3efd06 and approved it. Since then it gets
+  a floor of about 5 minutes for the first warning of small bodies, and tests that Mutation asked for: read those two. **It merges only together with the screen's pull
+  request.**
+- **[102](https://github.com/stevelikesmusic/terrain/pull/102), hopping, galloping and animals that are closer** (`builder`). The server's part (homes of the animals) is for `leader` to
+  read. After it merges, take step 1 out of [builder's brief](../next/builder.md).
 
 ## Next, in this order
+- `builder`: [ways to swim that look like swimming](../next/builder.md), then the water that answers, then expressive eyes that also show age, then hatching and growing up. The user
+  sees an early film of each. Then the rest of J2: growing old, a gentle goodbye, nests and the next generation.
+- `builder-2`: [eating on the screen](../next/builder-2.md), then grass, leafy plants and tree leaves, then **a first dive** (for creatures that breathe air, with the lungs and heart from
+  the biology rules), then a gentle river current. Then the rest of B3.
+- To plan with the user, each as a task of its own: arms for two-legged creatures; a display of how the creature is doing, and tapping a plant or an animal to see what it is.
 
-- `builder`: [playing as your creature](../next/builder.md), then friends' creatures. Then
-  [how bodies move](../superpowers/specs/2026-12-29-body-movement.md), then skin. The walk is saved on `a1-walk`, in
-  `client/creature/WALKING.md`.
-- `builder-2`: working on [the demo's look on High](../next/builder-2.md), since the user misses it (textured ground, real shadows, rocks, moss, flowers, mushrooms, vines, warm light;
-  `demos/bodies` is the target), then tree trunks that stop creatures, the rest of the look pass (glowing sun and moon,
-  soft shining stars, stream edges, stars behind clouds, far hills), the legs' balance now that 38 is in, rain.
-- Measuring the real game on the Pixel 6: held. The user may try an open-weight model on it, from a GitHub issue. See
-  [the phone results](../look-tests/pixel-6-forest.md).
-
-## With the user
-
-- They like the sky. A glowing sun and moon and real-looking stars join the look pass; better clouds come before J4. Later: walking in the valley on the Pixel 6, once creature and plants are in.
-- They like how the look-test creature moves, and want the world lusher, closer to the demo. High must hold 60 fps on their Mac.
-- The head glows when the sun is behind it: most likely light through the skin (`thickness…` in
-  `client/look-creature/skin.ts`), which should only happen in thin parts. Look again once there are real shadows, and don't
-  carry it into the real skin.
-- Bumping legs are paused, to be fixed before J4. Seeing that you're underwater waits for J1.
+## Owed
+- **Speed tests**, when the user says that the Mac is free (about 15 minutes, game closed, on power, all sessions quiet): 75 at fixed places, slow frames on High, a herd at
+  speed; 76, 78, 82 on Low, and 87; swimming; zoomed out on Low (99); drinking; the builder's drawing while shaping (100).
+- A second round on collisions, which the user wants to hear about before it starts: tails that go through trunks and saplings, and legless creatures that sink into animals on a slow link.
+- How plants other than grass respond to creatures: they stay still until there is a design. The user turned tipping down.
+- Friends don't see a head go down to drink. A page in a hidden tab gets thirsty. A dark creature in deep water at night is hard to see. On the smallest phone, sideways, the open Ages
+  cover part of the growth bar and the play button.
+- Before other children play (J4): https, a takeover fault by an old page, bumping legs, phones, iPads and other browsers, better clouds, and hosting in a container. Friends' creatures are on hold.
