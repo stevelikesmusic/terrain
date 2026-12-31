@@ -5,7 +5,10 @@ import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { change, partsOf, tuning } from '@terrain/shared/testing/bodies.ts';
 import { ribbon } from '@terrain/shared/testing/examples.ts';
-import { nearestTrunk, trunksNear } from '@terrain/shared/world/trunks.ts';
+import { plantsOf } from '@terrain/shared/world/plants.ts';
+import { trunksNear } from '@terrain/shared/world/trunks.ts';
+import map from '@terrain/shared/world/valley.json' with { type: 'json' };
+import { theValley } from '@terrain/shared/world/valley.ts';
 import { Vector3 } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import { gettingAbout } from '../../server/getting-about.ts';
@@ -85,6 +88,21 @@ function longest(depths: number[], metres: number) {
 
 const tree: Trunk = { x: 0, z: 0, keep: THICK };
 
+/** The trunks of trees within some metres of here, without the saplings' stems. */
+const everyTree = plantsOf(theValley(), 'tree');
+const treesNear: Near = (x, z, metres) =>
+  trunksNear(x, z, metres).filter((one) =>
+    everyTree.some((tree) => tree.x === one.x && tree.z === one.z),
+  );
+
+/** The tree that is nearest to here, and not one of the saplings, which stop a creature too. */
+function realTree(x: number, z: number): Trunk {
+  const away = (one: { x: number; z: number }) => Math.hypot(one.x - x, one.z - z);
+  const [nearest] = plantsOf(theValley(), 'tree').toSorted((a, b) => away(a) - away(b));
+  if (!nearest) throw new Error('no tree there');
+  return { x: nearest.x, z: nearest.z, keep: map.plants.tree.stops * nearest.size };
+}
+
 // The body without legs follows its head round a trunk, and only cuts the corner after a long, close turn.
 describe.each<[string, Design, number, number, boolean]>([
   ['a long tail', longTailed, 0.75, 1.6, true],
@@ -161,8 +179,7 @@ test('a tail that is held against a trunk by a creature that stands there comes 
 });
 
 test('every body bends round a real tree, straight past it and close round it, as its legs would take it', () => {
-  const tree = nearestTrunk(-30, -50, 0) ?? nearestTrunk(-34, -46, 0);
-  if (!tree) throw new Error('no tree there');
+  const tree = realTree(-30, -50);
   const paceOf = gettingAbout(tuning);
   const through: number[] = [];
   for (const design of different)
@@ -213,8 +230,7 @@ describe.each([
   ['a long tail', longTailed],
   ['the longest tail', different[8] as Design],
 ])('%s that goes round and round a real tree', (_, design) => {
-  const tree = nearestTrunk(-30, -50, 0) ?? nearestTrunk(-34, -46, 0);
-  if (!tree) throw new Error('no tree there');
+  const tree = realTree(-30, -50);
   const pace = gettingAbout(tuning)(design);
 
   test.each([
@@ -241,7 +257,7 @@ describe.each([
           return you;
         });
         const course: Course = (seconds) => places[Math.round(seconds / FRAME)] as Place;
-        const frames = follow(design, course, 10, trunksNear);
+        const frames = follow(design, course, 10, treesNear);
         // Without any tree, the longest one moves up to 0.31 m in a frame.
         expect(Math.max(...moves(frames))).toBeLessThan(0.45);
         expect(Math.max(...frames.map(sharpest))).toBeLessThan(110);

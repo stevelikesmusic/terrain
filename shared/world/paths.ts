@@ -2,7 +2,7 @@ import type { Plant } from './plants.ts';
 import type { theValley } from './valley.ts';
 import map from './valley.json' with { type: 'json' };
 
-/** Dirt paths are only how the ground looks: nothing in the rules knows of them. */
+/** Where the dirt paths run. Creatures walk them like any ground, but no sapling grows on one. */
 
 export interface Step {
   x: number;
