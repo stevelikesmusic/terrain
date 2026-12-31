@@ -16,7 +16,7 @@ repository. GitHub has the current state of every pull request, and the
 - **[104](https://github.com/stevelikesmusic/terrain/pull/104), hunger and eating**, is merged, with [101](https://github.com/stevelikesmusic/terrain/pull/101) in it. The user is asked in the hub to try it.
   `builder-2` is ready to be cleared, and starts on grass and leaves from `docs/next/builder-2.md`. It tells `leader` its plan for what is saved first.
 - **[105](https://github.com/stevelikesmusic/terrain/pull/105), the water that answers**, is merged. The user judges the legs at night (paler and pinker than the body) and the small drops. `builder` is ready to be
-  cleared, and starts on six and eight legs on land.
+  cleared, and starts on other players' creatures.
 - **[106](https://github.com/stevelikesmusic/terrain/pull/106), the development page joins the game again**, is merged. Steps for the user: `pnpm build`, then `pnpm needy` or `pnpm dev`, and the link exactly as `pnpm invite`
   prints it, on port 3000. Without the build, 3000 shows an old version.
 - **[107](https://github.com/stevelikesmusic/terrain/pull/107), eating grass and leaves**, is with `reviewer`. `leader` has read the server and saved-games part at de5dca8. Asked of `builder-2`: the Mutation check, a leaf or
@@ -29,10 +29,14 @@ repository. GitHub has the current state of every pull request, and the
 - All sessions were cleared on December 31 and began afresh from `docs/next/`: `builder` on swimming, `builder-2` on eating on the screen, `reviewer` waiting for both.
 
 ## Next, in this order
-- `builder`: the water that answers, then [six and eight legs on land](../next/builder.md), then expressive eyes that also show age, then hatching and growing up. The user
-  sees an early film of each. Then the rest of J2: growing old, a gentle goodbye, nests and the next generation.
-- `builder-2`: [grass, leafy plants and tree leaves](../next/builder-2.md), then **a first dive** (for creatures that breathe air, with the lungs and heart from
-  the biology rules), then a gentle river current. Then the rest of B3.
+- `builder`: **[players see each other's creatures, and can't walk through each other](../next/builder.md)**, the user's first wish since December 31. Then expressive eyes that also show age, and default skins as
+  colorful and scaly as in the demo. Then [six and eight legs on land, hatching and growing up](../next/later-legs-and-hatching.md). The user sees an early film of each. Then the rest of J2: growing old, a gentle
+  goodbye, nests and the next generation.
+- `builder-2`: [grass, leafy plants and tree leaves](../next/builder-2.md), then trees that tall creatures reach, then **a creature builder in stages**, so that shape, skin, colors and eyes don't clutter each other
+  (the user sees a sketch first). Then a first dive (for creatures that breathe air, with the lungs and heart from the biology rules), a gentle river current, and the rest of B3.
+- **Later, asked for by the user on December 31**: mouths that move while eating and drinking; better water effects overall, with research first ("but not just yet"). Hunger and thirst must stay easy to set: the numbers are in
+  `shared/tuning/tuning.json` under `eating`, `drinking`, `reserves` and `foodWorth`. A short guide to the few that matter most is owed.
+- The user's Pixel 6: Low looks good and is needed. High runs at 8 to 16 frames a second while moving. The admin page and the QR code worked very well.
 - To plan with the user, each as a task of its own: arms for two-legged creatures; a display of how the creature is doing, and tapping a plant or an animal to see what it is.
 
 ## Owed
@@ -48,6 +52,6 @@ repository. GitHub has the current state of every pull request, and the
 - A creature with legs just long enough to gallop trots as a baby and when old. `leader` leaves that so: it fits their ages.
 - How plants other than grass respond to creatures: they stay still until there is a design. The user turned tipping down.
 - A head doesn't turn sideways to a fruit up to 30 degrees off to one side: the user judges it.
-- Friends don't see a head go down to eat or drink, nor high fruit that drops: one piece, later. A page in a hidden tab gets thirsty. A dark creature in deep water at night is hard to see. On the smallest phone, sideways, the open Ages
+- A page in a hidden tab gets thirsty. A dark creature in deep water at night is hard to see. On the smallest phone, sideways, the open Ages
   cover part of the growth bar and the play button.
-- Before other children play (J4): https, a takeover fault by an old page, bumping legs, phones, iPads and other browsers, better clouds, and hosting in a container. Friends' creatures are on hold.
+- Before other children play (J4): https, a takeover fault by an old page, bumping legs, phones, iPads and other browsers, better clouds, and hosting in a container.

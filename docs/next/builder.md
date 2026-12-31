@@ -1,30 +1,66 @@
-# Next task for `builder`: six and eight legs on land, then eyes, then hatching and growing up in the valley
+# Next task for `builder`: players see each other's creatures, and can't walk through each other
 
-You make the creatures of Terrain. Swimming is done: [four ways to swim](https://github.com/stevelikesmusic/terrain/pull/103) and
-[water that answers](https://github.com/stevelikesmusic/terrain/pull/105). Your handoff is
-[in the comments of 105](https://github.com/stevelikesmusic/terrain/pull/105#issuecomment-8247892395): read it first.
+You make the creatures of Terrain. Your handoff is [in the comments of 105](https://github.com/stevelikesmusic/terrain/pull/105#issuecomment-8247892395): read it first.
 
-**Why:** a child should see their own creature hatch from an egg, be small in a big valley, and watch it grow. This begins "First life" (J2) in the
-[stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md). Two steps come before it, since the user is playing with these now.
+**Why:** the user played with others on December 31, 2026: "we were playing and the other players look like purple pills. We should see the creature they've created and have the same
+collision detection as npcs." And: "Lets pivot to fully rendering the other players in the game with all the effects of a regular player." This comes before everything else.
+It was on hold since December 30, and is step 4 of A2 in the [stage 1A plan](../superpowers/plans/2026-12-28-stage-1a-plan.md).
 
 The repository is at `~/dev/terrain` (never work or switch branches there). Make a fresh worktree from `origin/main` for each pull request, and remove it once that is merged.
-Films or pictures that `leader` or the user needs go on a branch.
+First remove your old one, `~/dev/terrain-water`: 105 is merged. Look at what is in it before you do.
 
-## Start with step 1, and stop for a handoff when its pull request is approved
+## What is there now
+- `client/view/capsules.ts` draws the purple shapes. `ownCreature` passes everyone else on to it. The server tells a device only its own design (`creature` in `WelcomeMessage`).
+- Animals have it all: `looks` in the welcome, `livingBodies` (`client/creature/bodies.ts`) with detail by distance (`crowd.ts`), and being solid through `bodiesAt` and `Past`:
+  the player goes round them where they were at the tick that was seen (`sees` in a step).
+- `World.bodies()` knows the ground that each player takes up, but only animals use it.
 
-**1. Six and eight legs on land**
-The user, about swimming: "lets be sure to account for 6 and 8 legs". On land, bodies on six or eight legs put their feet up to 16 cm into each other as they walk, found while making
-[103](https://github.com/stevelikesmusic/terrain/pull/103).
-- **Neighbouring legs on one side keep clear of each other**, walking, running and turning, at every age. The hard case is what a child makes: the first creature with one or two more
-  pairs, added as the creature builder adds them, so that they stand close together. Wide bodies on short legs too.
-- Give them room as you did for swimming (`client/creature/swims/freedom.ts`): each body finds out once how far its legs can swing. Smaller, quicker steps, or pairs more in step
-  with each other, whichever looks more natural. Share what the two have in common instead of writing it twice.
-- **It still looks alive**: a wave of steps from back to front, as insects and spiders have it, no shuffling, and feet that don't slide. Bodies on two and four legs walk
-  exactly as before.
-- How fast a creature moves is the server's, and doesn't change. If a body can't keep up without its feet touching, prefer quick steps, and tell `leader` how much is left.
-- Show `leader` a film early: old and new side by side, six and eight legs, walking, running and in a turn. The user sees it too.
+## Pull request 1: everyone is seen as the creature they made
+- **The server sends each player's saved creature to the others**: to someone who joins, and to those who are there when someone joins or comes back with another creature. Only when
+  it changes, not in every tick. It never passes on what a device says that it looks like, and sends **nothing else about a player**: no name, no id from the saved game.
+- **A friend's creature does all that your own does**: stands, walks, runs, gallops, hops, slithers, wades and swims, with legs you can see through the water, wake, drops and rings. It parts the
+  grass, and its tail goes round trunks. Its head goes down to drink and to eat, high fruit drops for it, and it droops when it's worn out. For that the server says what it is doing, as for
+  animals (`eats`), not how hungry or thirsty it is.
+- It has to look right on an uneven network. A friend who stops stands still, without feet that slide.
+- While a friend's body is being made, the picture doesn't stutter. Until it is ready nobody is seen there, or something simple and calm. No purple shapes in the game any more.
+- A creature that can't be read or drawn never stops the game for the others.
+- **Phones:** the user's Pixel 6 runs well on Low, and at 8 to 16 frames a second on High. Players and animals share one limit for how many bodies are drawn finely, with players first.
+  As many as may play at once (`mostPlayers` in the tuning file), all different, with the animals in view: say how many triangles and draw calls that adds. Frame times wait for a quiet Mac.
 
-**2. Eyes that are alive**
+`leader` reads this one: it changes what is told about players.
+
+## Pull request 2: players are solid for each other
+- **The same as with animals**: you go round another player or stop, as wide and long as the body is, on land and in water. Build it on `bodiesAt`, `Past` and `seen-bodies.ts`, so that the server and
+  the device agree about where the other one was, and nobody is pulled back on a slow link.
+- **The hard part: an animal steps aside, and a player may not.** Both also see each other a little late, so two who walk into each other can end up overlapping. They come apart gently, without a jump.
+- **Nobody can be shut in or pushed about by another player.** Children will try it: standing in a gap between trunks, two against one, not letting someone leave the water or reach food. Whoever keeps
+  pushing for a moment gets through slowly. Standing still, you aren't moved by others. Tell `leader` the rule that you choose in a few lines before you build it.
+- **Everyone starts at the same place**, and comes back where they left. So joining puts you on free ground nearby, and someone who comes back with a wider creature isn't stuck in a friend.
+- An animal between two players still gets out, and nobody is held between a player and an animal.
+
+`leader` reads this one too: it changes the server's rules.
+
+## Checks
+- Tests first, for **real use cases** (rule 7 in CLAUDE.md): two players meet, walk side by side, run at each other, and follow one another; one shapes the creature again while the other watches; one closes
+  the page; one plays on a second device; both start at the same time; one on a slow link; both drink at the same bank and eat at the same plant; both swim; the server starts again.
+- Bodies children would make: the first creature, a very long one, a tall one, a legless one, one on eight legs.
+- One browser test for each pull request at most: two players, each sees the other's creature. Browser tests find the plain shapes by their colors today (`client/testing/see.ts`). Change those with care,
+  and list them under "Changed tests".
+- **Play it as the user does**, with two browser windows and two invites: `pnpm build`, `pnpm dev`, and the links as they are printed. Then look at it on port 5173 too.
+- **Show `leader` a short film early**: two different creatures walking, swimming, drinking and bumping into each other.
+- No speed tests until `leader` says the Mac is quiet. Put `caffeinate -is` in front of long runs.
+
+## Not in this task
+Names over creatures, greetings, sounds, fighting, and new parts or skins.
+
+## How
+Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post. Ask `reviewer` for each review, and message
+`leader` when a pull request is approved and green, or when you're blocked. Hand the first one in as soon as it is good by itself: the user is waiting for it.
+
+## After this: eyes and skins, then [legs on land and hatching](later-legs-and-hatching.md)
+Stop for a handoff first. `leader` writes the full brief then. What is known:
+
+**Eyes**
 - "The eyes need to be as expressive as they were in the demo." The demo is `client/look-creature/` (`motion.ts`, `skin.ts`, `body.ts`): lids that blink,
   a look that wanders and rests on things, wide and narrow eyes, a shine. Bring that to every creature and animal in the valley and in the creature
   builder, for every style and size of eye, at a cost that Low can carry.
@@ -36,46 +72,5 @@ The user, about swimming: "lets be sure to account for 6 and 8 legs". On land, b
 - The babies' looks and sizes are approved: `hatchSize` stays at 0.35.
 - **Show `leader` a short film or pictures early**, with the demo beside it: baby, adult and elder, and two or three feelings.
 
-Then go on with hatching. It was begun on the branch `creature-ages`, with a `HANDOFF.md` there:
-
-## What to make
-- **The server keeps how long each creature has been played**, saved with the game. Time stands still while the player is away. `ageAt` in
-  `shared/biology/age.ts` has the rules for size and pace: a baby for 4 minutes, young for 6 more, then grown. Use them as they are. **It stops at grown
-  for now**, since nobody may grow old before there is a next generation.
-- **Nobody loses what they have.** A creature that was saved before this is grown and stays grown. Shaping a creature again keeps its age.
-- **A player's first creature hatches.** An egg lies in the valley where the player starts, rocks, cracks softly and opens, and the baby stands up. It takes a
-  few seconds, a press skips it, and it's calm for players who ask for less motion. The egg has the creature's colors. Nothing in it hints at where
-  eggs come from.
-- **Small bodies are really small**: size, pace, how much room they take beside trunks and animals, how deep they stand and float in water, and how far they
-  reach to drink. The server and the device use the same size at the same step, as with thirst (`shared/movement/slowed.ts`), so that nobody is
-  pulled back while growing. Growing beside a trunk or an animal never gets anyone stuck.
-- **The camera comes closer to a baby** and moves away as it grows, so the baby can be seen well, also in high grass. The player's own zoom stays theirs.
-- **Others see it too**: a friend's device is told how old the creature is, as far as it needs that to draw it.
-- When a creature becomes young, and when it is grown, a small sign shows it, without words: gentle, and only once.
-
-Hunger and eating are in `server/needs/` since [104](https://github.com/stevelikesmusic/terrain/pull/104): build on that. How far a baby reaches to eat and drink follows its size too. A baby's needs follow from its size in the biology rules. A baby is protected:
-hunger and thirst make it slower, and no more.
-
-## Pull requests
-1. The server's side: age, saving, size and pace. It changes saved games and the server's rules, so `leader` reads it.
-2. The screen: the egg, the baby in the valley, the camera and the signs.
-
-They go in together, so build the second on the first. **Show `leader` a short film of the hatching early**: the user will want a say in it.
-
-## Checks
-- Tests first, for **real use cases** (rule 7 in CLAUDE.md): a new player hatches, walks, drinks and grows up; one leaves as a baby and comes back the next day; an
-  old saved game opens; one shapes the creature while it is young; one grows while standing in a narrow gap between trunks, beside an animal, and
-  while swimming; one on a slow link.
-- Bodies children would make: the first creature, a tall one, a legless one, one on two legs.
-- One browser test at most. Mutation testing has 20 minutes: keep what `walk.ts` needs small. A test may take 30 seconds on GitHub.
-- Existing browser tests and dev tools must not wait ten minutes for a grown creature: give tests a grown one, and give the user a quick way to see a whole
-  childhood in a minute or two in the dev server, that isn't in the built game.
-- No speed tests until `leader` says the Mac is quiet.
-
-## Not in this task
-Elders, dying, the nest, the family tree, choosing boy or girl, babies of animals, and sounds.
-
-## How
-Commit and push after each working step. The repository is public: no names of children, invites, addresses or personal folder paths in anything you post.
-Ask `reviewer` for each review, and message `leader` when a pull request is approved and green, or when you're blocked. Then stop, and ask `leader` for the
-next step.
+**Skins.** The user: "Lets also start building out the default skin(s). In the demo we had really great textured colorful scaly skins and expressive eyes. We want these features in the real game. We should be
+able to customize all this in the builder." The demo's skin is `client/look-creature/skin.ts`. The design format has coverings, colors and patterns already.
