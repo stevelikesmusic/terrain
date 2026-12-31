@@ -38,6 +38,8 @@ plane it walks in, left and right in turn. The body rides level, and the water d
 - Bodies lie stretched out in the water, with only the head, the upper back and perhaps the tail above it.
 - Bigger bodies stroke more slowly. Standing still in the water, every way becomes a gentle treading, out to the sides.
 - Turning, stopping, and going in and out of the water are smooth, from every way to swim.
+- **Six and eight legs swim as well as four** (asked for by the user, December 31): the pairs ripple from back to front, and the legs of neighbouring pairs keep
+  clear of each other, also when they sit close together as they do when a child adds legs to the first creature. The film shows both.
 
 *The water answers*, in a pull request after the first: a wake in a V behind the swimmer, a ring or small splash at each push, ripples round one who stays in place,
 and bubbles at the feet under water. They grow with speed and size, and animals make them too. On Low a simpler kind. Ask `builder-2` before you change how the
