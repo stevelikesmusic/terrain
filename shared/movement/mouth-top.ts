@@ -29,9 +29,11 @@ export function mouthTop(design: Design): number {
   );
   // The rump is at 0.
   const pivot = end.to.z * front;
+  // A back that rears over its own legs may have no segment that far forward.
   // Stryker disable next-line EqualityOperator: at a joint, both segments give the same height
-  const at = trunk.find(({ to }) => to.z >= pivot) as Volume;
-  const share = (pivot - at.from.z) / (at.to.z - at.from.z);
+  const at = trunk.find(({ to }) => to.z >= pivot) ?? end;
+  // Stryker disable next-line LogicalOperator: only a segment that stands dead upright has no length along the ground
+  const share = (pivot - at.from.z) / (at.to.z - at.from.z || 1);
   const pivotY = at.from.y + (at.to.y - at.from.y) * share;
   const [ahead, up] = [end.to.z - pivot, end.to.y - pivotY];
   return pivotY + ahead * Math.sin(NECK_UP) + up * Math.cos(NECK_UP) + lift;

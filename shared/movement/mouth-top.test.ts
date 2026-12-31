@@ -70,8 +70,8 @@ describe('how high a mouth gets', () => {
     expect(Number.isFinite(mouthTop(rearing))).toBe(true);
   });
 
-  test('has an answer for any body the builder allows', () => {
-    fc.assert(
+  test('has an answer for any body the builder allows', async () => {
+    await fc.assert(
       fc.property(randomDesign, (design) => {
         expect(Number.isFinite(mouthTop(design))).toBe(true);
       }),
