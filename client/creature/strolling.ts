@@ -276,7 +276,7 @@ export class Stroll {
   }
 
   /** How it holds itself to eat. Finding that takes a while, so it is kept until what it eats is another. */
-  #toEat({ back }: Life, groundAt: GroundAt): Reach {
+  #toEat({ back, slither, going }: Life, groundAt: GroundAt): Reach {
     const { food } = this.#mind;
     const height = food ? this.#space.place(food, food.up, groundAt).y : 0;
     const known = this.#eating;
@@ -284,9 +284,12 @@ export class Stroll {
     if (known && (known.ahead !== undefined || Math.abs(known.height - height) < ANOTHER))
       return known.reach;
     const rest = this.#rest;
-    const neckEnd = ({ neck, bow }: Reach) =>
-      back?.pose({ yaw: 0, pitch: neck }, bow).trunk.at(-1) ??
-      at(rest.trunk, rest.trunk.length - 1);
+    // Without legs to stand on, it lies, and its neck lies where its weight lets it, whichever way it turns.
+    const lies = slither?.pose(going).trunk;
+    const neckEnd = ({ neck, bow }: Reach) => {
+      const trunk = lies ?? back?.pose({ yaw: 0, pitch: neck }, bow).trunk ?? rest.trunk;
+      return at(trunk, trunk.length - 1);
+    };
     const noseAt = (held: Reach) => noseOver(rest, neckEnd(held).y, held.head);
     let reach = reachMouth(rest, noseAt, height);
     let ahead: number | undefined;
