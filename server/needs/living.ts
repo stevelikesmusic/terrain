@@ -1,14 +1,11 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { sizeOf } from '@terrain/shared/movement/body-size.ts';
-import { foodInReach } from '@terrain/shared/movement/food-in-reach.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
 import type { Food, Water, WorldMessage } from '@terrain/shared/protocol/messages.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
-import { foodPlantsOf } from '@terrain/shared/world/food-plants.ts';
-import { theValley } from '@terrain/shared/world/valley.ts';
+import { FruitPlants } from './fruit-plants.ts';
 import { FED, hungerOf, type SavedFood } from './hunger.ts';
-import { Larder } from './larder.ts';
 import { Taking, type Whereabouts } from './taking.ts';
 import { FULL, type SavedWater, thirstOf } from './thirst.ts';
 
@@ -36,12 +33,12 @@ const thousandth = (share: number) => Math.round(share * 1000) / 1000;
  */
 export class Living {
   readonly #tuning: Tuning;
-  readonly #larder: Larder;
+  readonly #foods: FruitPlants;
   readonly #creatures = new Map<number, Creature>();
 
   constructor(tuning: Tuning, now: () => number = Date.now) {
     this.#tuning = tuning;
-    this.#larder = new Larder(tuning.eating, now);
+    this.#foods = new FruitPlants(tuning, now);
   }
 
   /**
@@ -67,11 +64,9 @@ export class Living {
       eating: new Taking({
         ...eating,
         find: (place) =>
-          creature.hunger.isFull(creature.food)
-            ? undefined
-            : foodInReach(place, eatReach, (plant) => this.#larder.fruitOn(plant) > 0),
+          creature.hunger.isFull(creature.food) ? undefined : this.#foods.find(place, eatReach),
         // Someone else may have had the last of it.
-        stays: (plant) => this.#larder.fruitOn(plant) > 0,
+        stays: (at) => this.#foods.isThere(at),
       }),
       eatReach,
     };
@@ -106,9 +101,9 @@ export class Living {
       creature.water = thirst.after(creature.water, seconds);
       creature.food = hunger.after(creature.food, seconds, isMoving);
       if (creature.drinking.pass(seconds, at)) creature.water = thirst.afterDrink(creature.water);
-      const plant = creature.eating.pass(seconds, at);
-      if (plant !== undefined && this.#larder.take(plant))
-        creature.food = hunger.afterMeal(creature.food, this.#worthOf(plant));
+      const from = creature.eating.pass(seconds, at);
+      const bite = from === undefined ? undefined : this.#foods.take(from);
+      if (bite) creature.food = hunger.afterMeal(creature.food, bite);
     }
   }
 
@@ -153,7 +148,7 @@ export class Living {
     const creature = this.#creatures.get(id);
     if (!creature) return {};
     const { thirst, water, drinking } = creature;
-    const picked = this.#larder.picked();
+    const picked = this.#foods.picked();
     return {
       water: {
         left: thousandth(water.share),
@@ -172,10 +167,5 @@ export class Living {
       full: hunger.isFull(food),
       ...(eating.target !== undefined && { eating: eating.target }),
     };
-  }
-
-  #worthOf(plant: number): number {
-    const kind = foodPlantsOf(theValley())[plant]?.kind;
-    return kind ? this.#tuning.foodWorth[kind] : 0;
   }
 }

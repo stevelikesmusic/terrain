@@ -9,6 +9,7 @@ import {
 } from '@terrain/shared/biology/reserves.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
+import type { Bite } from './foods.ts';
 
 /** What a creature has of food, as it is saved. Shares, so that a new body has as much of it as the old one. */
 export interface SavedFood {
@@ -52,9 +53,8 @@ export function hungerOf(design: Design, tuning: Tuning) {
       const living = { isMoving, isProtected: true };
       return savedOf(passTime(reservesOf(food), needs, seconds, living, tuning));
     },
-    /** After one helping of plants of this worth. */
-    afterMeal: (food: SavedFood, worth: number) =>
-      savedOf(eat(reservesOf(food), needs.energyFrom.plants * worth, needs)),
+    afterMeal: (food: SavedFood, { is, energy }: Bite) =>
+      savedOf(eat(reservesOf(food), needs.energyFrom[is] * energy, needs)),
     /** Share of its speed that hunger leaves it. */
     paceShare: (food: SavedFood) => vigorOf(reservesOf(food), needs, tuning.reserves).pace,
     left,
