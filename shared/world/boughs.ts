@@ -29,6 +29,7 @@ const WAYS = [
 function grow(): ReadonlyMap<number, Bough> {
   const grown = new Map<number, Bough>();
   for (const [at, tree] of plantsOf(theValley(), 'tree').entries()) {
+    // Stryker disable next-line ArithmeticOperator: other numbers from chance would scatter them as well
     const roll = (n: number) => chance(at, salt + n);
     if (!some(share - roll(0))) continue;
     const [east, south] = WAYS[Math.floor(roll(1) * WAYS.length)] as (typeof WAYS)[number];

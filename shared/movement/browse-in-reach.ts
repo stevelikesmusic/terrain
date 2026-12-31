@@ -17,7 +17,10 @@ const FURTHEST_OUT = 3;
 
 /** A tree's low branch is a second place to eat from it, under the same number. */
 function withBoughs(trees: BrowseSpot[]): BrowseSpot[] {
-  return trees.flatMap((tree) => [tree, boughOf(tree.at) ?? []].flat());
+  return trees.flatMap((tree) => {
+    const bough = boughOf(tree.at);
+    return bough ? [tree, bough] : [tree];
+  });
 }
 
 function squaresNear({ x, z }: Place, metres: number): BrowseSpot[] {
@@ -46,6 +49,7 @@ export function browseInReach(
   const { x, z, heading } = place;
   const found =
     of === 'grass' ? squaresNear(place, metres) : browseNear(of, x, z, metres + FURTHEST_OUT);
+  // Stryker disable next-line ConditionalExpression: the tree with the number of another plant stands somewhere else
   const spots = of === 'tree' ? withBoughs(found) : found;
   let nearest: number | undefined;
   let least = Number.POSITIVE_INFINITY;

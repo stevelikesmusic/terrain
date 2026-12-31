@@ -81,6 +81,19 @@ describe('leaves are within reach', () => {
     expect(browseInReach('tree', west(edge + 0.01), high, only)).toBeUndefined();
   });
 
+  test('of every tree, also where it stands far from the creature', () => {
+    for (const [at, { x, z }] of trees.entries()) {
+      if (boughOf(at)) continue;
+      const spot = browseSpot('tree', at) as NonNullable<ReturnType<typeof browseSpot>>;
+      const metres = spot.out + mouth.metres - 0.01;
+      for (const side of [-1, 1]) {
+        const there = { x: x + side * metres, z, heading: -side * EAST };
+        const found = browseInReach('tree', there, { ...mouth, top: 9 }, (n) => n === at);
+        expect(found).toBe(at);
+      }
+    }
+  });
+
   test('all round a creature that is under them, and only ahead of one that is not', () => {
     const high = { ...mouth, top: 9 };
     expect(browseInReach('tree', west(tree.out - 0.01, Math.PI), high, only)).toBe(crowned);
