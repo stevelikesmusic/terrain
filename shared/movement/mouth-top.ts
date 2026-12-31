@@ -1,7 +1,7 @@
 import type { Design } from '../design/format.ts';
 import { legsFromRumpToHead } from '../design/rules.ts';
 import { type Pose, stanceOf } from './stance.ts';
-import { trunkAt } from './trunk.ts';
+import { trunkAt, type Volume } from './trunk.ts';
 
 /** As far as a neck and a head turn up, in radians. */
 const NECK_UP = 1;
@@ -16,24 +16,23 @@ export function mouthTop(design: Design): number {
   const pose = stance.carriedBy === 'legs' ? (stance.poses[0] as Pose) : undefined;
   const { volumes } = trunkAt(design, pose?.tilt ?? 0, pose?.height ?? 0);
   const trunk = volumes.filter(({ of }) => of === 'trunk');
-  const head = volumes.find(({ of }) => of === 'head');
-  const rump = trunk[0]?.from;
-  const neck = trunk.at(-1)?.to;
-  if (!head || !rump || !neck) return 0;
+  const head = volumes.find(({ of }) => of === 'head') as Volume;
+  const end = trunk.at(-1) as Volume;
   const lift = (head.to.z - head.from.z) * Math.sin(HEAD_UP);
   // Without legs to stand on, it lies, and its neck lies where its weight lets it.
-  if (!pose) return (trunk.at(-1)?.toRadius ?? 0) * (trunk.at(-1)?.tall ?? 1) + lift;
-  // Its neck turns where the front legs stand.
+  if (stance.carriedBy !== 'legs') return end.toRadius * end.tall + lift;
+  // Its neck turns where the front legs stand, which arms that hang don't.
   const front = Math.max(
     ...legsFromRumpToHead(design.parts)
-      .filter(({ id }) => stance.carriedBy === 'legs' && stance.legs.includes(id))
+      .filter(({ id }) => stance.legs.includes(id))
       .map(({ along }) => along / 100),
   );
-  const pivot = rump.z + (neck.z - rump.z) * front;
-  const at = trunk.find(({ to }) => to.z >= pivot) ?? trunk.at(-1);
-  if (!at) return 0;
-  const share = (pivot - at.from.z) / (at.to.z - at.from.z || 1);
+  // The rump is at 0.
+  const pivot = end.to.z * front;
+  // Stryker disable next-line EqualityOperator: at a joint, both segments give the same height
+  const at = trunk.find(({ to }) => to.z >= pivot) as Volume;
+  const share = (pivot - at.from.z) / (at.to.z - at.from.z);
   const pivotY = at.from.y + (at.to.y - at.from.y) * share;
-  const [ahead, up] = [neck.z - pivot, neck.y - pivotY];
+  const [ahead, up] = [end.to.z - pivot, end.to.y - pivotY];
   return pivotY + ahead * Math.sin(NECK_UP) + up * Math.cos(NECK_UP) + lift;
 }

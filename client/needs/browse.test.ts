@@ -1,4 +1,4 @@
-import { grassSquare } from '@terrain/shared/world/browse.ts';
+import { grassSquare } from '@terrain/shared/world/grass-squares.ts';
 import { plantsOf } from '@terrain/shared/world/plants.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { describe, expect, test } from 'vitest';

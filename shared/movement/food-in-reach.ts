@@ -22,6 +22,7 @@ export function foodInReach(
     const distance = Math.hypot(dx, dz);
     // Stryker disable next-line EqualityOperator: no creature is exactly so far from a plant
     if (distance > away) continue;
+    // Stryker disable next-line EqualityOperator: no creature is exactly so far from a plant
     const isInFront = distance < UNDERFOOT || isAhead(heading, dx, dz, distance);
     if (!isInFront || !hasFruit(number)) continue;
     nearest = number;

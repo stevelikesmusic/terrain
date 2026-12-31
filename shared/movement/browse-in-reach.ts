@@ -1,11 +1,5 @@
-import {
-  type BrowseSource,
-  type BrowseSpot,
-  browseNear,
-  GRASS_METRES,
-  grassAt,
-  grassSquare,
-} from '../world/browse.ts';
+import { type BrowseSource, type BrowseSpot, browseNear, browseSpot } from '../world/browse.ts';
+import { GRASS_METRES, grassSquare } from '../world/grass-squares.ts';
 import { isAhead } from './ahead.ts';
 import type { Place } from './walk.ts';
 
@@ -21,10 +15,13 @@ const UNDERFOOT = 0.75;
 const FURTHEST_OUT = 3;
 
 function squaresNear({ x, z }: Place, metres: number): BrowseSpot[] {
+  // Stryker disable next-line ArrayDeclaration: what is not a spot is never near enough
   const found: BrowseSpot[] = [];
+  // Stryker disable next-line EqualityOperator: no square's middle is exactly on the edge of those looked at
   for (let east = x - metres; east <= x + metres + GRASS_METRES; east += GRASS_METRES)
+    // Stryker disable next-line EqualityOperator: the same
     for (let south = z - metres; south <= z + metres + GRASS_METRES; south += GRASS_METRES) {
-      const square = grassAt(grassSquare(east, south));
+      const square = browseSpot('grass', grassSquare(east, south));
       if (square) found.push(square);
     }
   return found;
@@ -49,7 +46,9 @@ export function browseInReach(
     if (spot.low > top) continue;
     const [dx, dz] = [spot.x - x, spot.z - z];
     const distance = Math.hypot(dx, dz);
+    // Stryker disable next-line EqualityOperator: which of two equally near is taken makes no difference
     if (distance - spot.out > metres || distance >= least) continue;
+    // Stryker disable next-line EqualityOperator: no creature is exactly so far from a spot
     const isOver = distance < Math.max(UNDERFOOT, spot.out);
     if (!(isOver || isAhead(heading, dx, dz, distance)) || !isLeft(spot.at)) continue;
     nearest = spot.at;

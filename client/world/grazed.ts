@@ -1,5 +1,5 @@
 import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
-import { GRASS_METRES } from '@terrain/shared/world/browse.ts';
+import { GRASS_METRES } from '@terrain/shared/world/grass-squares.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import { texture } from 'three/tsl';
 import {
