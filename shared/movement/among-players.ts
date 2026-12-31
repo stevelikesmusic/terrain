@@ -96,19 +96,23 @@ export function stepAmong(
     // One who is clear for a moment in the middle of the others isn't out yet.
     // Stryker disable next-line EqualityOperator: a tick more or less makes no difference
     const isOut = clear >= rules.clearSeconds * (isAway ? 1 : NOT_AWAY);
+    const { still: _, ...rest } = before;
     return {
       place,
-      passing: isOut ? AT_REST : { ...before, through: before.through + seconds, clear },
+      passing: isOut ? AT_REST : { ...rest, through: before.through + seconds, clear },
     };
   }
   const place = walk(from, step, pace, seconds, [...bodies, ...players]);
   if (!rules) return { place, passing: AT_REST };
   if (!isGoing) {
     if (before.through === undefined) return { place, passing: standing(before, rules, seconds) };
-    // Others are solid again at once. But one who only taps goes on where they were.
+    if (!isClearOf(place, players, pace)) return { place, passing: before };
+    // One who only taps goes on as they were. For one who stops, others are solid again.
     const { through: _, ...rest } = before;
-    const passing = { ...rest, pushed: rules.pushSeconds, looked: 0, still: seconds, clear: 0 };
-    return { place, passing: isClearOf(place, players, pace) ? passing : before };
+    const still = (before.still ?? 0) + seconds;
+    // Stryker disable next-line EqualityOperator: a tick more or less makes no difference
+    if (still <= rules.pauseSeconds) return { place, passing: { ...before, still } };
+    return { place, passing: { ...rest, pushed: rules.pushSeconds, looked: 0, still, clear: 0 } };
   }
   if (players.length === 0) return { place, passing: AT_REST };
   const { at = from } = before;

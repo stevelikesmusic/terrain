@@ -463,10 +463,10 @@ test.each(links)(
       const [frames = []] = playing([victim, ...ringOf(6, 1.1)], link, 16);
       return outAfter(frames, victim.from, 2);
     }).sort((a, b) => a - b);
-    // Even with nobody there, some of them take five seconds, since they go to and fro.
-    expect(seconds[9]).toBeLessThan(5);
-    expect(seconds[17]).toBeLessThan(8);
-    expect(seconds[19]).toBeLessThan(15);
+    // Even with nobody there, one in ten takes nearly five seconds, since they go to and fro.
+    expect(seconds[9]).toBeLessThan(4.5);
+    expect(seconds[17]).toBeLessThan(6);
+    expect(seconds[19]).toBeLessThan(7);
   },
 );
 
