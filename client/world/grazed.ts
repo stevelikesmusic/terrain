@@ -16,7 +16,7 @@ import {
 /** Squares of grass to a side of the map, which repeats. It is wider than twice what the server tells of. */
 const SIDE = 128;
 /** How much of its height a bare square of grass loses. */
-const SHORTER = 0.75;
+const SHORTER = 0.9;
 
 /** For each square of the map, how much of its grass is gone, from 0 to 255. */
 export function eatenMap(bites: ReadonlyMap<string, number>): Uint8Array {
