@@ -241,7 +241,7 @@ export class Stroll {
       swimming: new Swimming(rest, {
         stiff: this.#stiff,
         winds: !isCarried,
-        legLength: this.#legLength,
+        legs: this.#legs,
         lively: this.#calm ? CALM.bob : 1,
       }),
       hips: this.#walking.map(({ hip }) => hip),
@@ -325,7 +325,7 @@ export class Stroll {
       tail.go(seconds, this.#tailRoot(life, pose.turns), moving);
     }
     slither?.go(seconds, going);
-    life.swimming.go(seconds, going.speed);
+    life.swimming.go(seconds, going.speed, going.yawRate);
     const { eats, droops, watches } = this.#mind;
     head.go(seconds, going, moving, jolt, {
       eats,
@@ -419,12 +419,16 @@ export class Stroll {
     this.volumes = posed(rest, pose, under, breath).concat(
       this.#legs.flatMap((leg) => {
         const ankle = ankles?.[leg.foot];
-        if (!back || !feet || !ankle) return this.#carry(leg, pose, under);
-        const { yaw } = at(feet.placed, leg.foot);
-        const hip = this.#hip(leg, back, pose, under);
+        const isWalking = back && feet && ankle;
+        if (!isWalking && water.afloat === 0) return this.#carry(leg, pose, under);
+        const hip = isWalking
+          ? this.#hip(leg, back, pose, under)
+          : this.#hanging(leg.hip, leg, pose, under);
+        hip.y += life.swimming.hipRise(leg.hip.x, water);
+        const onLand = isWalking ? ankle : this.#hanging(leg.ankle, leg, pose, under);
+        const yaw = isWalking ? at(feet.placed, leg.foot).yaw : going.yaw;
         const twist = wrap(yaw - going.yaw) * (1 - water.afloat);
-        const foot = { at: life.swimming.ankle(leg, hip, ankle, water), twist };
-        return reach(leg, hip, foot, bed);
+        return reach(leg, hip, { ...life.swimming.hold(leg, hip, onLand, water), twist }, bed);
       }),
     );
   }
@@ -467,6 +471,12 @@ export class Stroll {
   /** How far a back that is held like this can go down before it is on the ground. */
   #roomBelow(trunk: Point[]) {
     return Math.max(0, Math.min(...trunk.map(({ y }, i) => y - at(this.#rest.thick, i) - CLEAR)));
+  }
+
+  /** Where a place on a leg that hangs goes with the body. */
+  #hanging(place: Point, leg: Leg, pose: Pose, under: Under): Point {
+    const { x, y, z } = carried(place, leg.piece, this.#rest, pose);
+    return { x, y: y + under(x, z), z };
   }
 
   /** A leg that hangs goes where the body goes. */
