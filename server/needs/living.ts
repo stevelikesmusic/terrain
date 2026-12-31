@@ -2,7 +2,7 @@ import type { Design } from '@terrain/shared/design/format.ts';
 import { sizeOf } from '@terrain/shared/movement/body-size.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
-import type { Food, Water, WorldMessage } from '@terrain/shared/protocol/messages.ts';
+import type { Doing, Food, Water, WorldMessage } from '@terrain/shared/protocol/messages.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
 import type { Helping } from './foods.ts';
 import { FruitPlants } from './fruit-plants.ts';
@@ -160,6 +160,19 @@ export class Living {
 
   savedFood(id: number): SavedFood | undefined {
     return this.#creatures.get(id)?.food;
+  }
+
+  /** What everyone else can see this creature do. */
+  doing(id: number): Doing {
+    const creature = this.#creatures.get(id);
+    if (!creature) return {};
+    const { drinking, eating } = creature;
+    const { target } = eating;
+    return {
+      ...((drinking.target || target) && { eats: true }),
+      ...(target && { fruit: { plant: target.at, fruit: target.part } }),
+      ...(this.paceShare(id) < 1 && { droops: true }),
+    };
   }
 
   /** What this creature's own device is told. */

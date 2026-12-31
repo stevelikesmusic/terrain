@@ -59,3 +59,14 @@ test('there are never more drops and bubbles than the device can draw', () => {
   expect(spray.dots.length).toBeGreaterThan(0);
   expect(spray.dots.length).toBeLessThanOrEqual(10);
 });
+
+test('one who climbs out of the water leaves the others nothing to throw up', () => {
+  const spray = new Spray(40);
+  const [first, second] = [
+    { ...swimmer, id: 1, pushes: 3 },
+    { ...swimmer, id: 2, pushes: 8 },
+  ];
+  spray.pass(FRAME, [first, second]);
+  spray.pass(FRAME, [second]);
+  expect(spray.dots).toEqual([]);
+});

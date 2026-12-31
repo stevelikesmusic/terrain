@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Design } from '@terrain/shared/design/format.ts';
+import { saveDesign } from '@terrain/shared/design/save.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import type { Pace, Place } from '@terrain/shared/movement/walk.ts';
 import {
@@ -44,6 +45,8 @@ interface Connection {
   /** The player's number in the world. */
   id: number;
   device: Device;
+  /** The body they are in the world as. */
+  creature: Design;
   /** Sent with the last check, and undefined once it has come back. Only a device that reads can send it back. */
   unanswered?: string | undefined;
 }
@@ -139,19 +142,27 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
     socket.close(code, reason);
     setTimeout(() => socket.terminate(), MOST_GOODBYE_MS);
   };
+  /** Everyone else who is playing. */
+  const othersThan = (id: number) => [...connections].filter(([, other]) => other.id !== id);
+  /** Shows everyone else what this player's creature looks like, before they hear where it is. */
+  const introduce = (id: number, creature: Design) => {
+    for (const [socket] of othersThan(id)) send(socket, { type: 'friend', id, creature });
+  };
   /** Puts a player in the world, or lets this connection take over from the one they had. */
   const letIn = (socket: WebSocket, device: Device, { design, place, water, food }: Saved) => {
     const pace = paceOf(design);
     for (const [old, connection] of connections) {
       if (connection.device.player !== device.player) continue;
       connections.delete(old);
-      connections.set(socket, { id: connection.id, device });
+      connections.set(socket, { id: connection.id, device, creature: design });
       sendAway(old, PLAYING_ELSEWHERE);
       living?.join(connection.id, design);
+      if (saveDesign(connection.creature) !== saveDesign(design)) introduce(connection.id, design);
       return world.joinAgain(connection.id, pace);
     }
     const welcome = world.join(place, pace);
-    connections.set(socket, { id: welcome.you, device });
+    connections.set(socket, { id: welcome.you, device, creature: design });
+    introduce(welcome.you, design);
     living?.join(welcome.you, design, water, food);
     return welcome;
   };
@@ -219,6 +230,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
           eatSeconds: living.eatSeconds,
         }),
         ...(animals && { animals: animals.looks }),
+        friends: othersThan(welcome.you).map(([, { id, creature }]) => ({ id, creature })),
       });
       socket.on('message', (data) => {
         const playing = connections.get(socket);
@@ -250,10 +262,11 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       const place = world.placeOf(id);
       return place && { place, confirmed: world.confirmedOf(id) };
     });
+    const doing = living && ((id: number) => living.doing(id));
     const seen = animals && { animals: animals.seen() };
     for (const [socket, { id }] of connections) {
       if (living) world.slow(id, living.paceShare(id));
-      send(socket, { ...world.seenBy(id), ...seen, ...living?.seen(id) });
+      send(socket, { ...world.seenBy(id, doing), ...seen, ...living?.seen(id) });
     }
   });
   const listening = setInterval(() => {

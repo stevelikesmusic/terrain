@@ -1,8 +1,10 @@
+import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import type { ServerMessage, StepsMessage } from '@terrain/shared/protocol/messages.ts';
-import { strider } from '@terrain/shared/testing/examples.ts';
+import { ribbon, strider } from '@terrain/shared/testing/examples.ts';
 import { describe, expect, test } from 'vitest';
 import { World } from '../../server/world.ts';
+import { fruitPlace } from '../world/food/fruit-place.ts';
 import { Company } from './company.ts';
 
 const settings = {
@@ -214,6 +216,74 @@ test('someone who is told to be nowhere is left out until there is word of where
   company.hear(world(4, 9), 100.3);
   for (const seen of [company.others(101).get(2), company.animals(101).get(-1)?.place])
     expect(seen?.x).toBe(9);
+});
+
+describe('friends', () => {
+  const heading = 0;
+  const start = { type: 'welcome', you: 1, tickSeconds: 1 / 30, pace: settings.pace } as const;
+  const world = (tick: number, ...others: ({ id: number } & object)[]): ServerMessage => ({
+    ...{ type: 'world', tick, confirmed: 0 },
+    players: [{ id: 1 }, ...others].map((one) => ({ x: 5, z: 1, heading, ...one })),
+  });
+  const joined = (...friends: { id: number; creature: Design }[]) => {
+    const company = new Company();
+    company.hear({ ...start, ...opened, friends }, 100);
+    return company;
+  };
+  const seen = (company: Company, now = 101) =>
+    [...company.friends(now)].map(([id, { creature }]) => [id, creature]);
+
+  test('are seen as what they made, whether they were there first, came later, or changed', () => {
+    const company = joined({ id: 2, creature: strider });
+    // The server may say this before its first word about the world.
+    company.hear({ type: 'friend', id: 3, creature: strider }, 100);
+    company.hear(world(1, { id: 2 }, { id: 3 }), 100);
+    expect(seen(company)).toEqual([
+      [2, strider],
+      [3, strider],
+    ]);
+    company.hear({ type: 'friend', id: 2, creature: ribbon }, 100.1);
+    company.hear(world(2, { id: 2 }, { id: 3 }), 100.1);
+    expect(seen(company)).toEqual([
+      [2, ribbon],
+      [3, strider],
+    ]);
+  });
+
+  test('who leave and come back under a new number are there once', () => {
+    const company = joined({ id: 2, creature: strider });
+    company.hear(world(1, { id: 2 }), 100);
+    company.hear(world(2), 100.1);
+    expect(seen(company)).toEqual([]);
+    company.hear({ type: 'friend', id: 3, creature: strider }, 100.2);
+    company.hear(world(3, { id: 3 }), 100.2);
+    expect(seen(company)).toEqual([[3, strider]]);
+  });
+
+  test('whose creature nobody has told of are left out, and everything else goes on', () => {
+    const company = joined({ id: 2, creature: strider });
+    company.hear(world(1, { id: 9 }, { id: 2 }), 100);
+    expect(seen(company)).toEqual([[2, strider]]);
+    expect(company.you()).toBeDefined();
+  });
+
+  test('eat with their head at the fruit, drink at the ground, and droop when worn out', () => {
+    const creature = strider;
+    const company = joined({ id: 2, creature }, { id: 3, creature }, { id: 4, creature });
+    const fruit = { plant: 0, fruit: 1 };
+    company.hear(
+      world(1, { id: 2, eats: true, fruit }, { id: 3, eats: true }, { id: 4, droops: true }),
+      100,
+    );
+    const friends = company.friends(101);
+    expect(friends.get(2)?.mind).toMatchObject({ eats: true, food: fruitPlace(0, 1) });
+    expect(friends.get(2)?.fruit).toEqual(fruit);
+    expect(friends.get(3)?.mind).toMatchObject({ eats: true });
+    expect(friends.get(3)?.mind?.food).toBeUndefined();
+    expect(friends.get(4)?.mind).toMatchObject({ droops: true });
+    company.hear(world(2, { id: 2 }), 100.1);
+    expect(company.friends(101).get(2)?.mind?.eats).toBeFalsy();
+  });
 });
 
 test('an animal eats or watches someone, who is where this device draws them', () => {

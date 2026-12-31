@@ -16,6 +16,19 @@ test('a large body is drawn finely from further away than a small one, since its
   expect(details.get(small)).toBe('low');
 });
 
+test('players are drawn finely before animals, but one far away takes nothing from an animal close by', () => {
+  const player = (metres: number) => ({ ...body(metres), isPlayer: true });
+  const animals = [body(3), body(4)];
+  const near = [player(5), player(6)];
+  const crowd = new Map(detailsFor([...animals, ...near], sight, 'high'));
+  expect(near.map((one) => crowd.get(one))).toEqual(['high', 'high']);
+  expect(animals.map((one) => crowd.get(one))).toEqual(['low', 'low']);
+  const far = [player(80), player(90)];
+  const alone = new Map(detailsFor([...animals, ...far], sight, 'high'));
+  expect(animals.map((one) => alone.get(one))).toEqual(['high', 'high']);
+  expect(far.map((one) => alone.get(one))).toEqual(['far', 'far']);
+});
+
 test('a body that goes a little back and forth keeps its detail, wherever it is', () => {
   for (let metres = 2; metres < 40; metres += 0.1) {
     let detail: Detail | undefined;

@@ -24,8 +24,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function drawing(stanceOf = async (design: Design): Promise<StandingBody> => standing(design)) {
-  const bodies = livingBodies(groundAt, {}, stanceOf);
+function drawing(
+  stanceOf = async (design: Design): Promise<StandingBody> => standing(design),
+  options: Parameters<typeof livingBodies>[1] = {},
+) {
+  const bodies = livingBodies(groundAt, options, stanceOf);
   void bodies.setup?.({ quality: 'high' } as Picture);
   const all = new Map<number, Living>();
   /** Shows them all for some frames, with time between for what is worked out elsewhere. */
@@ -39,7 +42,8 @@ function drawing(stanceOf = async (design: Design): Promise<StandingBody> => sta
   const drawn = () => bodies.object.children.filter(({ visible }) => visible) as Mesh[];
   const at = (x: number, z: number) =>
     drawn().find(({ position }) => position.distanceTo(new Vector3(x, 2, z)) < 0.01);
-  return { all, play, drawn, at, object: bodies.object, inPicture: () => bodies.inPicture() };
+  const { object, inPicture, swimmers, drops } = bodies;
+  return { all, play, drawn, at, object, inPicture, swimmers, drops };
 }
 const living = (creature: Design, x: number, z: number): Living => ({
   creature,
@@ -150,4 +154,65 @@ test('only the bodies in the picture are there to press on plants', async () => 
   await play();
   expect(inPicture().map(({ object }) => object.position.z)).toEqual([8]);
   expect(inPicture()[0]?.volumes.length).toBeGreaterThan(0);
+});
+
+const friend = (creature: Design, x: number, z: number): Living => ({
+  ...living(creature, x, z),
+  isPlayer: true,
+});
+
+test('a friend in deep water floats and stirs it, and one on the bank does not', async () => {
+  const waterAt = (x: number) => (x > 1 ? 5 : undefined);
+  const { all, play, drawn, swimmers } = drawing(undefined, { waterAt });
+  all.set(1, friend(starter, -2, 9)).set(2, friend(starter, 2, 9));
+  await play();
+  const [bank, water] = [-2, 2].map((x) => drawn().find(({ position }) => position.x === x));
+  expect(bank?.position.y).toBeCloseTo(2);
+  expect(water?.position.y).toBeGreaterThan(3.5);
+  expect(water?.position.y).toBeLessThan(5);
+  expect(swimmers().map(({ id }) => id)).toEqual([2]);
+});
+
+test('fruit too high for a friend drops in front of them, and fruit in reach does not', async () => {
+  const { all, play, drops } = drawing();
+  const eating = (up: number): Living => ({
+    ...friend(starter, 0, 8),
+    mind: { eats: true, food: { x: 0, z: 9, up } },
+  });
+  all
+    .set(1, eating(6))
+    .set(2, eating(0.4))
+    .set(3, friend(starter, 3, 8));
+  await play(30);
+  expect(drops(1)?.x).toBeCloseTo(0);
+  expect(drops(1)?.z).toBeGreaterThan(8);
+  expect(drops(2)).toBeUndefined();
+  expect(drops(3)).toBeUndefined();
+});
+
+test('a friend who made another creature is drawn as that, and told the same again keeps their body', async () => {
+  const { all, play, drawn } = drawing();
+  all.set(1, friend(strider, 0, 8)).set(2, friend(strider, 2, 8));
+  await play();
+  const before = drawn();
+  expect(before).toHaveLength(2);
+  // A new connection brings the same creature as another object.
+  all.set(1, friend(structuredClone(strider), 0, 8));
+  await play(1);
+  expect(drawn()).toEqual(before);
+  all.set(1, friend(ribbon, 0, 8));
+  await play();
+  expect(drawn()).toHaveLength(2);
+  expect(drawn()).toContain(before[1]);
+  expect(drawn()).not.toContain(before[0]);
+});
+
+test('a friend whose creature makes no sense is left out, and the game goes on', async () => {
+  const { all, play, drawn } = drawing();
+  all.set(1, friend({} as Design, 0, 8)).set(2, friend(strider, 2, 8));
+  await play();
+  all.set(1, friend({ version: 1 } as unknown as Design, 0, 8));
+  await play();
+  expect(drawn()).toHaveLength(1);
+  expect(complaints.length).toBeGreaterThan(0);
 });

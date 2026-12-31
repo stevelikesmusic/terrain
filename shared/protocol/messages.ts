@@ -77,6 +77,20 @@ export interface WelcomeMessage extends PlaceInWorld {
   eatSeconds?: number;
   /** What the animals here look like. */
   animals?: Look[];
+  /** The creatures of the other players who are here. */
+  friends?: Friend[];
+}
+
+/** Another player's creature. Nothing else is told about a player: not their name, and not who they are in the saved game. */
+export interface Friend {
+  /** Their number in the world. */
+  id: number;
+  creature: Design;
+}
+
+/** To everyone else, when a player joins or comes back with another creature. It comes before any word of where that is. */
+export interface FriendMessage extends Friend {
+  type: 'friend';
 }
 
 /** One body that several creatures have. */
@@ -112,7 +126,7 @@ export interface WorldMessage {
   tick: number;
   /** The last of this player's steps that the server has dealt with. */
   confirmed: number;
-  players: Seen[];
+  players: SeenPlayer[];
   animals?: SeenAnimal[];
   /** Once anything has changed the pace of this player's creature. */
   slowed?: Slowing;
@@ -125,6 +139,19 @@ export interface WorldMessage {
 /** A creature's number in the world, and where it is. */
 export type Seen = { id: number } & Place;
 
+/** What a player's creature is seen to do. Never how hungry or thirsty it is. */
+export interface Doing {
+  /** It eats or drinks, with its head down. */
+  eats?: boolean;
+  /** The plant that it eats from, and which fruit there, by their numbers. */
+  fruit?: { plant: number; fruit: number };
+  /** It is worn out, and lets its head hang. */
+  droops?: boolean;
+}
+
+/** A player. A device is not told here what its own one does, since it knows more about that. */
+export type SeenPlayer = Seen & Doing;
+
 /** An animal, and what it does with its head. */
 export interface SeenAnimal extends Seen {
   /** It eats, with its head down. */
@@ -133,7 +160,7 @@ export interface SeenAnimal extends Seen {
   watches?: number;
 }
 
-export type ServerMessage = WelcomeMessage | WorldMessage;
+export type ServerMessage = WelcomeMessage | FriendMessage | WorldMessage;
 
 /** Why the server closed a connection, as the number it closes with. */
 export const CLOSED_BECAUSE = {

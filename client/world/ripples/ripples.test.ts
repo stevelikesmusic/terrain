@@ -108,3 +108,15 @@ test('with many swimmers, there are never more rings than the device can draw', 
     );
   expect(ripples.rings.length).toBeLessThanOrEqual(20);
 });
+
+test('when another climbs out of the water, the wake of the one who swims on stays as it was', () => {
+  const wakeOf = (friend: boolean) => {
+    const ripples = new Ripples(200);
+    for (let i = 0; i < 4 / FRAME; i++) {
+      const at = (x: number, id: number) => ({ ...body, id, x, z: i * FRAME * 2.5, speed: 2.5 });
+      ripples.pass(FRAME, [...(friend && i < 3.5 / FRAME ? [at(20, 1)] : []), at(0, 2)]);
+    }
+    return ripples.rings.filter(({ x }) => x === 0).map(({ z, strength }) => ({ z, strength }));
+  };
+  expect(wakeOf(true)).toEqual(wakeOf(false));
+});
