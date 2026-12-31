@@ -43,7 +43,7 @@ export interface Capsules extends ScenePart {
    */
   become?(design: Design): { long: number; high: number; reach: number };
   /** The bodies that are in the picture now, which press on what they touch. Plain shapes have none. */
-  inPicture?(): Toucher[];
+  inPicture?(): (Toucher & { object: Mesh })[];
   /** Those that water carries now, which it answers with rings and a wake. */
   swimmers?(): InWater[];
 }

@@ -17,6 +17,7 @@ import { plantsView } from './world/plants-view.ts';
 import { ripplesView } from './world/ripples/ripples-view.ts';
 import { skyView } from './world/sky-view.ts';
 import { valleyView } from './world/valley-view.ts';
+import { clearWaterView } from './world/water-clear.ts';
 import { depthUnder } from './world/water-light.ts';
 
 const QUALITY = 'quality';
@@ -79,6 +80,10 @@ async function openGame() {
       }),
       creatures,
       ...(animals ? [animals] : []),
+      clearWaterView(valley, () => [
+        ...(creatures.inPicture?.() ?? []),
+        ...(animals?.inPicture() ?? []),
+      ]),
       ripplesView(() => creatures.swimmers?.() ?? []),
     ],
     {
