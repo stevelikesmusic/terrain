@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Body } from './bodies-apart.ts';
-import { isBetween, isShutIn } from './shut-in.ts';
+import { far, isBetween, isShutIn } from './shut-in.ts';
 import type { Pace } from './walk.ts';
 
 const pace: Pace = {
@@ -23,6 +23,11 @@ const arc = (from: number, many: number, far = 1.4): Body[] =>
   });
 const isShut = (players: Body[], wanted = NOWHERE, bodies: Body[] = []) =>
   isShutIn(here, wanted, pace, 2, { players, bodies });
+
+test('how far two places are apart, wherever that is', () => {
+  expect(far({ x: 5, z: 7 }, { x: 2, z: 3 })).toBe(5);
+  expect(far({ x: 2, z: 3 }, { x: 5, z: 7 })).toBe(5);
+});
 
 describe('someone is shut in', () => {
   test('by friends all round, and not by a single one or by none', () => {
