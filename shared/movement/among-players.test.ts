@@ -139,15 +139,20 @@ describe('friends all round a player', () => {
     expect(last(went).passing).toEqual(AT_REST);
   });
 
-  test('are solid again at once for one who stands still clear of them', () => {
+  test('stay open through a short pause, and are solid again for one who really stops clear of them', () => {
     const was = { pushed: 0, through: 1, clear: 0.1 };
-    const { passing } = last(go(TICK, { push: STILL, players: ring(), was }));
-    expect(passing).toEqual({ pushed: 1.5, looked: 0, still: TICK, clear: 0 });
-    // Though one who only taps gets through again as soon as they push.
-    expect(throughFrom(go(0.1, { players: ring(12, 0.8), was: passing }))).toBeGreaterThanOrEqual(
-      0,
-    );
-    expect(last(go(2.1, { push: STILL, players: ring(), was })).passing).toBe(AT_REST);
+    const how = { push: STILL, players: ring(), was };
+    const tapped = last(go(0.36, how)).passing;
+    expect(tapped).toMatchObject({ through: 1, clear: 0.1 });
+    // The next push goes on at the pace they had, and each pause counts anew.
+    const next = last(go(TICK, { players: ring(12, 0.8), was: tapped })).passing;
+    expect(next.through).toBeCloseTo(1 + TICK, 5);
+    expect(last(go(0.36, { ...how, was: next })).passing.through).toBe(next.through);
+
+    const stopped = last(go(0.45, how)).passing;
+    expect(stopped.through).toBeUndefined();
+    expect(stopped).toMatchObject({ pushed: 1.5, looked: 0, clear: 0 });
+    expect(last(go(2.1, how)).passing).toBe(AT_REST);
   });
 
   test('let one who stood still among them go on through when they push again', () => {

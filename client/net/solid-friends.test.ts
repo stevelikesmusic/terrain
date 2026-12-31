@@ -437,6 +437,39 @@ describe.each(links)('over a %s link, a child who', (_, link) => {
   });
 });
 
+/** Any of the four keys, each for a tenth to four tenths of a second. Every seed gives other ones. */
+const anyKeys = (seed: number): Child['push'] => {
+  let state = seed * 7919;
+  const chance = () => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state / 2147483648;
+  };
+  let [until, push] = [0, STILL];
+  return (seconds) => {
+    if (seconds >= until) {
+      until = seconds + 0.1 + chance() * 0.3;
+      const [x, z] = keys['wasd'[Math.floor(chance() * 4)] as string] as [number, number];
+      push = chance() < 0.25 ? STILL : { x, z, run: false };
+    }
+    return push;
+  };
+};
+
+test.each(links)(
+  'over a %s link, a child who presses any keys gets out of a ring of six',
+  (_, link) => {
+    const seconds = Array.from({ length: 20 }, (_, seed) => {
+      const victim = child(at(2, 24), later(anyKeys(seed + 1)));
+      const [frames = []] = playing([victim, ...ringOf(6, 1.1)], link, 16);
+      return outAfter(frames, victim.from, 2);
+    }).sort((a, b) => a - b);
+    // Even with nobody there, some of them take five seconds, since they go to and fro.
+    expect(seconds[9]).toBeLessThan(5);
+    expect(seconds[17]).toBeLessThan(8);
+    expect(seconds[19]).toBeLessThan(15);
+  },
+);
+
 const openPlaces = [at(2, 24), at(2.6, 22.5), at(1.2, 25.5)];
 /** Friends who stand about, with room between them. */
 const roomy = () =>
