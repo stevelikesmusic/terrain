@@ -31,6 +31,8 @@ repository. GitHub has the current state of every pull request, and the
 - **Speed tests**, when the user says that the Mac is free (about 15 minutes, game closed, on power, all sessions quiet): 75 at fixed places, slow frames on High, a herd at
   speed; 76, 78, 82 on Low, and 87; swimming; zoomed out on Low (99); drinking; the builder's drawing while shaping (100);
   the wake and the creature that is drawn twice in the water, on Low (branch `water-answers`).
+- The browser test in which the server crashes and comes back (`e2e/together.spec.ts`) fails now and then on a busy machine: about 1 in 20 with 104, 3 in 40 on main. In the failure looked into, both
+  players came back, but Fern walked out of Moss's 300 px window between two looks. Make it steady in a small pull request of its own, never by running it again.
 - A second round on collisions, which the user wants to hear about before it starts: tails that go through trunks and saplings, and legless creatures that sink into animals on a slow link.
 - On a very poor link (over half a second there and back) a plodder or peeper that stands still can walk through a player for about a second: `server/animals/step-aside.ts` chooses its way
   out from where the player was. Its own fix, with a test, fits that round.
