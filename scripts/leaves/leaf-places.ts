@@ -2,7 +2,9 @@
  * Writes `shared/world/leaf-places.json` from the plant models: for each kind of leafy plant, spots spread over its
  * leaves that are drawn both on High and on Low. Run it again when a model changes: `node scripts/leaves/leaf-places.ts`.
  */
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { drawnLeaves } from './drawn-leaves.ts';
 import type { Point } from './models.ts';
 import { LEAFY, type Leafy } from '../../shared/world/leaf-places.ts';
@@ -63,7 +65,7 @@ function spots(leafy: Leafy): number[] {
 }
 
 const lines = LEAFY.map((leafy) => `  "${leafy}": ${JSON.stringify(spots(leafy))}`);
-writeFileSync(
-  new URL('../../shared/world/leaf-places.json', import.meta.url),
-  `{\n${lines.join(',\n')}\n}\n`,
-);
+const file = fileURLToPath(new URL('../../shared/world/leaf-places.json', import.meta.url));
+writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
+// Laid out as the rest of the code is, so that the check of that passes.
+execFileSync('pnpm', ['exec', 'biome', 'format', '--write', file], { stdio: 'inherit' });

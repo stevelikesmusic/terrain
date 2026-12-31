@@ -13,7 +13,7 @@ import { Going } from './going.ts';
 import { Head } from './head.ts';
 import { bent, jointsOf, type Leg, reach, STRAIGHT, type Under } from './leg.ts';
 import { type Mind, turnTo } from './mind.ts';
-import { damp, mix, smooth, soft, wrap } from './numbers.ts';
+import { damp, mix, Spring, smooth, soft, wrap } from './numbers.ts';
 import { OwnSpace } from './own-space.ts';
 import { at, carried, type Pose, pieceAt, posed, type Rest, restOf, type Turn } from './posing.ts';
 import type { InWater } from '../world/ripples/ripples.ts';
@@ -110,9 +110,9 @@ interface Life {
   /** How high its front was thrown a moment ago, and how fast. */
   thrown: { height: number; speed: number };
   /** How far its head is turned to the leaf it eats, in radians. */
-  aside: number;
+  aside: Spring;
   /** How far into stretching its neck to it, from 0 to 1, and the leaf it last did that for. */
-  stretch: number;
+  stretch: Spring;
   leaf: Point;
 }
 
@@ -285,8 +285,8 @@ export class Stroll {
       effort: 0,
       sunk: 0,
       thrown: { height: 0, speed: 0 },
-      aside: 0,
-      stretch: 0,
+      aside: new Spring(TO_LEAF.eagerly, 1),
+      stretch: new Spring(TO_LEAF.eagerly, 1),
       leaf: { x: 0, y: 0, z: 0 },
     };
   }
@@ -387,7 +387,7 @@ export class Stroll {
       const speed = (height - life.thrown.height) / seconds;
       jolt = (speed - life.thrown.speed) / seconds;
       life.thrown = { height, speed };
-      const pose = back.pose(turnedBy(head.neck, life.aside * TO_LEAF.neck), head.bow);
+      const pose = back.pose(turnedBy(head.neck, life.aside.value * TO_LEAF.neck), head.bow);
       if (feet.rhythm.running > 0)
         life.hips = this.#walking.map(({ hip, piece }) => carried(hip, piece, this.#rest, pose));
       tail.go(seconds, this.#tailRoot(life, pose.turns), moving);
@@ -396,13 +396,9 @@ export class Stroll {
     life.swimming.go(seconds, going.speed, (going.yaw - yaw) / seconds);
     const { eats, droops, watches } = this.#mind;
     if (!eats) this.#eating = undefined;
-    life.stretch = damp(
-      life.stretch,
-      eats && this.#mind.food?.stays ? 1 : 0,
-      TO_LEAF.eagerly,
-      seconds,
-    );
-    life.aside = damp(life.aside, this.#toLeaf(groundAt), TO_LEAF.eagerly, seconds);
+    // Both on springs, so that the neck starts and stops as gently as the head does.
+    life.stretch.go(eats && this.#mind.food?.stays ? 1 : 0, seconds);
+    life.aside.go(this.#toLeaf(groundAt), seconds);
     head.go(seconds, going, moving, jolt, {
       eats: eats ? this.#toEat(life, groundAt) : undefined,
       droops,
@@ -451,8 +447,8 @@ export class Stroll {
     });
     const rest = this.#rest;
     const { bow } = head;
-    const neck = turnedBy(head.neck, life.aside * TO_LEAF.neck);
-    const looks = turnedBy(head.looks, life.aside);
+    const neck = turnedBy(head.neck, life.aside.value * TO_LEAF.neck);
+    const looks = turnedBy(head.looks, life.aside.value);
     const carried = { x: going.x - treads.x, z: going.z - treads.z };
     const ankles = feet?.placed.map(({ spot, lift }, i) =>
       this.#space.place(
@@ -491,8 +487,17 @@ export class Stroll {
     }
     const { eats, food } = this.#mind;
     // It keeps the last one as its neck comes back.
-    if (eats && food?.stays) life.leaf = this.#space.place(food, food.up, groundAt);
-    pose = stretchedTo(pose, rest, life.leaf, life.stretch);
+    if (eats && food?.stays) {
+      const leaf = this.#space.place(food, food.up, groundAt);
+      // From one leaf to the next it goes over, unless the neck is not out yet.
+      const goes = life.stretch.value < 0.05 ? 1 : 1 - Math.exp(-TO_LEAF.eagerly * seconds);
+      life.leaf = {
+        x: mix(life.leaf.x, leaf.x, goes),
+        y: mix(life.leaf.y, leaf.y, goes),
+        z: mix(life.leaf.z, leaf.z, goes),
+      };
+    }
+    pose = stretchedTo(pose, rest, life.leaf, life.stretch.value);
     const water = this.#waterAt(going, groundAt);
     this.#inWater =
       water.afloat > AFLOAT

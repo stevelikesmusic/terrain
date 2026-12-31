@@ -24,8 +24,8 @@ import { Stroll } from './strolling.ts';
 
 const FRAME = 1 / 60;
 const ground = (x: number, z: number) => theValley().groundAt(x, z).height;
-/** A mouth is in the leaves when its tip is this close to one, in metres. */
-const IN = 0.24;
+/** A mouth is in the leaves when its tip is this close to one, in metres. Most are far closer; deep in a plant some are not. */
+const IN = 0.31;
 
 const mouthOf = (design: Design): Mouth => {
   const { ahead, room } = sizeOf(design, tuning.trunks);
@@ -227,16 +227,32 @@ describe('a creature that stops with its nose about at the leaves, a little turn
       if (of !== kind) continue;
       const food = plant(of, at, onBough);
       for (const from of [0, 2, 4]) {
-        const [first] = showing(food, mouth, from);
-        if (!first) continue;
-        // From a step short of where it is first offered to half a metre past, up to 20 degrees off.
-        for (const past of [-0.2, -0.05, 0.1, 0.25, 0.4])
+        const heading = from + Math.PI;
+        const [ahead, aside] = [Math.sin(heading), Math.cos(heading)];
+        // How far short of the middle of the plant its first leaves are on the way there, on both settings and no higher
+        // than the mouth gets.
+        const edge = Math.min(
+          ...food.leaves.map((leaves) => {
+            let furthest = 0;
+            for (const [u, v, w] of leaves) {
+              const [dx, dz] = [u - food.spot.x, w - food.spot.z];
+              const high = v - ground(food.spot.x, food.spot.z);
+              if (high < 0.15 || high > mouth.top || Math.abs(dx * aside - dz * ahead) > 0.1)
+                continue;
+              furthest = Math.max(furthest, -(dx * ahead + dz * aside));
+            }
+            return furthest;
+          }),
+        );
+        // With the nose from 30 cm short of them to half a metre in, up to 20 degrees off.
+        for (const past of [-0.3, -0.1, 0.1, 0.3, 0.5])
           for (const turn of [-0.35, -0.15, 0.15, 0.35]) {
             stops++;
+            const back = edge + mouth.ahead - past;
             const place = {
-              x: first.x + Math.sin(first.heading) * past,
-              z: first.z + Math.cos(first.heading) * past,
-              heading: first.heading + turn,
+              x: food.spot.x - ahead * back,
+              z: food.spot.z - aside * back,
+              heading: heading + turn,
             };
             if (browseInReach(of, place, mouth, (one) => one === at) === at) meals++;
           }
