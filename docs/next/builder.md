@@ -1,4 +1,4 @@
-# Next task for `builder`: hatching, and growing up in the valley
+# Next task for `builder`: running and eyes, then hatching and growing up in the valley
 
 You make the creatures of Terrain. How a creature looks at each age is done in
 [100](https://github.com/stevelikesmusic/terrain/pull/100). Your handoff is in its comments: read it first.
@@ -8,6 +8,36 @@ You make the creatures of Terrain. How a creature looks at each age is done in
 goodbye, the nest and the next generation come after it.
 
 Work in your worktree `~/dev/terrain-own-walk`, on a new branch from `origin/main` for each pull request.
+
+## First: what the user found (December 31, 2026)
+Two pull requests before hatching, since the user is playing with these now.
+
+**1. Running, and animals nobody finds (small)**
+- **Hopping**: "The hopping never happens even with a giant tail." The cause: `hop` asks for a thigh thicker than 0.2 of the leg, and the builder keeps
+  legs at most 140 mm wide. Two legs made 300 mm longer than the first creature's have 0.19, so they never hop, whatever the tail. What counts must be what
+  a child sees: two legs and a long tail hop, with every length and thickness of leg that the builder makes. Look at `LONG_TAIL` as well: 1.7 times
+  the legs is a lot when they are long.
+- **Galloping**: "On four legs, we should have a gallop with more leg lengths. The legs have to be quite long to get the gallop motion." The first
+  creature trots, and it now takes legs about twice as long. It should gallop from legs about a quarter longer, or a back a little longer. The first creature
+  itself and shorter ones keep the trot.
+- **Animals**: "The grazers looks good. I can't find the other animals at all." The plodders live 166 m from the start, and the peepers hide in the
+  forest. Move the homes of both so that a new player meets every kind within a minute's walk and sees the plodders from the meadow, without changing how many
+  there are. They still need fitting ground, and room for `builder-2`'s food plants.
+- Test with bodies made by the builder's own functions (`client/builder/shaping.ts`), as a child would make them.
+
+**2. Eyes that are alive**
+- "The eyes need to be as expressive as they were in the demo." The demo is `client/look-creature/` (`motion.ts`, `skin.ts`, `body.ts`): lids that blink,
+  a look that wanders and rests on things, wide and narrow eyes, a shine. Bring that to every creature and animal in the valley and in the creature
+  builder, for every style and size of eye, at a cost that Low can carry.
+- The eyes show how a creature feels, from what the game knows already: curious, calm, alarmed, eating or drinking content, thirsty and worn out, never
+  frightening.
+- **Each age has its own eyes.** "We need to do more for the old version. Maybe something with the eyes. I want the eyes to reflect the older age as well."
+  Babies: large, round and bright. Elders: softer, heavier lids, a slower blink, a warm and wise look, with a few more signs of age that suit
+  every body, such as a paler brow or a slower, lower bearing. Never sick or sad.
+- The babies' looks and sizes are approved: `hatchSize` stays at 0.35.
+- **Show `leader` a short film or pictures early**, with the demo beside it: baby, adult and elder, and two or three feelings.
+
+Then go on with hatching:
 
 ## What to make
 - **The server keeps how long each creature has been played**, saved with the game. Time stands still while the player is away. `ageAt` in
