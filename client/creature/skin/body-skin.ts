@@ -27,7 +27,7 @@ export const tonesOf = (flank: Paint, belly: Paint): Tones => ({
 
 /** The color this far round a body, from the back (0) to the belly (1). */
 export function toneAt({ back, flank, belly }: Tones, round: number): Paint {
-  if (round < 0.5) return blend(back, flank, smoothly(round / 0.42));
+  if (round < 0.5) return blend(back, flank, smoothly((round - 0.06) / 0.4));
   return blend(flank, belly, smoothly((round - 0.52) / 0.27));
 }
 

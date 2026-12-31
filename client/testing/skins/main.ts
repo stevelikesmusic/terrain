@@ -16,7 +16,7 @@ import {
   PlaneGeometry,
 } from 'three/webgpu';
 import { type AgeName, asItIsAt } from '../../builder/ages.ts';
-import { SKINS, wear } from '../../builder/skins.ts';
+import { SKINS, wear } from './skins.ts';
 import { BodyView } from '../../creature/body-view.ts';
 import { boundsOf } from '../../creature/bounds.ts';
 import type { Detail } from '../../creature/fineness.ts';

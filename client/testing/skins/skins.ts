@@ -1,6 +1,6 @@
 import type { Color, Design } from '@terrain/shared/design/format.ts';
 
-/** Ready-made skins, to put on with one press. The first is the one that the first creature wears. */
+/** Very different skins, to look at. The first is the one that the first creature wears. They aren't in the game. */
 export const SKINS = {
   Sunset: {
     ...{ base: '#f2953a', belly: '#ffe6bd', accent: '#b23a48' },
@@ -30,8 +30,3 @@ export const SKINS = {
 
 /** Only its colors and its pattern change. What covers it stays, since that decides how warm and heavy it is. */
 export const wear = (design: Design, skin: Color): Design => ({ ...design, color: { ...skin } });
-
-export const withoutPattern = (design: Design): Design => ({
-  ...design,
-  color: { ...design.color, pattern: 'plain' },
-});

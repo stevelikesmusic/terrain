@@ -224,6 +224,24 @@ test('a new color is for the whole body, with a paler belly', () => {
   expect(brightness(color.belly)).toBeGreaterThan(brightness(color.base));
 });
 
+test('a new color keeps the pattern, which can still be seen on it', () => {
+  const brightness = (hex: string) =>
+    [1, 3, 5].reduce((sum, at) => sum + Number.parseInt(hex.slice(at, at + 2), 16), 0);
+  expect(starter.color.pattern).toBe('spots');
+  for (const base of [
+    starter.color.accent,
+    '#e8604c',
+    '#3f7fd6',
+    '#f7cf46',
+    '#8b929c',
+    '#101014',
+  ]) {
+    const { color } = paint(starter, base);
+    expect(color.pattern).toBe('spots');
+    expect(Math.abs(brightness(color.accent) - brightness(base))).toBeGreaterThan(60);
+  }
+});
+
 test('whatever a player does, in any order, the creature can always be saved and opened again', async () => {
   const by = fc.integer({ min: -3000, max: 3000 });
   const which = fc.nat({ max: 3 });
