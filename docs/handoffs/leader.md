@@ -29,7 +29,8 @@ repository. GitHub has the current state of every pull request, and the
 
 ## Owed
 - **Speed tests**, when the user says that the Mac is free (about 15 minutes, game closed, on power, all sessions quiet): 75 at fixed places, slow frames on High, a herd at
-  speed; 76, 78, 82 on Low, and 87; swimming; zoomed out on Low (99); drinking; the builder's drawing while shaping (100).
+  speed; 76, 78, 82 on Low, and 87; swimming; zoomed out on Low (99); drinking; the builder's drawing while shaping (100);
+  the wake and the creature that is drawn twice in the water, on Low (branch `water-answers`).
 - A second round on collisions, which the user wants to hear about before it starts: tails that go through trunks and saplings, and legless creatures that sink into animals on a slow link.
 - On a very poor link (over half a second there and back) a plodder or peeper that stands still can walk through a player for about a second: `server/animals/step-aside.ts` chooses its way
   out from where the player was. Its own fix, with a test, fits that round.
