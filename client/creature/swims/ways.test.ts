@@ -81,6 +81,18 @@ describe.each<[string, Design]>([
     expect(Math.max(...leg.map(({ out }) => out))).toBeGreaterThan(longest * 0.2);
   });
 
+  test('with front feet that reach far ahead near the surface, and small strokes of the rear ones', () => {
+    const [front, rear] = [legOf(seen, 'front'), legOf(seen, 'rear')];
+    const longest = Math.max(...front.map(long));
+    const reaches = front.reduce((most, leg) => (leg.ahead > most.ahead ? leg : most));
+    expect(reaches.ahead).toBeGreaterThan(longest * 0.8);
+    expect(reaches.up).toBeGreaterThan(-longest * 0.4);
+    const sweeps = (leg: SeenLeg[]) => range(leg.map(({ ahead }) => ahead));
+    expect(sweeps(rear)).toBeLessThan(sweeps(front) * 0.65);
+    // Never stretched out behind, as at the end of a stride.
+    for (const { ahead } of rear) expect(ahead).toBeGreaterThan(-longest * 0.45);
+  });
+
   test('with its nose up and its rump low', () => {
     for (const { back } of seen) {
       const [rump, chest] = [back[0], back[4]] as [SeenBody['head'], SeenBody['head']];
@@ -122,7 +134,8 @@ describe.each<[string, Design]>([
 });
 
 test('a wide body on short legs rows, with its feet far out to the sides', () => {
-  const leg = legOf(swims(turtle), 'front');
+  const seen = swims(turtle);
+  const leg = legOf(seen, 'front');
   const longest = Math.max(...leg.map(long));
   for (const { out, up } of leg) {
     expect(out).toBeGreaterThan(longest * 0.35);
@@ -135,6 +148,28 @@ test('a wide body on short legs rows, with its feet far out to the sides', () =>
     return ups.reduce((sum, up) => sum + up, 0) / ups.length;
   };
   expect(height(1)).toBeGreaterThan(height(-1) + longest * 0.05);
+});
+
+test('a rower pulls with the left and right leg of a pair at once, and with the pairs one after another', () => {
+  const seen = swims(turtle);
+  const [left, right, rear] = [
+    legOf(seen, 'front', 'left'),
+    legOf(seen, 'front', 'right'),
+    legOf(seen, 'rear', 'left'),
+  ];
+  const apart = (other: SeenLeg[]) =>
+    Math.max(...left.map(({ ahead }, i) => Math.abs(ahead - (other[i] as SeenLeg).ahead)));
+  expect(apart(right)).toBeLessThan(0.02);
+  expect(apart(rear)).toBeGreaterThan(0.1);
+});
+
+test('a body with a long tail lies in the water, with little more than its head and upper back dry', () => {
+  // The river is at 0.
+  for (const { back, tail, head } of swims(crocodile)) {
+    for (const joint of back.slice(0, 5)) expect(joint.y).toBeLessThan(0);
+    for (const joint of tail) expect(joint.y).toBeLessThan(0.02);
+    expect(head.y).toBeGreaterThan(0);
+  }
 });
 
 describe.each<[string, Design]>([
