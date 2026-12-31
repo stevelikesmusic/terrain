@@ -21,6 +21,8 @@ repository. GitHub has the current state of every pull request, and the
   prints it, on port 3000. Without the build, 3000 shows an old version.
 - **[107](https://github.com/stevelikesmusic/terrain/pull/107), eating grass and leaves**, is with `reviewer`. `leader` has read the server and saved-games part at de5dca8. Asked of `builder-2`: the Mutation check, a leaf or
   grass on the button, and the head up to the leaves if that is a small change.
+  Next for `builder-2`, on its own: hardly any body reaches a tree (none of the reviewer's 22). Some trees get lower branches, in the model and the rule together. Goal: the first creature reaches none, a clearly tall
+  one about a third, the tallest allowed more than half.
 - **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**, is merged. The user is asked in the hub about the surge and the tall dog paddle. `builder` is on the water that
   answers, legs that show first, then six and eight legs on land.
 - [102](https://github.com/stevelikesmusic/terrain/pull/102), hopping and galloping: the user tried it and said "All good".
