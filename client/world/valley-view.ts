@@ -91,6 +91,8 @@ export function valleyView(
     vertexColors: true,
     roughness: 0.65,
     transparent: true,
+    // What is seen through it is drawn after it.
+    depthWrite: false,
   });
   surfaces.opacityNode = attribute('opacity', 'float');
   const fromBelow = underside(calm);

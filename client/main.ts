@@ -15,8 +15,11 @@ import { openView } from './view/view.ts';
 import { startWalking } from './walk.ts';
 import { foodView } from './world/food/food-view.ts';
 import { plantsView } from './world/plants-view.ts';
+import { ripplesView } from './world/ripples/ripples-view.ts';
+import { sprayView } from './world/ripples/spray-view.ts';
 import { skyView } from './world/sky-view.ts';
 import { valleyView } from './world/valley-view.ts';
+import { clearWaterView } from './world/water-clear.ts';
 import { depthUnder } from './world/water-light.ts';
 
 const QUALITY = 'quality';
@@ -68,6 +71,7 @@ async function openGame() {
     animals,
     (x, z) => valley.waterAt(x, z)?.level,
   );
+  const swimmers = () => creatures.swimmers?.() ?? [];
   const { drawnWith } = await openView(
     settings,
     [
@@ -80,6 +84,12 @@ async function openGame() {
       foodView(valley, walking.fruitLeft, walking.fallen),
       creatures,
       ...(animals ? [animals] : []),
+      clearWaterView(valley, () => [
+        ...(creatures.inPicture?.() ?? []),
+        ...(animals?.inPicture() ?? []),
+      ]),
+      ripplesView(swimmers, { calm }),
+      sprayView(swimmers),
     ],
     {
       beforeFrame: walking.beforeFrame,
