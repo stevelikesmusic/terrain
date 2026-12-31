@@ -1,0 +1,166 @@
+import type { Design } from '@terrain/shared/design/format.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
+import { sizeOf } from '@terrain/shared/movement/body-size.ts';
+import { browseInReach, type Mouth } from '@terrain/shared/movement/browse-in-reach.ts';
+import { mouthAhead } from '@terrain/shared/movement/mouth-ahead.ts';
+import { mouthTop } from '@terrain/shared/movement/mouth-top.ts';
+import type { Place } from '@terrain/shared/movement/walk.ts';
+import { strider } from '@terrain/shared/testing/examples.ts';
+import { loadTuning } from '@terrain/shared/tuning/tuning.ts';
+import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
+import { boughOf, boughs } from '@terrain/shared/world/boughs.ts';
+import { browseSpot } from '@terrain/shared/world/browse.ts';
+import { plantsOf } from '@terrain/shared/world/plants.ts';
+import { saplingsOf } from '@terrain/shared/world/saplings.ts';
+import { theValley } from '@terrain/shared/world/valley.ts';
+import { describe, expect, test } from 'vitest';
+import { leavesAt } from '../needs/browse.ts';
+import { drawnLeaves } from '../testing/drawn-leaves.ts';
+import { different, eightLegs, tall } from '../testing/moving/different.ts';
+import type { Point } from '../testing/models.ts';
+import { atAge } from './at-age.ts';
+import { quickStanding } from './standing.ts';
+import { Stroll } from './strolling.ts';
+
+const tuning = loadTuning(tuningFile);
+const FRAME = 1 / 60;
+/** A mouth is in the leaves when its tip is this close to one, in metres. */
+const IN = 0.2;
+
+const mouthOf = (design: Design): Mouth => {
+  const { ahead, room } = sizeOf(design, tuning.trunks);
+  return {
+    metres: ahead + room + tuning.eating.reachMetres,
+    top: mouthTop(design),
+    ahead: mouthAhead(design),
+  };
+};
+
+/** One plant to eat from: where it is, and its drawn leaves, out in the valley. */
+function plant(of: 'tree' | 'sapling' | 'shrub' | 'fern', at: number, onBough = false) {
+  const spot = onBough ? boughOf(at) : browseSpot(of, at);
+  if (!spot) throw new Error('No such plant');
+  const valley = theValley();
+  const grown =
+    of === 'sapling' ? saplingsOf(valley)[at] : of === 'tree' || of === 'shrub' || of === 'fern' ? plantsOf(valley, of)[at] : undefined;
+  if (!grown) throw new Error('No such plant');
+  const bough = onBough ? boughs().find((one) => one.at === at) : undefined;
+  const turn = bough ? Math.atan2(-bough.way.z, bough.way.x) : grown.turn * 2 * Math.PI;
+  const size = bough ? 1 : grown.size;
+  const lift = bough?.low ?? 0;
+  const leafy = bough
+    ? ('bough' as const)
+    : of === 'tree' || of === 'sapling'
+      ? (`${of}${grown.shape}` as 'tree0')
+      : of;
+  const leaves = (['high', 'low'] as const).map((quality) =>
+    drawnLeaves(leafy, quality).map(
+      ([x, y, z]): Point => [
+        spot.x + (x * Math.cos(turn) + z * Math.sin(turn)) * size,
+        lift + y * size,
+        spot.z + (z * Math.cos(turn) - x * Math.sin(turn)) * size,
+      ],
+    ),
+  );
+  return { of, at, spot, leaves };
+}
+
+/** Saplings of each shape, low plants and a low branch: some of the first of each in the valley. */
+const PLANTS = [
+  ...[0, 1].flatMap((shape) =>
+    saplingsOf(theValley())
+      .map((sapling, at) => ({ sapling, at }))
+      .filter(({ sapling }) => sapling.shape === shape && sapling.size < 0.34)
+      .slice(0, 2)
+      .map(({ at }) => ['sapling', at] as const),
+  ),
+  ['shrub', 0] as const,
+  ['shrub', 1] as const,
+  ['fern', 0] as const,
+  ...boughs()
+    .filter(({ low }) => low < 1.35)
+    .slice(0, 2)
+    .map(({ at }) => ['tree', at, true] as const),
+];
+
+/** The places on a straight way to the plant at which the button shows, from the first. */
+function showing({ of, at, spot }: ReturnType<typeof plant>, mouth: Mouth, from: number) {
+  const places: Place[] = [];
+  for (let away = 8; away > 0; away -= 0.05) {
+    const heading = from + Math.PI;
+    const place = { x: spot.x + Math.sin(from) * away, z: spot.z + Math.cos(from) * away, heading };
+    if (browseInReach(of, place, mouth, (one) => one === at) === at) places.push(place);
+  }
+  return places;
+}
+
+/** How far the mouth is from the leaves, on the setting where that is further, and how the neck is held. */
+function eating(design: Design, food: ReturnType<typeof plant>, place: Place, mouth: Mouth) {
+  const stroll = new Stroll(quickStanding(design), { random: () => 0.5, calm: true });
+  const mind = { eats: true, food: leavesAt({ of: food.of, at: food.at }, place, mouth) };
+  for (let i = 0; i < 4 / FRAME; i++) stroll.go(FRAME, place, () => ({ height: 0 }), mind);
+  const head = stroll.volumes.find(({ of }) => of === 'head');
+  const neck = stroll.volumes.filter(({ of }) => of === 'trunk').at(-1);
+  if (!head || !neck) throw new Error('It has no head');
+  const [sin, cos] = [Math.sin(place.heading), Math.cos(place.heading)];
+  const { x, y, z } = head.to;
+  const nose = [place.x + x * cos + z * sin, y, place.z - x * sin + z * cos] as const;
+  const away = food.leaves.map((leaves) =>
+    Math.min(...leaves.map(([u, v, w]) => Math.hypot(u - nose[0], v - nose[1], w - nose[2]))),
+  );
+  return { away: Math.max(...away), neck: neck.to.z };
+}
+
+const baby = (design: Design) =>
+  atAge(design, { stage: 'baby', isProtected: true, size: 0.4, pace: 1, isOver: false });
+
+describe.each([
+  ['the first creature', starter],
+  ['the tall one', tall],
+  ['Strider', strider],
+  ['one on two legs', different[14] as Design],
+  ['one on eight legs', eightLegs],
+  ['one without legs', different[5] as Design],
+  ['a baby Strider', baby(strider)],
+])('%s', (_, design) => {
+  const mouth = mouthOf(design);
+  const resting = new Stroll(quickStanding(design), { random: () => 0.5, calm: true });
+  resting.go(FRAME, { x: 0, z: 0, heading: 0 }, () => ({ height: 0 }));
+  const restNeck = resting.volumes.filter(({ of }) => of === 'trunk').at(-1)?.to.z as number;
+
+  test('has its mouth in the leaves wherever the button lets it eat', () => {
+    let meals = 0;
+    for (const [of, at, onBough] of PLANTS) {
+      const food = plant(of, at, onBough);
+      const places = showing(food, mouth, 1);
+      // Where the button first shows, a little further on, and where it last does.
+      for (const place of [places[0], places[6], places.at(-1)]) {
+        if (!place) continue;
+        meals++;
+        const { away, neck } = eating(design, food, place, mouth);
+        expect(away, `${of} ${at}`).toBeLessThan(IN);
+        // The neck reaches forward as well as up, and never back over the body.
+        expect(neck, `${of} ${at}`).toBeGreaterThan(restNeck - 0.2);
+      }
+    }
+    expect(meals).toBeGreaterThan(0);
+  });
+});
+
+describe('the button', () => {
+  test.each([
+    ['the first creature', starter],
+    ['the tall one', tall],
+    ['Strider', strider],
+  ])('is easy to get for %s: it shows over a good stretch of the way to a plant it reaches', (_, design) => {
+    const mouth = mouthOf(design);
+    for (const [of, at, onBough] of PLANTS) {
+      const food = plant(of, at, onBough);
+      if ((onBough ? boughOf(at) : food.spot)!.low > mouth.top) continue;
+      for (const from of [0, 2, 4]) {
+        // Half a metre of walking, whichever side it comes from.
+        expect(showing(food, mouth, from).length, `${of} ${at} from ${from}`).toBeGreaterThan(9);
+      }
+    }
+  });
+});
