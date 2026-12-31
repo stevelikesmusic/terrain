@@ -1,3 +1,4 @@
+import type { Age } from '@terrain/shared/biology/age.ts';
 import { paceOf } from '@terrain/shared/biology/pace.ts';
 import { swimmingOf } from '@terrain/shared/biology/swimming.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
@@ -5,8 +6,10 @@ import type { Volume } from '@terrain/shared/movement/trunk.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { Vector3 } from 'three/webgpu';
+import { atAge } from '../creature/at-age.ts';
 import { floorOf, type WaterAt } from '../creature/floor.ts';
 import { quickStanding } from '../creature/standing.ts';
+import { standingAtAge } from '../creature/standing-at-age.ts';
 import { type GroundAt, Stroll } from '../creature/strolling.ts';
 
 /** A foot, in the world. */
@@ -41,16 +44,22 @@ export function onTheMove(
     groundAt = () => ({ height: 0 }),
     waterAt,
     from = { x: 0, z: 0, heading: 0 },
-  }: { frame?: number; groundAt?: GroundAt; waterAt?: WaterAt; from?: Place } = {},
+    age,
+  }: { frame?: number; groundAt?: GroundAt; waterAt?: WaterAt; from?: Place; age?: Age } = {},
 ) {
-  const standing = quickStanding(design);
+  const standing = age ? standingAtAge(design, age) : quickStanding(design);
   const stroll = new Stroll(standing, { random: () => 0.8 });
   // The ground in most tests is not that of the valley, so they do without its water too.
+  const grown = paceOf(design, tuning);
+  const swims = swimmingOf(design, tuning);
+  const share = age?.pace ?? 1;
   const pace = {
-    ...paceOf(design, tuning),
-    ...(waterAt && { swimming: swimmingOf(design, tuning) }),
+    ...grown,
+    walkMetresPerSecond: grown.walkMetresPerSecond * share,
+    runMetresPerSecond: grown.runMetresPerSecond * share,
+    ...(waterAt && { swimming: { ...swims, metresPerSecond: swims.metresPerSecond * share } }),
   };
-  const floor = floorOf(design, groundAt, waterAt);
+  const floor = floorOf(age ? atAge(design, age) : design, groundAt, waterAt);
   let place = from;
   const ends = standing.legs.map(({ hip }) => hip.z);
   const endOf = (z: number) => {
