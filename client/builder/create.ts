@@ -10,6 +10,7 @@ import type { CreatureAnswer } from '@terrain/shared/protocol/messages.ts';
 import { PerspectiveCamera } from 'three/webgpu';
 import { atEase } from '../creature/at-ease.ts';
 import { BodyView } from '../creature/body-view.ts';
+import { onWheelOrTrackpad, pinchOf, ZOOM_STEP, zoomKey } from '../input/zoom-input.ts';
 import { forget as forgetKept, recall, remember } from '../memory.ts';
 import { openAgainButton, tell } from '../ui/message.ts';
 import { frameRatePanel } from '../view/frame-rate-panel.ts';
@@ -78,12 +79,6 @@ const ARROWS: Record<string, { right: number; down: number }> = {
   ArrowUp: { right: 0, down: -KEY_PIXELS },
 };
 
-/** How much closer one press of a button or a key looks. */
-const ZOOM_STEP = 1.4;
-/** How much closer each pixel of a mouse wheel looks. Pinching on a trackpad reports far fewer of them. */
-const ZOOM_PER_PIXEL = { wheel: 0.002, pinch: 0.01 };
-/** Pixels in a line and in a page, for a wheel that counts those. */
-const WHEEL_UNITS = [1, 16, 400];
 /** A pull this short was the start of a pinch, whose second finger came a little later. */
 const NO_PULL_PIXELS = 12;
 
@@ -376,9 +371,9 @@ stageElement.addEventListener(
       hovering = pointerType === 'mouse' ? { x, y } : undefined;
       return;
     }
-    const before = pinchOf();
+    const before = pinchNow();
     fingers.set(pointerId, { x, y });
-    const after = pinchOf();
+    const after = pinchNow();
     if (before && after) {
       const moved = { x: after.x - before.x, y: after.y - before.y };
       zoom(after.apart / before.apart, before, { moved, isSoft: false });
@@ -397,12 +392,10 @@ stageElement.addEventListener('pointerleave', () => {
 });
 stageElement.addEventListener('contextmenu', (event) => event.preventDefault());
 
-/** The point between the first two fingers, and how far apart they are. */
-function pinchOf() {
+/** The first two fingers, if there are as many. */
+function pinchNow() {
   const [one, two] = [...fingers.values()];
-  if (!one || !two) return undefined;
-  const apart = Math.max(20, Math.hypot(one.x - two.x, one.y - two.y));
-  return { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2, apart };
+  return one && two && pinchOf(one, two);
 }
 
 /** Puts the creature back as it was before the pull that is going on. */
@@ -443,46 +436,15 @@ const ZOOMS: Record<string, () => void> = {
     showZoom();
   },
 };
-const ZOOM_KEYS: Record<string, string> = {
-  '+': 'in',
-  '=': 'in',
-  '-': 'out',
-  _: 'out',
-  '0': 'whole',
-};
 zoomTools.addEventListener('click', ({ target }) => {
   closePanels();
   ZOOMS[(target as Element).closest('button')?.dataset.zoom ?? '']?.();
 });
 
-// On the whole window, since the browser would otherwise zoom the page when someone pinches over a button.
-addEventListener(
-  'wheel',
-  (event) => {
-    event.preventDefault();
-    const { deltaY, deltaMode, ctrlKey, clientX: x, clientY: y } = event;
-    // Browsers report pinching on a trackpad as a wheel with the control key.
-    const each = ctrlKey && deltaMode === 0 && Math.abs(deltaY) < 50 ? 'pinch' : 'wheel';
-    const pixels = deltaY * (WHEEL_UNITS[deltaMode] ?? 1);
-    zoom(Math.exp(-pixels * ZOOM_PER_PIXEL[each]), { x, y }, { isSoft: false });
-  },
-  { passive: false },
+onWheelOrTrackpad(
+  (by, at) => zoom(by, at, { isSoft: false }),
+  () => fingers.size > 0,
 );
-
-// Safari has events of its own for pinching. With fingers on the screen, those are counted already.
-let pinchedTo = 1;
-for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
-  addEventListener(
-    type,
-    (event) => {
-      event.preventDefault();
-      const { scale, clientX: x, clientY: y } = event as MouseEvent & { scale: number };
-      if (type === 'gesturechange' && fingers.size === 0)
-        zoom(scale / pinchedTo, { x, y }, { isSoft: false });
-      pinchedTo = type === 'gesturechange' ? scale : 1;
-    },
-    { passive: false },
-  );
 
 function pullBy(right: number, down: number) {
   if (!pulling) return;
@@ -501,8 +463,7 @@ addEventListener('keydown', (event) => {
     return;
   }
   if (event.key === 'Escape') closePanels();
-  const looks = ZOOM_KEYS[event.key];
-  // With the control key, these make the page itself larger, which some people need.
+  const looks = zoomKey(event) ?? (event.key === '0' ? 'whole' : undefined);
   if (looks && !event.ctrlKey && !event.metaKey) ZOOMS[looks]?.();
   const arrow = ARROWS[event.key];
   if (!arrow || fingers.size > 0) return;
