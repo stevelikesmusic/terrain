@@ -5,9 +5,9 @@ import {
   dFdx,
   dFdy,
   dot,
-  faceDirection,
   float,
   fwidth,
+  length,
   max,
   mix,
   normalView,
@@ -15,11 +15,9 @@ import {
   positionView,
   pow,
   select,
-  sign,
   smoothstep,
   texture,
   varying,
-  vec2,
   vec3,
 } from 'three/tsl';
 import {
@@ -41,6 +39,8 @@ import { patternPicture } from './pattern-picture.ts';
 const PATTERN_POINTS = 256;
 /** From how far inside a spot, a stripe or a band on it is painted, where the pattern shows in full. */
 const FROM = { spots: 0.36, stripes: 0.56, bands: 0.56 };
+/** Scales stand out no further than this, as a slope. */
+const STEEPEST = 1.2;
 /** Nothing is this far inside, so there the pattern is gone. */
 const GONE = 1.08;
 
@@ -139,10 +139,14 @@ export function wearSkin(material: MeshStandardNodeMaterial): void {
  */
 function raised(slope: Node<'vec3'>, place: Node<'vec3'>) {
   const [right, down] = [dFdx(positionView), dFdy(positionView)];
-  const facing = normalize(normalView);
-  const rises = vec2(dot(slope, dFdx(place)), dot(slope, dFdy(place))).negate();
-  const [across, along] = [cross(down, facing), cross(facing, right)];
-  const turned = dot(right, across).mul(faceDirection);
-  const gradient = across.mul(rises.x).add(along.mul(rises.y)).mul(sign(turned));
-  return normalize(facing.mul(max(abs(turned), 1e-12)).sub(gradient));
+  // How the surface itself lies. The way it takes the light is another where a leg melts into the body, and of no use.
+  const flat = normalize(cross(right, down));
+  const [across, along] = [cross(down, flat), cross(flat, right)];
+  const rises = across
+    .mul(dot(slope, dFdx(place)))
+    .add(along.mul(dot(slope, dFdy(place))))
+    .div(dot(right, across));
+  // Skin that is squeezed together in a fold would get endlessly steep scales.
+  const steep = max(length(rises).div(STEEPEST), 1);
+  return normalize(normalize(normalView).add(rises.div(steep)));
 }

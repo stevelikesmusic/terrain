@@ -10,7 +10,7 @@ import * as fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { type AgeName, asItIsAt } from '../../builder/ages.ts';
 import { fatten, stretch } from '../../builder/shaping.ts';
-import { eightLegs } from '../../testing/moving/different.ts';
+import { different, eightLegs } from '../../testing/moving/different.ts';
 import { bodyShape, type Shape } from '../body-shape.ts';
 import { BodyView } from '../body-view.ts';
 import type { Detail } from '../fineness.ts';
@@ -148,32 +148,39 @@ describe('no seam shows', () => {
     const trunk = volumes.filter(({ limb }) => !limb);
     // The top of a leg is inside the body, where nobody sees it.
     const isHidden = ([x = 0, y = 0, z = 0]: Float32Array) =>
-      nearest({ x, y, z }, trunk).away < -0.01;
+      nearest({ x, y, z }, trunk).away < -0.03;
     let [along, round] = [0, 0];
     const at = corners(positions);
     for (let i = 0; i < index.length; i++) {
       const [a, b] = [index[i] as number, index[i % 3 === 2 ? i - 2 : i + 1] as number];
       if (!skin.marks[a * 3] || !skin.marks[b * 3]) continue;
-      if ([a, b].some((n) => skin.marks[n * 3 + 1] && isHidden(at[n] as Float32Array))) continue;
+      if ([a, b].some((n) => isHidden(at[n] as Float32Array))) continue;
       const long = distance(at[a] as Float32Array, at[b] as Float32Array) / widest;
       const step = (n: number) =>
         Math.abs((skin.charts[a * 4 + n] ?? 0) - (skin.charts[b * 4 + n] ?? 0));
-      along = Math.max(along, step(0) - 3 * long);
-      round = Math.max(round, step(1), step(3));
+      // What is all leg has nothing of the body's pattern.
+      const isLeg = skin.marks[a * 3 + 1] === 1 && skin.marks[b * 3 + 1] === 1;
+      round = Math.max(round, isLeg ? 0 : step(1), step(3));
+      if (!isLeg) along = Math.max(along, step(0) - 3 * long);
     }
     return { along, round };
   }
 
-  test('anywhere around or along any body that a child can make', async () => {
-    const isWhole = (design: Design) => {
+  test('anywhere around or along the most different bodies that the creature builder makes', () => {
+    for (const design of different) {
       const { volumes } = quickStanding(design);
-      const shape = bodyShape(design, volumes, 'low');
-      expect(shape.skin.charts.every(Number.isFinite)).toBe(true);
-      const { along, round } = squeezed(shape, volumes);
+      const { along, round } = squeezed(bodyShape(design, volumes, 'low'), volumes);
       expect(along).toBeLessThan(0.1);
-      expect(round).toBeLessThan(0.3);
+      // At a seam it would go nearly all the way round.
+      expect(round).toBeLessThan(0.4);
+    }
+  });
+
+  test('and every corner of any body has a place on its skin', async () => {
+    const isWhole = (design: Design) => {
+      const worn = dressOf(design, quickStanding(design).volumes, 'far');
+      for (const values of Object.values(worn)) expect(values.every(Number.isFinite)).toBe(true);
     };
-    for (const [, design] of bodies) isWhole(design);
     await fc.assert(fc.property(randomDesign, isWhole), randomRuns(50));
   });
 

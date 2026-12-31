@@ -55,7 +55,9 @@ export function drawLeg(
   const lastNear = fine.cap + steps;
   const reach = thigh.fromRadius * 0.9;
   const all = capped(rings, fine.cap);
-  const beside = all.slice(0, lastNear + 1).map((ring) => piecesBy(ring, trunk, reach));
+  // The big head of a baby can be nearer than its shoulder, and no leg grows out of a head.
+  const back = trunk.filter(({ of }) => of !== 'head');
+  const beside = all.slice(0, lastNear + 1).map((ring) => piecesBy(ring, back, reach));
   const melt = (at: Point, normal: Point, ring: number): Point => {
     const pieces = beside[ring] as Volume[];
     if (pieces.length === 0) return normal;

@@ -122,10 +122,11 @@ export class BodySkin {
     return shows;
   }
 
-  /** The skin nearest to a place, and how far outside the body that place is. */
+  /** The skin nearest to a place, and how far outside the body that place is. The head is left out: no leg grows there. */
   nearest(place: Point): { skin: Skin; away: number } {
     let best = { away: Number.POSITIVE_INFINITY, ring: 0, share: 0 };
-    for (let ring = 0; ring < this.#rings.length - 1; ring++) {
+    const neck = this.#parts.indexOf('head');
+    for (let ring = 0; ring < neck; ring++) {
       const [a, b] = [this.#rings[ring], this.#rings[ring + 1]] as [Ring, Ring];
       const line = minus(b.at, a.at);
       const share = clamp(dot(minus(place, a.at), line) / (dot(line, line) || 1), 0, 1);

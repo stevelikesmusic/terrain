@@ -38,9 +38,10 @@ export function legSkin(rings: Ring[], reach: number, lastNear: number, look: Le
       pattern: (1 - smoothly((share - 0.45) / 0.35)) * (pattern === 'stripes' ? 0.7 : 1),
     };
     const onLeg: [number, number] = [alongs[ring] as number, round];
-    if (ring > lastNear) return { ...own, onLeg, leg: 1 };
+    // One ring more, which is all leg, still knows its place on the body, for what is between the two.
+    if (ring > lastNear + 1) return { ...own, onLeg, leg: 1 };
     const { skin, away } = body.nearest(at);
-    const melts = smoothly(1 - away / reach);
+    const melts = ring > lastNear ? 0 : smoothly(1 - away / reach);
     const { onBody = [0, 0], pattern: there = 0 } = skin;
     return {
       color: blend(own.color, skin.color, melts),
