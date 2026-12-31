@@ -24,6 +24,7 @@ import {
 } from 'three/webgpu';
 import { BodyView } from '../../creature/body-view.ts';
 import { boundsOf } from '../../creature/bounds.ts';
+import { loadGrain } from '../../creature/skin/skin-material.ts';
 import { floorOf } from '../../creature/floor.ts';
 import { standing } from '../../creature/standing.ts';
 import { Stroll } from '../../creature/strolling.ts';
@@ -38,6 +39,7 @@ declare global {
 
 const settings = new URLSearchParams(location.search);
 const TICK = 1 / 60;
+void loadGrain('high');
 /** Seconds, which way, and whether it runs. */
 const AHEAD: typeof COURSE = [
   [2, undefined, false],

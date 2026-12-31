@@ -41,9 +41,9 @@ export const starter: Design = {
   organs: { heart: 50, lungs: 50, gills: 0, brain: 40, stomach: 50, diet: 'omnivore' },
   color: {
     base: '#f2a03d',
-    belly: '#fbe0bd',
-    accent: '#f2a03d',
-    pattern: 'plain',
-    patternSize: 40,
+    belly: '#ffe6bd',
+    accent: '#b23a48',
+    pattern: 'spots',
+    patternSize: 42,
   },
 };

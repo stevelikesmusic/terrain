@@ -5,7 +5,7 @@ import { levelSide, muzzleOf } from './backbone.ts';
 import type { Fineness } from './fineness.ts';
 import { blend } from './paint.ts';
 import { cross, dot, minus, mixPoints, unit } from './point.ts';
-import { capped, type Paint, type Ring, type Surface } from './surface.ts';
+import { capped, type Paint, plain, type Ring, type Surface } from './surface.ts';
 
 const WHITE: Paint = [0.95, 0.95, 0.92];
 const BLACK: Paint = [0.012, 0.012, 0.02];
@@ -91,5 +91,5 @@ function drawSmile(surface: Surface, head: Volume, width: number, base: Paint) {
     return { at, side: cross(up, way), up, radius: radius * 0.045, tall: 1 };
   });
   const dark = blend(base, BLACK, 0.8);
-  surface.tube(capped(rings, 2), 6, { all: dark });
+  surface.tube(capped(rings, 2), 6, plain(dark));
 }

@@ -7,7 +7,8 @@ import type { Ring } from './surface.ts';
 /** What of the one surface from the tail to the nose can be lit up. */
 export type LitPart = 'body' | 'head' | 'tail';
 
-interface Knot {
+/** One of the places that the line through the body goes through, from the tip of the tail to the nose. */
+export interface Knot {
   at: Point;
   radius: number;
   tall: number;
@@ -19,11 +20,16 @@ interface Knot {
 
 const MANY_PIECES = 8;
 
+export interface Backbone {
+  rings: Ring[];
+  parts: LitPart[];
+  knots: Knot[];
+  /** Where each ring is between the knots: 2.5 is halfway from the third to the fourth. */
+  places: number[];
+}
+
 /** Rings from the tip of the tail, over the back, to the front of the head. */
-export function backbone(
-  trunk: Volume[],
-  steps: Fineness['trunk'],
-): { rings: Ring[]; parts: LitPart[] } {
+export function backbone(trunk: Volume[], steps: Fineness['trunk']): Backbone {
   const back = trunk.filter(({ of }) => of === 'trunk');
   const tail = trunk.filter(({ of }) => of === 'tail');
   const head = trunk.find(({ of }) => of === 'head') as Volume;
@@ -76,7 +82,10 @@ export function backbone(
     side = levelSide(way, side);
     return { at, radius, tall, side, up: cross(way, side) };
   });
-  return { rings, parts: line.map(({ part }) => part) };
+  const places = knots.flatMap(({ steps }, i) =>
+    i === knots.length - 1 ? [i] : Array.from({ length: steps }, (_, s) => i + s / steps),
+  );
+  return { rings, parts: line.map(({ part }) => part), knots, places };
 }
 
 /** How much of the line around it decides which way a ring faces, for each metre of its radius. */

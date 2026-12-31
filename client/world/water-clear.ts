@@ -6,6 +6,8 @@ import {
   Mesh,
   MeshStandardNodeMaterial,
 } from 'three/webgpu';
+import { NUMBERS } from '../creature/skin/dress.ts';
+import { wearSkin } from '../creature/skin/skin-material.ts';
 import type { ScenePart } from '../view/view.ts';
 import { depthUnder } from './water-light.ts';
 import water from './water.json' with { type: 'json' };
@@ -28,8 +30,6 @@ export function clearWaterView(
   const level = uniform(0).onObjectUpdate(({ object }) => object?.userData.level ?? 0);
   const deep = level.sub(positionWorld.y);
   const material = new MeshStandardNodeMaterial({
-    vertexColors: true,
-    roughness: 0.62,
     transparent: true,
     depthWrite: false,
     // It lies exactly on the creature itself, and would flicker without a hair's breadth between them. With more, what is
@@ -38,14 +38,15 @@ export function clearWaterView(
     polygonOffsetFactor: 0,
     polygonOffsetUnits: -4,
   });
+  wearSkin(material);
   material.opacityNode = smoothstep(0, goneAtMetres, deep)
     .oneMinus()
     .mul(atSurface)
     .mul(smoothstep(0, 0.01, deep));
 
   const nothing = new BufferGeometry();
-  for (const name of ['position', 'normal', 'color'])
-    nothing.setAttribute(name, new BufferAttribute(new Float32Array(9), 3));
+  for (const [name, each] of Object.entries({ position: 3, normal: 3, ...NUMBERS }))
+    nothing.setAttribute(name, new BufferAttribute(new Float32Array(3 * each), each));
   nothing.setIndex([0, 1, 2]);
   const object = new Group();
   const add = () => {

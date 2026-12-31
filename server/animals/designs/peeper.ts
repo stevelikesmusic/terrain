@@ -27,8 +27,8 @@ export const peeper: Design = {
   color: {
     base: '#c4553d',
     belly: '#ffe3c2',
-    accent: '#ffe3c2',
-    pattern: 'plain',
-    patternSize: 40,
+    accent: '#ffc56b',
+    pattern: 'stripes',
+    patternSize: 30,
   },
 };

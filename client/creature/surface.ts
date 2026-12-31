@@ -1,4 +1,4 @@
-import { add, type Point } from '@terrain/shared/movement/point.ts';
+import { add, clamp, type Point } from '@terrain/shared/movement/point.ts';
 import { cross, unit } from './point.ts';
 
 /** A whole body as one surface, ready to draw at once. Colors are linear, from 0 to 1. */
@@ -8,19 +8,35 @@ export interface Shape {
   colors: Float32Array;
   /** Three corners for each triangle. The same list as long as a surface is drawn on with the same rings. */
   index: number[];
+  skin: {
+    /** Four numbers for each corner: the place on the body, and that on the leg. */
+    charts: Float32Array;
+    /** Three for each corner: how much of the pattern shows, how much it is a leg, and whether it is skin at all. */
+    marks: Float32Array;
+  };
 }
 
 export type Paint = [number, number, number];
-/** One color, or one for each ring. */
-type Plain = { all: Paint } | { rings: readonly Paint[] };
-/** Colors that go from one to another by how far the skin looks up. */
-interface Shaded {
-  /** Which of its colors is for skin that looks up this far, from -1 to 1. */
-  shade: (up: number) => number;
-  /** The colors of each ring. */
-  of: (ring: number) => readonly Paint[];
+/**
+ * A place on the skin of the body or of a leg: how far along it, and how far round from the back (0) to the belly (1).
+ * Both are measured in halves of the way around, so what is painted there keeps its shape on thick and thin parts.
+ */
+export type Chart = [along: number, round: number];
+/** What a corner of the surface looks like. */
+export interface Skin {
+  color: Paint;
+  onBody?: Chart;
+  onLeg?: Chart;
+  /** How much of the pattern shows here, from 0 to 1. Left out where there is no skin, as on an eye. */
+  pattern?: number;
+  /** From 0, where it is the skin of the body, to 1. */
+  leg?: number;
 }
-export type Paints = Plain | Shaded;
+/** What to paint on one corner: of which ring, how far round it from its top (0) to its bottom (1), and where it is. */
+export type SkinAt = (ring: number, round: number, at: Point) => Skin;
+export const plain =
+  (color: Paint): SkinAt =>
+  () => ({ color });
 /** One slice through a piece: a circle, or an oval when it is not as tall as it is wide. */
 export interface Ring {
   at: Point;
@@ -52,7 +68,7 @@ interface Net {
   around: number;
 }
 
-const ZERO: Paint = [0, 0, 0];
+const NOWHERE: Chart = [0, 0];
 
 /**
  * Everything drawn so far. This runs in every frame for every body, so its loops make no objects, and a surface that is
@@ -62,10 +78,19 @@ export class Surface {
   #positions = new Float32Array(3 * 4096);
   #normals = new Float32Array(3 * 4096);
   #colors = new Float32Array(3 * 4096);
+  #charts = new Float32Array(4 * 4096);
+  #marks = new Float32Array(3 * 4096);
   #count = 0;
   #nets: Net[] = [];
   /** The triangles of the nets that were drawn last. A body that only moves keeps them. */
   #last: { nets: Net[]; index: number[] } = { nets: [], index: [] };
+
+  /** Without its skin, a surface only has a shape. That is all that changes when a body moves. */
+  readonly hasSkin: boolean;
+
+  constructor(hasSkin = true) {
+    this.hasSkin = hasSkin;
+  }
 
   /** Starts anew. What `shape` gave before is drawn over. */
   clear() {
@@ -80,7 +105,7 @@ export class Surface {
   tube(
     rings: Ring[],
     around: number,
-    paints: Paints,
+    skin: SkinAt,
     bend?: (at: Point, normal: Point, ring: number) => Point,
     bends = rings.length,
   ) {
@@ -88,7 +113,7 @@ export class Surface {
     this.#makeRoom(rings.length * around);
     this.#nets.push({ first, rings: rings.length, around });
     this.#count += rings.length * around;
-    const [positions, normals, colors] = [this.#positions, this.#normals, this.#colors];
+    const [positions, normals] = [this.#positions, this.#normals];
     const points = circle(around);
     let p = first * 3;
     for (const { at, side, up, radius, tall } of rings) {
@@ -113,9 +138,6 @@ export class Surface {
       const ahead = cross(side, up);
       const way = r === 0 ? -1 : 1;
       const start = (first + r * around) * 3;
-      const shaded = 'of' in paints ? paints.of(r) : undefined;
-      let color = 'all' in paints ? paints.all : ZERO;
-      if ('rings' in paints) color = paints.rings[r] as Paint;
       const isBent = bend !== undefined && r < bends;
       for (let i = 0; i < around; i++) {
         // Where the numbers of this corner begin, and those of its neighbors.
@@ -157,28 +179,45 @@ export class Surface {
           };
           ({ x, y, z } = bend(spot, { x, y, z }, r));
         }
-        if (shaded) color = shaded[(paints as Shaded).shade(y)] as Paint;
-        colors[n] = color[0];
-        colors[n + 1] = color[1];
-        colors[n + 2] = color[2];
         normals[n] = x;
         normals[n + 1] = y;
         normals[n + 2] = z;
       }
     }
+    if (this.hasSkin) this.#paint(first, rings.length, around, skin);
+  }
+
+  #paint(first: number, rings: number, around: number, skin: SkinAt) {
+    const points = circle(around);
+    let corner = first;
+    for (let r = 0; r < rings; r++)
+      for (let i = 0; i < around; i++, corner++) {
+        const n = corner * 3;
+        const [x = 0, y = 0, z = 0] = this.#positions.subarray(n, n + 3);
+        const round = Math.acos(clamp(points[i * 2 + 1] as number, -1, 1)) / Math.PI;
+        const painted = skin(r, round, { x, y, z });
+        const { color, onBody = NOWHERE, onLeg = NOWHERE, pattern, leg = 0 } = painted;
+        this.#colors.set(color, n);
+        this.#charts.set(onBody, corner * 4);
+        this.#charts.set(onLeg, corner * 4 + 2);
+        this.#marks.set([pattern ?? 0, leg, pattern === undefined ? 0 : 1], n);
+      }
   }
 
   #makeRoom(corners: number) {
-    const needed = (this.#count + corners) * 3;
-    if (needed <= this.#positions.length) return;
+    const needed = this.#count + corners;
+    const room = this.#positions.length / 3;
+    if (needed <= room) return;
     const larger = (old: Float32Array<ArrayBuffer>) => {
-      const next = new Float32Array(Math.max(needed, old.length * 2));
+      const next = new Float32Array(Math.max(needed, room * 2) * (old.length / room));
       next.set(old);
       return next;
     };
     this.#positions = larger(this.#positions);
     this.#normals = larger(this.#normals);
     this.#colors = larger(this.#colors);
+    this.#charts = larger(this.#charts);
+    this.#marks = larger(this.#marks);
   }
 
   /** A ball whose first ring lies towards `looks`. `paint` gets the angle away from that, in radians. */
@@ -206,7 +245,7 @@ export class Surface {
       };
     });
     const paints = angles.toReversed().map(paint);
-    this.tube(rings, around, { rings: paints });
+    this.tube(rings, around, (ring) => ({ color: paints[ring] as Paint }));
   }
 
   shape(): Shape {
@@ -224,6 +263,10 @@ export class Surface {
       normals: this.#normals.subarray(0, used),
       colors: this.#colors.subarray(0, used),
       index: this.#last.index,
+      skin: {
+        charts: this.#charts.subarray(0, this.#count * 4),
+        marks: this.#marks.subarray(0, used),
+      },
     };
   }
 }
