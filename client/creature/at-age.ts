@@ -3,6 +3,8 @@ import type { Design, Part, Segment } from '@terrain/shared/design/format.ts';
 import { spineLength } from '@terrain/shared/design/rules.ts';
 import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { clamp } from '@terrain/shared/movement/point.ts';
+import { type Pose, stanceOf } from '@terrain/shared/movement/stance.ts';
+import { heightsOf } from './heights.ts';
 import { mix } from './numbers.ts';
 
 /*
@@ -41,7 +43,7 @@ export function atAge(design: Design, now: Age): AgedBody {
     horn: [still(babyLook.buds), now.size],
     tail: [still(babyLook.tail), now.size],
     fin: [now.size, now.size],
-    leg: [still(babyLook.legs) * mix(1, elderLook.legs.value, old), still(babyLook.thickLegs)],
+    leg: [now.size, still(babyLook.thickLegs)],
     foot: [feet, feet],
     claws: [feet, feet],
   };
@@ -51,7 +53,51 @@ export function atAge(design: Design, now: Age): AgedBody {
     const along = part.on === 'spine' ? moved(part.along) : part.along;
     return { ...part, along, length: part.length * long, width: part.width * wide };
   });
-  return { ...design, spine, parts, ...(old > 0 && { paleFace: old * elderLook.paleFace.value }) };
+  const body = {
+    ...{ ...design, spine, parts },
+    ...(old > 0 && { paleFace: old * elderLook.paleFace.value }),
+  };
+  const wished = mix(1, babyLook.legs.value, young) * mix(1, elderLook.legs.value, old);
+  return withLegs(body, longEnough(design, body, now.size, wished));
+}
+
+const withLegs = <B extends Design>(body: B, share: number): B => ({
+  ...body,
+  parts: body.parts.map((part) =>
+    part.type === 'leg' ? { ...part, length: part.length * share } : part,
+  ),
+});
+
+/** Legs keep room to step, of this share of the shortest one, unless the grown creature has less itself. */
+const ROOM = 0.1;
+/** No legs get longer than this for the size of the body, as a share of the grown ones. */
+const LONGEST_LEGS = 1.6;
+/** How exactly that length is found: each look halves what is left. */
+const LOOKS = 12;
+
+/**
+ * How long the legs of this body are, as a share of the grown ones for its size: as wished, or longer if it couldn't
+ * stand on them. A body close to the ground has none to spare, and the big head of a baby may hang below its belly.
+ */
+function longEnough(design: Design, body: Design, size: number, wished: number): number {
+  const stance = stanceOf(design);
+  if (stance.carriedBy === 'belly') return wished;
+  const { tilt } = stance.poses[0] as Pose;
+  const lengths = design.parts.flatMap(({ type, length }) => (type === 'leg' ? [length] : []));
+  const grown = heightsOf(design, tilt, stance.legs);
+  const room = Math.min(grown.most - grown.least, (Math.min(...lengths) / 1000) * ROOM) * size;
+  const isEnough = (share: number) => {
+    const { least, reach } = heightsOf(withLegs(body, share), tilt, stance.legs);
+    return reach(least + room);
+  };
+  if (isEnough(wished)) return wished;
+  let [short, enough] = [wished, LONGEST_LEGS];
+  for (let look = 0; look < LOOKS; look++) {
+    const middle = (short + enough) / 2;
+    if (isEnough(middle)) enough = middle;
+    else short = middle;
+  }
+  return enough;
 }
 
 /** From 0 for an adult to 1 at the very end of its life: how much of its pace age has taken. */

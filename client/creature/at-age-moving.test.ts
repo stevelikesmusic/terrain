@@ -64,10 +64,14 @@ describe.each(Object.entries(AGES))('as %s', (_, age) => {
       const body = onTheMove(design, { age });
       body.go(1.5, 0, run);
       const seen = body.go(3, 0, run);
+      const grown = onTheMove(design);
+      grown.go(1.5, 0, run);
+      // Grown ones with a low belly brush the ground with it too.
+      const lowest = Math.min(0, ...grown.go(3, 0, run).map(({ clear }) => clear));
       expect(Math.max(...slides(seen))).toBeLessThan(0.005);
       expect(stepsEach(seen)).toBeGreaterThan(0.5);
       for (const { feet, clear } of seen) {
-        expect(clear).toBeGreaterThan(0);
+        expect(clear).toBeGreaterThan(lowest - 0.001);
         for (const { up } of feet) expect(up).toBeGreaterThan(-0.005);
       }
     });
