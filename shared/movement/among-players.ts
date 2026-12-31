@@ -10,6 +10,10 @@ import { type Pace, type Place, type Push, walk } from './walk.ts';
 export interface PassingRules {
   /** After pushing for so long, a player gets through. */
   pushSeconds: number;
+  /** A pause up to this long is still tapping, and takes nothing away. */
+  pauseSeconds: number;
+  /** Standing still for so long makes all of that forgotten. */
+  forgetSeconds: number;
   /** It counts as pushing when friends leave less than this share of the way that was asked for. */
   pushShare: number;
   /** The share of a walk at which someone starts to get through, */
@@ -24,6 +28,8 @@ export interface PassingRules {
 export interface Passing {
   /** For how long they have pushed at someone. */
   pushed: number;
+  /** For how long they have stood still since. Left out while they push. */
+  still?: number;
   /** For how long they have been getting through. Left out while others are solid. */
   through?: number;
   /** For how long they have been clear of others since. */
@@ -88,9 +94,12 @@ export function stepAmong(
     return { place, passing: isClearOf(place, players, pace) ? AT_REST : before };
   }
   const place = walk(from, step, pace, seconds, [...bodies, ...players]);
-  if (!rules || !isGoing) {
-    const isOver = before.through === undefined || isClearOf(place, players, pace);
-    return { place, passing: isOver ? AT_REST : before };
+  if (!rules) return { place, passing: AT_REST };
+  if (!isGoing) {
+    if (before.through === undefined) return { place, passing: forgetting(before, rules, seconds) };
+    // Others are solid again at once. But one who only taps goes on where they were.
+    const passing = { pushed: rules.pushSeconds, still: seconds, clear: 0 };
+    return { place, passing: isClearOf(place, players, pace) ? passing : before };
   }
   // Stryker disable next-line ConditionalExpression,EqualityOperator: this only saves work
   const free = players.length > 0 ? walk(from, step, pace, seconds, bodies) : place;
@@ -108,6 +117,16 @@ export function stepAmong(
     const share = wanted > HARDLY ? got / wanted : 1;
     return Math.max(0, sofar + seconds * (1 - share / (rules as PassingRules).pushShare));
   }
+}
+
+/** How much is left of the pushing of someone who stands still. */
+function forgetting(before: Passing, rules: PassingRules, seconds: number): Passing {
+  const { pushSeconds, pauseSeconds, forgetSeconds } = rules;
+  const still = (before.still ?? 0) + seconds;
+  // Stryker disable next-line EqualityOperator: a tick more or less makes no difference
+  const lost = still > pauseSeconds ? (seconds * pushSeconds) / (forgetSeconds - pauseSeconds) : 0;
+  const pushed = before.pushed - lost;
+  return pushed > 0 ? { pushed, still, clear: 0 } : AT_REST;
 }
 
 const THROUGH: Passing = { pushed: 0, through: 0, clear: 0 };

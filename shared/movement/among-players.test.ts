@@ -8,6 +8,8 @@ import type { Pace, Place, Push } from './walk.ts';
 const TICK = 1 / 30;
 const passing = {
   pushSeconds: 1.5,
+  pauseSeconds: 0.4,
+  forgetSeconds: 2,
   pushShare: 0.33,
   slowShare: 0.5,
   fullPaceSeconds: 2,
@@ -138,7 +140,13 @@ describe('friends all round a player', () => {
 
   test('are solid again at once for one who stands still clear of them', () => {
     const was = { pushed: 0, through: 1, clear: 0.1 };
-    expect(last(go(TICK, { push: STILL, players: ring(), was })).passing).toEqual(AT_REST);
+    const { passing } = last(go(TICK, { push: STILL, players: ring(), was }));
+    expect(passing.through).toBeUndefined();
+    // Though one who only taps gets through again as soon as they push.
+    expect(throughFrom(go(0.1, { players: ring(12, 0.8), was: passing }))).toBeGreaterThanOrEqual(
+      0,
+    );
+    expect(last(go(2.1, { push: STILL, players: ring(), was })).passing).toBe(AT_REST);
   });
 
   test('let one who stood still among them go on through when they push again', () => {
@@ -153,28 +161,42 @@ describe('friends all round a player', () => {
     [0.4, 0.1],
     [0.7, 0.15],
     [1.2, 0.1],
+    [0.2, 0.2],
+    [0.3, 0.3],
   ])('let one through who taps instead of pushing on (%s s on, %s s off)', (on, off) => {
     let now = { place: start, passing: AT_REST };
     let seconds = 0;
-    for (; seconds < 6 && Math.hypot(now.place.x, now.place.z) < 2; seconds += on + off) {
+    for (; seconds < 9 && Math.hypot(now.place.x, now.place.z) < 2; seconds += on + off) {
       now = last(go(on, { players: ring(), was: now.passing, from: now.place }));
       now = last(go(off, { push: STILL, players: ring(), was: now.passing, from: now.place }));
     }
-    expect(seconds).toBeLessThan(5);
+    // Whoever taps half of the time needs twice as long for the pushing and for the way.
+    expect(seconds).toBeLessThan(7);
   });
 
   test('forget little by little that one pushed who stands still, though someone has walked into them', () => {
     const how = { push: STILL, players: [round(0, 0.5)], was: { pushed: 1, clear: 0 } };
-    expect(last(go(0.5, how)).passing.pushed).toBeCloseTo(0.5, 5);
-    expect(last(go(1.1, how)).passing).toBe(AT_REST);
+    // A short pause takes nothing away, and two seconds take it all, even from one who pushed as long as can be.
+    expect(last(go(0.36, how)).passing.pushed).toBe(1);
+    expect(last(go(1.2, how)).passing.pushed).toBeCloseTo(0.25, 1);
+    expect(last(go(2.1, { ...how, was: { pushed: 1.5, clear: 0 } })).passing).toBe(AT_REST);
+  });
+
+  test('count each pause anew', () => {
+    const paused = last(go(0.36, { push: STILL, was: { pushed: 1, clear: 0 } })).passing;
+    // Someone holds them for a moment.
+    const held = last(go(TICK, { players: ring(12, 0.8), was: paused })).passing;
+    const pushed = held.pushed;
+    expect(pushed).toBeGreaterThan(1);
+    expect(last(go(0.36, { push: STILL, was: held })).passing.pushed).toBe(pushed);
   });
 
   test('hold one who mostly stands', () => {
     let now = { place: start, passing: AT_REST };
     for (let i = 0; i < 10; i++) {
-      now = last(go(0.4, { players: ring(), was: now.passing, from: now.place }));
+      now = last(go(0.3, { players: ring(), was: now.passing, from: now.place }));
       expect(now.passing.through).toBeUndefined();
-      now = last(go(0.5, { push: STILL, players: ring(), was: now.passing, from: now.place }));
+      now = last(go(1, { push: STILL, players: ring(), was: now.passing, from: now.place }));
     }
   });
 

@@ -173,6 +173,18 @@
       "max": 5,
       "about": "Players are solid for each other. After pushing at others for so long without getting on, a player walks through them, so that nobody can be shut in."
     },
+    "pauseSeconds": {
+      "value": 0.4,
+      "min": 0,
+      "max": 0.9,
+      "about": "A pause up to this long counts as tapping and not as letting go, so that a player who taps gets through others as well."
+    },
+    "forgetSeconds": {
+      "value": 2,
+      "min": 1,
+      "max": 10,
+      "about": "For how long a player has to stand still until all of their pushing is forgotten."
+    },
     "pushShare": {
       "value": 0.33,
       "min": 0.05,

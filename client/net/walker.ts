@@ -143,14 +143,19 @@ export class Walker {
   #stillPush(around: Moment | undefined): (Push & { out?: boolean }) | undefined {
     const { pace, tickSeconds } = this.#options;
     const others = othersIn(around);
-    if (isClearOf(this.#now, others.players, pace))
-      return this.#passing === AT_REST ? undefined : { x: 0, z: 0, run: false };
+    const isClear = isClearOf(this.#now, others.players, pace);
+    const { through } = this.#passing;
+    const says = this.#passing !== AT_REST && (isClear || through === undefined);
+    const stands = says ? { x: 0, z: 0, run: false } : undefined;
+    if (isClear) return stands;
     // Something came into that way.
     if (this.#now.x === this.#before.x && this.#now.z === this.#before.z) this.#out = undefined;
+    // It may only be a tap.
+    if (this.#still < (pace.passing?.pauseSeconds ?? 0)) return stands;
     // Whoever stood there first stays, and the other one steps out.
-    if (!this.#out && this.#still > LATE_SECONDS) return undefined;
+    if (!this.#out && this.#still > LATE_SECONDS) return stands;
     this.#out ??= wayOutOf(this.#now, pace, tickSeconds, others);
-    return this.#out && { ...this.#out, run: false, out: true };
+    return this.#out ? { ...this.#out, run: false, out: true } : stands;
   }
 
   #take({ step, around }: Taken) {

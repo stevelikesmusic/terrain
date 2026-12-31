@@ -46,7 +46,15 @@ export const SETTINGS = {
     'treeBites',
   ],
   foodWorth: ['lanternpod', 'rubyberry', 'skyplum', 'tree', 'sapling', 'shrub', 'fern', 'grass'],
-  passing: ['pushSeconds', 'pushShare', 'slowShare', 'fullPaceSeconds', 'clearSeconds'],
+  passing: [
+    'pushSeconds',
+    'pauseSeconds',
+    'forgetSeconds',
+    'pushShare',
+    'slowShare',
+    'fullPaceSeconds',
+    'clearSeconds',
+  ],
   trunks: ['leastRoomMetres', 'mostRoomMetres', 'turnAsideMetres'],
   pace: ['spread', 'slowestShare', 'fastestShare'],
   connection: [

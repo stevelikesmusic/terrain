@@ -192,7 +192,9 @@ test('one who starts to eat inside a friend stays there, and does not step out',
   company.hear(welcome, 100);
   hear(1);
   company.pass(1 / 30, { x: 0, z: 0.01, run: false }, 100.1);
-  const lets = company.pass(1 / 30, STILL, 100.13);
+  const wait = (from: number, ticks: number) =>
+    Array.from({ length: ticks }, (_, i) => company.pass(1 / 30, STILL, from + i / 30)).at(-1);
+  const lets = wait(100.13, 15);
   expect(lets?.steps.at(-1)).toMatchObject({ out: true });
   company.stay();
   const before = company.you();
@@ -233,9 +235,9 @@ test.each([
     const steps = company.pass(1 / 30, STILL, 100.1 + i / 30)?.steps ?? [];
     return steps.at(-1)?.number ?? 0;
   });
-  // It is a second's worth of standing, and nothing after that.
-  expect(Math.max(...said)).toBeGreaterThan(25);
-  expect(Math.max(...said)).toBeLessThan(35);
+  // It stands until that is forgotten, and nothing after that.
+  expect(Math.max(...said)).toBeGreaterThan(35);
+  expect(Math.max(...said)).toBeLessThan(55);
   hear(70, Math.max(...said));
   expect(company.pass(1 / 30, STILL, 103)).toBeUndefined();
 });
@@ -318,6 +320,12 @@ describe('nobody can be shut in', () => {
     ['slow', 0.4, 0.1, slow],
     ['good', 0.7, 0.15, good],
     ['slow', 0.7, 0.15, slow],
+    ['good', 0.3, 0.2, good],
+    ['slow', 0.3, 0.2, slow],
+    ['good', 0.2, 0.2, good],
+    ['slow', 0.2, 0.2, slow],
+    ['good', 0.55, 0.3, good],
+    ['slow', 0.55, 0.3, slow],
   ])(
     'by four friends who stand round one who taps, over a %s link (%s s on, %s s off)',
     (_, on, off, link) => {
