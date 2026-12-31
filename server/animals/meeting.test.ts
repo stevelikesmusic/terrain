@@ -24,8 +24,16 @@ function chances(seed: number) {
     return state / 2147483648;
   };
 }
-const live = (seed: number, only = kinds) =>
-  new Animals(only, { tuning, paceOf, chance: chances(seed) });
+function live(seed: number, only = kinds) {
+  const animals = new Animals(only, { tuning, paceOf, chance: chances(seed) });
+  let now = 0;
+  const tick = () => {
+    animals.tick(TICK, []);
+    animals.remember(++now);
+  };
+  tick();
+  return { animals, tick, bodies: () => animals.bodiesAt(undefined) };
+}
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = <T extends { x: number; z: number }>(from: Place, all: readonly T[]) =>
@@ -52,11 +60,11 @@ describe.each(named)('the %s', (_, kind) => {
 
   test('can be seen from where a new player starts, and are more than specks', () => {
     const looks = [1, 2, 3].flatMap((seed) => {
-      const animals = live(seed, [kind]);
+      const { tick: pass, bodies } = live(seed, [kind]);
       return Array.from({ length: 300 * 30 }, (_, tick) => {
-        animals.tick(TICK, []);
+        pass();
         if (tick % 300) return [];
-        const seen = animals.bodiesAt(undefined).filter((one) => isInSight(START, one));
+        const seen = bodies().filter((one) => isInSight(START, one));
         return seen.length > 0 ? [long / far(START, nearest(START, seen))] : [0];
       }).flat();
     });
@@ -64,10 +72,10 @@ describe.each(named)('the %s', (_, kind) => {
     expect(isClear.length / looks.length).toBeGreaterThan(0.8);
   });
 
-  test('are met within a minute by a new player who walks to them', () => {
+  test('are met soon by a new player who walks to them', () => {
     const pace = paceOf(starter);
     for (const seed of [1, 2, 3]) {
-      const animals = live(seed);
+      const { animals, tick, bodies } = live(seed);
       const ids = animals.looks.find(({ creature }) => creature === kind.design)?.ids ?? [];
       let you = START;
       let seconds = 0;
@@ -76,8 +84,8 @@ describe.each(named)('the %s', (_, kind) => {
       for (; seconds < 120 && away() > 10; seconds += TICK) {
         const to = nearest(you, group());
         const push = { x: (to.x - you.x) / away(), z: (to.z - you.z) / away(), run: false };
-        you = walk(you, push, pace, TICK, animals.bodiesAt(undefined));
-        animals.tick(TICK, []);
+        you = walk(you, push, pace, TICK, bodies());
+        tick();
       }
       expect(seconds).toBeLessThan(45);
     }
@@ -95,7 +103,7 @@ test('whoever stands among the grazers in the meadow sees the plodders not far o
   expect(far(grazers.home, plodders.home)).toBeGreaterThan(tuning.grazers.homeMetres + homeMetres);
   expect(
     live(1, [plodders])
-      .bodiesAt(undefined)
+      .bodies()
       .some((one) => isInSight(you, one)),
   ).toBe(true);
 });

@@ -7,8 +7,11 @@ const LANDS = {
 };
 /** When its back is curled up most: in the air, just before its rear feet come down. */
 const CURLED = 0.9;
-/** How long and high a body has to be for its width to gallop. Its back counts for more than its legs. */
-const SLENDER = 2.25;
+/**
+ * How long and high a body has to be for its width to gallop. Its back counts for more than its legs. The first creature
+ * is at 1.87 and trots. With legs a quarter longer, or a back a little longer, it gets over this.
+ */
+const SLENDER = 1.97;
 const LEGS_COUNT = 0.5;
 /** A back up to this stiff bends as it should. The stiffest is as good as this much less slender. */
 const BENDY = 0.45;

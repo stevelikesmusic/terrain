@@ -30,8 +30,8 @@ export function temperOf({ animals, ...tuning }: Tuning, { temper }: Kind): Temp
 export const kinds: Kind[] = [
   /** Shy and quick, in the meadow by the river, straight ahead of where new players start. */
   { design: grazer, home: { x: 8, z: 34 }, temper: 'grazers' },
-  /** Slow and calm, on the open ridge. */
-  { design: plodder, home: { x: -166, z: -22 }, temper: 'plodders' },
-  /** Curious, in the forest behind the meadow. */
-  { design: peeper, home: { x: -32, z: 40 }, temper: 'peepers' },
+  /** Slow and calm, further on in the same meadow, where they can be seen from afar. */
+  { design: plodder, home: { x: 12, z: 70 }, temper: 'plodders' },
+  /** Curious, where the path goes from the meadow into the forest. */
+  { design: peeper, home: { x: -18, z: 28 }, temper: 'peepers' },
 ];

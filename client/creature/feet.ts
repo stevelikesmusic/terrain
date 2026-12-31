@@ -37,9 +37,11 @@ const OUT_OF_PLACE = 0.004;
 /** A foot on the ground is lifted early when its leg would have to be longer than this, as a share of its length. */
 const TOO_FAR = 0.99;
 /** How much of its round has to be over for a foot that is lifted early at a run to wait for the end of it. */
-const WAITS_FROM = 0.25;
+const WAITS_FROM = 0.1;
 /** How fast it goes up and down in a leap at most, as a share of how fast its legs swing by themselves. */
-const LEAPS = 1.1;
+const LEAPS = 0.95;
+/** Legs longer than this, in metres, leap higher than these, but by less than they are longer. Else it would look thrown. */
+const HIGH_LEGS = 0.42;
 /** The furthest from its hip that a foot lands, on the same scale. */
 const REACHES = 0.97;
 /** How far a foot on the ground can be turned against its body, in radians. */
@@ -113,11 +115,14 @@ export class Feet {
   #effort = 0;
   /** How high the body is in a leap now, in metres. */
   #leap = 0;
+  /** The length of leg that its leaps are measured by. */
+  readonly #leaps: number;
 
   constructor(legs: WalkingLeg[], run: Gait, going: Going, lie: Lie) {
     this.#legs = legs;
     this.#rhythm = new Rhythm(legs, run);
     this.#legLength = Math.min(...legs.map(({ long }) => long));
+    this.#leaps = Math.min(this.#legLength, Math.sqrt(this.#legLength * HIGH_LEGS));
     this.#natural = Math.sqrt(9.81 * this.#legLength);
     this.#shortest = SHORTEST_SECONDS * Math.min(1, Math.sqrt(this.#legLength / QUICK_LEGS));
     this.#mostUnder = Math.max(2 * Math.min(...legs.map(roomOf)), LEAST_UNDER * this.#legLength);
@@ -180,7 +185,7 @@ export class Feet {
     this.#rhythm.go(seconds, isMoving ? often : 0, going.speed / this.#natural);
     // A foot that is still on the ground holds the body back.
     const flies = isMoving && this.#feet.every(({ swing }) => swing);
-    const leap = flies ? this.#rhythm.leap(down) * this.#legLength * this.#effort : 0;
+    const leap = flies ? this.#rhythm.leap(down) * this.#leaps * this.#effort : 0;
     // One that begins or ends out of the rhythm, such as at a stop, does it no quicker than any other.
     const most = LEAPS * this.#natural * seconds;
     this.#leap += clamp(leap - this.#leap, -most, most);
