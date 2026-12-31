@@ -2,8 +2,8 @@ import type { Design } from '@terrain/shared/design/format.ts';
 import {
   ankleHeight,
   besideHip,
-  canReach,
   COMFORTABLE,
+  canReach,
   hipOf,
   type Limb,
   leastHeight,

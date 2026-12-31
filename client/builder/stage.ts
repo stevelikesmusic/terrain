@@ -13,8 +13,8 @@ import {
   type PerspectiveCamera,
   Vector3,
 } from 'three/webgpu';
-import { boundsOf } from '../creature/bounds.ts';
 import type { BodyView } from '../creature/body-view.ts';
+import { boundsOf } from '../creature/bounds.ts';
 import type { ScenePart } from '../view/view.ts';
 import type { Look, Spot } from './grips.ts';
 import { type Free, WHOLE, type Zoom, zoomed } from './zoom.ts';

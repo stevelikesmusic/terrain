@@ -72,9 +72,10 @@ describe('grass', () => {
     const one = world();
     one.join(1, starter, MEADOW);
     one.begins(1);
+    one.pass(tuning.browsing.seconds);
+    const bite = one.left(1) - hungry.share;
     one.pass(tuning.browsing.seconds * 20);
     expect(one.browsing(1)).toBeUndefined();
-    const bite = tuning.foodWorth.grass;
     expect(one.left(1) - hungry.share).toBeGreaterThan(bite * 2);
     expect(one.left(1) - hungry.share).toBeLessThan(bite * (tuning.browsing.mostBites + 0.5));
   });
@@ -93,7 +94,7 @@ describe('grass', () => {
     const one = world();
     one.join(1, starter, MEADOW, fed);
     expect(one.begins(1)).toBeUndefined();
-    expect(one.living.seen(1).food!.peckish).toBe(false);
+    expect(one.living.seen(1).food!.peckish).toBeUndefined();
   });
 
   test('is eaten by a creature without legs', () => {
@@ -117,11 +118,8 @@ describe('grass', () => {
     let clock = 0;
     const one = world(() => clock);
     one.join(1, starter, MEADOW);
-    for (let meal = 0; meal < 20; meal++) {
-      one.living.join(1, starter);
-      one.eat(1);
-      one.pass(tuning.browsing.seconds * 6);
-    }
+    one.begins(1);
+    one.pass(tuning.browsing.seconds * 6);
     const eaten = one.living.seen(1).browsed!;
     expect(eaten.some(([of, , bites]) => of === 'grass' && bites === 0)).toBe(true);
     clock += tuning.browsing.regrowMinutes * 60_000;

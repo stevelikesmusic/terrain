@@ -88,6 +88,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
   const turns = new Turns(Date.now);
   // What was picked before a restart has not grown back for that.
   living?.restore(saves.picked());
+  living?.restoreBrowsed(saves.browsed());
   const sockets = new WebSocketServer({
     noServer: true,
     maxPayload: MOST_MESSAGE_BYTES,
@@ -117,7 +118,10 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
       saves.savePlaces(places);
       saves.saveWater(byPlayer<SavedWater>(everyone, (id) => living?.saved(id)));
       saves.saveFood(byPlayer<SavedFood>(everyone, (id) => living?.savedFood(id)));
-      if (living) saves.savePicked(living.pickedFruit());
+      if (living) {
+        saves.savePicked(living.pickedFruit());
+        saves.saveBrowsed(living.browsed());
+      }
       failing = false;
     } catch (error) {
       // A full disk should not end everyone's game. The next save tries again.
@@ -217,6 +221,7 @@ export function openWorld(server: Server, options: SocketOptions): () => void {
           drinkSeconds: living.drinkSeconds,
           eatReach: living.eatReachOf(welcome.you),
           eatSeconds: living.eatSeconds,
+          mouthTop: living.mouthTopOf(welcome.you),
         }),
         ...(animals && { animals: animals.looks }),
       });

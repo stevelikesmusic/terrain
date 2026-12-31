@@ -1,9 +1,9 @@
 import type { Age } from '@terrain/shared/biology/age.ts';
 import type { Design, Part, Segment } from '@terrain/shared/design/format.ts';
 import { spineLength } from '@terrain/shared/design/rules.ts';
-import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { clamp } from '@terrain/shared/movement/point.ts';
 import { type Pose, stanceOf } from '@terrain/shared/movement/stance.ts';
+import tuningFile from '@terrain/shared/tuning/tuning.json' with { type: 'json' };
 import { heightsOf } from './heights.ts';
 import { mix } from './numbers.ts';
 

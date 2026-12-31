@@ -6,9 +6,9 @@ import {
   RepeatWrapping,
   type Texture,
 } from 'three/webgpu';
+import { one } from '../creature/numbers.ts';
 import type { Quality } from '../view/settings.ts';
 import { BODIES, type BodyName, type Piece } from './body.ts';
-import { one } from '../creature/numbers.ts';
 
 const url = {
   four: {

@@ -3,8 +3,8 @@ import { type Moment, Past } from '@terrain/shared/movement/past.ts';
 import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import type { Place, Push } from '@terrain/shared/movement/walk.ts';
 import type {
-  Seen,
   Food,
+  Seen,
   SeenAnimal,
   ServerMessage,
   StepsMessage,

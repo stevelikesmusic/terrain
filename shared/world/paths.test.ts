@@ -1,7 +1,7 @@
-import { plantsOf } from './plants.ts';
-import { theValley } from './valley.ts';
 import { describe, expect, it } from 'vitest';
 import { pathsOf } from './paths.ts';
+import { plantsOf } from './plants.ts';
+import { theValley } from './valley.ts';
 
 const valley = theValley();
 const trees = plantsOf(valley, 'tree');

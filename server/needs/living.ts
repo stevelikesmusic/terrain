@@ -1,16 +1,24 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { sizeOf } from '@terrain/shared/movement/body-size.ts';
+import type { Mouth } from '@terrain/shared/movement/browse-in-reach.ts';
+import { mouthTop } from '@terrain/shared/movement/mouth-top.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
 import type { Food, Water, WorldMessage } from '@terrain/shared/protocol/messages.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
-import { type Choice, choose, type Foods } from './foods.ts';
+import { type BrowseSource, isWithin } from '@terrain/shared/world/browse.ts';
+import type { Browse, BrowsedBite } from './browse.ts';
+import { type Choice, choose } from './foods.ts';
 import { FruitPlants } from './fruit-plants.ts';
+import { grass } from './grass.ts';
 import { FED, hungerOf, type SavedFood } from './hunger.ts';
 import type { PickedFruit } from './larder.ts';
+import { leafyPlants } from './leafy-plants.ts';
 import { Taking, type Whereabouts } from './taking.ts';
 import { FULL, type SavedWater, thirstOf } from './thirst.ts';
+import { treeLeaves } from './tree-leaves.ts';
 
+export type { BrowsedBite } from './browse.ts';
 export type { SavedFood } from './hunger.ts';
 export type { PickedFruit } from './larder.ts';
 export type { SavedWater } from './thirst.ts';
@@ -23,10 +31,15 @@ interface Creature {
   hunger: ReturnType<typeof hungerOf>;
   food: SavedFood;
   eating: Taking<Choice>;
-  eatReach: number;
+  mouth: Mouth;
+  /** Bites of grass or leaves since it was last asked to eat. */
+  bites: number;
   /** Where it was a moment ago, to tell whether it moves. */
   was?: Place;
 }
+
+/** What is eaten off further away than this is not told of, in metres. */
+const SEEN_METRES = 40;
 
 const thousandth = (share: number) => Math.round(share * 1000) / 1000;
 
@@ -37,14 +50,15 @@ const thousandth = (share: number) => Math.round(share * 1000) / 1000;
 export class Living {
   readonly #tuning: Tuning;
   readonly #fruit: FruitPlants;
-  /** Everything there is to eat, the best first. */
-  readonly #sources: readonly Foods[];
+  /** The grass and the leaves, the best first. Fruit goes before them all. */
+  readonly #browsing: readonly Browse[];
   readonly #creatures = new Map<number, Creature>();
 
   constructor(tuning: Tuning, now: () => number = Date.now) {
     this.#tuning = tuning;
     this.#fruit = new FruitPlants(tuning, now);
-    this.#sources = [this.#fruit];
+    const [tree, sapling] = treeLeaves(tuning, now) as [Browse, Browse];
+    this.#browsing = [tree, sapling, ...leafyPlants(tuning, now), grass(tuning, now)];
   }
 
   /**
@@ -57,6 +71,7 @@ export class Living {
     const { drinking, eating } = this.#tuning;
     const drinkReach = ahead + room + drinking.reachMetres;
     const eatReach = ahead + room + eating.reachMetres;
+    const mouth = { metres: eatReach, top: mouthTop(design) };
     const creature: Creature = {
       thirst: thirstOf(design, this.#tuning),
       water: here?.water ?? water,
@@ -69,12 +84,18 @@ export class Living {
       food: here?.food ?? food,
       eating: new Taking({
         ...eating,
-        find: (place) =>
-          creature.hunger.isFull(creature.food)
-            ? undefined
-            : choose(this.#sources, place, eatReach, this.#held()),
+        seconds: ({ from }) =>
+          from === this.#fruit ? eating.seconds : this.#tuning.browsing.seconds,
+        find: (place) => {
+          const { hunger, food } = creature;
+          if (hunger.isFull(food)) return undefined;
+          creature.bites = 0;
+          const browsing = hunger.isPeckish(food) ? this.#browsing : [];
+          return choose([this.#fruit, ...browsing], place, mouth, this.#held());
+        },
       }),
-      eatReach,
+      mouth,
+      bites: 0,
     };
     this.#creatures.set(id, creature);
   }
@@ -91,6 +112,15 @@ export class Living {
 
   restore(saved: readonly PickedFruit[]) {
     this.#fruit.restore(saved);
+  }
+
+  /** The bites of grass and leaves that are gone, to be saved. */
+  browsed(): BrowsedBite[] {
+    return this.#browsing.flatMap((source) => source.gone());
+  }
+
+  restoreBrowsed(saved: readonly BrowsedBite[]) {
+    for (const source of this.#browsing) source.restore(saved);
   }
 
   leave(id: number) {
@@ -121,10 +151,20 @@ export class Living {
       creature.water = thirst.after(creature.water, seconds);
       creature.food = hunger.after(creature.food, seconds, isMoving);
       if (creature.drinking.pass(seconds, at)) creature.water = thirst.afterDrink(creature.water);
-      const from = creature.eating.pass(seconds, at);
-      const bite = from?.from.take(from.helping);
-      if (bite) creature.food = hunger.afterMeal(creature.food, bite);
+      const done = creature.eating.pass(seconds, at);
+      const bite = done?.from.take(done.helping);
+      if (!done || !bite) continue;
+      creature.food = hunger.afterMeal(creature.food, bite);
+      this.#grazeOn(creature, done, at.place);
     }
+  }
+
+  /** One press goes on for a few bites of grass or leaves, until the creature has had enough. */
+  #grazeOn(creature: Creature, { from }: Choice, place: Place) {
+    if (from === this.#fruit || creature.hunger.isFull(creature.food)) return;
+    if (++creature.bites >= this.#tuning.browsing.mostBites) return;
+    const next = choose([from], place, creature.mouth, this.#held());
+    if (next) creature.eating.goOn(next);
   }
 
   /** Share of its speed that this creature keeps: hunger and thirst slow it no more than the worse of the two. */
@@ -152,7 +192,7 @@ export class Living {
 
   /** The same for a plant to eat from. */
   eatReachOf(id: number): number {
-    return this.#creatures.get(id)?.eatReach ?? 0;
+    return this.#creatures.get(id)?.mouth.metres ?? 0;
   }
 
   saved(id: number): SavedWater | undefined {
@@ -163,12 +203,18 @@ export class Living {
     return this.#creatures.get(id)?.food;
   }
 
+  /** How high this creature gets its mouth. */
+  mouthTopOf(id: number): number {
+    return this.#creatures.get(id)?.mouth.top ?? 0;
+  }
+
   /** What this creature's own device is told. */
-  seen(id: number): Pick<WorldMessage, 'water' | 'food' | 'picked'> {
+  seen(id: number): Pick<WorldMessage, 'water' | 'food' | 'picked' | 'browsed'> {
     const creature = this.#creatures.get(id);
     if (!creature) return {};
     const { thirst, water, drinking } = creature;
     const picked = this.#fruit.picked();
+    const browsed = this.#eatenNear(creature.was);
     return {
       water: {
         left: thousandth(water.share),
@@ -177,7 +223,18 @@ export class Living {
       } satisfies Water,
       food: this.#foodSeen(creature),
       ...(picked.length > 0 && { picked }),
+      ...(browsed.length > 0 && { browsed }),
     };
+  }
+
+  #eatenNear(place: Place | undefined): NonNullable<WorldMessage['browsed']> {
+    if (!place) return [];
+    return this.#browsing.flatMap((source) =>
+      source
+        .eaten()
+        .filter(([at]) => isWithin(source.of, at, place, SEEN_METRES))
+        .map(([at, left]) => [source.of, at, left] as [BrowseSource, number, number]),
+    );
   }
 
   #foodSeen({ hunger, food, eating }: Creature): Food {
@@ -185,6 +242,7 @@ export class Living {
       left: thousandth(hunger.left(food)),
       low: hunger.isLow(food),
       full: hunger.isFull(food),
+      ...(hunger.isPeckish(food) && { peckish: true }),
       ...eating.target?.from.seen(eating.target.helping),
     };
   }

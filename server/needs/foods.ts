@@ -1,4 +1,5 @@
 import type { Food as Diet } from '@terrain/shared/biology/needs.ts';
+import type { Mouth } from '@terrain/shared/movement/browse-in-reach.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import type { Food } from '@terrain/shared/protocol/messages.ts';
 
@@ -20,8 +21,8 @@ export interface Helping {
  * fruit on it is only one kind.
  */
 export interface Foods {
-  /** What a creature here can eat, this far in front of it, leaving what someone else has their mouth on. */
-  find(place: Place, metres: number, isHeld: (helping: Helping) => boolean): Helping | undefined;
+  /** What a creature here can eat with a mouth that goes this far, leaving what someone else has their mouth on. */
+  find(place: Place, mouth: Mouth, isHeld: (helping: Helping) => boolean): Helping | undefined;
   /** Takes it as one bite, unless it is not there. */
   take(helping: Helping): Bite | undefined;
   /** What a creature's own device is told while it eats this one. */
@@ -41,7 +42,7 @@ export interface Choice {
 export function choose(
   sources: readonly Foods[],
   place: Place,
-  metres: number,
+  mouth: Mouth,
   held: readonly Choice[],
 ): Choice | undefined {
   for (const from of sources) {
@@ -49,7 +50,7 @@ export function choose(
       held.some(
         (other) => other.from === from && other.helping.at === at && other.helping.part === part,
       );
-    const helping = from.find(place, metres, isHeld);
+    const helping = from.find(place, mouth, isHeld);
     if (helping) return { from, helping };
   }
   return undefined;

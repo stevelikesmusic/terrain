@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { readSettings, readTuning } from './tuning.ts';
 import file from './tuning.json' with { type: 'json' };
+import { readSettings, readTuning } from './tuning.ts';
 
 /** The rules are tested on a list of their own, so adding a setting to the game changes no test here. */
 const expected = { sky: ['dayLightSeconds', 'nightSeconds'] };

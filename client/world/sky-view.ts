@@ -20,15 +20,15 @@ import {
   Vector3,
 } from 'three/webgpu';
 import type { ScenePart } from '../view/view.ts';
-import counts from './plant-counts.json' with { type: 'json' };
 import { makeHaze } from './haze.ts';
+import counts from './plant-counts.json' with { type: 'json' };
 import { SHADOWS_ONLY, shadowCentre } from './shadow-place.ts';
 import { shine } from './shine.ts';
 import { chance, lightAt, starAt, type Triple } from './sky-light.ts';
 import { vividly } from './vivid-light.ts';
+import water from './water.json' with { type: 'json' };
 import { waterAir } from './water-air.ts';
 import { sunken } from './water-light.ts';
-import water from './water.json' with { type: 'json' };
 
 /** Metres from the camera to the sun, moon and stars: beyond the whole valley, and short of what is cut off. */
 const FAR = 850;

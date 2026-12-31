@@ -1,6 +1,7 @@
 import type { Design } from '@terrain/shared/design/format.ts';
 import { spineLength } from '@terrain/shared/design/rules.ts';
 import { loadDesign, saveDesign } from '@terrain/shared/design/save.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 import { stanceOf } from '@terrain/shared/movement/stance.ts';
 import { partsOf } from '@terrain/shared/testing/bodies.ts';
 import { ribbon, strider } from '@terrain/shared/testing/examples.ts';
@@ -21,7 +22,6 @@ import {
   stretch,
   withHead,
 } from './shaping.ts';
-import { starter } from '@terrain/shared/design/starter.ts';
 
 const legs = (design: Design) => partsOf(design, 'leg');
 const leg = (design: Design, id: number) => legs(design).find((one) => one.id === id);

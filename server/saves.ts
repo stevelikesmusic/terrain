@@ -8,7 +8,7 @@ import type { Place } from '@terrain/shared/movement/walk.ts';
 import { type BackupSettings, Backups, type Uncleaned } from './backups.ts';
 import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
 import { erase } from './erase.ts';
-import type { PickedFruit, SavedFood, SavedWater } from './needs/living.ts';
+import type { BrowsedBite, PickedFruit, SavedFood, SavedWater } from './needs/living.ts';
 
 export { SavesProblem } from './database.ts';
 
@@ -16,7 +16,7 @@ export { SavesProblem } from './database.ts';
  * The steps that build the save format, oldest first. A saved game remembers how many it has had.
  * Never change or remove one that has reached `main`: add another.
  */
-const UPGRADES: readonly string[] = [
+export const UPGRADES: readonly string[] = [
   `CREATE TABLE places (
     player TEXT PRIMARY KEY,
     x REAL NOT NULL,
@@ -55,6 +55,14 @@ const UPGRADES: readonly string[] = [
     due REAL NOT NULL,
     PRIMARY KEY (plant, fruit)
   ) STRICT, WITHOUT ROWID`,
+  // The bites of grass and leaves that are gone, as `BrowsedBite`. They are nobody's either.
+  `CREATE TABLE browsed (
+    source TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    part INTEGER NOT NULL,
+    due REAL NOT NULL,
+    PRIMARY KEY (source, at, part)
+  ) STRICT, WITHOUT ROWID`,
 ];
 
 const MOST_NICKNAME_LETTERS = 20;
@@ -87,6 +95,10 @@ export interface Saves {
   picked(): PickedFruit[];
   /** Saves these in place of what was there. */
   savePicked(picked: readonly PickedFruit[]): void;
+  /** The bites of grass and leaves that were gone when the game was last saved. */
+  browsed(): BrowsedBite[];
+  /** Saves these in place of what was there. */
+  saveBrowsed(browsed: readonly BrowsedBite[]): void;
   /**
    * Removes every trace of these players from the saved game and its backups. Returns the names of the backups that
    * could not be cleaned, and why.
@@ -121,6 +133,17 @@ export function openSaves(
       .map(({ plant, fruit, due }) => ({
         plant: Number(plant),
         fruit: Number(fruit),
+        due: Number(due),
+      }));
+
+  const browsed = (): BrowsedBite[] =>
+    database
+      .prepare('SELECT source, at, part, due FROM browsed ORDER BY source, at, part')
+      .all()
+      .map(({ source, at, part, due }) => ({
+        source: String(source),
+        at: Number(at),
+        part: Number(part),
         due: Number(due),
       }));
 
@@ -224,6 +247,17 @@ export function openSaves(
       });
     },
     picked,
+    browsed,
+    saveBrowsed(now) {
+      const line = ({ source, at, part, due }: BrowsedBite) => `${source} ${at} ${part} ${due}`;
+      const lines = (all: readonly BrowsedBite[]) => all.map(line).sort().join();
+      if (lines(now) === lines(browsed())) return;
+      const save = database.prepare('INSERT INTO browsed VALUES (?, ?, ?, ?)');
+      allOrNothing(database, () => {
+        database.exec('DELETE FROM browsed');
+        for (const { source, at, part, due } of now) save.run(source, at, part, due);
+      });
+    },
     savePicked(now) {
       const line = ({ plant, fruit, due }: PickedFruit) => `${plant} ${fruit} ${due}`;
       // An idle game does not wear out the disk.

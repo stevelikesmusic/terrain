@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { theValley } from '../world/valley.ts';
 import map from '../world/valley.json' with { type: 'json' };
+import { theValley } from '../world/valley.ts';
 import { waterInReach } from './water-in-reach.ts';
 
 const { waterAt } = theValley();

@@ -1,3 +1,4 @@
+import type { Mouth } from '@terrain/shared/movement/browse-in-reach.ts';
 import { foodInReach } from '@terrain/shared/movement/food-in-reach.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
 import type { Tuning } from '@terrain/shared/tuning/tuning.ts';
@@ -18,7 +19,11 @@ export class FruitPlants implements Foods {
   }
 
   /** From the nearest plant in reach that has a fruit free, the one that is nearest to the creature. */
-  find(place: Place, metres: number, isHeld: (helping: Helping) => boolean): Helping | undefined {
+  find(
+    place: Place,
+    { metres }: Mouth,
+    isHeld: (helping: Helping) => boolean,
+  ): Helping | undefined {
     const free = (at: number) => this.#larder.left(at).filter((part) => !isHeld({ at, part }));
     const at = foodInReach(place, metres, (plant) => free(plant).length > 0);
     const plant = at === undefined ? undefined : foodPlantsOf(theValley())[at];

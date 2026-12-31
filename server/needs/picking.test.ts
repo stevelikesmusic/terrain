@@ -106,7 +106,8 @@ describe('two at one plant', () => {
     expect(one.food(FRIEND).eating).toBeUndefined();
 
     one.places.set(ME, beside(EAST, 3));
-    one.pass(0.1);
+    // The one who got no fruit grazes there meanwhile.
+    one.pass(tuning.browsing.seconds * tuning.browsing.mostBites);
     one.eat(FRIEND);
     expect(one.food(FRIEND)).toMatchObject({ eating: NUMBER, fruit: 2 });
   });

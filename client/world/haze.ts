@@ -2,6 +2,7 @@ import {
   cameraPosition,
   dot,
   exp,
+  fog,
   length,
   max,
   mix,
@@ -11,12 +12,11 @@ import {
   saturate,
   smoothstep,
   uniform,
-  fog,
 } from 'three/tsl';
 import { Color, type Node, Vector3 } from 'three/webgpu';
 import counts from './plant-counts.json' with { type: 'json' };
-import { waterAir } from './water-air.ts';
 import water from './water.json' with { type: 'json' };
+import { waterAir } from './water-air.ts';
 
 /**
  * High's air: thicker low down than high up, so that the forest has depth and the ridge stands clear, and lit up

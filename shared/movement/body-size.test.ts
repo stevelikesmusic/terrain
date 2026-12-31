@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { Design } from '../design/format.ts';
 import { starter } from '../design/starter.ts';
 import { change, partsOf, tuning, withoutParts } from '../testing/bodies.ts';
-import { type BodySize, sizeOf } from './body-size.ts';
 import { trundler } from '../testing/examples.ts';
+import { type BodySize, sizeOf } from './body-size.ts';
 import { roomOf } from './room.ts';
 
 describe('the ground that a body takes up', () => {

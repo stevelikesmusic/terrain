@@ -3,8 +3,8 @@ import type { ServerMessage, StepsMessage } from '@terrain/shared/protocol/messa
 import { describe, expect, test } from 'vitest';
 import { World } from '../../server/world.ts';
 import { saplingsOf } from '../../shared/world/saplings.ts';
-import { theValley } from '../../shared/world/valley.ts';
 import map from '../../shared/world/valley.json' with { type: 'json' };
+import { theValley } from '../../shared/world/valley.ts';
 import { Walker } from './walker.ts';
 
 const settings = {
