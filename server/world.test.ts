@@ -209,6 +209,15 @@ describe('whoever joins', () => {
     }
   });
 
+  test('where someone stands who looks into the valley gets the ground beside them', () => {
+    const world = new World(settings);
+    world.join(undefined, pace);
+    const { x, z, heading } = placeOf(world, world.join(undefined, pace).you);
+    expect(Math.abs(x)).toBeGreaterThan(0.8);
+    expect(z).toBeCloseTo(0, 5);
+    expect(heading).toBe(0);
+  });
+
   test('comes back exactly where they were when that is free, also right beside a friend or an animal', () => {
     const animal = { x: -1.5, z: 0, heading: 0, ...size };
     const world = new World({ ...settings, bodiesAt: () => [animal] });

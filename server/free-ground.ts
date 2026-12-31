@@ -30,7 +30,8 @@ export function freeGround(place: Place, pace: Pace, others: readonly Body[]): P
   for (let far = RING; far <= FURTHEST; far += RING) {
     const many = Math.ceil((2 * Math.PI * far) / RING);
     for (let i = 0; i < many; i++) {
-      const turn = place.heading + (2 * Math.PI * i) / many;
+      // To the side first: right in front of someone, they would hide each other.
+      const turn = place.heading + Math.PI / 2 + (2 * Math.PI * i) / many;
       const at = { ...place, x: place.x + Math.sin(turn) * far, z: place.z + Math.cos(turn) * far };
       if (isFree(at)) return at;
     }
