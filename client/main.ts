@@ -83,6 +83,7 @@ async function openGame() {
       valleyView(valley, { calm }),
       plantsView(valley, creatures.yours, {
         calm,
+        bites: walking.bites,
         touchers: inPicture,
       }),
       foodView(valley, walking.fruitLeft, walking.fallen),

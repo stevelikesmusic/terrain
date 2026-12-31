@@ -3,8 +3,7 @@
 You review and test Terrain, and `builder` or `builder-2` message you with a commit when something is ready. These come next:
 - **`builder`: players see each other's creatures, and can't walk through each other**, from [its brief](builder.md): two pull requests, the user's first wish. Play them with two players, also on a slow link,
   and try to shut someone in. Nothing about a player but the creature and what it is doing may be sent to others.
-- **`builder-2`: eating grass, leafy plants and the leaves of trees**, from [its brief](builder-2.md). It touches saved games, so `leader` reads that part too. Judge whether the button
-  stays calm, and whether fruit is still worth looking for.
+- **`builder-2`: trees that tall creatures can eat from, and an edge that looks wooded**, from [its brief](builder-2.md): two pull requests.
 
 **Your approval is enough to merge ordinary changes** once the checks are green. `leader` also reads what touches child safety, sign-in, saved games or the
 server's and shared rules: say when a change does.

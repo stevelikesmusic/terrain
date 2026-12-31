@@ -219,6 +219,8 @@ describe('what was eaten', () => {
     one.living.join(ME, starter, undefined, hungry.food);
     one.eat();
     expect(one.food().eating).toBeUndefined();
+    // With no fruit to be had, it grazes beside the plant meanwhile.
+    one.pass(tuning.browsing.seconds * tuning.browsing.mostBites);
     one.away(2);
     expect(one.fruitOn(0)).toBe(tuning.eating.fruit);
     one.eat();

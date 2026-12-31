@@ -310,7 +310,7 @@ export class Stroll {
     const noseAt = (held: Reach) => noseOver(rest, neckEnd(held).y, held.head);
     let reach = reachMouth(rest, noseAt, height);
     let ahead: number | undefined;
-    if (noseAt(reach) < height - SHORT) {
+    if (!food?.stays && noseAt(reach) < height - SHORT) {
       reach = reachMouth(rest, noseAt);
       ahead = neckEnd(reach).z + rest.headLong * Math.cos(reach.head);
     }

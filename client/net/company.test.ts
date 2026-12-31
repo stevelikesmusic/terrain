@@ -1,6 +1,10 @@
-import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
-import type { Doing, ServerMessage, StepsMessage } from '@terrain/shared/protocol/messages.ts';
+import type {
+  Doing,
+  Friend,
+  ServerMessage,
+  StepsMessage,
+} from '@terrain/shared/protocol/messages.ts';
 import { ribbon, strider } from '@terrain/shared/testing/examples.ts';
 import { describe, expect, test } from 'vitest';
 import { World } from '../../server/world.ts';
@@ -225,7 +229,7 @@ describe('friends', () => {
     ...{ type: 'world', tick, confirmed: 0 },
     players: [{ id: 1 }, ...others].map((one) => ({ x: 5, z: 1, heading, ...one })),
   });
-  const joined = (...friends: { id: number; creature: Design }[]) => {
+  const joined = (...friends: Friend[]) => {
     const company = new Company();
     company.hear({ ...start, ...opened, friends }, 100);
     return company;
@@ -283,6 +287,25 @@ describe('friends', () => {
     expect(friends.get(4)?.mind).toMatchObject({ droops: true });
     company.hear(world(2, { id: 2 }), 100.1);
     expect(company.friends(101).get(2)?.mind?.eats).toBeFalsy();
+  });
+
+  test('eat leaves with their mouth at them, where the friend is drawn, and grass at the ground', () => {
+    const eatReach = 1.5;
+    const creature = strider;
+    const company = joined({ id: 2, creature, eatReach }, { id: 3, creature, eatReach });
+    const browsing = { of: 'shrub', at: 0 } as const;
+    const grazing = { of: 'grass', at: 0 } as const;
+    company.hear(
+      world(1, { id: 2, eats: true, browsing }, { id: 3, eats: true, browsing: grazing }),
+      100,
+    );
+    const friends = company.friends(101);
+    const food = friends.get(2)?.mind?.food;
+    // It stands at 5, 1 and looks along +z.
+    expect(food).toMatchObject({ x: 5, z: 2.5, stays: true });
+    expect(food?.up).toBeGreaterThan(0);
+    expect(friends.get(3)?.mind).toMatchObject({ eats: true });
+    expect(friends.get(3)?.mind?.food).toBeUndefined();
   });
 });
 

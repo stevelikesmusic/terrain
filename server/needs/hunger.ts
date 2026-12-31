@@ -65,5 +65,8 @@ export function hungerOf(design: Design, tuning: Tuning) {
     left,
     isLow: (food: SavedFood) => left(food) < tuning.reserves.warnBelow,
     isFull: (food: SavedFood) => left(food) >= tuning.eating.fullFrom,
+    /** Hungry enough to eat grass and leaves, in a body that gets something from them. */
+    isPeckish: (food: SavedFood) =>
+      needs.energyFrom.plants > 0 && left(food) < tuning.browsing.peckishBelow,
   };
 }
