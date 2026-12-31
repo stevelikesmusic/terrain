@@ -53,8 +53,9 @@ export function startWalking(
     before,
   );
 
-  const needs = needsView((type) => {
+  const needs = needsView((what) => {
     const own = company.needs();
+    const type = what === 'graze' ? 'eat' : what;
     if (own) connection.send({ type, after: own.lastStep });
   });
   const fruitLeft = (plant: number) => company.fruitLeft(plant);
