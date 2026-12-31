@@ -119,7 +119,7 @@ describe.each(links)('two friends over a %s link', (name, link) => {
         return lead.push(seconds, you);
       },
     };
-    const [, b = []] = playing([leader, follow], link, 4);
+    const [, b = []] = playing([leader, follow], link, 6);
     expect(gap(last(b).real, leads, follow, lead)).toBeLessThan(0.4);
     expect(gap(last(b).real, leads, follow, lead)).toBeGreaterThan(-0.02);
   });

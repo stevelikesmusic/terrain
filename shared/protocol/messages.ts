@@ -1,5 +1,6 @@
 import type { AllowanceTuning } from '../biology/allowance.ts';
 import type { Design } from '../design/format.ts';
+import type { Passing } from '../movement/among-players.ts';
 import type { BodySize } from '../movement/body-size.ts';
 import type { Slowing } from '../movement/slowed.ts';
 import type { Pace, Place, Push } from '../movement/walk.ts';
@@ -9,8 +10,10 @@ import type { SkyLengths } from '../world/sky.ts';
 /** One tick of a player's movement. Steps are numbered from 1 so repeats can be ignored. */
 export interface Step extends Push {
   number: number;
-  /** The tick of the animals that the player saw. They are in the way where they were then. */
+  /** The tick of the animals and the other players that the player saw. They are in the way where they were then. */
   sees?: number;
+  /** It leads a player who let go out of another player. */
+  out?: boolean;
 }
 
 /** From a device: every step the server has not confirmed yet, so losing a message loses nothing. */
@@ -95,6 +98,8 @@ export interface Friend {
   creature: Design;
   /** Metres from its middle that its mouth reaches, to draw it eating leaves. */
   eatReach?: number;
+  /** The ground that it takes up. Without it, it is in nobody's way. */
+  size?: BodySize;
 }
 
 /** To everyone else, when a player joins or comes back with another creature. It comes before any word of where that is. */
@@ -139,6 +144,8 @@ export interface WorldMessage {
   animals?: SeenAnimal[];
   /** Once anything has changed the pace of this player's creature. */
   slowed?: Slowing;
+  /** How far this player is with getting through others, after the confirmed step. Left out when they aren't. */
+  passing?: Passing;
   water?: Water;
   food?: Food;
   /** The plants that some fruit is gone from, by their numbers, with the numbers of the fruit that each still has. */
@@ -214,12 +221,16 @@ function readWish(type: 'drink' | 'eat', after: unknown): DrinkMessage | EatMess
 
 function readStep(value: unknown): Step | undefined {
   if (!isObject(value)) return undefined;
-  const { number, x, z, run, sees } = value;
+  const { number, x, z, run, sees, out } = value;
   if (!Number.isSafeInteger(number) || Number(number) < 1) return undefined;
   if (!Number.isFinite(x) || !Number.isFinite(z) || typeof run !== 'boolean') return undefined;
   if (sees !== undefined && !Number.isSafeInteger(sees)) return undefined;
-  const step = { number: Number(number), x: Number(x), z: Number(z), run };
-  return sees === undefined ? step : { ...step, sees: Number(sees) };
+  if (out !== undefined && typeof out !== 'boolean') return undefined;
+  return {
+    ...{ number: Number(number), x: Number(x), z: Number(z), run },
+    ...(sees !== undefined && { sees: Number(sees) }),
+    ...(out && { out }),
+  };
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

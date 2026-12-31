@@ -32,8 +32,8 @@ export class Animals {
 
   constructor(kinds: readonly Kind[], { tuning, paceOf, chance }: AnimalOptions) {
     let id = 0;
-    const { ticksPerSecond, animalsRememberedSeconds } = tuning.connection;
-    this.#past = new Past(Math.ceil(ticksPerSecond * animalsRememberedSeconds));
+    const { ticksPerSecond, othersRememberedSeconds } = tuning.connection;
+    this.#past = new Past(Math.ceil(ticksPerSecond * othersRememberedSeconds));
     this.#players = new Players(tuning.animals.stillMetresPerSecond);
     this.#herds = kinds.map((kind) => {
       const { design } = kind;

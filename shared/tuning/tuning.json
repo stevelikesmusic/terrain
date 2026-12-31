@@ -166,6 +166,38 @@
     "fern": { "value": 0.08, "min": 0.01, "max": 1, "about": "The same for a bite from a fern." },
     "grass": { "value": 0.06, "min": 0.01, "max": 1, "about": "The same for a bite of grass." }
   },
+  "passing": {
+    "pushSeconds": {
+      "value": 1.5,
+      "min": 0.3,
+      "max": 5,
+      "about": "Players are solid for each other. After pushing at others for so long without getting on, a player walks through them, so that nobody can be shut in."
+    },
+    "pushShare": {
+      "value": 0.33,
+      "min": 0.05,
+      "max": 0.9,
+      "about": "It counts as pushing when other players leave less than this share of the way that was asked for."
+    },
+    "slowShare": {
+      "value": 0.5,
+      "min": 0.1,
+      "max": 1,
+      "about": "The share of a walk at which a player starts to walk through others."
+    },
+    "fullPaceSeconds": {
+      "value": 2,
+      "min": 0.1,
+      "max": 10,
+      "about": "After walking through others for so long, a player has their full pace back."
+    },
+    "clearSeconds": {
+      "value": 0.5,
+      "min": 0,
+      "max": 3,
+      "about": "Once a player who walks through others has been clear of them for so long, others are solid again. For one who stands still, they are so at once."
+    }
+  },
   "trunks": {
     "leastRoomMetres": {
       "value": 0.25,
@@ -267,11 +299,11 @@
       "max": 1,
       "about": "Friends are drawn as they were this long ago. Higher keeps them moving smoothly when messages arrive late, but further behind."
     },
-    "animalsRememberedSeconds": {
+    "othersRememberedSeconds": {
       "value": 1.5,
       "min": 0.5,
       "max": 5,
-      "about": "For how long the server remembers where the animals were. A player goes round an animal where they see it, which is a little later than where it is. Devices on a slower connection than this are put right now and then beside an animal."
+      "about": "For how long the server remembers where the animals and the players were. A player goes round others where they see them, which is a little later than where they are. Devices on a slower connection than this are put right now and then beside someone."
     },
     "wrongLinksEach": {
       "value": 10,

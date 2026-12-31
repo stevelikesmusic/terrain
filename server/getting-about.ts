@@ -16,5 +16,6 @@ export const gettingAbout =
       turnAsideMetres: tuning.trunks.turnAsideMetres,
       size,
       swimming: swimmingOf(design, tuning),
+      passing: tuning.passing,
     };
   };

@@ -92,7 +92,8 @@ export function stepAmong(
   }
   const free = players.length > 0 ? walk(from, step, pace, seconds, bodies) : place;
   const pushed = pushedFor(before.pushed, along(from, place, step), along(from, free, step));
-  return { place, passing: pushed < rules.pushSeconds ? { ...AT_REST, pushed } : THROUGH };
+  if (pushed === 0) return { place, passing: AT_REST };
+  return { place, passing: pushed < rules.pushSeconds ? { pushed, clear: 0 } : THROUGH };
 
   /**
    * One who is shut in goes to and fro, so what counts is how far they get on the whole. Each tick with less than the

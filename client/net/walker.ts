@@ -1,7 +1,15 @@
+import {
+  AT_REST,
+  isClearOf,
+  type Others,
+  type Passing,
+  stepAmong,
+  wayOutOf,
+} from '@terrain/shared/movement/among-players.ts';
 import type { Moment } from '@terrain/shared/movement/past.ts';
 import { isRealPlace } from '@terrain/shared/movement/real-place.ts';
 import { paceAt, type Slowing, UNSLOWED } from '@terrain/shared/movement/slowed.ts';
-import { type Pace, type Place, type Push, walk } from '@terrain/shared/movement/walk.ts';
+import type { Pace, Place, Push } from '@terrain/shared/movement/walk.ts';
 import { MOST_STEPS, type Step, type StepsMessage } from '@terrain/shared/protocol/messages.ts';
 import { between } from './between.ts';
 
@@ -21,6 +29,8 @@ interface Taken {
 const FAR_METRES = 5;
 /** A smaller correction halves this often until it is gone. */
 const HALVES_EVERY_SECONDS = 0.1;
+/** Word of someone who walked into the player takes this long at most. After that, whoever stands stays where they are. */
+const LATE_SECONDS = 0.7;
 
 /** The player's own creature. It moves at once, without waiting for the server, and then agrees with the server. */
 export class Walker {
@@ -32,6 +42,12 @@ export class Walker {
   #lastStep = 0;
   #sinceTick = 0;
   #slowed = UNSLOWED;
+  /** How far the player is with getting through others, as far as this device can tell. */
+  #passing = AT_REST;
+  /** For how long the player has let go. */
+  #still = Number.POSITIVE_INFINITY;
+  /** Which way leads out of someone, once the player has let go in them. */
+  #out: { x: number; z: number } | undefined;
   /** How far the drawn creature still is from the predicted one, shrinking to nothing. */
   #off = { x: 0, z: 0 };
 
@@ -74,7 +90,7 @@ export class Walker {
    * Takes the server's word for where the creature was after its last confirmed step. If that is nowhere, it waits for
    * the next word.
    */
-  correct(place: Place, confirmed: number) {
+  correct(place: Place, confirmed: number, passing: Passing = AT_REST) {
     if (!isRealPlace(place)) return;
     const drawn = this.shown();
     this.#unconfirmed = this.#unconfirmed.filter(({ step }) => step.number > confirmed);
@@ -82,6 +98,7 @@ export class Walker {
     // With every step confirmed, the last one may still be on its way across the screen. It goes on from there.
     this.#before = { x: x + place.x - this.#now.x, z: z + place.z - this.#now.z, heading };
     this.#now = place;
+    this.#passing = passing;
     for (const taken of this.#unconfirmed) this.#take(taken);
 
     this.#off = { x: 0, z: 0 };
@@ -97,28 +114,52 @@ export class Walker {
   }
 
   #tick({ x, z, run }: Push, around: Moment | undefined) {
-    if (x === 0 && z === 0) {
+    const isStill = x === 0 && z === 0;
+    const { tickSeconds } = this.#options;
+    this.#still = isStill ? this.#still + tickSeconds : 0;
+    if (!isStill) this.#out = undefined;
+    const push = isStill ? this.#stillPush(around) : { x, z, run };
+    if (!push) {
       this.#before = this.#now;
       return;
     }
-    const step = {
-      number: ++this.#lastStep,
-      x,
-      z,
-      run,
-      ...(around?.bodies.length && { sees: around.tick }),
-    };
+    const isAmong = around && around.bodies.length + (around.players?.length ?? 0) > 0;
+    const step = { number: ++this.#lastStep, ...push, ...(isAmong && { sees: around.tick }) };
     const taken = { step, around };
     this.#unconfirmed = [...this.#unconfirmed, taken].slice(-MOST_STEPS);
     this.#take(taken);
+  }
+
+  /**
+   * What a player who stands still does all the same. Someone who let go in another player steps out of them. And one who
+   * was getting through others, or pushing at them, tells the server that they stand.
+   */
+  #stillPush(around: Moment | undefined): (Push & { out?: boolean }) | undefined {
+    const { pace, tickSeconds } = this.#options;
+    const others = othersIn(around);
+    if (isClearOf(this.#now, others.players, pace))
+      return this.#passing === AT_REST ? undefined : { x: 0, z: 0, run: false };
+    // Something came into that way.
+    if (this.#now.x === this.#before.x && this.#now.z === this.#before.z) this.#out = undefined;
+    // Whoever stood there first stays, and the other one steps out.
+    if (!this.#out && this.#still > LATE_SECONDS) return undefined;
+    this.#out ??= wayOutOf(this.#now, pace, tickSeconds, others);
+    return this.#out && { ...this.#out, run: false, out: true };
   }
 
   #take({ step, around }: Taken) {
     const { pace, tickSeconds } = this.#options;
     this.#before = this.#now;
     const slowed = paceAt(pace, this.#slowed, step.number);
-    const next = walk(this.#now, step, slowed, tickSeconds, around?.bodies);
+    const others = othersIn(around);
+    const next = stepAmong(this.#now, step, slowed, tickSeconds, others, this.#passing);
+    this.#passing = next.passing;
     // The server decides anyway, and from nowhere there is no way back.
-    if (isRealPlace(next)) this.#now = next;
+    if (isRealPlace(next.place)) this.#now = next.place;
   }
 }
+
+const othersIn = (around: Moment | undefined): Others => ({
+  bodies: around?.bodies ?? [],
+  players: around?.players ?? [],
+});
