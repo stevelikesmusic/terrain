@@ -42,9 +42,9 @@ export interface BodyLook {
   color: Color;
   tones: Tones;
   lit?: LitPart | undefined;
-  /** The color of a face that is as pale as age makes this one, and how pale it is there. */
   /** Where legs leave the body, and how thick they are there. */
   hips: { at: Point; radius: number }[];
+  /** The color of a face that is as pale as age makes this one, and how pale it is there. */
   pale?: { color: Paint; share: number } | undefined;
 }
 

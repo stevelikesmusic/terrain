@@ -268,18 +268,19 @@ const colorOf = (parts: number[]) =>
 /** Colors nearer to each other than this can't be told apart well enough for a pattern. */
 const TOO_ALIKE = 90;
 
-/** The creature's own color, and a paler one for its belly. Its pattern stays, in a color that shows on the new one. */
-export function paint(design: Design, base: string): Design {
+/** The color of a pattern on this base: the one it has, or a darker or paler one where that can't be seen. */
+export function accentFor(base: string, own: string): string {
   const parts = partsOfColor(base);
-  const belly = colorOf(parts.map((value) => value + (255 - value) * 0.65));
-  const { pattern, accent: before } = design.color;
-  const apart = Math.hypot(...partsOfColor(before).map((value, i) => value - (parts[i] as number)));
+  const apart = Math.hypot(...partsOfColor(own).map((value, i) => value - (parts[i] as number)));
+  if (apart >= TOO_ALIKE) return own;
   // On a dark color a paler pattern shows, and on any other a darker one.
   const isDark = Math.max(...parts) < 150;
-  const other = colorOf(
-    parts.map((value) => (isDark ? value + (255 - value) * 0.6 : value * 0.45)),
-  );
-  const shown = apart < TOO_ALIKE ? other : before;
-  const accent = pattern === 'plain' ? base : shown;
+  return colorOf(parts.map((value) => (isDark ? value + (255 - value) * 0.6 : value * 0.45)));
+}
+
+/** The creature's own color, and a paler one for its belly. Its pattern stays, in a color that shows on the new one. */
+export function paint(design: Design, base: string, own = design.color.accent): Design {
+  const belly = colorOf(partsOfColor(base).map((value) => value + (255 - value) * 0.65));
+  const accent = design.color.pattern === 'plain' ? base : accentFor(base, own);
   return valid({ ...design, color: { ...design.color, base, belly, accent } });
 }

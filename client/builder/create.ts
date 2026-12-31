@@ -18,6 +18,7 @@ import { frameRatePanel } from '../view/frame-rate-panel.ts';
 import { type Quality, viewSettings } from '../view/settings.ts';
 import { openView } from '../view/view.ts';
 import { AGES, type AgeName, asItIsAt } from './ages.ts';
+import { COLORS, colorPicker } from './colors.ts';
 import { dotAt, type Grip, gripAt, gripsOf, type Look, pull, type Spot } from './grips.ts';
 import { openedWith, pullWithin } from './growing.ts';
 import { growthBar } from './growth-bar.ts';
@@ -27,7 +28,6 @@ import { settling } from '../creature/settle.ts';
 import {
   addLegs,
   type HeadStyle,
-  paint,
   reachAgain,
   removeLegs,
   type Stopped,
@@ -38,21 +38,6 @@ import { Stage } from './stage.ts';
 import { CLOSEST, FARTHEST, type Free } from './zoom.ts';
 
 const QUALITY = 'quality';
-
-const COLORS = {
-  Orange: '#f2a03d',
-  Red: '#e8604c',
-  Pink: '#f08bb4',
-  Purple: '#8e5bd0',
-  Blue: '#3f7fd6',
-  'Light blue': '#5cc3e8',
-  Teal: '#2aa198',
-  Green: '#5fae4b',
-  Lime: '#b5cf3f',
-  Yellow: '#f7cf46',
-  Brown: '#9a6a42',
-  Gray: '#8b929c',
-};
 
 const WORDS: Record<Stopped, string> = {
   longest: "That's as long as it goes.",
@@ -618,6 +603,7 @@ heads.addEventListener('click', ({ target }) => {
   const style = (target as Element).closest('button')?.value;
   if (style) change(withHead(history.now, style as HeadStyle));
 });
+const pickColor = colorPicker();
 for (const [name, value] of Object.entries(COLORS)) {
   const swatch = document.createElement('button');
   swatch.type = 'button';
@@ -625,7 +611,7 @@ for (const [name, value] of Object.entries(COLORS)) {
   swatch.value = value;
   swatch.ariaLabel = name;
   swatch.style.background = value;
-  swatch.addEventListener('click', () => change(paint(history.now, value)));
+  swatch.addEventListener('click', () => change(pickColor(history.now, value)));
   colors.append(swatch);
 }
 

@@ -3,7 +3,7 @@ import type { Color, Design } from '@terrain/shared/design/format.ts';
 /** Very different skins, to look at. The first is the one that the first creature wears. They aren't in the game. */
 export const SKINS = {
   Sunset: {
-    ...{ base: '#f2953a', belly: '#ffe6bd', accent: '#b23a48' },
+    ...{ base: '#f2a03d', belly: '#ffe6bd', accent: '#b23a48' },
     ...{ pattern: 'spots', patternSize: 42 },
   },
   Lagoon: {

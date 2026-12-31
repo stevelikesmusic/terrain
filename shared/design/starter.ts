@@ -40,7 +40,7 @@ export const starter: Design = {
   blood: 'warm',
   organs: { heart: 50, lungs: 50, gills: 0, brain: 40, stomach: 50, diet: 'omnivore' },
   color: {
-    base: '#f2953a',
+    base: '#f2a03d',
     belly: '#ffe6bd',
     accent: '#b23a48',
     pattern: 'spots',
