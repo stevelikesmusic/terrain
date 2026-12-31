@@ -43,8 +43,8 @@ export function boughView(
     ] as const
   ).map(([name, material, shape]) => {
     const mesh = many(model(name), material, hung.length);
-    // It hangs in the shade of its tree's crown.
-    mesh.receiveShadow = true;
+    // The wood lies in shade like a trunk. Leaves don't, as crowns don't: they would streak.
+    mesh.receiveShadow = shape === undefined;
     const mine = (entries: Entry[]) =>
       entries.filter((e) => shape === undefined || hung[e.plant]?.shape === shape);
     return { mesh, mine };
