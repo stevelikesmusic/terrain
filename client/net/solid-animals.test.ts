@@ -5,7 +5,7 @@ import type { Place } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import { describe, expect, test } from 'vitest';
 import { Animals } from '../../server/animals/animals.ts';
-import { kinds } from '../../server/animals/kinds.ts';
+import { type Kind, kinds } from '../../server/animals/kinds.ts';
 import { gettingAbout } from '../../server/getting-about.ts';
 import { World } from '../../server/world.ts';
 import { different } from '../testing/moving/different.ts';
@@ -39,6 +39,9 @@ interface Chase {
   design?: Design;
   /** Keys and the stick push fully, also at an animal that is close. Otherwise the player eases off beside it. */
   isFull?: boolean;
+  /** Which animals live there, and where the player comes from. */
+  who?: readonly Kind[];
+  from?: { x: number; z: number };
 }
 
 /** One player on a real device chases the nearest animal of a real server for a while. Says what each frame shows. */
@@ -49,11 +52,13 @@ function chase({
   seconds,
   design = starter,
   isFull = false,
+  who = kinds,
+  from = { x: 2, z: 24 },
 }: Chase) {
   const pace = paceOf(design);
   const { roomMetres: room = 0 } = pace;
   const chance = chances(seed);
-  const animals = new Animals(kinds, { tuning, paceOf, chance });
+  const animals = new Animals(who, { tuning, paceOf, chance });
   const world = new World({
     ...tuning.connection,
     pace,
@@ -77,13 +82,13 @@ function chase({
   };
   const [up, down] = [wire(), wire()];
   const welcome = {
-    ...world.join({ x: 2, z: 24, heading: 0 }, pace),
+    ...world.join({ ...from, heading: 0 }, pace),
     ...{ turn: 1, friendsBehindSeconds: tuning.connection.friendsBehindSeconds },
     ...{ sky: tuning.sky, creature: design, animals: animals.looks },
   };
   down.post(() => company.hear(welcome, now));
-  const size = animals.looks[0]?.size;
-  if (!size) throw new Error('Nobody knows how big they are');
+  // Each kind of animal has a size of its own.
+  const sizes = new Map(animals.looks.flatMap(({ ids, size }) => ids.map((id) => [id, size])));
   const frames: { you: Place; gap: number; far: number }[] = [];
   for (let frame = 0; frame < seconds / FRAME; frame++) {
     now += FRAME;
@@ -98,7 +103,11 @@ function chase({
       down.post(() => company.hear(message, now));
     }
     const before = company.you();
-    const shown = [...company.animals(now).values()].map(({ place }) => ({ ...place, ...size }));
+    const shown = [...company.animals(now)].map(([id, { place }]) => {
+      const size = sizes.get(id);
+      if (!size) throw new Error('Nobody knows how big they are');
+      return { ...place, ...size };
+    });
     const near = shown.sort((a, b) => far(before, a) - far(before, b))[0];
     const still = { x: 0, z: 0, run: false };
     // The first moments are for getting to know the network.
@@ -116,17 +125,32 @@ const gapTo = (place: Place, body: Body, room: number) =>
   gapBetween({ ...place, behind: 0, ahead: 0, room }, body);
 const far = (a: Place | undefined, b: Place) => (a ? Math.hypot(a.x - b.x, a.z - b.z) : 0);
 
-describe.each([
-  ['good', { delay: 0.005, uneven: 0.005 }, 0.0001],
-  ['slow', { delay: 0.12, uneven: 0.01 }, 0.02],
+const good = { delay: 0.005, uneven: 0.005 };
+const slow = { delay: 0.12, uneven: 0.01 };
+const verySlow = { delay: 0.25, uneven: 0.08 };
+/** Who is chased over which link, and in what share of the time the two may overlap by more than ten centimetres. */
+const chases: [Kind['temper'], string, Link, number][] = [
+  ['grazers', 'good', good, 0.0001],
+  ['grazers', 'slow', slow, 0.02],
   // Someone who runs round a walking animal crosses its way once a second, and it hears of that over half a second later.
-  ['very slow and uneven', { delay: 0.25, uneven: 0.08 }, 0.1],
-])('chasing an animal over a %s link', (_, link, often) => {
+  ['grazers', 'very slow and uneven', verySlow, 0.1],
+  ['plodders', 'good', good, 0.0001],
+  ['plodders', 'slow', slow, 0.02],
+  ['peepers', 'good', good, 0.0001],
+  // Whoever runs after them brushes them more often, by up to twenty centimetres. It was so at their first home too.
+  ['peepers', 'slow', slow, 0.1],
+];
+
+describe.each(chases)('chasing the %s over a %s link', (temper, _, link, often) => {
+  const kind = kinds.find((one) => one.temper === temper) as Kind;
   describe.each([
     ['at a walk', false],
     ['at a run', true],
   ])('%s', (_, run) => {
-    const days = [1, 2, 3].map((seed) => chase({ link, run, seed, seconds: 30 }));
+    const from = { x: kind.home.x - 6, z: kind.home.z - 10 };
+    const days = [1, 2, 3].map((seed) =>
+      chase({ link, run, seed, seconds: 30, who: [kind], from }),
+    );
     const all = days.flat();
 
     test('nobody sees their creature in the animal, but for a moment when it could not know they were there', () => {

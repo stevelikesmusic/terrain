@@ -10,6 +10,8 @@ import { World } from './world.ts';
 const TICKS = tuning.connection.ticksPerSecond;
 const paceOf = gettingAbout(tuning);
 const pace = paceOf(starter);
+/** The one that is followed is a grazer. Other kinds that live near could stand in its way to the edge. */
+const grazers = kinds.filter(({ temper }) => temper === 'grazers');
 const edge = map.half - tuning.movement.stopShortOfEdgeMetres;
 
 /** The same uneven numbers from 0 to 1 every time. */
@@ -23,7 +25,7 @@ function chances(seed: number) {
 
 /** Where a player is in each tick who follows one animal wherever it goes. */
 function following(seed: number, seconds: number) {
-  const animals = new Animals(kinds, { tuning, paceOf, chance: chances(seed * 7919) });
+  const animals = new Animals(grazers, { tuning, paceOf, chance: chances(seed * 7919) });
   const world = new World({
     ...tuning.connection,
     pace,
