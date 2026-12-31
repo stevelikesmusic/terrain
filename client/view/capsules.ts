@@ -1,4 +1,3 @@
-import type { Mind } from '../creature/mind.ts';
 import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import type { Place } from '@terrain/shared/movement/walk.ts';
@@ -11,6 +10,8 @@ import {
   SphereGeometry,
 } from 'three/webgpu';
 import { floorOf, type WaterAt } from '../creature/floor.ts';
+import type { Mind } from '../creature/mind.ts';
+import type { InWater } from '../world/ripples/ripples.ts';
 import type { Toucher } from '../world/touch/presses.ts';
 import type { ScenePart } from './view.ts';
 
@@ -44,7 +45,9 @@ export interface Capsules extends ScenePart {
   /** Where on the ground what your creature eats has dropped to, if it has. Plain shapes eat nothing. */
   drops?(): { x: number; z: number } | undefined;
   /** The bodies that are in the picture now, which press on what they touch. Plain shapes have none. */
-  inPicture?(): Toucher[];
+  inPicture?(): (Toucher & { object: Mesh })[];
+  /** Those that water carries now, which it answers with rings and a wake. */
+  swimmers?(): InWater[];
 }
 
 export function capsules(

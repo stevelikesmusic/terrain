@@ -116,6 +116,11 @@ export class Strokes {
     for (const swimmer of this.#legs.values()) swimmer.free = free;
   }
 
+  /** How often it has pushed until now. */
+  get pushes() {
+    return this.#strokes * this.way.body.surges.times;
+  }
+
   /** Lets a short time pass at this speed, in metres a second, turning to its left this fast. */
   go(
     seconds: number,
