@@ -214,6 +214,64 @@ describe('the head stays in view where a player would stop, as the button first 
   });
 });
 
+describe('a creature that stops with its nose about at the leaves, a little turned', () => {
+  test.each([
+    ['the tall one', tall, 'tree'],
+    ['Strider', strider, 'tree'],
+    ['the first creature', starter, 'sapling'],
+    ['the first creature, at a shrub', starter, 'shrub'],
+  ])('%s mostly gets leaves, not grass', (_, design, kind) => {
+    const mouth = mouthOf(design);
+    let [stops, meals] = [0, 0];
+    for (const [of, at, onBough] of PLANTS) {
+      if (of !== kind) continue;
+      const food = plant(of, at, onBough);
+      for (const from of [0, 2, 4]) {
+        const [first] = showing(food, mouth, from);
+        if (!first) continue;
+        // From a step short of where it is first offered to half a metre past, up to 20 degrees off.
+        for (const past of [-0.2, -0.05, 0.1, 0.25, 0.4])
+          for (const turn of [-0.35, -0.15, 0.15, 0.35]) {
+            stops++;
+            const place = {
+              x: first.x + Math.sin(first.heading) * past,
+              z: first.z + Math.cos(first.heading) * past,
+              heading: first.heading + turn,
+            };
+            if (browseInReach(of, place, mouth, (one) => one === at) === at) meals++;
+          }
+      }
+    }
+    // Not all: a step short of the leaves there is nothing to eat.
+    expect(meals / stops).toBeGreaterThan(0.65);
+  });
+});
+
+describe('a meal of leaves starts and ends gently', () => {
+  test.each([
+    ['the first creature', starter],
+    ['the tall one', tall],
+    ['Strider', strider],
+  ])('%s does not jerk its head', (_, design) => {
+    const stroll = new Stroll(quickStanding(design), { random: () => 0.5, calm: true });
+    const place = { x: 0, z: 0, heading: 0 };
+    const flat = () => ({ height: 0 });
+    const nose = () => stroll.volumes.find(({ of }) => of === 'head')?.to ?? { x: 0, y: 0, z: 0 };
+    /** How fast the nose moves in the first frame with this in mind, in metres a second. */
+    const starts = (mind: Parameters<Stroll['go']>[3]) => {
+      const before = nose();
+      stroll.go(FRAME, place, flat, mind);
+      const now = nose();
+      return Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z) / FRAME;
+    };
+    const leaves = { eats: true, food: { x: 0.4, z: 0.6, up: mouthTop(design), stays: true } };
+    for (let i = 0; i < 2 / FRAME; i++) stroll.go(FRAME, place, flat, {});
+    expect(starts(leaves)).toBeLessThan(0.35);
+    for (let i = 0; i < 4 / FRAME; i++) stroll.go(FRAME, place, flat, leaves);
+    expect(starts({})).toBeLessThan(0.35);
+  });
+});
+
 describe('the button', () => {
   test.each([
     ['the first creature', starter],
