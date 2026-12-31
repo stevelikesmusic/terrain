@@ -26,6 +26,8 @@ const BENDS = 0.16;
 const MOST_BEND = 0.45;
 const LEANS = 0.05;
 const MOST_LEAN = 0.16;
+/** How far its front legs alone bend to get its mouth down, as a share of their length. */
+const MOST_FRONT = 0.24;
 /** How much of all this the neck takes away before it reaches the head. */
 const STEADIES = 0.75;
 
@@ -138,9 +140,13 @@ export class Back {
     // A heavy body has little room below it, so it rides higher when it would sink into the ground.
     const sinks = Math.max(0, ...kept.map(({ y }, i) => at(this.#rest.thick, i) - y));
     const rear = at(this.#pairs, 0).z;
+    const room = Math.min(...kept.map(({ y }, i) => y + sinks - at(this.#rest.thick, i)));
+    const crouch = Math.max(0, Math.min(bow - MOST_FRONT, room / this.#legLength - MOST_FRONT));
     const bowed = kept.map((joint, i) => {
       const share = smooth(rear, Math.max(front, rear + 0.05), at(trunk, i).z);
-      return { ...joint, y: joint.y + sinks - bow * this.#legLength * share };
+      // Past what its front legs can bend, all of it crouches, as far as there is room below.
+      const dips = Math.min(bow, MOST_FRONT) * share;
+      return { ...joint, y: joint.y + sinks - (dips + crouch) * this.#legLength };
     });
     return { turns: lively.turns, trunk: bowed };
   }

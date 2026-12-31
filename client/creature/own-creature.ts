@@ -72,6 +72,7 @@ export function ownCreature(
       }
       shapes.show(undefined, others);
     },
+    drops: () => (own ? made?.drops : undefined),
     inPicture: () => (isDrawn && body ? [body] : []),
     update({ seconds }) {
       if (!body) return;

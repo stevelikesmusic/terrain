@@ -24,7 +24,7 @@ const quick = {
   ...tuning,
   needs: { ...tuning.needs, waterLoss: 1 },
   reserves: { ...tuning.reserves, parchMinutes: 0.05 },
-  drinking: { ...tuning.drinking, seconds: 0.1 },
+  drinking: { ...tuning.drinking, seconds: 0.1, leastMinutes: 0 },
 };
 const pond = map.ponds[0] as (typeof map.ponds)[number];
 

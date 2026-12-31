@@ -1,3 +1,4 @@
+import { foodInReach } from '@terrain/shared/movement/food-in-reach.ts';
 import { waterInReach } from '@terrain/shared/movement/water-in-reach.ts';
 import type { Camera } from 'three/webgpu';
 import type { LivingBodies } from './creature/bodies.ts';
@@ -9,6 +10,7 @@ import { needsView } from './needs/needs-view.ts';
 import { openAgainButton, tell } from './ui/message.ts';
 import type { Capsules } from './view/capsules.ts';
 import { type CameraPlace, FollowCamera } from './view/follow-camera.ts';
+import { fruitPlace } from './world/food/fruit-place.ts';
 
 const STILL = { x: 0, z: 0, run: false };
 const START = { x: 0, z: 0, heading: 0 };
@@ -50,10 +52,17 @@ export function startWalking(
     before,
   );
 
-  const needs = needsView(() => {
+  const needs = needsView((type) => {
     const own = company.needs();
-    if (own) connection.send({ type: 'drink', after: own.lastStep });
+    if (own) connection.send({ type, after: own.lastStep });
   });
+  const fruitLeft = (plant: number) => company.fruitLeft(plant);
+  /** The plant and the place on the ground, while your creature eats a fruit that has dropped. */
+  const fallen = () => {
+    const { eating: plant, fruit } = company.needs()?.food ?? {};
+    const spot = creatures.drops?.();
+    return plant !== undefined && fruit !== undefined && spot ? { plant, fruit, spot } : undefined;
+  };
 
   /** Returns the time on the server. */
   const beforeFrame = (passed: number, camera: Camera): number => {
@@ -69,8 +78,17 @@ export function startWalking(
     follow.turn(passed, asked.look, walks ? you?.heading : undefined);
     const own = company.needs();
     const isNearWater = !!you && own?.reach !== undefined && waterInReach(you, own.reach);
-    needs.show(own?.water, isNearWater, own?.drinkSeconds);
-    const mind = { eats: own?.water?.drinking, droops: own?.isWorn };
+    const isNearFood =
+      !!you &&
+      own?.eatReach !== undefined &&
+      foodInReach(you, own.eatReach, (plant) => fruitLeft(plant)?.length !== 0) !== undefined;
+    needs.show({ water: own?.water, food: own?.food, isNearWater, isNearFood }, own?.drinkSeconds);
+    const eating = own?.food?.eating;
+    const eats = own?.water?.drinking || eating !== undefined;
+    const fruit = own?.food?.fruit;
+    const food =
+      eating === undefined || fruit === undefined ? undefined : fruitPlace(eating, fruit);
+    const mind = { eats, food, droops: own?.isWorn };
     creatures.show(you, company.others(now), mind);
     animals?.show(company.animals(now));
     const { from, at } = follow.behind(
@@ -82,7 +100,7 @@ export function startWalking(
     camera.lookAt(at.x, at.y, at.z);
     return company.serverSeconds(now);
   };
-  return { beforeFrame, ticket: connection.ticket, sky: () => company.sky() };
+  return { beforeFrame, ticket: connection.ticket, sky: () => company.sky(), fruitLeft, fallen };
 }
 
 /** Tells the player about the connection when there is something to know. */

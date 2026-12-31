@@ -8,7 +8,7 @@ import type { Place } from '@terrain/shared/movement/walk.ts';
 import { type BackupSettings, Backups, type Uncleaned } from './backups.ts';
 import { allOrNothing, openDatabase, SavesProblem } from './database.ts';
 import { erase } from './erase.ts';
-import type { SavedWater } from './needs/living.ts';
+import type { PickedFruit, SavedFood, SavedWater } from './needs/living.ts';
 
 export { SavesProblem } from './database.ts';
 
@@ -41,6 +41,20 @@ const UPGRADES: readonly string[] = [
     share REAL NOT NULL,
     thirst REAL NOT NULL
   ) STRICT, WITHOUT ROWID`,
+  // What a creature has of food, as `SavedFood`. Without a row, its stomach is full.
+  `CREATE TABLE food (
+    player TEXT PRIMARY KEY,
+    share REAL NOT NULL,
+    digesting REAL NOT NULL,
+    hunger REAL NOT NULL
+  ) STRICT, WITHOUT ROWID`,
+  // The fruit that is picked in the valley, as `PickedFruit`. It is nobody's, so no player is named.
+  `CREATE TABLE picked (
+    plant INTEGER NOT NULL,
+    fruit INTEGER NOT NULL,
+    due REAL NOT NULL,
+    PRIMARY KEY (plant, fruit)
+  ) STRICT, WITHOUT ROWID`,
 ];
 
 const MOST_NICKNAME_LETTERS = 20;
@@ -65,6 +79,14 @@ export interface Saves {
   waterOf(player: string): SavedWater | undefined;
   /** As `savePlaces` does. */
   saveWater(water: ReadonlyMap<string, SavedWater>): void;
+  /** What this player's creature had of food, or undefined when it has never been saved. */
+  foodOf(player: string): SavedFood | undefined;
+  /** As `savePlaces` does. */
+  saveFood(food: ReadonlyMap<string, SavedFood>): void;
+  /** The fruit that was picked in the valley when it was last saved. */
+  picked(): PickedFruit[];
+  /** Saves these in place of what was there. */
+  savePicked(picked: readonly PickedFruit[]): void;
   /**
    * Removes every trace of these players from the saved game and its backups. Returns the names of the backups that
    * could not be cleaned, and why.
@@ -92,6 +114,15 @@ export function openSaves(
     beforeUpgrade: (old, had) => backupsOf(old).make(`before-upgrade-${had}-to-${upgrades.length}`),
   });
   const backups = backupsOf(database);
+  const picked = (): PickedFruit[] =>
+    database
+      .prepare('SELECT plant, fruit, due FROM picked ORDER BY plant, fruit')
+      .all()
+      .map(({ plant, fruit, due }) => ({
+        plant: Number(plant),
+        fruit: Number(fruit),
+        due: Number(due),
+      }));
 
   return {
     addPlayer(nickname) {
@@ -167,6 +198,41 @@ export function openSaves(
       );
       allOrNothing(database, () => {
         for (const [player, { share, thirst }] of water) save.run(share, thirst, player);
+      });
+    },
+    foodOf(player) {
+      const row = database
+        .prepare('SELECT share, digesting, hunger FROM food WHERE player = ?')
+        .get(player);
+      return (
+        row && {
+          share: Number(row.share),
+          digesting: Number(row.digesting),
+          hunger: Number(row.hunger),
+        }
+      );
+    },
+    saveFood(food) {
+      const save = database.prepare(
+        `INSERT INTO food SELECT id, ?, ?, ? FROM players WHERE id = ? ON CONFLICT DO UPDATE
+         SET share = excluded.share, digesting = excluded.digesting, hunger = excluded.hunger
+         WHERE share <> excluded.share OR digesting <> excluded.digesting OR hunger <> excluded.hunger`,
+      );
+      allOrNothing(database, () => {
+        for (const [player, { share, digesting, hunger }] of food)
+          save.run(share, digesting, hunger, player);
+      });
+    },
+    picked,
+    savePicked(now) {
+      const line = ({ plant, fruit, due }: PickedFruit) => `${plant} ${fruit} ${due}`;
+      // An idle game does not wear out the disk.
+      const lines = (all: readonly PickedFruit[]) => all.map(line).sort().join();
+      if (lines(now) === lines(picked())) return;
+      const save = database.prepare('INSERT INTO picked VALUES (?, ?, ?)');
+      allOrNothing(database, () => {
+        database.exec('DELETE FROM picked');
+        for (const { plant, fruit, due } of now) save.run(plant, fruit, due);
       });
     },
     erase(players) {

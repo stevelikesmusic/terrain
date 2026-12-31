@@ -16,7 +16,7 @@ import { type Mind, turnTo } from './mind.ts';
 import { damp, mix, smooth, soft, wrap } from './numbers.ts';
 import { OwnSpace } from './own-space.ts';
 import { at, carried, type Pose, pieceAt, posed, type Rest, restOf, type Turn } from './posing.ts';
-import { neckOf, noseOver, reachDown } from './reach-down.ts';
+import { neckOf, noseOver, type Reach, reachMouth } from './mouth-reach.ts';
 import { type Bender, benderFor } from './round-trunks.ts';
 import { Slither } from './slither.ts';
 import type { StandingBody } from './standing.ts';
@@ -44,8 +44,12 @@ const FAR_METRES = 2;
 const LONGEST_TICK = 1 / 120;
 /** How quickly a body that sank to reach its feet comes up again, for each second. */
 const COMES_UP = 6;
+/** What is eaten is another when its height differs by this much, in metres. */
+const ANOTHER = 0.02;
 /** And how quickly it sinks for a foot in the air, which can wait. For one on the ground, it sinks at once. */
 const GOES_DOWN = 20;
+/** A mouth that stops this far under what it eats doesn't reach it, in metres. */
+const SHORT = 0.12;
 /** How far above the ground it stays when it sinks, in metres. */
 const CLEAR = 0.02;
 /** How far a standing body leans to each side when its legs let it, as a share of their length. */
@@ -128,6 +132,8 @@ export class Stroll {
   #last: Place | undefined;
   #life: Life | undefined;
   #mind: Mind = {};
+  /** How it holds itself to eat what is this high, and how far ahead of its middle that lies if it has dropped. */
+  #eating: { height: number; reach: Reach; ahead: number | undefined } | undefined;
 
   constructor(
     body: StandingBody,
@@ -183,6 +189,7 @@ export class Stroll {
     const lengths = this.#legs.filter(({ pair }) => pair >= 0).map(({ long }) => long);
     this.#legLength = lengths.length > 0 ? Math.min(...lengths) : 0;
     this.#life = undefined;
+    this.#eating = undefined;
   }
 
   /** Lets time pass, in which it came here with this in mind. */
@@ -248,12 +255,7 @@ export class Stroll {
       hips: this.#walking.map(({ hip }) => hip),
       round: benderFor(rest, isCarried),
       tail: new Tail(rest, going.yaw, lively * amounts.tail.value),
-      head: new Head(
-        rest,
-        this.#random,
-        amounts.head.value * (this.#calm ? CALM.head : 1),
-        this.#down(back),
-      ),
+      head: new Head(rest, this.#random, amounts.head.value * (this.#calm ? CALM.head : 1)),
       seconds: 0,
       breaths: 0,
       effort: 0,
@@ -262,14 +264,42 @@ export class Stroll {
     };
   }
 
-  /** How it bends down to eat. */
-  #down(back: Back | undefined) {
+  /**
+   * Where on the ground what it eats lies, when it is too high for its mouth and so has dropped. Undefined when it is
+   * eaten where it grows.
+   */
+  get drops(): { x: number; z: number } | undefined {
+    const { eats, food } = this.#mind;
+    const ahead = this.#eating?.ahead;
+    if (!eats || !food || ahead === undefined || !this.#life) return undefined;
+    const { x, z, yaw } = this.#life.going;
+    return { x: x + Math.sin(yaw) * ahead, z: z + Math.cos(yaw) * ahead };
+  }
+
+  /** How it holds itself to eat. Finding that takes a while, so it is kept until what it eats is another. */
+  #toEat({ back, slither, going }: Life, groundAt: GroundAt): Reach {
+    const { food } = this.#mind;
+    const height = food ? this.#space.place(food, food.up, groundAt).y : 0;
+    const known = this.#eating;
+    // What has dropped stays down for the rest of the meal.
+    if (known && (known.ahead !== undefined || Math.abs(known.height - height) < ANOTHER))
+      return known.reach;
     const rest = this.#rest;
-    return reachDown(rest, ({ neck, head, bow }) => {
-      // A back that nothing has moved yet is at rest, but for its neck.
-      const end = back?.pose({ yaw: 0, pitch: neck }, bow).trunk.at(-1)?.y ?? neckOf(rest);
-      return noseOver(rest, end, head);
-    });
+    // Without legs to stand on, it lies, and its neck lies where its weight lets it, whichever way it turns.
+    const lies = slither?.pose(going).trunk;
+    const neckEnd = ({ neck, bow }: Reach) => {
+      const trunk = lies ?? back?.pose({ yaw: 0, pitch: neck }, bow).trunk ?? rest.trunk;
+      return at(trunk, trunk.length - 1);
+    };
+    const noseAt = (held: Reach) => noseOver(rest, neckEnd(held).y, held.head);
+    let reach = reachMouth(rest, noseAt, height);
+    let ahead: number | undefined;
+    if (noseAt(reach) < height - SHORT) {
+      reach = reachMouth(rest, noseAt);
+      ahead = neckEnd(reach).z + rest.headLong * Math.cos(reach.head);
+    }
+    this.#eating = { height, reach, ahead };
+    return reach;
   }
 
   /**
@@ -329,8 +359,9 @@ export class Stroll {
     slither?.go(seconds, going);
     life.swimming.go(seconds, going.speed, (going.yaw - yaw) / seconds);
     const { eats, droops, watches } = this.#mind;
+    if (!eats) this.#eating = undefined;
     head.go(seconds, going, moving, jolt, {
-      eats,
+      eats: eats ? this.#toEat(life, groundAt) : undefined,
       droops,
       watches: watches && turnTo(watches, going, neckOf(this.#rest), groundAt),
     });
