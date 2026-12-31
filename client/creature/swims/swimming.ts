@@ -1,12 +1,14 @@
 import { add, type Point } from '@terrain/shared/movement/point.ts';
 import type { Leg } from '../leg.ts';
-import { mix, share, smooth } from '../numbers.ts';
+import { damp, mix, share, smooth } from '../numbers.ts';
 import { apartBy, at, type Pose, type Rest } from '../posing.ts';
 import { paddled, strokesPerSecond } from './paddle.ts';
 import { Wave } from './wave.ts';
 
 /** It swims with all it has from this speed on, in metres a second. */
 const FULL_SPEED = 2;
+/** How eagerly its effort follows its speed. In a turn straight round, the speed goes through nothing for a moment. */
+const EAGER = 3;
 /** How far a body one metre long goes up and down as it floats, in metres, and how often in a second. */
 const BOBS = { metres: 0.018, often: 0.28 };
 /** How far the neck is above the surface at least, as a share of the head's own size. */
@@ -50,7 +52,7 @@ export class Swimming {
 
   /** Lets a short time pass at this speed. */
   go(seconds: number, speed: number) {
-    this.#effort = smooth(0, FULL_SPEED, speed);
+    this.#effort = damp(this.#effort, smooth(0, FULL_SPEED, speed), EAGER, seconds);
     if (this.#legLength > 0)
       this.#strokes += strokesPerSecond(this.#legLength, this.#effort) * seconds;
     this.#waves += this.#wave.oftenAt(speed) * seconds;

@@ -18,8 +18,9 @@ export function floorOf(design: Design, groundAt: GroundAt, waterAt?: WaterAt): 
   const draught = draughtOf(design, { swimming });
   return (x, z) => {
     const surface = waterAt(x, z);
-    const { height, deep } = heldBy(groundAt(x, z).height, surface, draught);
+    const bed = groundAt(x, z).height;
+    const { height, deep } = heldBy(bed, surface, draught);
     if (surface === undefined) return { height };
-    return { height, surface, afloat: smooth(1, FREE, deep) };
+    return { height, bed, surface, afloat: smooth(1, FREE, deep) };
   };
 }

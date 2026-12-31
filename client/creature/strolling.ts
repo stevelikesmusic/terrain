@@ -24,7 +24,8 @@ import { Swimming, type Water } from './swims/swimming.ts';
 import { Tail } from './tail.ts';
 
 /**
- * What a body stands on. `afloat` is how far water carries it there, from 0 to 1, and `surface` the height of that water.
+ * What a body stands on. `afloat` is how far water carries it there, from 0 to 1, `surface` the height of that
+ * water and `bed` that of the ground below it.
  */
 export type GroundAt = (
   x: number,
@@ -33,6 +34,7 @@ export type GroundAt = (
   height: number;
   afloat?: number;
   surface?: number;
+  bed?: number;
 };
 
 /** Whoever is further away than this after one frame was put there, and did not walk. */
@@ -359,7 +361,13 @@ export class Stroll {
 
   #draw(life: Life, seconds: number, groundAt: GroundAt) {
     const { going, treads, back, feet, slither, head, tail } = life;
-    const under = this.#space.under(this.#space.lieAlong(going, groundAt), groundAt);
+    const lying = this.#space.lieAlong(going, groundAt);
+    const under = this.#space.under(lying, groundAt);
+    // Feet that hang in the water reach below what carries the body, down to the real ground.
+    const bed = this.#space.under(lying, (x, z) => {
+      const { height, bed = height } = groundAt(x, z);
+      return { height: bed };
+    });
     const rest = this.#rest;
     const { neck, looks, bow } = head;
     const carried = { x: going.x - treads.x, z: going.z - treads.z };
@@ -372,11 +380,11 @@ export class Stroll {
     );
     let pose: Pose;
     if (slither) {
-      const lying = slither.pose(going);
+      const wound = slither.pose(going);
       // It lies the way it came, and its head can only turn so far from there.
-      const ahead = at(lying.turns, lying.turns.length - 1).yaw;
+      const ahead = at(wound.turns, wound.turns.length - 1).yaw;
       const yaw = ahead + soft(wrap(looks.yaw - ahead), 0.9);
-      pose = { ...lying, head: { yaw, pitch: looks.pitch } };
+      pose = { ...wound, head: { yaw, pitch: looks.pitch } };
     } else {
       const leap = feet?.leap ?? 0;
       // As the body goes up in a leap, the neck goes down a little, so that the head goes less far.
@@ -410,7 +418,7 @@ export class Stroll {
         const hip = this.#hip(leg, back, pose, under);
         const twist = wrap(yaw - going.yaw) * (1 - water.afloat);
         const foot = { at: life.swimming.ankle(leg, hip, ankle, water), twist };
-        return reach(leg, hip, foot, under);
+        return reach(leg, hip, foot, bed);
       }),
     );
   }
