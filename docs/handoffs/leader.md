@@ -13,8 +13,9 @@ repository. GitHub has the current state of every pull request, and the
 - The plan is in `docs/superpowers/plans/2026-12-28-stage-1a-plan.md`, with an identical copy in `hub/stage-1a-plan.md`. If it changes, update the hub's copy too.
 
 ## Under way
-- **[101](https://github.com/stevelikesmusic/terrain/pull/101), hunger and eating, the server's side**: approved by `leader` and `reviewer` at 8795e66, all checks green. **It merges only together
-  with the screen's pull request**, which `builder-2` is making on `b2-hunger-screen`. It was cleared and began on that on December 31 at 10:22.
+- **[104](https://github.com/stevelikesmusic/terrain/pull/104), eating on the screen**, holds all of [101](https://github.com/stevelikesmusic/terrain/pull/101)'s commits. **Merge 104 alone, never 101 by itself.** `builder-2` is changing the
+  server's side in it, so that the fruit at the mouth is the one that goes. `leader` reads that change (two at one plant, a restart, nothing trusted from the device), `reviewer` the whole.
+- **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**: the user likes the first film. Light polish, six and eight legs, then a film in the valley's water for the user.
 - **[102](https://github.com/stevelikesmusic/terrain/pull/102), hopping, galloping and closer animals**: approved, green and merged on December 31. The user is asked in the hub to try it, and whether the
   animals are easy enough to find on High, where grass and leaves hide them.
 - All sessions were cleared on December 31 and began afresh from `docs/next/`: `builder` on swimming, `builder-2` on eating on the screen, `reviewer` waiting for both.
@@ -35,6 +36,6 @@ repository. GitHub has the current state of every pull request, and the
 - Before players can choose a diet: a creature that doesn't digest plants picks fruit and gets nothing from it.
 - A creature with legs just long enough to gallop trots as a baby and when old. `leader` leaves that so: it fits their ages.
 - How plants other than grass respond to creatures: they stay still until there is a design. The user turned tipping down.
-- Friends don't see a head go down to drink. A page in a hidden tab gets thirsty. A dark creature in deep water at night is hard to see. On the smallest phone, sideways, the open Ages
+- Friends don't see a head go down to eat or drink, nor high fruit that drops: one piece, later. A page in a hidden tab gets thirsty. A dark creature in deep water at night is hard to see. On the smallest phone, sideways, the open Ages
   cover part of the growth bar and the play button.
 - Before other children play (J4): https, a takeover fault by an old page, bumping legs, phones, iPads and other browsers, better clouds, and hosting in a container. Friends' creatures are on hold.
