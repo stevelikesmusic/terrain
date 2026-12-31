@@ -17,8 +17,10 @@ repository. GitHub has the current state of every pull request, and the
   `builder-2` is ready to be cleared, and starts on grass and leaves from `docs/next/builder-2.md`. It tells `leader` its plan for what is saved first.
 - **[105](https://github.com/stevelikesmusic/terrain/pull/105), the water that answers**, is merged. The user judges the legs at night (paler and pinker than the body) and the small drops. `builder` is ready to be
   cleared, and starts on six and eight legs on land.
-- **[106](https://github.com/stevelikesmusic/terrain/pull/106), the development page joins the game again**: `leader`'s own fix, for `reviewer`. On port 5173 the page could not join since December 30, and opened itself
-  again and again when not signed in. Steps for the user: `pnpm build`, then `pnpm needy` or `pnpm dev`, and the link exactly as `pnpm invite` prints it, on port 3000. Without the build, 3000 shows an old version.
+- **[106](https://github.com/stevelikesmusic/terrain/pull/106), the development page joins the game again**, is merged. Steps for the user: `pnpm build`, then `pnpm needy` or `pnpm dev`, and the link exactly as `pnpm invite`
+  prints it, on port 3000. Without the build, 3000 shows an old version.
+- **[107](https://github.com/stevelikesmusic/terrain/pull/107), eating grass and leaves**, is with `reviewer`. `leader` has read the server and saved-games part at de5dca8. Asked of `builder-2`: the Mutation check, a leaf or
+  grass on the button, and the head up to the leaves if that is a small change.
 - **[103](https://github.com/stevelikesmusic/terrain/pull/103), four ways to swim**, is merged. The user is asked in the hub about the surge and the tall dog paddle. `builder` is on the water that
   answers, legs that show first, then six and eight legs on land.
 - [102](https://github.com/stevelikesmusic/terrain/pull/102), hopping and galloping: the user tried it and said "All good".
