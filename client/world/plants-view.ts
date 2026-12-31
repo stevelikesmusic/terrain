@@ -23,6 +23,7 @@ import {
 } from 'three/webgpu';
 import type { Shape } from '../view/capsules.ts';
 import type { Frame, ScenePart } from '../view/view.ts';
+import { boughView } from './bough-view.ts';
 import { lookThrough, newSight } from './clearance.ts';
 import { theCover } from './cover-texture.ts';
 import { outlineOf } from './covering.ts';
@@ -200,6 +201,13 @@ async function grow(
     amounts.saplings,
     thin ? counts.high.shadows.metres : undefined,
   );
+  const lowBranches = boughView(
+    valley,
+    model,
+    // Its wood clears from view as its trunk does, or its end would show inside a see-through one.
+    { wood, leaves },
+    amounts.saplings,
+  );
   const fields = [
     // Close round your creature, more of it again.
     ...(thick
@@ -295,6 +303,7 @@ async function grow(
     fronds,
     ...(low?.meshes ?? []),
     ...saplings.meshes,
+    ...lowBranches.meshes,
     ...(distant ? distant.meshes : []),
     ...fields.flatMap((field) => field.meshes),
   );
@@ -314,7 +323,12 @@ async function grow(
 
   return {
     trunks: grownTrees,
-    reaches: [...Object.values(reach), ...(low?.reaches ?? []), ...saplings.reaches],
+    reaches: [
+      ...Object.values(reach),
+      ...(low?.reaches ?? []),
+      ...saplings.reaches,
+      ...lowBranches.reaches,
+    ],
     shade(around) {
       casters?.about(around);
       low?.shade(around);
@@ -326,6 +340,7 @@ async function grow(
     choose(view) {
       low?.choose(view);
       saplings.choose(view);
+      lowBranches.choose(view);
       inSight = {
         trees: worthDrawing(trees, view, reach.trees.far),
         shrubs: worthDrawing(shrubs, view, reach.shrubs.far),
@@ -335,6 +350,7 @@ async function grow(
     draw(eye) {
       low?.draw(eye);
       saplings.draw(eye);
+      lowBranches.draw(eye);
       const tree = modelled(trees, inSight.trees, eye, reach.trees);
       const shrub = modelled(shrubs, inSight.shrubs, eye, reach.shrubs);
       for (const { shape, near, far } of sets) {

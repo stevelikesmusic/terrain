@@ -69,6 +69,14 @@
       "fromWater": 3,
       "smallest": 0.8,
       "largest": 1.35,
+      "bough": {
+        "share": 0.7,
+        "salt": 50000,
+        "out": 1.5,
+        "wide": 0.6,
+        "lowest": 1.2,
+        "highest": 1.7
+      },
       "trunk": 0.45,
       "stops": 0.29,
       "density": { "forest floor": 0.8, "riverbank": 0.12, "ridge": 0.1, "deep water": 0 }

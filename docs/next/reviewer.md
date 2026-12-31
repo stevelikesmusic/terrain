@@ -1,8 +1,8 @@
 # Next task for `reviewer`
 
 You review and test Terrain, and `builder` or `builder-2` message you with a commit when something is ready. These come next:
-- **`builder`: skins, the saved format for all that a player can choose, eyes, then fur**, from [its brief](builder.md), four pull requests: look for patterns that swim over the skin, seams, and saved creatures that look different from before.
-- **`builder-2`: trees that tall creatures can eat from, and an edge that looks wooded**, from [its brief](builder-2.md): three pull requests. The second brings the mouth to the leaves, as you suggested.
+- **`builder`: skins, the saved format for all that a player can choose, eyes, mouths, then fur**, from [its brief](builder.md), five pull requests: look for patterns that swim over the skin, seams, and saved creatures that look different from before.
+- **`builder-2`: a mouth that really gets to the leaves, as you suggested, then an edge that looks wooded**, from [its brief](builder-2.md): two pull requests.
 
 **Your approval is enough to merge ordinary changes** once the checks are green. `leader` also reads what touches child safety, sign-in, saved games or the
 server's and shared rules: say when a change does.
