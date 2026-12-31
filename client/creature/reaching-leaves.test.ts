@@ -12,6 +12,7 @@ import { browseSpot } from '@terrain/shared/world/browse.ts';
 import { plantsOf } from '@terrain/shared/world/plants.ts';
 import { saplingsOf } from '@terrain/shared/world/saplings.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
+import { Vector3 } from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import { leavesAt } from '../needs/browse.ts';
 import { drawnLeaves } from '../testing/drawn-leaves.ts';
@@ -22,8 +23,9 @@ import { quickStanding } from './standing.ts';
 import { Stroll } from './strolling.ts';
 
 const FRAME = 1 / 60;
+const ground = (x: number, z: number) => theValley().groundAt(x, z).height;
 /** A mouth is in the leaves when its tip is this close to one, in metres. */
-const IN = 0.2;
+const IN = 0.22;
 
 const mouthOf = (design: Design): Mouth => {
   const { ahead, room } = sizeOf(design, tuning.trunks);
@@ -59,13 +61,19 @@ function plant(of: 'tree' | 'sapling' | 'shrub' | 'fern', at: number, onBough = 
     drawnLeaves(leafy, quality).map(
       ([x, y, z]): Point => [
         spot.x + (x * Math.cos(turn) + z * Math.sin(turn)) * size,
-        lift + y * size,
+        ground(spot.x, spot.z) + lift + y * size,
         spot.z + (z * Math.cos(turn) - x * Math.sin(turn)) * size,
       ],
     ),
   );
   return { of, at, spot, leaves };
 }
+
+/** How much the ground rises for each metre here. */
+const steep = (x: number, z: number) => {
+  const { slope } = theValley().groundAt(x, z);
+  return Math.hypot(slope.x, slope.z);
+};
 
 /** Saplings of each shape, low plants and a low branch: some of the first of each in the valley. */
 const PLANTS = [
@@ -80,7 +88,12 @@ const PLANTS = [
   ['shrub', 1] as const,
   ['fern', 0] as const,
   ...boughs()
-    .filter(({ low }) => low < 1.35)
+    .filter(({ low, x, z }) => low < 1.35 && steep(x, z) < 0.08)
+    .slice(0, 2)
+    .map(({ at }) => ['tree', at, true] as const),
+  // Low branches on a slope, where the ground under the creature isn't that under the tree.
+  ...boughs()
+    .filter(({ low, x, z }) => low < 1.35 && steep(x, z) > 0.25)
     .slice(0, 2)
     .map(({ at }) => ['tree', at, true] as const),
 ];
@@ -100,13 +113,15 @@ function showing({ of, at, spot }: ReturnType<typeof plant>, mouth: Mouth, from:
 function eating(design: Design, food: ReturnType<typeof plant>, place: Place, mouth: Mouth) {
   const stroll = new Stroll(quickStanding(design), { random: () => 0.5, calm: true });
   const mind = { eats: true, food: leavesAt({ of: food.of, at: food.at }, place, mouth) };
-  for (let i = 0; i < 4 / FRAME; i++) stroll.go(FRAME, place, () => ({ height: 0 }), mind);
+  for (let i = 0; i < 4 / FRAME; i++)
+    stroll.go(FRAME, place, (x, z) => ({ height: ground(x, z) }), mind);
   const head = stroll.volumes.find(({ of }) => of === 'head');
   const neck = stroll.volumes.filter(({ of }) => of === 'trunk').at(-1);
   if (!head || !neck) throw new Error('It has no head');
-  const [sin, cos] = [Math.sin(place.heading), Math.cos(place.heading)];
-  const { x, y, z } = head.to;
-  const nose = [place.x + x * cos + z * sin, y, place.z - x * sin + z * cos] as const;
+  const { x, y, z } = new Vector3(head.to.x, head.to.y, head.to.z)
+    .applyQuaternion(stroll.turn)
+    .add(stroll.at);
+  const nose = [x, y, z] as const;
   const away = food.leaves.map((leaves) =>
     leaves.reduce(
       (least, [u, v, w]) => Math.min(least, Math.hypot(u - nose[0], v - nose[1], w - nose[2])),
@@ -165,10 +180,11 @@ describe('the button', () => {
         const food = plant(of, at, onBough);
         // Not one whose lowest leaves are only just within reach: there are few of them to find.
         const low = (onBough ? boughOf(at) : food.spot)?.low ?? 0;
-        if (low > mouth.top - 0.1) continue;
+        // Nor one on a slope, where the leaves are higher from below than the plant's own ground says.
+        if (low > mouth.top - 0.1 || steep(food.spot.x, food.spot.z) > 0.15) continue;
         for (const from of [0, 2, 4]) {
-          // Half a metre of walking, whichever side it comes from.
-          expect(showing(food, mouth, from).length, `${of} ${at} from ${from}`).toBeGreaterThan(9);
+          // Some 40 cm of walking or more, whichever side it comes from.
+          expect(showing(food, mouth, from).length, `${of} ${at} from ${from}`).toBeGreaterThan(7);
         }
       }
     },

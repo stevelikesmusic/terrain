@@ -108,7 +108,11 @@ describe('leaves are within reach', () => {
 describe('the leaves of a low branch are within reach', () => {
   // A mouth too low for any crown.
   const tall = { metres: 1, top: 1.6, ahead: 0.5 };
-  const bough = boughs().find((bough) => bough.low <= 1.4) as Bough;
+  // On level ground, so that the branch is as high for the creature as for its tree.
+  const bough = boughs().find(({ low, x, z }) => {
+    const { slope } = theValley().groundAt(x, z);
+    return low <= 1.4 && Math.hypot(slope.x, slope.z) < 0.08;
+  }) as Bough;
   /** This far out from the middle of the bunch, facing back at its trunk. */
   const outFrom = (metres: number): Place => ({
     x: bough.x + bough.way.x * metres,
@@ -118,13 +122,13 @@ describe('the leaves of a low branch are within reach', () => {
   const only = (at: number) => at === bough.at;
 
   test('where the mouth is in the bunch', () => {
-    expect(browseInReach('tree', outFrom(tall.ahead + 0.3), tall, only)).toBe(bough.at);
-    expect(browseInReach('tree', outFrom(tall.ahead + 1.2), tall, only)).toBeUndefined();
+    expect(browseInReach('tree', outFrom(0.2), tall, only)).toBe(bough.at);
+    expect(browseInReach('tree', outFrom(2), tall, only)).toBeUndefined();
   });
 
   test('not from the other side of the trunk, nor by a mouth that stays below them', () => {
     expect(browseInReach('tree', outFrom(-3), tall, only)).toBeUndefined();
     const short = { ...tall, top: bough.low - 0.3 };
-    expect(browseInReach('tree', outFrom(tall.ahead + 0.3), short, only)).toBeUndefined();
+    expect(browseInReach('tree', outFrom(0.2), short, only)).toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import type { LeafyPlant } from '../world/browse.ts';
+import { theValley } from '../world/valley.ts';
 import { leafPlaces, leafSpread } from '../world/leaf-places.ts';
 import type { Place } from './walk.ts';
 
@@ -19,7 +20,7 @@ const TURNING = 0.3;
 export interface Leaf {
   x: number;
   z: number;
-  /** How high it is, in metres. */
+  /** How high it is above the ground under it, in metres. */
   up: number;
   /** How far it is from where the mouth usually is, in metres, with the turn to it. Less is better. */
   off: number;
@@ -45,22 +46,41 @@ export function leafFor(
     return undefined;
   const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
   const [faceX, faceZ] = [Math.sin(heading), Math.cos(heading)];
+  const { groundAt } = theValley();
+  const root = groundAt(x, z).height;
+  // How much higher the plant stands than the creature does.
+  const uphill = root - groundAt(fromX, fromZ).height;
+  // A creature leans with the ground, which takes a raised mouth back down the slope.
+  const rise = (east: number, south: number) =>
+    groundAt(fromX + east * ahead, fromZ + south * ahead).height -
+    groundAt(fromX - east * ahead, fromZ - south * ahead).height;
+  const onward = Math.atan(rise(faceX, faceZ) / (2 * ahead));
+  const sideways = Math.atan(rise(faceZ, -faceX) / (2 * ahead));
   let best: Leaf | undefined;
   for (const [u, v, w] of leafPlaces(kind)) {
-    const up = lift + v * size;
-    if (up > Math.max(top, ANY) + ABOVE) continue;
+    const high = lift + v * size + uphill;
     const leafX = x + (u * cos + w * sin) * size;
     const leafZ = z + (w * cos - u * sin) * size;
     const [dx, dz] = [leafX - fromX, leafZ - fromZ];
-    const forward = dx * faceX + dz * faceZ;
-    const aside = dx * faceZ - dz * faceX;
+    const east = dx * faceX + dz * faceZ;
+    const south = dx * faceZ - dz * faceX;
+    // Where the leaf is for the creature, which is tipped.
+    const forward = east * Math.cos(onward) + high * Math.sin(onward);
+    const aside = south * Math.cos(sideways) + high * Math.sin(sideways);
+    const up =
+      high * Math.cos(onward) * Math.cos(sideways) -
+      east * Math.sin(onward) -
+      south * Math.sin(sideways);
+    if (up > Math.max(top, ANY) + ABOVE) continue;
     const more = Math.hypot(forward, aside) - ahead;
     const turns = Math.abs(Math.atan2(aside, forward));
     // A leaf near the highest that the mouth gets is harder to get to.
     const off = Math.abs(more + SHORTER) + TURNING * turns + Math.max(0, up - top + SHORTER);
     const inReach = more >= -NEARER && more <= FURTHER && turns <= TURNS;
     if (best && (best.inReach !== inReach ? best.inReach : best.off <= off)) continue;
-    best = { x: leafX, z: leafZ, up, off, inReach };
+    best = { x: leafX, z: leafZ, up: high, off, inReach };
   }
-  return best;
+  if (!best) return undefined;
+  // Counted so far from the creature's ground.
+  return { ...best, up: best.up - uphill + root - groundAt(best.x, best.z).height };
 }
