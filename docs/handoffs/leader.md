@@ -21,21 +21,18 @@ repository. GitHub has the current state of every pull request, and the
   - No ready-made skins. Everything is chosen in the creature builder: skin, scales or fur (lengths, curly, straight), patterns, and a color for each part (body, head, legs, belly, tail and so on).
   - `leader` then set the order: skins, the saved format for all of these at once (with the color of the eyes), eyes, fur. `builder` sends `leader` the proposed fields first. Read that pull request yourself: it touches saved games.
   - `leader` also asked for a darker back that runs into warm flanks, since the skins look flatter than the demo.
-- **Asked of the user, not answered yet:** may each part have a pattern of its own, such as a striped tail on a spotted body? `leader` advised yes. Tell `builder` the answer before it makes the format.
+- **Decided by the user:** each part may have a pattern of its own, such as a striped tail on a spotted body. It's in `builder`'s brief.
 - **`builder-2`: [lower branches](../next/builder-2.md)** is [110](https://github.com/stevelikesmusic/terrain/pull/110), open, with `builder-2` still at work. At d383c5f the test guard failed and one browser part was still running. It isn't
   approved. It changes a shared rule (`shared/world/boughs.ts`), so read it before it is merged. Then the woods past the edge.
 - **`reviewer`** has posted its handoff in [109](https://github.com/stevelikesmusic/terrain/pull/109) and can be cleared before 110, if it hasn't begun on that.
-- **For the hub, not done yet:** the decisions about skins, the question about patterns, and that the phone test's fault is in the test.
 - **Thirst:** the user found it far too fast. The game was running with `pnpm needy`, which makes it about ten times as fast. In the normal game a full drink lasts the first creature 6.5 minutes. They know how to set
   `leastMinutes` under `drinking` in the tuning file themselves. If they name a number, it needs a pull request.
-- **Waiting for the user's judgment**, asked in the hub: hunger and eating (104), the water that answers (105: legs at night, small drops), the surge and the tall dog paddle (103), playing together and Low on the phone (108), and
-  how solid players feel (109, numbers under `passing`).
-- Asked of the user: should the thick part of a tail be solid, for players and animals? What it takes is in 109 under "Tails". It belongs to the second round on collisions.
+- The user tried eating leaves (107), and playing together with solid players (108, 109): all good. Tails that block and creatures that bump off one another come [later](../next/later-collisions.md).
 
 ## Next, in this order
 - `builder`: **[skins, the format for all choices, eyes that also show age, and fur](../next/builder.md)**. Then [six and eight legs on land, hatching and growing up](../next/later-legs-and-hatching.md). The user sees an early film of each. Then the rest of J2: growing old, a gentle
   goodbye, nests and the next generation.
-- `builder-2`: [trees that tall creatures reach, and the edge](../next/builder-2.md), then **a creature builder in stages**, so that shape, skin, colors and eyes don't clutter each other
+- `builder-2`: [trees that tall creatures reach, a mouth that gets to the leaves, and the edge](../next/builder-2.md), then **a creature builder in stages**, so that shape, skin, colors and eyes don't clutter each other
   (the user sees a sketch first). Then a first dive (for creatures that breathe air, with the lungs and heart from the biology rules), a gentle river current, and the rest of B3.
 - **Later, asked for by the user on December 31**: mouths that move while eating and drinking; better water effects overall, with research first ("but not just yet"). Hunger and thirst must stay easy to set: the numbers are in
   `shared/tuning/tuning.json` under `eating`, `drinking`, `reserves` and `foodWorth`. A short guide to the few that matter most is owed.
@@ -52,9 +49,7 @@ repository. GitHub has the current state of every pull request, and the
   is only in the test: bring it back once the first answer is lost and the page has given that connection up. The two other tests with `losesWelcome` should wait the same way. To check it, slow the page with
   `Emulation.setCPUThrottlingRate` at 10 before it opens: unfixed, it fails 6 of 6. `builder`'s 3 failures in 12 at normal speed were never seen by `reviewer`, so that this is their cause too is likely, not proven. **Nobody has this
   task yet.** It fits one small pull request with the test above.
-- A second round on collisions, which the user wants to hear about before it starts: tails that go through trunks and saplings, and legless creatures that sink into animals on a slow link.
-- On a very poor link (over half a second there and back) a plodder or peeper that stands still can walk through a player for about a second: `server/animals/step-aside.ts` chooses its way
-  out from where the player was. Its own fix, with a test, fits that round.
+- [A second round on collisions](../next/later-collisions.md), which the user wants to hear about before it starts.
 - Before players can choose a diet: a creature that doesn't digest plants picks fruit and gets nothing from it.
 - A creature with legs just long enough to gallop trots as a baby and when old. `leader` leaves that so: it fits their ages.
 - How plants other than grass respond to creatures: they stay still until there is a design. The user turned tipping down.

@@ -35,7 +35,8 @@ tail, etc." So there are no ready-made skins to pick. The order is now: skins, t
 The glowing heart, light through thin parts, wounds and fur are not in this pull request.
 
 ## Pull request 2: the saved format for everything a player can choose
-- **A color for each part**: body, head, legs, belly, tail, and the others as they get drawn. Think about whether a part may have a pattern of its own too.
+- **A color for each part**: body, head, legs, belly, tail, and the others as they get drawn. **Each part may have a pattern of its own too**, such as a
+  striped tail on a spotted body (decided by the user on December 31, 2026).
 - **Fur**: its length, and straight or curly. `covering.thickness` may do for the length, but it also counts in the biology rules.
 - **The color of the eyes**, for the pull request after this one.
 - Change the format once for all of these. Every saved creature must open and look as it did. Send `leader` the proposed fields before you build them.
