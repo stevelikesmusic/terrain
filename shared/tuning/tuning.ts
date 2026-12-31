@@ -104,7 +104,7 @@ export const SETTINGS = {
     'elderPace',
   ],
   babyLook: ['head', 'eyes', 'snout', 'neck', 'tail', 'legs', 'thickLegs', 'feet', 'buds'],
-  elderLook: ['legs'],
+  elderLook: ['legs', 'paleFace'],
   health: [
     'hardToughness',
     'skinToughness',

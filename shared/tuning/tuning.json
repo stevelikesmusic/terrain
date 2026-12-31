@@ -571,6 +571,12 @@
       "min": 0.8,
       "max": 1,
       "about": "How long an elder's legs seem at the very end of its life, as a share of an adult's. It stands lower with less."
+    },
+    "paleFace": {
+      "value": 0.25,
+      "min": 0,
+      "max": 1,
+      "about": "How pale an elder gets round its face by the very end of its life."
     }
   },
   "health": {

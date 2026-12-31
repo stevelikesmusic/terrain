@@ -14,8 +14,14 @@ const { age, babyLook, elderLook } = tuningFile;
 /** From here on, as a percentage of the back, it is neck. Behind front legs that stand further ahead, it is not. */
 const NECK_FROM = { onLegs: 60, withoutLegs: 80, aheadOfLegs: 10 };
 
+/** A body to draw. Without a pale face, any design is one. */
+export interface AgedBody extends Design {
+  /** How pale it is round its face, from 0 to 1. */
+  paleFace?: number;
+}
+
 /** The body of this design at this age. */
-export function atAge(design: Design, now: Age): Design {
+export function atAge(design: Design, now: Age): AgedBody {
   const young = 1 - clamp((now.size - age.hatchSize.value) / (1 - age.hatchSize.value), 0, 1);
   const old = oldness(now);
   if (young === 0 && old === 0) return design;
@@ -45,7 +51,7 @@ export function atAge(design: Design, now: Age): Design {
     const along = part.on === 'spine' ? moved(part.along) : part.along;
     return { ...part, along, length: part.length * long, width: part.width * wide };
   });
-  return { ...design, spine, parts };
+  return { ...design, spine, parts, ...(old > 0 && { paleFace: old * elderLook.paleFace.value }) };
 }
 
 /** From 0 for an adult to 1 at the very end of its life: how much of its pace age has taken. */
