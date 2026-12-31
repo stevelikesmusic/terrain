@@ -67,10 +67,10 @@ afterEach(async () => {
 });
 
 /** A hungry player in front of a plant, and a way to join the world as them. */
-function hungryPlayer(name: string) {
+function hungryPlayer(name: string, hunger = 0) {
   const player = saves.addPlayer(name);
   saves.savePlaces(new Map([[player, { x: plant.x - 1.2, z: plant.z, heading: Math.PI / 2 }]]));
-  saves.saveFood(new Map([[player, { share: 0.1, digesting: 0, hunger: 0 }]]));
+  saves.saveFood(new Map([[player, { share: 0.1, digesting: 0, hunger }]]));
   const link = signIn.makeLink(player, 'tablet', new Date());
   const cookie = `terrain=${signIn.useLink(link, false, new Date())?.secret}`;
   const join = async () => {
@@ -128,6 +128,23 @@ test('a device eats from a plant, its friend sees the fruit gone, and it finds i
   expect((kept?.share ?? 0) + (kept?.digesting ?? 0)).toBeGreaterThan(0.5);
   const again = await join();
   expect(again.food()?.left).toBeCloseTo((kept?.share ?? 0) + (kept?.digesting ?? 0), 1);
+});
+
+test('a friend sees a player eat and at which fruit, and droop when worn out, but not how hungry they are', async () => {
+  const fern = await hungryPlayer('Fern', 1).join();
+  const moss = await hungryPlayer('Moss').join();
+  const you = fern.welcome.type === 'welcome' ? fern.welcome.you : 0;
+  const seen = () => moss.latest()?.players.find(({ id }) => id === you);
+  await moss.until(() => seen()?.droops);
+  expect(seen()).not.toHaveProperty('eats');
+  fern.socket.send(JSON.stringify({ type: 'eat', after: 0 }));
+  await moss.until(() => seen()?.eats);
+  expect(seen()).toEqual({
+    ...{ id: you, x: expect.any(Number), z: expect.any(Number), heading: expect.any(Number) },
+    ...{ eats: true, droops: true, fruit: { plant: NUMBER, fruit: expect.any(Number) } },
+  });
+  await moss.until(() => !seen()?.eats);
+  expect(seen()).not.toHaveProperty('fruit');
 });
 
 test('a world that starts again takes back the fruit that was picked', () => {

@@ -5,10 +5,11 @@ import { type AddressInfo, createConnection, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ServerMessage, WorldMessage } from '@terrain/shared/protocol/messages.ts';
+import type { Design } from '@terrain/shared/design/format.ts';
 import { starter } from '@terrain/shared/design/starter.ts';
 import { paceOf } from '@terrain/shared/biology/pace.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
-import { strider } from '@terrain/shared/testing/examples.ts';
+import { ribbon, strider } from '@terrain/shared/testing/examples.ts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type ClientOptions, WebSocket } from 'ws';
 import { Connections } from './connections.ts';
@@ -160,6 +161,63 @@ test('two devices see each other, and each sees the other move', async () => {
     return place && place.z !== start && place;
   });
   expect(moved.z).toBeCloseTo(start + 0.02);
+});
+
+describe('friends are told what a player made', () => {
+  const told = (device: { messages: ServerMessage[] }) =>
+    device.messages.filter((message) => message.type === 'friend');
+  const friendsIn = ({ messages: [first] }: { messages: ServerMessage[] }) =>
+    first?.type === 'welcome' ? first.friends : undefined;
+  /** A player who saved this creature, on a device of theirs. */
+  const playerWith = (creature: Design) => {
+    const { player } = newDevice();
+    saves.saveCreature(player, creature);
+    return { player, join: () => join({ headers: { cookie: newDevice(player).cookie } }) };
+  };
+
+  test('whoever joins hears of all who are there, and they hear of the one who joined, once', async () => {
+    const fern = await playerWith(strider).join();
+    expect(friendsIn(fern)).toEqual([]);
+    const moss = await playerWith(ribbon).join();
+    expect(friendsIn(moss)).toEqual([{ id: fern.you, creature: strider }]);
+    await fern.until(() => fern.sees(moss.you));
+    const tick = fern.latest()?.tick ?? 0;
+    await fern.until(() => (fern.latest()?.tick ?? 0) > tick + 10);
+    expect(told(fern)).toEqual([{ type: 'friend', id: moss.you, creature: ribbon }]);
+    expect(told(moss)).toEqual([]);
+    // The creature is known before the first word of where it is.
+    const first = fern.messages.findIndex(
+      (message) => message.type === 'world' && message.players.some(({ id }) => id === moss.you),
+    );
+    expect(fern.messages.findIndex(({ type }) => type === 'friend')).toBeLessThan(first);
+  });
+
+  test('a player who goes on with another creature is seen as that one, and with the same one nothing is said', async () => {
+    const fern = playerWith(strider);
+    const moss = await join();
+    const first = await fern.join();
+    await moss.until(() => told(moss).length === 1);
+    const same = await fern.join();
+    expect(same.you).toBe(first.you);
+    saves.saveCreature(fern.player, ribbon);
+    await fern.join();
+    await moss.until(() => told(moss).length === 2);
+    expect(told(moss)).toEqual([
+      { type: 'friend', id: first.you, creature: strider },
+      { type: 'friend', id: first.you, creature: ribbon },
+    ]);
+  });
+
+  test('and nothing that says who that is', async () => {
+    const { player, join: joinAsFern } = playerWith(strider);
+    const fern = await joinAsFern();
+    const moss = await join();
+    await moss.until(() => moss.sees(fern.you));
+    const heard = JSON.stringify([friendsIn(moss), moss.latest()?.players]);
+    expect(heard).not.toContain(player);
+    expect(heard).not.toContain(saves.nicknameOf(player));
+    expect(Object.keys(moss.sees(fern.you) ?? {}).sort()).toEqual(['heading', 'id', 'x', 'z']);
+  });
 });
 
 test('a device that disconnects disappears for the others', async () => {
