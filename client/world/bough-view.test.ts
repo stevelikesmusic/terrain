@@ -1,4 +1,5 @@
 import { boughs } from '@terrain/shared/world/boughs.ts';
+import { plantsOf } from '@terrain/shared/world/plants.ts';
 import { theValley } from '@terrain/shared/world/valley.ts';
 import {
   BoxGeometry,
@@ -49,6 +50,23 @@ describe.each(['high', 'low'] as const)('low branches on %s', (quality) => {
         expect(found.way.x).toBeCloseTo(way.x, 4);
         expect(found.way.z).toBeCloseTo(way.z, 4);
       }
+    }
+  });
+
+  // A trunk that stands before your creature is see-through, and its branch has to go with it.
+  it('tells the picture where the trunk of each stands, so that both clear together', () => {
+    const trees = plantsOf(valley, 'tree');
+    const spots = view.meshes.flatMap((mesh) => {
+      const shares = mesh.geometry.getAttribute('window');
+      return Array.from(
+        { length: mesh.count },
+        (_, i) => `${shares.getZ(i).toFixed(3)},${shares.getW(i).toFixed(3)}`,
+      );
+    });
+    for (const { at, x, z } of boughs().filter((b) => Math.hypot(b.x - eye.x, b.z - eye.z) < 20)) {
+      const tree = trees[at] as (typeof trees)[number];
+      const trunk = `${Math.fround(tree.x).toFixed(3)},${Math.fround(tree.z).toFixed(3)}`;
+      expect(spots, `the branch at ${x}, ${z}`).toContain(trunk);
     }
   });
 });
