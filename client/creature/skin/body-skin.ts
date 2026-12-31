@@ -25,9 +25,12 @@ export const tonesOf = (flank: Paint, belly: Paint): Tones => ({
   belly,
 });
 
-/** The color this far round a body, from the back (0) to the belly (1). */
+/**
+ * The color this far round a body, from the back (0) to the belly (1). Players see their creature from behind and above,
+ * so only a narrow line along the back is darker, and the rest is the color they chose.
+ */
 export function toneAt({ back, flank, belly }: Tones, round: number): Paint {
-  if (round < 0.5) return blend(back, flank, smoothly((round - 0.06) / 0.4));
+  if (round < 0.5) return blend(back, flank, smoothly((round - 0.02) / 0.2));
   return blend(flank, belly, smoothly((round - 0.52) / 0.27));
 }
 
