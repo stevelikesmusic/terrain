@@ -2,15 +2,19 @@
  * A page for watching very different bodies move side by side: standing, walking, turning, running, turning round and
  * stopping, each at its own pace. It is only there in `pnpm dev`, and never part of the built game. `?body=2` shows only
  * the second, `?body=1,12` those two, `?slope` is on a hillside, and `?calm` is with reduced motion.
- * With `?film`, time stands still until `window.film(seconds)` is called.
+ * `?water` is in deep water, and `&height=-0.4` looks at it from below. `?ahead` keeps the camera behind them as they go
+ * straight on. With `?film`, time stands still until `window.film(seconds)` is called.
  */
-import { starter } from '@terrain/shared/design/starter.ts';
+
 import { paceOf } from '@terrain/shared/biology/pace.ts';
+import { swimmingOf } from '@terrain/shared/biology/swimming.ts';
+import { starter } from '@terrain/shared/design/starter.ts';
 import { type Place, walk } from '@terrain/shared/movement/walk.ts';
 import { tuning } from '@terrain/shared/testing/bodies.ts';
 import {
   Color,
   DirectionalLight,
+  DoubleSide,
   Group,
   HemisphereLight,
   Mesh,
@@ -20,6 +24,7 @@ import {
 } from 'three/webgpu';
 import { BodyView } from '../../creature/body-view.ts';
 import { boundsOf } from '../../creature/bounds.ts';
+import { floorOf } from '../../creature/floor.ts';
 import { standing } from '../../creature/standing.ts';
 import { Stroll } from '../../creature/strolling.ts';
 import { openView, type ScenePart } from '../../view/view.ts';
@@ -34,6 +39,10 @@ declare global {
 const settings = new URLSearchParams(location.search);
 const TICK = 1 / 60;
 /** Seconds, which way, and whether it runs. */
+const AHEAD: typeof COURSE = [
+  [2, undefined, false],
+  [30, 0, settings.get('ahead') !== 'walk'],
+];
 const COURSE: [number, number | undefined, boolean][] = [
   [2, undefined, false],
   [3, 0, false],
@@ -45,6 +54,8 @@ const COURSE: [number, number | undefined, boolean][] = [
   [1.5, Math.PI, false],
   [4, undefined, false],
 ];
+const isInWater = settings.has('water');
+const DEEP = 3;
 const chosen = settings.get('body');
 const designs =
   chosen === null
@@ -54,6 +65,11 @@ const APART = 2.8;
 const UP = new Vector3(0, 1, 0);
 const SLANT = new Vector3(0.1, 1, -0.3).normalize();
 
+const isSloping = settings.has('slope');
+const groundAt = (x: number, z: number) => ({
+  height: (isSloping ? 0.3 * z - 0.1 * x : 0) - (isInWater ? DEEP : 0),
+});
+
 const bodies = designs.map((design, i) => {
   const pose = standing(design);
   const { back, front, top } = boundsOf(pose.volumes);
@@ -61,27 +77,26 @@ const bodies = designs.map((design, i) => {
     design,
     view: new BodyView('high'),
     stroll: new Stroll(pose, { calm: settings.has('calm') }),
-    pace: paceOf(design, tuning),
+    pace: { ...paceOf(design, tuning), ...(isInWater && { swimming: swimmingOf(design, tuning) }) },
+    floor: floorOf(design, groundAt, isInWater ? () => 0 : undefined),
     place: { x: (i - (designs.length - 1) / 2) * APART, z: 0, heading: 0 } as Place,
     long: front - back,
     high: top,
   };
 });
 let time = 0;
-const isSloping = settings.has('slope');
-const groundAt = (x: number, z: number) => ({ height: isSloping ? 0.3 * z - 0.1 * x : 0 });
 /** The middle of them all, which the camera follows. */
 const middle = () => {
   const mean = (of: (place: Place) => number) =>
     bodies.reduce((sum, { place }) => sum + of(place), 0) / bodies.length;
   const [x, z] = [mean((place) => place.x), mean((place) => place.z)];
-  return { x, z, y: groundAt(x, z).height };
+  return { x, z, y: isInWater ? 0 : groundAt(x, z).height };
 };
 
 /** What the course asks for at this time. It starts again when it is over. */
 function askedAt(time: number) {
   let over = 0;
-  const parts = COURSE.map(([seconds, heading, run]) => {
+  const parts = (settings.has('ahead') ? AHEAD : COURSE).map(([seconds, heading, run]) => {
     over += seconds;
     return { until: over, heading, run };
   });
@@ -100,7 +115,7 @@ function pass(seconds: number) {
     time += TICK;
     for (const body of bodies) {
       body.place = walk(body.place, push, body.pace, TICK);
-      body.stroll.go(TICK, body.place, groundAt);
+      body.stroll.go(TICK, body.place, body.floor);
     }
   }
   for (const { stroll, view, design } of bodies) {
@@ -134,6 +149,20 @@ function herd(): ScenePart {
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, far: 60 });
   sun.shadow.normalBias = 0.03;
+  if (isInWater) {
+    const water = new Mesh(
+      new PlaneGeometry(200, 200).rotateX(-Math.PI / 2),
+      new MeshStandardNodeMaterial({
+        color: 0x3f8fb0,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.35,
+        side: DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    object.add(water);
+  }
   object.add(checks, sun, sun.target, new HemisphereLight(0xdcecff, 0x55643c, 2));
   object.add(...bodies.map(({ view }) => view.object));
   return {
@@ -157,7 +186,7 @@ const [first] = bodies;
 const wide =
   bodies.length > 1 ? 1 + 2 * bodies.length : 0.4 + (first?.long ?? 1) + (first?.high ?? 1);
 let angle = Number(settings.get('angle') ?? 0.9);
-let height = 0.35;
+let height = Number(settings.get('height') ?? 0.35);
 let away = wide;
 addEventListener('pointermove', (event) => {
   if (event.buttons === 0) return;
@@ -186,10 +215,10 @@ await openView(
       const across = Math.cos(height) * away;
       camera.position.set(
         x + Math.sin(angle) * across,
-        y + Math.sin(height) * away + 0.4,
+        y + Math.sin(height) * away + (isInWater ? 0 : 0.4),
         z + Math.cos(angle) * across,
       );
-      camera.lookAt(x, y + 0.5, z);
+      camera.lookAt(x, isInWater ? y : y + 0.5, z);
       return 0;
     },
     onFrame() {},

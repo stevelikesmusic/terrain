@@ -70,13 +70,12 @@ export function drawLeg(
 /** A flat, rounded foot. It goes from heel to toe, or from side to side when it is wider than long. */
 function drawFoot(
   surface: Surface,
-  { from, to, fromRadius, tall }: Volume,
+  { from, to, fromRadius, tall, up = { x: 0, y: 1, z: 0 } }: Volume,
   color: Paint,
   fine: Fineness,
 ) {
   const line = minus(to, from);
   const way = size(line) > 1e-6 ? unit(line) : { x: 0, y: 0, z: 1 };
-  const up = { x: 0, y: 1, z: 0 };
   const ring = { side: unit(cross(up, way)), up, radius: fromRadius, tall };
   const rings = [0, 1].map((share): Ring => ({ ...ring, at: mixPoints(from, to, share) }));
   surface.tube(capped(rings, fine.cap), fine.leg.around, { all: color });

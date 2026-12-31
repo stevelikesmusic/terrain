@@ -15,6 +15,8 @@ export interface Volume {
   tall: number;
   /** Only for a head: how far it reaches beyond `to`. That is as far as its radius there, or further for a snout. */
   snout?: number;
+  /** Only for a foot whose toes point down: which way its flat top faces. Any other faces up. */
+  up?: Point;
 }
 
 /** The body without its legs, tilted and lifted. Everything lies in the plane x = 0. */
