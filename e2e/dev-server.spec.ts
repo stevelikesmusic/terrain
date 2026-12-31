@@ -18,7 +18,7 @@ test.beforeAll(async () => {
   });
   const answers = () =>
     fetch(`http://localhost:${port}`).then(
-      ({ ok }) => ok,
+      () => true, // A stranger gets the page that says how to get in.
       () => false,
     );
   await expect.poll(answers, { timeout: 20_000 }).toBe(true);
@@ -33,4 +33,18 @@ test('the game can be played with `pnpm dev`', async ({ page }, running) => {
   await openWithLink(page, link.href, running);
   await drawn(page);
   await expect(page.getByRole('link', { name: 'Shape a creature' })).toBeVisible();
+  // Only the server knows how much water a creature has, so this shows that it has joined.
+  await expect(page.getByRole('meter', { name: 'Water' })).toBeVisible();
+});
+
+test('a device that is not signed in is told how to get in, and is left alone', async ({
+  page,
+}) => {
+  let opened = 0;
+  page.on('load', () => opened++);
+  for (const path of ['/', '/create']) {
+    await page.goto(`http://localhost:${port}${path}`);
+    await expect(page.getByRole('status')).toHaveText(/ask the grown-up who runs Terrain/);
+  }
+  expect(opened).toBe(2);
 });

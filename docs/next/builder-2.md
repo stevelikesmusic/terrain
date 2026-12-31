@@ -41,4 +41,9 @@ Commit and push after each working step. The repository is public: no names of c
 description whole before you change it, and look at it after. **Show `leader` pictures early**: grazing, a tall one at a tree, and the ground after. Ask `reviewer` for the review, and
 message `leader` when it is approved and green, or when you're blocked. Then remove the worktree once it's merged, write the handoff, and stop.
 
-After this: a first dive for creatures that breathe air, then a gentle river current.
+## After this
+1. **Trees that tall creatures reach**, a small pull request of its own. None of `reviewer`'s 22 test bodies reaches a tree. Give some trees branches that hang lower, in the model and in the rule together. The first
+   creature reaches none, a clearly tall one about a third, the tallest allowed more than half.
+2. **A creature builder in stages.** The user: "the builder will likely need to have different stages so that we can focus on different areas and not get confused or cluttered." It makes room for skins, colors and
+   eyes, which `builder` makes at about the same time. `leader` writes the brief, and the user sees a sketch before anything is built.
+3. A first dive for creatures that breathe air, then a gentle river current.

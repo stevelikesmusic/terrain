@@ -242,7 +242,7 @@ How it is built (approved December 29, 2026):
    skin yet, and legs may bump.
 3. Save it on the server, which checks the growth budget and organ room, and walk into the valley as it, on the walk that is
    saved on the `a1-walk` branch. Its own pace comes from the biology rules.
-4. Friends see each other's creatures. On hold since December 30, 2026; the first animals come before it.
+4. Friends see each other's creatures, and can't walk through each other. On hold from December 30, 2026; first in line again since December 31 (user).
 
 It works with mouse and touch from the start. Each number is about one pull request, and the user tries it after 1 and after 3.
 Then come natural movement and the skin, and the rest of this list.
