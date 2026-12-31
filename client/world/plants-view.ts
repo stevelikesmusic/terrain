@@ -204,7 +204,8 @@ async function grow(
   const lowBranches = boughView(
     valley,
     model,
-    { wood: woodMaterial(scene, bark), leaves },
+    // Its wood clears from view as its trunk does, or its end would show inside a see-through one.
+    { wood, leaves },
     amounts.saplings,
   );
   const fields = [

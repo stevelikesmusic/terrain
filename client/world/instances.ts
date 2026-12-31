@@ -19,6 +19,8 @@ export interface Placed {
   shape: number;
   matrix: Matrix4;
   shadow: Matrix4;
+  /** Where the trunk stands that it clears from view with, if not where it is itself. */
+  trunk?: { x: number; z: number };
 }
 
 /** Where each plant's model and the dark patch under it go. */
@@ -32,11 +34,12 @@ export function placed(
     shape: number;
     /** How many metres above the ground its model is put. */
     lift?: number;
+    trunk?: { x: number; z: number };
   }[],
   shadowMetres = 0,
 ): Placed[] {
   const up = new Vector3(0, 1, 0);
-  return plants.map(({ x, z, size, turn, shape, lift = 0 }) => {
+  return plants.map(({ x, z, size, turn, shape, lift = 0, trunk }) => {
     const { height, slope } = valley.groundAt(x, z);
     const at = new Vector3(x, height + lift, z);
     const matrix = new Matrix4().compose(
@@ -50,7 +53,7 @@ export function placed(
       new Quaternion().setFromUnitVectors(up, normal),
       new Vector3(size, size, size).multiplyScalar(shadowMetres),
     );
-    return { x, z, shape, matrix, shadow };
+    return { x, z, shape, matrix, shadow, ...(trunk && { trunk }) };
   });
 }
 
@@ -65,7 +68,8 @@ export function fill(
   for (const [i, { plant, window }] of entries.entries()) {
     const placed = plants[plant] as Placed;
     mesh.setMatrixAt(i, placed[part]);
-    shares.setXYZW(i, ...window, placed.x, placed.z);
+    const stands = placed.trunk ?? placed;
+    shares.setXYZW(i, ...window, stands.x, stands.z);
   }
   mesh.instanceMatrix.needsUpdate = true;
   shares.needsUpdate = true;

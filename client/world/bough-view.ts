@@ -32,6 +32,7 @@ export function boughView(
       size: 1,
       turn: Math.atan2(-way.z, way.x) / (2 * Math.PI),
       shape: trees[at]?.shape ?? 0,
+      trunk: trees[at] as (typeof trees)[number],
     })),
   );
   const reach: Reach = { near: far, far, ...(fade !== undefined && { fade }) };
