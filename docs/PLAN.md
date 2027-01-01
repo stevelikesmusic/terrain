@@ -180,7 +180,9 @@ Two pull requests: the format, then drawing it on each part within the 8 buffers
 **Research:** [free tabs, not a fixed path](research/creature-builder-and-displays.md#1-a-builder-in-stages): Shape, Coat, Eyes, Inside. A strip of pictures to pick a small part, besides tapping it. "Same as body" in one tap. Big swatches, no color wheel. It has
 [three sketches](research/creature-builder-and-displays.md#sketches-to-choose-from-upright-phone); it suggests A.
 
-Steps: (1) the user picks a sketch, tried as a still page on a phone; (2) split `client/builder/create.ts`, which does five jobs, with no change in behavior; (3) tabs around what is there; (4) pick a part and color it; (5) patterns and their size;
+**The sketches are drawn,** and work when you press them: [three options, each on a phone and on a computer](https://claude.ai/artifact/8TqmKhS45oiL3uNy7efvLa) (private to the user). **The user is choosing.** Don't start the screens before the choice is written here; step 2 can go ahead.
+
+Steps: (1) the user picks a sketch; (2) split `client/builder/create.ts`, which does five jobs, with no change in behavior; (3) tabs around what is there; (4) pick a part and color it; (5) patterns and their size;
 (6) covering. Fur's length and curl appear with piece 5, the Eyes tab with piece 3, and Inside with piece 14.
 
 **Done when** a child can give a spotted body a striped tail and scaly legs on a phone and with a mouse, and it is the same after saving and reloading.
@@ -346,10 +348,9 @@ fixed time after which text is deleted, and limit data about children under 13. 
 **Decided on January 1, 2027: you merge your own pull requests,** with `pnpm merge`, once every check is green and a fresh reviewer, which didn't write the code, approves. A Sonnet subagent can
 be that reviewer. Ask the user to look before you merge anything that touches child safety, sign-in or saved games. Of the pieces ahead, that is at least 1, 7, 10, 12 and 15.
 
-**Waiting in the [project hub](https://claude.ai/artifact/3pj4TpFE5GBtjbqNCZmsGV), and holding nothing up:**
+**Answered in the [project hub](https://claude.ai/artifact/3pj4TpFE5GBtjbqNCZmsGV) on January 1, 2027:** the user likes the new skins. Eating from trees is all good, so the first creature's long neck and the branches stay as they are.
 
-1. Do the new skins come close enough to the demo?
-2. Is the first creature's long neck at a small tree charming, or too much? Do branches look natural, and can children tell in the shade that there is something to eat?
+**Waiting now:** which sketch for the builder (piece 2).
 
 **When the piece comes up.** Each has a suggestion in its research:
 
