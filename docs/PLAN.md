@@ -228,10 +228,10 @@ Steps: (1) hunger and thirst as played, in one shared function that the simulato
 Draw [five or six body shapes and scale smoothly between them](research/life-cycle.md#31-hatching-and-growing-up), since a new body at every 1% may hitch. **Show a film of the hatching early.** The server's half touches saved games.
 
 ### 8. A first dive, then a gentle current
-**Decided:** only creatures that breathe air, with no gills yet. How long they stay under comes from the biology (lungs, heart, size). Running out brings them gently up. The current carries weak swimmers downstream and never traps anyone.
+**Decided:** only creatures that breathe air, with no gills yet. It is first of all something to try out, and how long they stay under comes from whatever lungs and heart already give each body. Running out brings them gently up. The current carries weak swimmers downstream and never traps anyone.
 
-**Research:** [hold to go down, let go to rise](research/water-sky-and-distance.md#32-a-first-dive), and bubbles as the breath display. The river is only 2.2 m deep, so a big body can dive only in the pool: check `draughtOf` for the largest first. `diveSeconds` counts only lungs today (checked), which is less than
-what was decided. The current [must fade to nothing in the pool and before the map's edge](research/water-sky-and-distance.md#33-a-gentle-current), and stay slower than the slowest swimmer.
+**Research:** [hold to go down, let go to rise](research/water-sky-and-distance.md#32-a-first-dive), and bubbles as the breath display. The river is only 2.2 m deep, so a big body can dive only in the pool: check `draughtOf` for the largest first. `diveSeconds` counts only lungs today (checked). Use it as it is for the first
+dive, and let heart and size count later, as the 1A plan says. The current [must fade to nothing in the pool and before the map's edge](research/water-sky-and-distance.md#33-a-gentle-current), and stay slower than the slowest swimmer.
 
 Steps: the shared height state with depth and breath; the server and messages, including a lost connection under water; keys, button and camera; bubbles; being seen in deep water at night; then the current's rule, movement and looks.
 
@@ -306,7 +306,7 @@ block creatures and not trunks. Nobody may be pushed into water or trapped.
 How arms are made, what they cost, what they do and how they move. [Research](research/movement-and-collisions.md#3-arms-for-two-legged-creatures): a pair of legs that doesn't reach the ground can be the arms, with no change to the format. Since no biology may be only cosmetic, they need something to do.
 
 #### How my creature is doing, and what things are
-A display of needs and energy, and tapping a plant or an animal to see what it is and gives. Readable at 7, with few words, on a phone. [Research](research/creature-builder-and-displays.md#3-how-am-i-doing-and-tap-to-learn): small picture cards, and only what the game really works out. Animals are sent without their kind today.
+**Wished for:** a display of hunger, thirst, energy and the like, and tapping a plant or an animal to see what it is and, once there are elements, which ones it gives. Readable at 7, with few words, on a phone. [Research](research/creature-builder-and-displays.md#3-how-am-i-doing-and-tap-to-learn): small picture cards, and only what the game really works out. Animals are sent without their kind today.
 
 #### Better water
 The user wants research before any work, "but not just yet". [The research is ready](research/water-sky-and-distance.md#34-better-water): ripples and a tint of the sky on both qualities first, then foam, flow, and light patterns on the bed on High.
@@ -361,7 +361,6 @@ fixed time after which text is deleted, and limit data about children under 13. 
 | 5 | Only painted fur on friends' creatures on phones? | Yes |
 | 6 | May six and eight legs stand fanned out, like a spider's? | Yes |
 | 7 | Does an idle player's creature pause after about a minute? | Yes |
-| 8 | Breath from lungs only at first? | No: lungs, heart and size was decided, so ask only if that proves hard |
 | 9 | May specialists notice their own food from further off? | Yes |
 | 11 | How much can a predator do? A "gentle valley" setting for a child? | One scratch, never the last health; yes |
 | 12 | Which words at the end of a life? Does old age wait for a calm moment? Who sees the film first? | Few and plain, never "sleeping"; yes; one or two children with an adult |
