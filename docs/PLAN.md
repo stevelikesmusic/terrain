@@ -177,13 +177,25 @@ Two pull requests: the format, then drawing it on each part within the 8 buffers
 ### 2. The creature builder in stages
 **Decided:** stages, so that children can focus and not get lost in clutter. **The user sees a sketch before anything is built.** Tell children that warmth comes from the body's covering.
 
-**Research:** [free tabs, not a fixed path](research/creature-builder-and-displays.md#1-a-builder-in-stages): Shape, Coat, Eyes, Inside. A strip of pictures to pick a small part, besides tapping it. "Same as body" in one tap. Big swatches, no color wheel. It has
-[three sketches](research/creature-builder-and-displays.md#sketches-to-choose-from-upright-phone); it suggests A.
+**The user chose sketch C, "touch the creature", on January 1, 2027:** their tester liked it best. Touch a part and its choices open around it like a flower. [The sketches](https://claude.ai/artifact/8TqmKhS45oiL3uNy7efvLa) work when you press them, on a phone and on a computer
+(private to the user). They show the layout, not final art or numbers.
 
-**The sketches are drawn,** and work when you press them: [three options, each on a phone and on a computer](https://claude.ai/artifact/8TqmKhS45oiL3uNy7efvLa) (private to the user). **The user is choosing.** Don't start the screens before the choice is written here; step 2 can go ahead.
+**Also decided by the user that day:**
+- **Whole creature:** one button selects every part, and skin, color and pattern then change everywhere at once. "Same as body" stays for a single part.
+- **Any color, not 12.** The saved format already takes any color, so only the builder changes. The sketch has a rainbow slider and seven shades of that color. Patterns must still show against any color.
+- **Teeth** to choose from, and the choice follows from the diet: plants, meat or both.
+- **Neck:** pull it longer and shape it.
+- **Feet:** paws, claws, hooves, primate, webbed and so on.
+- **Arms and hands** when the creature has two legs ([arms](#arms-for-two-legged-creatures)).
+- **A fuller X-ray view** for changing what is inside ([piece 14](#14-the-rest-of-the-creature-builder-a2)).
 
-Steps: (1) the user picks a sketch; (2) split `client/builder/create.ts`, which does five jobs, with no change in behavior; (3) tabs around what is there; (4) pick a part and color it; (5) patterns and their size;
-(6) covering. Fur's length and curl appear with piece 5, the Eyes tab with piece 3, and Inside with piece 14.
+**What this asks of the code** (`leader`'s reading, not decided): the format has the feet `paw`, `toes` and `hoof`, the teeth `pointed` and `flat`, and claws as a part of their own. Primate and webbed feet, hands, more teeth and a look for the neck are new.
+Put them in the same new format version as piece 1, so that saved creatures are changed only once. The neck is part of the spine today. No choice may be only cosmetic, so each foot and tooth needs a small effect. Diets other than plants stay locked until the valley has food for them (piece 9).
+
+**Research:** [the builder in stages](research/creature-builder-and-displays.md#1-a-builder-in-stages). It suggested tabs and no color wheel, and the user decided otherwise on both. The rest still helps: big targets, undo always in one place, and a second way to pick small parts. Children must discover that the creature can be touched, so show it at the start.
+
+Steps: (1) split `client/builder/create.ts`, which does five jobs, with no change in behavior; (2) touch a part, and its flower opens around what is there; (3) color a part or the whole creature, any color; (4) patterns and their size;
+(5) covering; (6) neck; (7) feet; (8) arms and hands. Fur's length and curl appear with piece 5, the eyes with piece 3, teeth with piece 4, and the X-ray with piece 14.
 
 **Done when** a child can give a spotted body a striped tail and scaly legs on a phone and with a mouse, and it is the same after saving and reloading.
 
@@ -198,7 +210,7 @@ Steps: lids and shine; a look that jumps and rests; feelings from `Doing` and sp
 
 ### 4. Mouths that open
 **Decided:** like the demo's: a jaw on a hinge, dark red inside, a tongue and teeth. Everything eats plants for now, so **all teeth are flat and blunt, with no fangs,** the first creature's too. Let teeth follow from one small rule about diet, so that other diets can get
-theirs later. Closed and friendly at rest. It bites, chews, drinks and pants a little after a run.
+theirs later. **New on January 1, 2027:** children choose their teeth, and the choice follows from the diet ([piece 2](#2-the-creature-builder-in-stages)). Only plant teeth are needed now. Closed and friendly at rest. It bites, chews, drinks and pants a little after a run.
 
 **Research:** [a lower jaw of its own, hinged at the corner of the smile](research/creature-look.md#pull-request-4-mouths), a few big teeth, and movement from what friends are sent already. First check still pictures of closed and open mouths on the oddest heads.
 
@@ -283,6 +295,8 @@ Steps: the rules; run and swim that level, and a panel; the buttons; then one sk
 Pieces of it can come earlier wherever they fit. **Decided:** organs, diet and warm or cold blood; an inside view with a live pulse; five plain ratings and a deep view; hunger and thirst shown live; two or three tips from our own rules, never an AI model; a place to try it; a name builder; boy or girl;
 ears, horns, claws and fins; layouts for tablet, phone and desktop. A first-time player changes something within 30 seconds and sees it react.
 
+**The user wants a fuller X-ray view** (January 1, 2027). [The sketch](https://claude.ai/artifact/8TqmKhS45oiL3uNy7efvLa) has bones, blood, brain, heart, lungs with gills, and a stomach with the diet. Tap one to change it, see the chest fill up, and watch the five ratings move.
+
 **Research:** [the first creature's chest is nearly full](research/creature-builder-and-displays.md#2-inside-view-pulse-budget-and-tips), and nothing in the builder makes a chest deeper. So organs need a second bar and a control for depth. An organ that is too big must stop at the limit, and never quietly shrink something else.
 
 ### 15. Ready for other children (J4)
@@ -350,13 +364,12 @@ be that reviewer. Ask the user to look before you merge anything that touches ch
 
 **Answered in the [project hub](https://claude.ai/artifact/3pj4TpFE5GBtjbqNCZmsGV) on January 1, 2027:** the user likes the new skins. Eating from trees is all good, so the first creature's long neck and the branches stay as they are.
 
-**Waiting now:** which sketch for the builder (piece 2).
+**The builder:** sketch C, any color, and more ([piece 2](#2-the-creature-builder-in-stages)).
 
 **When the piece comes up.** Each has a suggestion in its research:
 
 | Piece | Question | Suggested |
 |---|---|---|
-| 2 | Which sketch? 12 colors, or more? | Sketch A; 12, plus paler and darker of each |
 | 3 | May a resting creature sometimes look back at you, so that you see its face? | Yes, now and then |
 | 4 | Upper front teeth, or a firm pad as sheep have? Sip or lap? | Pad; sip |
 | 5 | Only painted fur on friends' creatures on phones? | Yes |
