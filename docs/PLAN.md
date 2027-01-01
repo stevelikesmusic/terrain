@@ -343,13 +343,13 @@ fixed time after which text is deleted, and limit data about children under 13. 
 
 ## 8. Questions for the user
 
-**Before the first pull request:**
-1. **Who reviews and who merges now?** CLAUDE.md gives both to paused sessions. Suggested: the new agent merges with `pnpm merge` after a fresh reviewer, which didn't write the code, approves. The user looks at what touches child safety, sign-in or saved games.
+**Decided on January 1, 2027: you merge your own pull requests,** with `pnpm merge`, once every check is green and a fresh reviewer, which didn't write the code, approves. A Sonnet subagent can
+be that reviewer. Ask the user to look before you merge anything that touches child safety, sign-in or saved games. Of the pieces ahead, that is at least 1, 7, 10, 12 and 15.
 
 **Waiting in the [project hub](https://claude.ai/artifact/3pj4TpFE5GBtjbqNCZmsGV), and holding nothing up:**
 
-2. Do the new skins come close enough to the demo?
-3. Is the first creature's long neck at a small tree charming, or too much? Do branches look natural, and can children tell in the shade that there is something to eat?
+1. Do the new skins come close enough to the demo?
+2. Is the first creature's long neck at a small tree charming, or too much? Do branches look natural, and can children tell in the shade that there is something to eat?
 
 **When the piece comes up.** Each has a suggestion in its research:
 
@@ -415,7 +415,7 @@ Last handoffs: [creatures](https://github.com/stevelikesmusic/terrain/pull/111#i
    PORT=3140 TERRAIN_DATA=/a/folder/of/your/own pnpm invite Fern --new
    ```
    Open the link exactly as it is printed. `pnpm needy` makes hunger and thirst about ten times as fast. `?sky=300` is day and `?sky=600` is night.
-4. Ask the user question 1 in section 8, and whether the order in section 5 suits them.
+4. Ask the user whether the order in section 5 suits them. You don't need to wait for the answer to do piece 0.
 5. Start with [piece 0](#0-small-repairs). It is small and takes you through every check once.
 
 **Keep this document current.** When a piece is merged or something is decided, change it here in the same hour.

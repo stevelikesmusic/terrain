@@ -32,6 +32,9 @@ Design:
 
 ## Working rules
 
+- **While the team is paused, the agent who works from `docs/PLAN.md` merges its own pull requests** (user, January 1, 2027), with `pnpm merge`,
+  once every check is green and a fresh reviewer, which didn't write the code, approves. The user looks first at what touches child safety,
+  sign-in or saved games. That agent also pushes documents, and does what these rules give to `leader`.
 - One worktree and branch per piece, from the latest `main`. Changes reach `main` by pull request, only when CI
   passes. `leader` merges. Only `leader` pushes documents directly.
 - **Delete your worktree once its pull request is merged** (rule set by the user: they fill the disk). First push everything, look for files that aren't
