@@ -153,6 +153,8 @@ Each piece says what is decided, what research adds, the steps (about one pull r
 ### 1. The saved format, version 2
 **Decided:** no ready-made skins. A child chooses skin, scales or fur (length, straight or curly), patterns and colors, and every part may have its own color, pattern and covering. Only the body's covering counts for warmth.
 
+**Before you build this, add what the user asked for on January 1, 2027:** a look for the neck, primate and webbed feet, hands, and more kinds of teeth ([piece 2](#2-the-creature-builder-in-stages)). The fields below don't have them yet.
+
 **Agreed fields** (call, ready to build):
 ```ts
 interface Coat { base: string; accent: string; pattern: Pattern; patternSize: number }
