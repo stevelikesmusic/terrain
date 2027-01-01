@@ -1,7 +1,7 @@
 # Terrain
 
-A 3D creature-building survival game for children. Start with [CLAUDE.md](CLAUDE.md) for the rules, then the
-[design](docs/superpowers/specs/2026-12-28-terrain-stage-1-design.md) and
+A 3D creature-building survival game for children. Start with [the whole plan in one place](docs/PLAN.md) and
+[CLAUDE.md](CLAUDE.md) for the rules, then the [design](docs/superpowers/specs/2026-12-28-terrain-stage-1-design.md) and
 [plan](docs/superpowers/plans/2026-12-28-stage-1a-plan.md).
 
 ## Set up

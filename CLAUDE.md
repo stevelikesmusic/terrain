@@ -1,6 +1,12 @@
 # Terrain
 
-A 3D creature-building survival game for children aged 7 to 13. Design:
+A 3D creature-building survival game for children aged 7 to 13.
+
+**Start with [docs/PLAN.md](docs/PLAN.md):** what is built, what is left and in what order, and the research for each piece. The team of
+`leader`, `builder`, `builder-2` and `reviewer` is paused since January 1, 2027 (user), so nobody takes a task from `docs/next/` until the
+user says so.
+
+Design:
 `docs/superpowers/specs/2026-12-28-terrain-stage-1-design.md`. Plan:
 `docs/superpowers/plans/2026-12-28-stage-1a-plan.md`.
 

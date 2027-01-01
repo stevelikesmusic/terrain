@@ -1,5 +1,8 @@
 # Leader's handoff
 
+**Replaced on January 1, 2027 by [the whole plan in one place](../PLAN.md).** The user paused the team: give nobody a new task and clear nobody until they say so.
+What follows is how things stood on December 31.
+
 December 31, 2026. Read `CLAUDE.md`, this, and your own private notes (the memory file `terrain-leader-notes`), which hold what doesn't belong in a public
 repository. GitHub has the current state of every pull request, and the
 [hub](https://claude.ai/artifact/3pj4TpFE5GBtjbqNCZmsGV) is what the user reads.
